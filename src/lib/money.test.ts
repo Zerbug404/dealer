@@ -44,3 +44,18 @@ describe("formatting", () => {
     expect(parseMoney(moneyForExport(1_299_005))).toBe(1_299_005);
   });
 });
+
+describe("invalid amounts", () => {
+  it("refuses amounts that are not whole, positive cents", () => {
+    for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, maxCents + 1]) {
+      expect(() => formatMoney(bad)).toThrow(RangeError);
+      expect(() => moneyForExport(bad)).toThrow(RangeError);
+      expect(() => changeByPercent(bad, 10)).toThrow(RangeError);
+    }
+  });
+
+  it("refuses a percentage that is not a finite number", () => {
+    expect(() => changeByPercent(1000, Number.NaN)).toThrow(RangeError);
+    expect(() => changeByPercent(1000, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+});

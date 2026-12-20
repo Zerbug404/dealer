@@ -13,7 +13,12 @@ create table categories (
   business_id uuid not null references businesses (id) on delete cascade,
   name text not null check (length(trim(name)) between 1 and 80),
   slug text not null check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(slug) <= 80),
-  image_path text,
+  -- {business_id}/categories/{uuid}.webp in the product-images bucket; the path
+  -- must sit in this business's folder (like businesses.logo_path).
+  image_path text check (
+    image_path is null
+    or image_path ~ ('^' || business_id::text || '/categories/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$')
+  ),
   position integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -38,8 +43,14 @@ create table products (
   min_order_qty integer not null default 1 check (min_order_qty between 1 and 100000),
   -- Up to two option names in display order, for example {Size,Colour}.
   option_names text[] not null default '{}' check (cardinality(option_names) <= 2),
-  -- Storage paths in the product-images bucket; the first is the cover.
-  images text[] not null default '{}' check (cardinality(images) <= 8),
+  -- Storage paths in the product-images bucket, {business_id}/{product_id}/{uuid}.webp;
+  -- the first is the cover. Every path must sit in this product's own folder.
+  images text[] not null default '{}' check (
+    cardinality(images) <= 8
+    and array_position(images, null) is null
+    and array_to_string(images, '|')
+      ~ ('^(' || business_id::text || '/' || id::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp(\||$))*$')
+  ),
   status text not null default 'active' check (status in ('active', 'hidden')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -61,7 +72,9 @@ create table product_variants (
   sku text not null check (length(trim(sku)) between 1 and 64 and sku = trim(sku)),
   barcode text not null default '' check (length(barcode) <= 64),
   -- Option values keyed by the product's option names, for example {"Size": "L"}.
-  options jsonb not null default '{}' check (jsonb_typeof(options) = 'object'),
+  options jsonb not null default '{}' check (
+    jsonb_typeof(options) = 'object' and pg_column_size(options) <= 2048
+  ),
   retail_price bigint not null check (retail_price between 0 and 100000000000),
   stock_qty integer check (stock_qty between 0 and 100000000),
   low_stock_level integer check (low_stock_level between 0 and 100000000),
@@ -84,7 +97,9 @@ create table import_jobs (
   created_by uuid references users (id) on delete set null,
   file_name text not null check (length(file_name) <= 255),
   -- Spreadsheet column for each product field, reused for the next import.
-  mapping jsonb not null check (jsonb_typeof(mapping) = 'object'),
+  mapping jsonb not null check (
+    jsonb_typeof(mapping) = 'object' and pg_column_size(mapping) <= 8192
+  ),
   mode text not null check (mode in ('upsert', 'update_only')),
   status text not null default 'running' check (status in ('running', 'done', 'failed')),
   total_rows integer not null default 0 check (total_rows >= 0),
@@ -113,22 +128,50 @@ begin
       t || '_updated_at', t);
     execute format('alter table %I enable row level security', t);
     execute format('alter table %I force row level security', t);
-    -- Owners and staff both manage products (docs/glossary.md), so every member of
-    -- the current business may read and write its rows.
-    execute format(
-      'create policy %I on %I for all to dealer_app
-         using (business_id = (select app.current_business_id()))
-         with check (business_id = (select app.current_business_id()))',
-      t || '_current_all', t);
     foreach api_role in array array['anon', 'authenticated'] loop
       if exists (select 1 from pg_roles where rolname = api_role) then
         execute format('revoke all on %I from %I', t, api_role);
       end if;
     end loop;
   end loop;
+
+  -- Owners and staff both manage products (docs/glossary.md), so every member of
+  -- the current business may read and write its catalog rows.
+  foreach t in array array['categories', 'products', 'product_variants'] loop
+    execute format(
+      'create policy %I on %I for all to dealer_app
+         using (business_id = (select app.current_business_id()))
+         with check (business_id = (select app.current_business_id()))',
+      t || '_current_all', t);
+  end loop;
 end
 $$;
 
-grant select, insert, update, delete on categories, products, product_variants to dealer_app;
--- Import records are kept as an audit trail: the app can add and finish them, not delete them.
-grant select, insert, update on import_jobs to dealer_app;
+-- Import records are an audit trail. A member starts one as themselves, can update
+-- the progress of a running one, and cannot change or delete a finished one.
+create policy import_jobs_current_select on import_jobs for select to dealer_app
+  using (business_id = (select app.current_business_id()));
+
+create policy import_jobs_current_insert on import_jobs for insert to dealer_app
+  with check (
+    business_id = (select app.current_business_id())
+    and created_by = (select app.current_user_id())
+    and status = 'running'
+    and finished_at is null
+  );
+
+create policy import_jobs_running_update on import_jobs for update to dealer_app
+  using (business_id = (select app.current_business_id()) and status = 'running')
+  with check (business_id = (select app.current_business_id()));
+
+-- Inserts keep table grants because Drizzle names every column in an insert;
+-- the policies above pin business_id. Updates are limited to editable columns.
+grant select, insert, delete on categories, products, product_variants to dealer_app;
+grant update (name, slug, image_path, position) on categories to dealer_app;
+grant update (category_id, name, description, brand, tag, unit, pack_size, min_order_qty,
+  option_names, images, status) on products to dealer_app;
+grant update (sku, barcode, options, retail_price, stock_qty, low_stock_level, position)
+  on product_variants to dealer_app;
+grant select, insert on import_jobs to dealer_app;
+grant update (status, total_rows, created_count, updated_count, unchanged_count, skipped_count,
+  failed_count, finished_at) on import_jobs to dealer_app;

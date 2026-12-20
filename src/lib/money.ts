@@ -24,11 +24,20 @@ export function parseMoney(input: string | number): number | null {
   return cents <= maxCents ? cents : null;
 }
 
+/** Throws unless `cents` is a whole number from 0 to maxCents. */
+function assertCents(cents: number): void {
+  if (!Number.isSafeInteger(cents) || cents < 0 || cents > maxCents) {
+    throw new RangeError(`Not a valid amount in cents: ${cents}`);
+  }
+}
+
 /**
  * Raises or lowers an amount by a percentage with up to 2 decimals (for example
  * -12.5), rounding half up to the cent once. Never returns less than zero.
  */
 export function changeByPercent(cents: number, percent: number): number {
+  assertCents(cents);
+  if (!Number.isFinite(percent)) throw new RangeError(`Not a valid percentage: ${percent}`);
   const basisPoints = Math.round(percent * 100); // 12.5% -> 1250
   // cents * (10000 + bp) / 10000, rounded half up, in integers.
   const scaled = cents * (10_000 + basisPoints);
@@ -38,6 +47,7 @@ export function changeByPercent(cents: number, percent: number): number {
 
 /** Screen format: "Rs 12,990", or "Rs 12,990.50" when there are cents. */
 export function formatMoney(cents: number): string {
+  assertCents(cents);
   const rupees = Math.floor(cents / 100);
   const rest = cents % 100;
   const whole = rupees.toLocaleString("en-US");
@@ -46,6 +56,7 @@ export function formatMoney(cents: number): string {
 
 /** Plain number for spreadsheets: "12990" or "12990.5". */
 export function moneyForExport(cents: number): string {
+  assertCents(cents);
   const rupees = Math.floor(cents / 100);
   const rest = cents % 100;
   if (rest === 0) return String(rupees);
