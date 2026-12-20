@@ -10,8 +10,8 @@ Milestones (about 12 weeks):
 
 | Milestone | Spec | Status |
 | --- | --- | --- |
-| M0 Foundation | [M0-foundation.md](M0-foundation.md) | Ready for review |
-| M1 Products and import | to be written at the end of M0 | |
+| M0 Foundation | [M0-foundation.md](M0-foundation.md) | Done (Sentry deferred) |
+| M1 Products and import | [M1-products.md](M1-products.md) | In progress |
 | M2 Storefront | | |
 | M3 Price lists and trade access | | |
 | M4 Checkout, WhatsApp, orders | | |
