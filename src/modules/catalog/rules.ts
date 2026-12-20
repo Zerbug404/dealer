@@ -147,3 +147,15 @@ export function productListSearch(query: Partial<ProductListQuery>): string {
 export function likePattern(search: string): string {
   return `%${search.replace(/[\\%_]/g, (match) => `\\${match}`)}%`;
 }
+
+/** Which product panel the URL asks for: `?new=1` to add, `?edit={id}` to edit. */
+export function productPanelParam(params: Record<string, string | string[] | undefined>): {
+  isNew: boolean;
+  edit: string | null;
+} {
+  const edit = firstValue(params.edit);
+  return {
+    isNew: firstValue(params.new) === "1",
+    edit: uuidPattern.test(edit) ? edit.toLowerCase() : null,
+  };
+}

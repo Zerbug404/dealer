@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Package, PackageX, TriangleAlert } from "lucide-react";
+import { Eye, EyeOff, Package, PackageX, Plus, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,8 +9,11 @@ import {
   productTotals,
   type ProductListRow,
 } from "@/modules/catalog/queries";
+import { getProductForEdit } from "@/modules/catalog/products";
 import {
   parseProductListQuery,
+  productListSearch,
+  productPanelParam,
   type ProductListQuery,
   type StockState,
 } from "@/modules/catalog/rules";
@@ -28,6 +31,8 @@ import {
   ProductListBody,
   ProductListState,
 } from "./product-filters";
+import { ProductPanel } from "./product-panel";
+import { RowActions } from "./row-actions";
 
 export const metadata: Metadata = { title: "Products · DEALER" };
 
@@ -90,7 +95,9 @@ function variantsLine(row: ProductListRow) {
   return row.variantCount > 1 ? `${row.variantCount} variants` : null;
 }
 
-function ProductTable({ rows }: { rows: ProductListRow[] }) {
+type RowLinks = { slug: string; editHref: (id: string) => string };
+
+function ProductTable({ rows, links }: { rows: ProductListRow[]; links: RowLinks }) {
   return (
     <>
       <table className="hidden w-full text-left lg:table">
@@ -111,8 +118,11 @@ function ProductTable({ rows }: { rows: ProductListRow[] }) {
             <th scope="col" className="px-3 py-3 text-right font-medium">
               Retail price
             </th>
-            <th scope="col" className="px-5 py-3 font-medium">
+            <th scope="col" className="px-3 py-3 font-medium">
               Status
+            </th>
+            <th scope="col" className="w-16 py-3 pr-3">
+              <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
@@ -123,7 +133,13 @@ function ProductTable({ rows }: { rows: ProductListRow[] }) {
                 <div className="flex items-center gap-3">
                   <Thumb />
                   <div className="flex min-w-0 flex-col">
-                    <span className="truncate text-body font-medium text-text">{row.name}</span>
+                    <Link
+                      href={links.editHref(row.id)}
+                      scroll={false}
+                      className="truncate text-body font-medium text-text hover:text-brand-700 hover:underline"
+                    >
+                      {row.name}
+                    </Link>
                     {row.brand ? (
                       <span className="truncate text-small text-text-secondary">{row.brand}</span>
                     ) : null}
@@ -147,8 +163,16 @@ function ProductTable({ rows }: { rows: ProductListRow[] }) {
               <td className="px-3 py-2 text-right text-body whitespace-nowrap text-text tabular-nums">
                 {price(row)}
               </td>
-              <td className="px-5 py-2">
+              <td className="px-3 py-2">
                 <StatusBadge status={row.status} />
+              </td>
+              <td className="py-2 pr-3 text-right">
+                <RowActions
+                  slug={links.slug}
+                  productId={row.id}
+                  name={row.name}
+                  editHref={links.editHref(row.id)}
+                />
               </td>
             </tr>
           ))}
@@ -157,11 +181,17 @@ function ProductTable({ rows }: { rows: ProductListRow[] }) {
 
       <ul className="divide-y divide-border border-t border-border lg:hidden">
         {rows.map((row) => (
-          <li key={row.id} className="flex gap-3 px-4 py-4">
+          <li key={row.id} className="flex gap-3 py-4 pr-2 pl-4">
             <Thumb />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                <span className="text-body font-medium text-text">{row.name}</span>
+                <Link
+                  href={links.editHref(row.id)}
+                  scroll={false}
+                  className="text-body font-medium text-text hover:text-brand-700 hover:underline"
+                >
+                  {row.name}
+                </Link>
                 <span className="text-body whitespace-nowrap text-text tabular-nums">
                   {price(row)}
                 </span>
@@ -184,6 +214,12 @@ function ProductTable({ rows }: { rows: ProductListRow[] }) {
                 )}
               </div>
             </div>
+            <RowActions
+              slug={links.slug}
+              productId={row.id}
+              name={row.name}
+              editHref={links.editHref(row.id)}
+            />
           </li>
         ))}
       </ul>
@@ -216,32 +252,59 @@ async function Products({
 }) {
   const { business: slug } = await params;
   const { user, business } = await loadWorkspace(slug);
-  const query = parseProductListQuery(await searchParams);
-  const [totals, list, categories] = await Promise.all([
+  const listParams = await searchParams;
+  const query = parseProductListQuery(listParams);
+  const panel = productPanelParam(listParams);
+  const [totals, list, categories, editing] = await Promise.all([
     productTotals(business.id, user.id),
     listProducts(business.id, user.id, query),
     listCategoryOptions(business.id, user.id),
+    panel.edit ? getProductForEdit(business.id, user.id, panel.edit) : Promise.resolve(null),
   ]);
   const base = `/w/${business.slug}/products`;
+  const listHref = `${base}${productListSearch(query)}`;
+  const withParam = (name: string, value: string) =>
+    `${listHref}${listHref.includes("?") ? "&" : "?"}${name}=${encodeURIComponent(value)}`;
+  const links: RowLinks = { slug: business.slug, editHref: (id) => withParam("edit", id) };
+  const addProduct = (
+    <Link href={withParam("new", "1")} scroll={false} className={buttonClasses()}>
+      <Plus aria-hidden strokeWidth={1.5} />
+      Add product
+    </Link>
+  );
   const filtered = Boolean(query.search || query.category || query.status || query.stock);
   const first = (query.page - 1) * query.perPage + 1;
   const last = first + list.rows.length - 1;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-title font-semibold text-text">Products</h1>
-        <p className="text-body text-text-secondary">
-          Your catalogue with SKUs, stock and Retail prices.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-title font-semibold text-text">Products</h1>
+          <p className="text-body text-text-secondary">
+            Your catalogue with SKUs, stock and Retail prices.
+          </p>
+        </div>
+        {totals.products > 0 ? addProduct : null}
       </div>
+
+      {panel.isNew || editing ? (
+        <ProductPanel
+          key={editing?.id ?? "new"}
+          slug={business.slug}
+          product={editing}
+          categories={categories}
+          closeHref={listHref}
+        />
+      ) : null}
 
       {totals.products === 0 ? (
         <Card>
           <EmptyState
             icon={Package}
             title="No products yet"
-            description="Products you add or import will appear here with their SKUs, stock and prices."
+            description="Add your first product with its SKU, price and stock."
+            action={addProduct}
           />
         </Card>
       ) : (
@@ -302,7 +365,7 @@ async function Products({
                     Showing {count.format(first)}–{count.format(last)} of {count.format(list.total)}{" "}
                     {list.total === 1 ? "product" : "products"}
                   </p>
-                  <ProductTable rows={list.rows} />
+                  <ProductTable rows={list.rows} links={links} />
                   <Pagination query={query} total={list.total} />
                 </>
               )}

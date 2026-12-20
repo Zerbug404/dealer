@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
 import { SidebarNavLink } from "@/ui/sidebar-nav";
+import { ToastProvider } from "@/ui/toast";
 
 export type ShellProps = {
   user: { name: string; email: string | null; avatarUrl: string | null };
@@ -210,7 +211,7 @@ export function WorkspaceShell({ user, role, business, businesses, children }: S
           </div>
         </header>
         <main className="mx-auto w-full max-w-content flex-1 px-4 py-6 lg:px-6 lg:py-8">
-          {children}
+          <ToastProvider>{children}</ToastProvider>
         </main>
       </div>
     </div>
