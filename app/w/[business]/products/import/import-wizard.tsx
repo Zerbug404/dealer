@@ -1,0 +1,599 @@
+"use client";
+
+import {
+  CircleAlert,
+  CircleCheck,
+  Download,
+  FileSpreadsheet,
+  RefreshCw,
+  SkipForward,
+  PackagePlus,
+} from "lucide-react";
+import { useId, useRef, useState, type ChangeEvent } from "react";
+import { cn } from "@/lib/cn";
+import { previewImportAction } from "@/modules/catalog/import-actions";
+import {
+  checkImport,
+  errorReportCsv,
+  importBatches,
+  importFieldKeys,
+  importFields,
+  mappingProblems,
+  maxImportRows,
+  restoreMapping,
+  saveMapping,
+  type ImportFieldKey,
+  type ImportMapping,
+  type ImportRowError,
+  type SavedImportMapping,
+  type Sheet,
+} from "@/modules/catalog/import-rules";
+import type { RowOutcome } from "@/modules/catalog/imports";
+import type { ImportMode } from "@/modules/catalog/schema";
+import { readSpreadsheet, SpreadsheetError } from "@/modules/catalog/spreadsheet";
+import { Button, buttonClasses } from "@/ui/button";
+import { Card, CardBody, CardHeader } from "@/ui/card";
+import { Select } from "@/ui/select";
+import { StatCard } from "@/ui/stat-card";
+
+type Loaded = { fileName: string; sheet: Sheet };
+type Preview = {
+  counts: Record<RowOutcome, number>;
+  errors: ImportRowError[];
+  report: string;
+};
+type Step =
+  | { name: "upload"; error?: string; reading?: boolean }
+  | { name: "map"; file: Loaded; mapping: ImportMapping; mode: ImportMode; error?: string }
+  | {
+      name: "checking";
+      file: Loaded;
+      mapping: ImportMapping;
+      mode: ImportMode;
+      done: number;
+      total: number;
+    }
+  | { name: "preview"; file: Loaded; mapping: ImportMapping; mode: ImportMode; preview: Preview };
+
+const count = new Intl.NumberFormat("en-US");
+const shownErrors = 50;
+
+function mappingKey(slug: string) {
+  return `dealer:import-mapping:${slug}`;
+}
+
+function loadSavedMapping(slug: string): SavedImportMapping | null {
+  try {
+    const text = window.localStorage.getItem(mappingKey(slug));
+    const value: unknown = text ? JSON.parse(text) : null;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const saved: SavedImportMapping = {};
+    for (const key of importFieldKeys) {
+      const header = (value as Record<string, unknown>)[key];
+      if (typeof header === "string" && header.length <= 200) saved[key] = header;
+    }
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+function storeMapping(slug: string, saved: SavedImportMapping) {
+  try {
+    window.localStorage.setItem(mappingKey(slug), JSON.stringify(saved));
+  } catch {
+    // Private browsing or full storage: the mapping is just not remembered.
+  }
+}
+
+function download(fileName: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function templateCsv() {
+  const columns: ImportFieldKey[] = [
+    "name",
+    "sku",
+    "option1Name",
+    "option1Value",
+    "option2Name",
+    "option2Value",
+    "retailPrice",
+    "stockQty",
+    "lowStockLevel",
+    "barcode",
+    "category",
+    "brand",
+    "unit",
+    "packSize",
+    "minOrderQty",
+    "status",
+    "description",
+    "tag",
+    "groupId",
+    "imageUrls",
+  ];
+  const example = [
+    "Classic T-shirt",
+    "TSHIRT-BLK-M",
+    "Size",
+    "M",
+    "Colour",
+    "Black",
+    "1500",
+    "40",
+    "5",
+    "",
+    "Clothing",
+    "Acme",
+    "piece",
+    "1",
+    "1",
+    "active",
+    "Soft cotton tee",
+    "New",
+    "",
+    "",
+  ];
+  const quote = (text: string) => `"${text.replace(/"/g, '""')}"`;
+  return `\uFEFF${[columns.map((key) => importFields[key].label), example].map((row) => row.map(quote).join(",")).join("\r\n")}\r\n`;
+}
+
+function baseName(fileName: string) {
+  return fileName.replace(/\.[^.]+$/, "").slice(0, 80) || "import";
+}
+
+function UploadStep({
+  step,
+  onFile,
+}: {
+  step: Extract<Step, { name: "upload" }>;
+  onFile: (file: File) => void;
+}) {
+  const inputId = useId();
+  return (
+    <Card>
+      <CardHeader
+        title="Choose a file"
+        description={`Excel (.xlsx) or CSV, up to 10 MB and ${count.format(maxImportRows)} rows. The first row must have the column names.`}
+      />
+      <CardBody className="flex flex-col gap-4">
+        <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed border-border-strong bg-bg px-6 py-10 text-center">
+          <div className="flex size-12 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+            <FileSpreadsheet aria-hidden className="size-6" strokeWidth={1.5} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <p className="text-body font-medium text-text">Nothing is saved until you import.</p>
+            <p className="text-small text-text-secondary">
+              One row per product, or per variant for sizes and colours.
+            </p>
+          </div>
+          <label
+            htmlFor={inputId}
+            className={buttonClasses({
+              className: cn(
+                "cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600",
+                step.reading ? "pointer-events-none opacity-50" : null,
+              ),
+            })}
+          >
+            {step.reading ? "Reading file" : "Choose file"}
+            <input
+              id={inputId}
+              type="file"
+              accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+              className="sr-only"
+              disabled={step.reading}
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) onFile(file);
+              }}
+            />
+          </label>
+          <p role="alert" className="text-body text-danger empty:hidden">
+            {step.error}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          className="self-start"
+          onClick={() => download("dealer-products-template.csv", templateCsv())}
+        >
+          <Download aria-hidden strokeWidth={1.5} />
+          Download a template
+        </Button>
+      </CardBody>
+    </Card>
+  );
+}
+
+function sampleFor(sheet: Sheet, index: number | undefined) {
+  if (index === undefined) return "";
+  const row = sheet.rows.find((item) => (item.cells[index] ?? "").trim() !== "");
+  return row ? (row.cells[index] ?? "").slice(0, 60) : "";
+}
+
+function MapStep({
+  step,
+  onChange,
+  onCheck,
+  onRestart,
+}: {
+  step: Extract<Step, { name: "map" }>;
+  onChange: (mapping: ImportMapping, mode: ImportMode) => void;
+  onCheck: () => void;
+  onRestart: () => void;
+}) {
+  const { sheet, fileName } = step.file;
+  const problems = mappingProblems(sheet.headers, step.mapping);
+  const rows = sheet.rows.filter((row) => row.cells.some((cell) => cell.trim() !== "")).length;
+  return (
+    <Card>
+      <CardHeader
+        title="Match your columns"
+        description={
+          <span className="tabular-nums">
+            {fileName} · {count.format(rows)} {rows === 1 ? "row" : "rows"}. We matched what we
+            could; check the rest.
+          </span>
+        }
+      />
+      <CardBody className="flex flex-col gap-6">
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-3 text-body font-medium text-text">
+            What should the import do?
+          </legend>
+          {(
+            [
+              [
+                "upsert",
+                "Add new and update existing",
+                "New SKUs become products. Known SKUs are updated.",
+              ],
+              ["update_only", "Only update existing", "Rows with new SKUs are skipped."],
+            ] as const
+          ).map(([value, label, hint]) => (
+            <label key={value} className="flex cursor-pointer items-start gap-3">
+              <input
+                type="radio"
+                name="import-mode"
+                value={value}
+                checked={step.mode === value}
+                onChange={() => onChange(step.mapping, value)}
+                className="size-5 accent-brand-600"
+              />
+              <span className="flex flex-col">
+                <span className="text-body text-text">{label}</span>
+                <span className="text-small text-text-secondary">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+
+        <div className="flex flex-col divide-y divide-border border-y border-border">
+          {importFieldKeys.map((key) => {
+            const index = step.mapping[key];
+            const selectId = `map-${key}`;
+            const sample = sampleFor(sheet, index);
+            return (
+              <div
+                key={key}
+                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4"
+              >
+                <label htmlFor={selectId} className="text-body text-text sm:w-56 sm:shrink-0">
+                  {importFields[key].label}
+                  {key === "name" ? <span className="text-text-secondary"> (required)</span> : null}
+                </label>
+                <Select
+                  id={selectId}
+                  aria-describedby={sample ? `${selectId}-sample` : undefined}
+                  className="sm:w-64 sm:shrink-0"
+                  value={index === undefined ? "" : String(index)}
+                  onChange={(event) => {
+                    const next = { ...step.mapping };
+                    if (event.target.value === "") delete next[key];
+                    else next[key] = Number(event.target.value);
+                    onChange(next, step.mode);
+                  }}
+                >
+                  <option value="">Not in file</option>
+                  {sheet.headers.map((header, position) => (
+                    <option key={position} value={position}>
+                      {header}
+                    </option>
+                  ))}
+                </Select>
+                <span
+                  id={`${selectId}-sample`}
+                  className="min-w-0 truncate text-small text-text-secondary"
+                >
+                  {sample ? `Example: ${sample}` : null}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {problems.length > 0 || step.error ? (
+          <ul role="alert" className="flex flex-col gap-1 text-body text-danger">
+            {[...problems, ...(step.error ? [step.error] : [])].map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        ) : null}
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onRestart}>
+            Choose another file
+          </Button>
+          <Button onClick={onCheck} disabled={problems.length > 0}>
+            Check rows
+          </Button>
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
+function CheckingStep({ step }: { step: Extract<Step, { name: "checking" }> }) {
+  const percent = step.total === 0 ? 0 : Math.round((step.done / step.total) * 100);
+  return (
+    <Card>
+      <CardHeader
+        title="Checking rows"
+        description="Comparing your file with your saved products."
+      />
+      <CardBody className="flex flex-col gap-3">
+        <div
+          role="progressbar"
+          aria-label="Checking rows"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-valuetext={`Checked ${count.format(step.done)} of ${count.format(step.total)} rows`}
+          className="h-2 w-full overflow-hidden rounded-full bg-muted"
+        >
+          <div
+            className="h-full rounded-full bg-brand-600 transition-all"
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        <p className="text-small text-text-secondary tabular-nums">
+          Checked {count.format(step.done)} of {count.format(step.total)} rows
+        </p>
+      </CardBody>
+    </Card>
+  );
+}
+
+function PreviewStep({
+  step,
+  onBack,
+  onRestart,
+}: {
+  step: Extract<Step, { name: "preview" }>;
+  onBack: () => void;
+  onRestart: () => void;
+}) {
+  const { counts, errors, report } = step.preview;
+  const shown = errors.slice(0, shownErrors);
+  return (
+    <div className="flex flex-col gap-6">
+      <ul aria-label="Preview totals" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+        <li>
+          <StatCard icon={PackagePlus} label="New" value={count.format(counts.new)} />
+        </li>
+        <li>
+          <StatCard icon={RefreshCw} label="Updated" value={count.format(counts.updated)} />
+        </li>
+        <li>
+          <StatCard icon={CircleCheck} label="No change" value={count.format(counts.unchanged)} />
+        </li>
+        <li>
+          <StatCard
+            icon={SkipForward}
+            label="Skipped"
+            value={count.format(counts.skipped)}
+            tone="warning"
+          />
+        </li>
+        <li className="col-span-2 lg:col-span-1">
+          <StatCard
+            icon={CircleAlert}
+            label="Errors"
+            value={count.format(counts.error)}
+            tone="danger"
+          />
+        </li>
+      </ul>
+
+      <Card>
+        <CardHeader
+          title={errors.length > 0 ? "Rows to fix" : "No errors"}
+          description={
+            errors.length > 0
+              ? `These rows will not be imported. ${errors.length > shownErrors ? `Showing the first ${shownErrors}; the report has all ${count.format(errors.length)}.` : "Fix them in your file, or download the report."}`
+              : "Every row can be imported. Nothing has been saved yet."
+          }
+        />
+        {errors.length > 0 ? (
+          <CardBody className="pt-4 pb-0">
+            <Button
+              variant="secondary"
+              onClick={() => download(`${baseName(step.file.fileName)}-errors.csv`, report)}
+            >
+              <Download aria-hidden strokeWidth={1.5} />
+              Download error report
+            </Button>
+          </CardBody>
+        ) : null}
+        {shown.length > 0 ? (
+          <CardBody className="px-0 pb-0 sm:px-0">
+            <table className="w-full text-left">
+              <thead className="border-y border-border bg-bg text-small font-medium text-text-secondary">
+                <tr>
+                  <th scope="col" className="w-20 px-5 py-3 text-right font-medium">
+                    Row
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Problem
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {shown.map((error) => (
+                  <tr key={`${error.line}-${error.message}`}>
+                    <td className="px-5 py-3 text-right align-top text-body text-text tabular-nums">
+                      {error.line}
+                    </td>
+                    <td className="px-5 py-3 text-body text-text">{error.message}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardBody>
+        ) : null}
+      </Card>
+
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <Button variant="secondary" onClick={onRestart}>
+          Choose another file
+        </Button>
+        <Button variant="secondary" onClick={onBack}>
+          Change columns
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Upload, match columns and preview an import. Nothing is saved in these steps. */
+export function ImportWizard({ slug }: { slug: string }) {
+  const [step, setStep] = useState<Step>({ name: "upload" });
+  const run = useRef(0);
+
+  async function chooseFile(file: File) {
+    setStep({ name: "upload", reading: true });
+    try {
+      const sheet = await readSpreadsheet(file, await file.arrayBuffer());
+      const mapping = restoreMapping(sheet.headers, loadSavedMapping(slug));
+      setStep({ name: "map", file: { fileName: file.name, sheet }, mapping, mode: "upsert" });
+    } catch (error) {
+      setStep({
+        name: "upload",
+        error:
+          error instanceof SpreadsheetError
+            ? error.message
+            : "This file could not be read. Try saving it again.",
+      });
+    }
+  }
+
+  async function check(current: Extract<Step, { name: "map" }>) {
+    const { file, mapping, mode } = current;
+    storeMapping(slug, saveMapping(file.sheet.headers, mapping));
+    const checked = checkImport(file.sheet, mapping);
+    const batches = importBatches(checked.products);
+    const id = ++run.current;
+    const counts: Record<RowOutcome, number> = {
+      new: 0,
+      updated: 0,
+      unchanged: 0,
+      skipped: 0,
+      error: 0,
+    };
+    const errors = [...checked.errors];
+    const total = batches.reduce(
+      (sum, batch) => sum + batch.reduce((rows, product) => rows + product.variants.length, 0),
+      0,
+    );
+    let done = 0;
+    setStep({ name: "checking", file, mapping, mode, done, total });
+    for (const products of batches) {
+      let result: Awaited<ReturnType<typeof previewImportAction>>;
+      try {
+        result = await previewImportAction(slug, { mode, products });
+      } catch {
+        result = {
+          ok: false,
+          error: "The check did not finish. Check your connection and try again.",
+        };
+      }
+      if (run.current !== id) return;
+      if (!result.ok) {
+        setStep({ ...current, error: result.error });
+        return;
+      }
+      for (const row of result.rows) {
+        counts[row.outcome] += 1;
+        if (row.outcome === "error") errors.push({ line: row.line, message: row.message ?? "" });
+      }
+      done += products.reduce((rows, product) => rows + product.variants.length, 0);
+      setStep({ name: "checking", file, mapping, mode, done, total });
+    }
+    counts.error += checked.errors.length;
+    errors.sort((a, b) => a.line - b.line);
+    setStep({
+      name: "preview",
+      file,
+      mapping,
+      mode,
+      preview: { counts, errors, report: errorReportCsv(file.sheet, errors) },
+    });
+  }
+
+  function restart() {
+    run.current += 1;
+    setStep({ name: "upload" });
+  }
+
+  return (
+    <>
+      <ol aria-label="Import steps" className="flex flex-wrap gap-x-6 gap-y-2 text-small">
+        {(
+          [
+            ["upload", "1. Choose file"],
+            ["map", "2. Match columns"],
+            ["preview", "3. Preview"],
+          ] as const
+        ).map(([name, label]) => {
+          const current = step.name === name || (name === "preview" && step.name === "checking");
+          return (
+            <li
+              key={name}
+              aria-current={current ? "step" : undefined}
+              className={current ? "font-semibold text-brand-600" : "text-text-secondary"}
+            >
+              {label}
+            </li>
+          );
+        })}
+      </ol>
+      {step.name === "upload" ? <UploadStep step={step} onFile={chooseFile} /> : null}
+      {step.name === "map" ? (
+        <MapStep
+          step={step}
+          onChange={(mapping, mode) => setStep({ ...step, mapping, mode, error: undefined })}
+          onCheck={() => void check(step)}
+          onRestart={restart}
+        />
+      ) : null}
+      {step.name === "checking" ? <CheckingStep step={step} /> : null}
+      {step.name === "preview" ? (
+        <PreviewStep
+          step={step}
+          onBack={() =>
+            setStep({ name: "map", file: step.file, mapping: step.mapping, mode: step.mode })
+          }
+          onRestart={restart}
+        />
+      ) : null}
+    </>
+  );
+}
