@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { greeting } from "@/lib/time";
 import { businessTypeLabels } from "@/modules/accounts/business-types";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
+import { storeDomain } from "@/lib/site";
 import { loadWorkspace } from "./workspace";
 
 export const metadata: Metadata = { title: "Overview · DEALER" };
@@ -22,6 +24,7 @@ async function Overview({ params }: { params: PageProps<"/w/[business]">["params
   const { business: slug } = await params;
   const { user, business } = await loadWorkspace(slug);
   const firstName = user.name.includes("@") ? "" : user.name.split(/\s+/)[0];
+  await io();
   const hello = greeting(new Date(), business.timeZone);
 
   return (
@@ -37,8 +40,10 @@ async function Overview({ params }: { params: PageProps<"/w/[business]">["params
         <CardHeader title="Your store" />
         <CardBody>
           <dl className="grid gap-5 sm:grid-cols-2">
-            <Detail label="Store address">
-              <span className="font-mono break-all">/s/{business.slug}</span>
+            <Detail label="Store link">
+              <span className="break-all">
+                {storeDomain}/{business.slug}
+              </span>
             </Detail>
             <Detail label="WhatsApp number">
               <span className="tabular-nums">{formatWhatsapp(business.whatsapp)}</span>

@@ -27,7 +27,7 @@ export function slugProblem(slug: string): string | null {
   if (!/^[a-z0-9-]+$/.test(slug)) return "Use lowercase letters, numbers and hyphens only.";
   if (slug.startsWith("-") || slug.endsWith("-")) return "Start and end with a letter or number.";
   if (slug.includes("--")) return "Do not use two hyphens in a row.";
-  if (isReservedSlug(slug)) return "This address is reserved. Choose another.";
+  if (isReservedSlug(slug)) return "This link is reserved. Choose another.";
   return null;
 }
 

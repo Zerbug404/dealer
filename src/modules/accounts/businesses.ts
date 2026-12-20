@@ -6,7 +6,7 @@ import { businesses, users, type Role } from "./schema";
 /** Another business already uses the store address. */
 export class SlugTakenError extends Error {
   constructor() {
-    super("This store address is taken.");
+    super("This store link is taken.");
     this.name = "SlugTakenError";
   }
 }

@@ -41,7 +41,7 @@ export async function createBusinessAction(
     ({ slug } = await createBusiness(user.id, parsed.data));
   } catch (error) {
     if (error instanceof SlugTakenError) {
-      return { errors: { slug: "This address is taken. Choose another." }, values };
+      return { errors: { slug: "This link is taken. Choose another." }, values };
     }
     if (error instanceof BusinessLimitError) {
       return { formError: "You already own 10 businesses, the most allowed.", values };
@@ -70,5 +70,5 @@ export async function checkSlugAction(rawSlug: string): Promise<SlugCheck> {
   const available = await isSlugAvailable(user.id, slug);
   return available
     ? { slug, available }
-    : { slug, available, message: "This address is taken. Choose another." };
+    : { slug, available, message: "This link is taken. Choose another." };
 }
