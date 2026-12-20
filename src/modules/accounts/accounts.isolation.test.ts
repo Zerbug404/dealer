@@ -135,6 +135,28 @@ describe("forged business setting", () => {
     });
     expect(seen).toEqual([]);
   });
+
+  it("setting another business id shows none of its members", async () => {
+    const a = await createBusiness();
+    const b = await createBusiness();
+    const seen = await asMember(a, async ({ tx }) => {
+      await tx.execute(sql`select set_config('app.business_id', ${b.businessId}, true)`);
+      return tx.select({ userId: memberships.userId }).from(memberships);
+    });
+    expect(seen).toEqual([]);
+  });
+
+  it("a forged business setting without a user shows nothing", async () => {
+    const b = await createBusiness();
+    const seen = await asGuest(async (tx) => {
+      await tx.execute(sql`select set_config('app.business_id', ${b.businessId}, true)`);
+      return {
+        businesses: await tx.select().from(businesses),
+        memberships: await tx.select().from(memberships),
+      };
+    });
+    expect(seen).toEqual({ businesses: [], memberships: [] });
+  });
 });
 
 describe("users", () => {

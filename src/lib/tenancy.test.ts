@@ -62,6 +62,14 @@ describe("dealer_app role", () => {
     expect(row).toEqual({ rolbypassrls: false, rolsuper: false });
   });
 
+  it("app.current_business_id() runs as a role that bypasses row-level security", async () => {
+    const [row] = await admin().execute<{ bypasses: boolean; definer: boolean }>(sql`
+      select (r.rolsuper or r.rolbypassrls) as bypasses, p.prosecdef as definer
+      from pg_proc p join pg_roles r on r.oid = p.proowner
+      where p.oid = 'app.current_business_id()'::regprocedure`);
+    expect(row).toEqual({ bypasses: true, definer: true });
+  });
+
   it("owns no tables, so policies always apply", async () => {
     const rows = await admin().execute(
       sql`select tablename from pg_tables where tableowner = 'dealer_app'`,
