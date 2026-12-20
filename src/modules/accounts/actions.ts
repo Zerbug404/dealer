@@ -1,19 +1,30 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logoUrl } from "@/lib/storage";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import {
   BusinessLimitError,
   createBusiness,
   isSlugAvailable,
   listMyBusinesses,
+  setBusinessLogo,
   SlugTakenError,
   updateBusinessDetails,
 } from "./businesses";
-import { businessDetailsInput, createBusinessInput, formatWhatsapp, slugProblem } from "./rules";
+import {
+  businessDetailsInput,
+  createBusinessInput,
+  formatWhatsapp,
+  logoImageType,
+  maxLogoBytes,
+  slugProblem,
+} from "./rules";
 
 export type CreateBusinessField = "name" | "slug" | "whatsapp" | "businessType" | "city";
 
@@ -150,4 +161,111 @@ export async function updateBusinessDetailsAction(
     Object.entries(saved).map(([field, value]) => [field, value ?? ""]),
   ) as Partial<Record<DetailsField, string>>;
   return { saved: true, values: { ...stored, whatsapp: formatWhatsapp(whatsapp) } };
+}
+
+export type LogoResult = { ok: true; logoUrl: string | null } | { ok: false; error: string };
+
+const logoBucket = "logos";
+
+function logFailure(where: string, error: unknown) {
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  console.error(where, {
+    name: error instanceof Error ? error.name : typeof error,
+    code: (cause as { code?: string } | undefined)?.code,
+  });
+}
+
+async function ownedBusinessId(userId: string, slug: string): Promise<string | null> {
+  const business = (await listMyBusinesses(userId)).find(
+    (item) => item.slug === slug && item.status === "active",
+  );
+  return business && business.role === "owner" ? business.id : null;
+}
+
+async function replaceLogo(
+  slug: string,
+  businessId: string,
+  userId: string,
+  path: string | null,
+): Promise<LogoResult> {
+  const storage = (await createSupabaseServerClient()).storage.from(logoBucket);
+  try {
+    await setBusinessLogo(businessId, userId, path);
+  } catch (error) {
+    logFailure("setBusinessLogo failed", error);
+    if (path) await removeFiles(storage, [path]);
+    if (error instanceof ForbiddenError || error instanceof NotFoundError) {
+      return { ok: false, error: "Only an owner can change the logo." };
+    }
+    return { ok: false, error: "The logo was not saved. Try again." };
+  }
+  // Delete every other file in the folder: the previous logo and any left by failed uploads.
+  try {
+    const { data, error } = await storage.list(businessId, { limit: 100 });
+    if (error) throw error;
+    const others = (data ?? [])
+      .map((file) => `${businessId}/${file.name}`)
+      .filter((name) => name !== path);
+    if (others.length > 0) await removeFiles(storage, others);
+  } catch (error) {
+    logFailure("listing old logos failed", error);
+  }
+  revalidatePath(`/w/${slug}`, "layout");
+  return { ok: true, logoUrl: logoUrl(path) };
+}
+
+type LogoStorage = ReturnType<
+  Awaited<ReturnType<typeof createSupabaseServerClient>>["storage"]["from"]
+>;
+
+async function removeFiles(storage: LogoStorage, paths: string[]) {
+  try {
+    const { error } = await storage.remove(paths);
+    if (error) throw error;
+  } catch (error) {
+    logFailure("removing logo files failed", error);
+  }
+}
+
+const logoSlug = z.string().min(1).max(60);
+
+/** Saves an uploaded logo: PNG, JPG or WebP up to 2 MB, checked by its bytes. Owners only. */
+export async function uploadLogoAction(slug: string, formData: FormData): Promise<LogoResult> {
+  const user = await requireUser(`/w/${encodeURIComponent(String(slug))}/settings`);
+  const input = z
+    .object({ slug: logoSlug, file: z.instanceof(File).refine((file) => file.size > 0) })
+    .safeParse({ slug, file: formData.get("logo") });
+  if (!input.success) return { ok: false, error: "Choose an image to upload." };
+  const { file } = input.data;
+  if (file.size > maxLogoBytes) return { ok: false, error: "The image must be 2 MB or smaller." };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = logoImageType(bytes);
+  if (!type) return { ok: false, error: "Use a PNG, JPG or WebP image." };
+
+  const businessId = await ownedBusinessId(user.id, input.data.slug);
+  if (!businessId) return { ok: false, error: "Only an owner can change the logo." };
+
+  const path = `${businessId}/${randomUUID()}.${type.extension}`;
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.storage.from(logoBucket).upload(path, bytes, {
+    contentType: type.contentType,
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (error) {
+    logFailure("logo upload failed", error);
+    return { ok: false, error: "The logo was not uploaded. Try again." };
+  }
+  return replaceLogo(input.data.slug, businessId, user.id, path);
+}
+
+/** Removes the business logo. Owners only. */
+export async function removeLogoAction(slug: string): Promise<LogoResult> {
+  const user = await requireUser(`/w/${encodeURIComponent(String(slug))}/settings`);
+  const parsed = logoSlug.safeParse(slug);
+  const businessId = parsed.success ? await ownedBusinessId(user.id, parsed.data) : null;
+  if (!parsed.success || !businessId) {
+    return { ok: false, error: "Only an owner can change the logo." };
+  }
+  return replaceLogo(parsed.data, businessId, user.id, null);
 }

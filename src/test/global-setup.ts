@@ -47,6 +47,30 @@ export default async function setup() {
       email text,
       raw_user_meta_data jsonb not null default '{}'::jsonb
     );
+    -- Supabase's auth.uid(): the user id from the request's token.
+    create or replace function auth.uid() returns uuid language sql stable as
+      $fn$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $fn$;
+    -- Minimal stand-in for Supabase Storage, so the storage policies are tested.
+    create schema if not exists storage;
+    grant usage on schema storage to anon, authenticated;
+    create table if not exists storage.buckets (
+      id text primary key,
+      name text not null,
+      public boolean default false,
+      file_size_limit bigint,
+      allowed_mime_types text[]
+    );
+    create table if not exists storage.objects (
+      id uuid primary key default gen_random_uuid(),
+      bucket_id text references storage.buckets (id),
+      name text not null,
+      owner uuid default auth.uid(),
+      unique (bucket_id, name)
+    );
+    alter table storage.objects enable row level security;
+    grant select, insert, update, delete on storage.objects to anon, authenticated;
+    create or replace function storage.foldername(name text) returns text[] language sql immutable as
+      $fn$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $fn$;
     alter default privileges in schema public grant all on tables to anon, authenticated;
   `);
   await fresh.end();

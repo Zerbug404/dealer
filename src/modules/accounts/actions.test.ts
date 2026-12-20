@@ -2,13 +2,49 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addMember, admin, createBusiness as createTestBusiness, createUser } from "@/test/tenancy";
-import { checkSlugAction, createBusinessAction, updateBusinessDetailsAction } from "./actions";
+import {
+  checkSlugAction,
+  createBusinessAction,
+  removeLogoAction,
+  updateBusinessDetailsAction,
+  uploadLogoAction,
+} from "./actions";
 import { businesses } from "./schema";
 
 // The signed-in user for each test; null means signed out.
 const session = vi.hoisted(() => ({ userId: null as string | null }));
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+// Supabase Storage stand-in: records files and can be told to fail.
+const storage = vi.hoisted(() => ({
+  files: new Set<string>(),
+  failUpload: false,
+}));
+
+vi.mock("@/lib/supabase/server", () => ({
+  createSupabaseServerClient: async () => ({
+    storage: {
+      from: () => ({
+        upload: async (path: string) => {
+          if (storage.failUpload) return { error: new Error("upload failed") };
+          storage.files.add(path);
+          return { error: null };
+        },
+        list: async (folder: string) => ({
+          data: [...storage.files]
+            .filter((path) => path.startsWith(`${folder}/`))
+            .map((path) => ({ name: path.slice(folder.length + 1) })),
+          error: null,
+        }),
+        remove: async (paths: string[]) => {
+          for (const path of paths) storage.files.delete(path);
+          return { error: null };
+        },
+      }),
+    },
+  }),
+}));
 
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => {
@@ -42,6 +78,8 @@ async function redirectOf(promise: Promise<unknown>) {
 
 beforeEach(() => {
   session.userId = null;
+  storage.files.clear();
+  storage.failUpload = false;
 });
 
 describe("createBusinessAction", () => {
@@ -170,5 +208,105 @@ describe("updateBusinessDetailsAction, protected fields", () => {
       .set({ status: "suspended" })
       .where(eq(businesses.id, a.businessId));
     expect((await updateBusinessDetailsAction(a.slug, {}, data)).formError).toMatch(/not found/);
+  });
+});
+
+describe("logo actions", () => {
+  const webp = () =>
+    new Uint8Array([0x52, 0x49, 0x46, 0x46, 8, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0, 0, 0, 0]);
+  const logoForm = (bytes: Uint8Array<ArrayBuffer>, type = "image/webp") => {
+    const data = new FormData();
+    data.set("logo", new File([bytes], "logo", { type }));
+    return data;
+  };
+  async function storedLogo(businessId: string) {
+    const [row] = await admin().select().from(businesses).where(eq(businesses.id, businessId));
+    return row?.logoPath ?? null;
+  }
+
+  it("sends a signed-out person to sign in", async () => {
+    const a = await createTestBusiness();
+    expect(await redirectOf(uploadLogoAction(a.slug, logoForm(webp())))).toBe("redirect:/sign-in");
+    expect(await redirectOf(removeLogoAction(a.slug))).toBe("redirect:/sign-in");
+    expect(storage.files.size).toBe(0);
+  });
+
+  it("uploads, replaces and removes an owner's logo, deleting old files", async () => {
+    const a = await createTestBusiness();
+    session.userId = a.userId;
+
+    const first = await uploadLogoAction(a.slug, logoForm(webp()));
+    expect(first.ok).toBe(true);
+    const firstPath = await storedLogo(a.businessId);
+    expect(firstPath).toMatch(new RegExp(`^${a.businessId}/[0-9a-f-]{36}\\.webp$`));
+    expect([...storage.files]).toEqual([firstPath]);
+
+    await uploadLogoAction(a.slug, logoForm(webp()));
+    const secondPath = await storedLogo(a.businessId);
+    expect(secondPath).not.toBe(firstPath);
+    expect([...storage.files]).toEqual([secondPath]);
+
+    expect(await removeLogoAction(a.slug)).toEqual({ ok: true, logoUrl: null });
+    expect(await storedLogo(a.businessId)).toBe(null);
+    expect(storage.files.size).toBe(0);
+  });
+
+  it("checks the file's bytes, not its stated type, and its size", async () => {
+    const a = await createTestBusiness();
+    session.userId = a.userId;
+    const svg = new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'></svg>");
+    expect(await uploadLogoAction(a.slug, logoForm(svg, "image/png"))).toEqual({
+      ok: false,
+      error: "Use a PNG, JPG or WebP image.",
+    });
+    const large = new Uint8Array(2 * 1024 * 1024 + 1);
+    large.set(webp());
+    expect(await uploadLogoAction(a.slug, logoForm(large))).toEqual({
+      ok: false,
+      error: "The image must be 2 MB or smaller.",
+    });
+    expect(await uploadLogoAction(a.slug, new FormData())).toMatchObject({ ok: false });
+    expect(storage.files.size).toBe(0);
+    expect(await storedLogo(a.businessId)).toBe(null);
+  });
+
+  it("refuses staff, people from other businesses and suspended businesses", async () => {
+    const a = await createTestBusiness({ name: "Business A" });
+    const staff = await addMember(a.businessId, "staff");
+    const b = await createTestBusiness({ name: "Business B" });
+    const refused = { ok: false, error: "Only an owner can change the logo." };
+
+    for (const userId of [staff, b.userId]) {
+      session.userId = userId;
+      expect(await uploadLogoAction(a.slug, logoForm(webp()))).toEqual(refused);
+      expect(await removeLogoAction(a.slug)).toEqual(refused);
+    }
+    await admin()
+      .update(businesses)
+      .set({ status: "suspended" })
+      .where(eq(businesses.id, a.businessId));
+    session.userId = a.userId;
+    expect(await uploadLogoAction(a.slug, logoForm(webp()))).toEqual(refused);
+    expect(storage.files.size).toBe(0);
+  });
+
+  it("clears files left by earlier failed saves", async () => {
+    const a = await createTestBusiness();
+    session.userId = a.userId;
+    const orphan = `${a.businessId}/${randomUUID()}.png`;
+    storage.files.add(orphan);
+    await uploadLogoAction(a.slug, logoForm(webp()));
+    expect([...storage.files]).toEqual([await storedLogo(a.businessId)]);
+  });
+
+  it("keeps the current logo when the upload fails", async () => {
+    const a = await createTestBusiness();
+    session.userId = a.userId;
+    await uploadLogoAction(a.slug, logoForm(webp()));
+    const before = await storedLogo(a.businessId);
+    storage.failUpload = true;
+    expect(await uploadLogoAction(a.slug, logoForm(webp()))).toMatchObject({ ok: false });
+    expect(await storedLogo(a.businessId)).toBe(before);
+    expect([...storage.files]).toEqual([before]);
   });
 });

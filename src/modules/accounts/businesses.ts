@@ -1,6 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import { NotFoundError, withBusiness, withUser } from "@/lib/tenancy";
-import { slugProblem, type BusinessDetailsInput, type CreateBusinessInput } from "./rules";
+import {
+  isLogoPathFor,
+  slugProblem,
+  type BusinessDetailsInput,
+  type CreateBusinessInput,
+} from "./rules";
 import { businesses, users, type Role } from "./schema";
 
 /** Another business already uses the store address. */
@@ -100,6 +105,7 @@ export function getBusinessDetails(businessId: string, userId: string) {
         legalName: businesses.legalName,
         address: businesses.address,
         description: businesses.description,
+        logoPath: businesses.logoPath,
       })
       .from(businesses)
       .where(eq(businesses.id, businessId));
@@ -124,6 +130,32 @@ export function updateBusinessDetails(
         .where(and(eq(businesses.id, businessId), eq(businesses.status, "active")))
         .returning({ id: businesses.id });
       if (updated.length === 0) throw new NotFoundError();
+    },
+    { requireRole: "owner" },
+  );
+}
+
+/**
+ * Points the business at a new logo file (or none) and returns the previous file's
+ * path, so the caller can delete it. Owners of active businesses only. The path
+ * must be inside the business's own folder.
+ */
+export function setBusinessLogo(businessId: string, userId: string, path: string | null) {
+  if (path !== null && !isLogoPathFor(businessId, path)) {
+    throw new Error("Logo path is outside the business folder");
+  }
+  return withBusiness(
+    businessId,
+    userId,
+    async ({ tx }) => {
+      const [current] = await tx
+        .select({ logoPath: businesses.logoPath })
+        .from(businesses)
+        .where(and(eq(businesses.id, businessId), eq(businesses.status, "active")))
+        .for("update");
+      if (!current) throw new NotFoundError();
+      await tx.update(businesses).set({ logoPath: path }).where(eq(businesses.id, businessId));
+      return current.logoPath;
     },
     { requireRole: "owner" },
   );

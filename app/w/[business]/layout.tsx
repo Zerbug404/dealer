@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { logoUrl } from "@/lib/storage";
 import { businessTypeLabels } from "@/modules/accounts/business-types";
 import { Skeleton } from "@/ui/skeleton";
 import { loadWorkspace } from "./workspace";
@@ -20,7 +21,12 @@ async function Frame({
     <WorkspaceShell
       user={user}
       role={role}
-      business={{ slug: business.slug, name: business.name, subtitle }}
+      business={{
+        slug: business.slug,
+        name: business.name,
+        subtitle,
+        logoUrl: logoUrl(business.logoPath),
+      }}
       businesses={businesses}
     >
       {children}

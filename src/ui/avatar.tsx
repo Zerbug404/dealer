@@ -5,6 +5,8 @@ type AvatarProps = {
   name: string;
   src?: string | null;
   size?: "sm" | "md" | "lg";
+  /** Round for people, square for business logos. */
+  shape?: "round" | "square";
   className?: string;
 };
 
@@ -22,9 +24,12 @@ export function initials(name: string): string {
   return letters || "?";
 }
 
-export function Avatar({ name, src, size = "md", className }: AvatarProps) {
+export function Avatar({ name, src, size = "md", shape = "round", className }: AvatarProps) {
   const classes = cn(
-    "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-50 font-semibold text-brand-700",
+    "inline-flex shrink-0 items-center justify-center overflow-hidden bg-brand-50 font-semibold text-brand-700",
+    shape === "round" ? "rounded-full" : "rounded-md",
+    // A logo can be any colour, so give it an edge against dark backgrounds.
+    shape === "square" && src ? "ring-1 ring-brand-700" : null,
     sizes[size],
     className,
   );
