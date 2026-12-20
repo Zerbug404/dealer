@@ -22,3 +22,7 @@ test-results/
 .vercel/
 supabase/.temp/
 .claude/settings.local.json
+
+# typescript and next
+*.tsbuildinfo
+next-env.d.ts

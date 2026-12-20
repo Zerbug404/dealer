@@ -7,7 +7,7 @@ cd "${CLAUDE_PROJECT_DIR:-.}"
 file=$(jq -r '.tool_input.file_path // empty')
 [ -n "$file" ] && [ -f "$file" ] || exit 0
 case "$file" in
-  *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.json|*.css|*.md)
+  *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.json|*.css)
     pnpm exec prettier --write --log-level warn "$file" || true ;;
 esac
 case "$file" in
