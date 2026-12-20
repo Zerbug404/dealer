@@ -7,10 +7,10 @@ import { Skeleton } from "@/ui/skeleton";
 
 export const metadata: Metadata = { title: "Workspace · DEALER" };
 
-/** Opens the person's first business, or the form to create one. */
+/** Opens the person's first active business, or the form to create one. */
 async function OpenWorkspace(): Promise<never> {
   const user = await requireUser("/w");
-  const [first] = await listMyBusinesses(user.id);
+  const first = (await listMyBusinesses(user.id)).find((item) => item.status === "active");
   redirect(first ? `/w/${first.slug}` : "/w/new");
 }
 

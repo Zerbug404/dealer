@@ -15,7 +15,8 @@ async function Business({ params }: { params: PageProps<"/w/[business]">["params
   const { business: slug } = await params;
   const user = await requireUser(`/w/${encodeURIComponent(slug)}`);
   const business = (await listMyBusinesses(user.id)).find((item) => item.slug === slug);
-  if (!business) notFound();
+  // Suspended businesses are closed to members until platform admin restores them.
+  if (!business || business.status !== "active") notFound();
 
   return (
     <CardBody className="flex flex-col gap-6">

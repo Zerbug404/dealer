@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { BusinessLimitError, createBusiness, isSlugAvailable, SlugTakenError } from "./businesses";
 import { createBusinessInput, slugProblem } from "./rules";
@@ -45,7 +46,12 @@ export async function createBusinessAction(
     if (error instanceof BusinessLimitError) {
       return { formError: "You already own 10 businesses, the most allowed.", values };
     }
-    console.error("createBusinessAction failed", error);
+    // Log no input values: database errors can carry the submitted details.
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+    console.error("createBusinessAction failed", {
+      name: error instanceof Error ? error.name : typeof error,
+      code: (cause as { code?: string } | undefined)?.code,
+    });
     return { formError: "The business was not created. Try again.", values };
   }
   redirect(`/w/${slug}`);
@@ -56,7 +62,9 @@ export type SlugCheck = { slug: string; available: boolean; message?: string };
 /** Checks a store address while the person types. Signed-in users only. */
 export async function checkSlugAction(rawSlug: string): Promise<SlugCheck> {
   const user = await requireUser("/w/new");
-  const slug = String(rawSlug).trim().toLowerCase().slice(0, 60);
+  const parsed = z.string().max(60).safeParse(rawSlug);
+  if (!parsed.success) return { slug: "", available: false, message: "Enter a store address." };
+  const slug = parsed.data.trim().toLowerCase();
   const problem = slugProblem(slug);
   if (problem) return { slug, available: false, message: problem };
   const available = await isSlugAvailable(user.id, slug);
