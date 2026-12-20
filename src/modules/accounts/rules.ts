@@ -47,6 +47,12 @@ export function normaliseWhatsapp(input: string): string | null {
   return /^\+[1-9]\d{7,14}$/.test(number) ? number : null;
 }
 
+/** A stored WhatsApp number for display: +94771234567 -> "+94 77 123 4567". */
+export function formatWhatsapp(number: string): string {
+  const sriLankan = /^\+94(\d{2})(\d{3})(\d{4})$/.exec(number);
+  return sriLankan ? `+94 ${sriLankan[1]} ${sriLankan[2]} ${sriLankan[3]}` : number;
+}
+
 export const createBusinessInput = z.object({
   name: z
     .string()

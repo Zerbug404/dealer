@@ -1,0 +1,171 @@
+"use client";
+
+import { Check, ChevronDown, ChevronsUpDown, House, Menu, Plus } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useRef, useState, type ReactNode } from "react";
+import type { Role } from "@/modules/accounts/schema";
+import { signOut } from "@/modules/accounts/auth-actions";
+import { Avatar } from "@/ui/avatar";
+import { Dialog, DialogTrigger, NavPanelContent } from "@/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/ui/dropdown-menu";
+import { SidebarNavLink } from "@/ui/sidebar-nav";
+
+export type ShellProps = {
+  user: { name: string; email: string | null; avatarUrl: string | null };
+  role: Role;
+  business: { slug: string; name: string; subtitle: string };
+  businesses: { slug: string; name: string }[];
+  children: ReactNode;
+};
+
+const roleLabels: Record<Role, string> = { owner: "Owner", staff: "Staff" };
+
+function BusinessSwitcher({
+  business,
+  businesses,
+  onNavigate,
+}: Omit<ShellProps, "user" | "role" | "children"> & { onNavigate?: () => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Switch business. Current business: ${business.name}`}
+        className="flex w-full items-center gap-3 rounded-lg border border-brand-700 p-3 text-left transition-colors hover:bg-brand-700 focus-visible:outline-text-on-brand"
+      >
+        <Avatar name={business.name} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-body font-semibold text-text-on-brand">
+            {business.name}
+          </span>
+          <span className="truncate text-small text-brand-50">{business.subtitle}</span>
+        </span>
+        <ChevronsUpDown aria-hidden className="size-5 shrink-0 text-brand-50" strokeWidth={1.5} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56">
+        <DropdownMenuLabel>Your businesses</DropdownMenuLabel>
+        {businesses.map((item) => (
+          <DropdownMenuItem key={item.slug} asChild>
+            <Link href={`/w/${item.slug}`} onClick={onNavigate}>
+              <span className="line-clamp-2 min-w-0 flex-1 py-2">{item.name}</span>
+              {item.slug === business.slug ? (
+                <Check aria-label="Current business" className="text-brand-600" strokeWidth={1.5} />
+              ) : null}
+            </Link>
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/w/new" onClick={onNavigate}>
+            <Plus aria-hidden strokeWidth={1.5} />
+            Create a business
+          </Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function SidebarContents({
+  business,
+  businesses,
+  onNavigate,
+}: Omit<ShellProps, "user" | "role" | "children"> & { onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const base = `/w/${business.slug}`;
+  return (
+    <div className="flex flex-col gap-6 px-4 py-5">
+      <span className="flex h-touch items-center px-2 pr-12 text-title-sm font-semibold text-text-on-brand lg:pr-2">
+        DEALER
+      </span>
+      <BusinessSwitcher business={business} businesses={businesses} onNavigate={onNavigate} />
+      <nav aria-label="Workspace">
+        <ul className="flex flex-col gap-1">
+          <li>
+            <SidebarNavLink
+              href={base}
+              icon={House}
+              label="Overview"
+              active={pathname === base}
+              onNavigate={onNavigate}
+            />
+          </li>
+        </ul>
+      </nav>
+    </div>
+  );
+}
+
+function UserMenu({ user, role }: Pick<ShellProps, "user" | "role">) {
+  const signOutForm = useRef<HTMLFormElement>(null);
+  return (
+    <>
+      <form ref={signOutForm} action={signOut} hidden />
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`Account menu for ${user.name}`}
+          className="flex min-h-touch items-center gap-3 rounded-md px-2 transition-colors hover:bg-muted"
+        >
+          <Avatar name={user.name} src={user.avatarUrl} size="sm" />
+          <span className="hidden min-w-0 flex-col text-left sm:flex">
+            <span className="max-w-48 truncate text-body font-medium text-text">{user.name}</span>
+            <span className="text-small text-text-secondary">{roleLabels[role]}</span>
+          </span>
+          <ChevronDown aria-hidden className="size-5 text-text-secondary" strokeWidth={1.5} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuLabel className="max-w-64 truncate">{user.email}</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => signOutForm.current?.requestSubmit()}>
+            Sign out
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+}
+
+/** Workspace frame: dark sidebar on desktop, a slide-over menu on phones, and a top bar. */
+export function WorkspaceShell({ user, role, business, businesses, children }: ShellProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const close = () => setMenuOpen(false);
+  return (
+    <div className="flex flex-1">
+      <aside className="hidden w-sidebar shrink-0 lg:block">
+        <div className="fixed inset-y-0 left-0 w-sidebar overflow-y-auto bg-brand-900">
+          <SidebarContents business={business} businesses={businesses} />
+        </div>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 lg:px-6">
+          <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+            <DialogTrigger
+              aria-label="Open menu"
+              className="flex size-touch items-center justify-center rounded-md text-text transition-colors hover:bg-muted lg:hidden"
+            >
+              <Menu aria-hidden className="size-5" strokeWidth={1.5} />
+            </DialogTrigger>
+            <NavPanelContent title="Menu">
+              <SidebarContents business={business} businesses={businesses} onNavigate={close} />
+            </NavPanelContent>
+          </Dialog>
+          <span className="min-w-0 flex-1 truncate text-body font-semibold text-text lg:hidden">
+            {business.name}
+          </span>
+          <div className="ml-auto">
+            <UserMenu user={user} role={role} />
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-content flex-1 px-4 py-6 lg:px-6 lg:py-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

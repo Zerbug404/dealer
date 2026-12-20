@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { PackageOpen, Plus, Upload } from "lucide-react";
+import { House, PackageOpen, Plus, Settings, Upload } from "lucide-react";
 import { Avatar } from "@/ui/avatar";
+import { SidebarNavLink } from "@/ui/sidebar-nav";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
@@ -162,6 +163,16 @@ export default function ComponentCatalogue() {
             <SwitchDemo />
           </CardBody>
         </Card>
+      </Section>
+
+      <Section title="Sidebar navigation">
+        <nav
+          aria-label="Example"
+          className="flex w-sidebar flex-col gap-1 rounded-lg bg-brand-900 p-4"
+        >
+          <SidebarNavLink href="/dev/ui" icon={House} label="Active item" active />
+          <SidebarNavLink href="/dev/ui" icon={Settings} label="Other item" />
+        </nav>
       </Section>
 
       <Section title="Card, avatar and skeleton">

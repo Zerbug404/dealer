@@ -1,56 +1,73 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { requireUser } from "@/lib/auth";
-import { signOut } from "@/modules/accounts/auth-actions";
-import { listMyBusinesses } from "@/modules/accounts/businesses";
-import { Button } from "@/ui/button";
-import { Card, CardBody } from "@/ui/card";
+import { greeting } from "@/lib/time";
+import { businessTypeLabels } from "@/modules/accounts/business-types";
+import { formatWhatsapp } from "@/modules/accounts/rules";
+import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
+import { loadWorkspace } from "./workspace";
 
-export const metadata: Metadata = { title: "Workspace · DEALER" };
+export const metadata: Metadata = { title: "Overview · DEALER" };
 
-// Ticket 6 replaces this page with the workspace frame and the Overview.
-async function Business({ params }: { params: PageProps<"/w/[business]">["params"] }) {
-  const { business: slug } = await params;
-  const user = await requireUser(`/w/${encodeURIComponent(slug)}`);
-  const business = (await listMyBusinesses(user.id)).find((item) => item.slug === slug);
-  // Suspended businesses are closed to members until platform admin restores them.
-  if (!business || business.status !== "active") notFound();
-
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <CardBody className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-title-sm font-semibold break-words">{business.name}</h1>
-        <p className="text-body text-text-secondary">
-          Store address <span className="font-mono break-all text-text">/s/{business.slug}</span>
-        </p>
-      </div>
-      <form action={signOut}>
-        <Button type="submit" variant="secondary" className="w-full">
-          Sign out
-        </Button>
-      </form>
-    </CardBody>
+    <div className="flex flex-col gap-1">
+      <dt className="text-small text-text-secondary">{label}</dt>
+      <dd className="text-body break-words text-text">{children}</dd>
+    </div>
   );
 }
 
-export default function BusinessHome(props: PageProps<"/w/[business]">) {
+async function Overview({ params }: { params: PageProps<"/w/[business]">["params"] }) {
+  const { business: slug } = await params;
+  const { user, business } = await loadWorkspace(slug);
+  const firstName = user.name.includes("@") ? "" : user.name.split(/\s+/)[0];
+  const hello = greeting(new Date(), business.timeZone);
+
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
-      <Card className="w-full max-w-sm">
-        <Suspense
-          fallback={
-            <CardBody className="flex flex-col gap-3">
-              <Skeleton className="h-6 w-40" />
-              <Skeleton className="h-5 w-56" />
-              <Skeleton className="h-touch w-full sm:h-10" />
-            </CardBody>
-          }
-        >
-          <Business params={props.params} />
-        </Suspense>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-title font-semibold text-text">
+          {firstName ? `${hello}, ${firstName}` : hello}
+        </h1>
+        <p className="text-body text-text-secondary">This is the workspace for {business.name}.</p>
+      </div>
+
+      <Card className="max-w-2xl">
+        <CardHeader title="Your store" />
+        <CardBody>
+          <dl className="grid gap-5 sm:grid-cols-2">
+            <Detail label="Store address">
+              <span className="font-mono break-all">/s/{business.slug}</span>
+            </Detail>
+            <Detail label="WhatsApp number">
+              <span className="tabular-nums">{formatWhatsapp(business.whatsapp)}</span>
+            </Detail>
+            <Detail label="Business type">{businessTypeLabels[business.businessType]}</Detail>
+            <Detail label="City">{business.city}</Detail>
+          </dl>
+        </CardBody>
       </Card>
-    </main>
+    </div>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true">
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-9 w-72 max-w-full" />
+        <Skeleton className="h-5 w-56" />
+      </div>
+      <Skeleton className="h-56 w-full max-w-2xl rounded-lg" />
+    </div>
+  );
+}
+
+export default function OverviewPage(props: PageProps<"/w/[business]">) {
+  return (
+    <Suspense fallback={<OverviewSkeleton />}>
+      <Overview params={props.params} />
+    </Suspense>
   );
 }

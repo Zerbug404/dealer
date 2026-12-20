@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { reservedSlugs } from "@/lib/reserved-slugs";
-import { withBusiness, withUser } from "@/lib/tenancy";
+import { NotFoundError, withBusiness, withUser } from "@/lib/tenancy";
 import { businesses, memberships } from "@/modules/accounts/schema";
 import { priceLists } from "@/modules/pricing/schema";
 import {
@@ -15,6 +15,8 @@ import {
 import {
   BusinessLimitError,
   createBusiness,
+  getBusinessDetails,
+  getMyProfile,
   isSlugAvailable,
   listMyBusinesses,
   SlugTakenError,
@@ -246,5 +248,22 @@ describe("listMyBusinesses", () => {
       sql`select proconfig from pg_proc where oid = 'app.my_businesses()'::regprocedure`,
     );
     expect(config?.proconfig).toContain('search_path=""');
+  });
+});
+
+describe("getMyProfile", () => {
+  it("returns only the person's own name and email", async () => {
+    const user = await createUser("Nimal Perera");
+    expect(await getMyProfile(user.id)).toMatchObject({ name: "Nimal Perera" });
+    expect(await getMyProfile(randomUUID())).toBeNull();
+  });
+});
+
+describe("getBusinessDetails", () => {
+  it("returns the business for a member and not found for anyone else", async () => {
+    const a = await createTestBusiness({ name: "Business A" });
+    const b = await createTestBusiness({ name: "Business B" });
+    expect(await getBusinessDetails(a.businessId, a.userId)).toMatchObject({ name: "Business A" });
+    await expect(getBusinessDetails(b.businessId, a.userId)).rejects.toBeInstanceOf(NotFoundError);
   });
 });
