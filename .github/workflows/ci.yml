@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -72,10 +75,14 @@ jobs:
       - run: supabase start
       - name: Use the local Supabase URL and keys
         run: |
+          set -euo pipefail
           status=$(supabase status -o json)
           echo "Status fields: $(echo "$status" | jq -c 'keys')"
           publishable=$(echo "$status" | jq -r '.PUBLISHABLE_KEY // .ANON_KEY')
           secret=$(echo "$status" | jq -r '.SECRET_KEY // .SERVICE_ROLE_KEY')
+          if [ -z "$secret" ] || [ "$secret" = null ] || [ -z "$publishable" ] || [ "$publishable" = null ]; then
+            echo "supabase status did not give the local keys"; exit 1
+          fi
           echo "::add-mask::$secret"
           {
             echo "NEXT_PUBLIC_SUPABASE_URL=$(echo "$status" | jq -r '.API_URL')"

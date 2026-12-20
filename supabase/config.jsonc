@@ -1,8 +1,10 @@
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
-  // Local Supabase stack for the end-to-end tests only (`pnpm e2e:stack`). It is never
-  // linked to dealer-dev or production. Schema changes live in db/migrations and are
-  // applied with `pnpm db:migrate`, so the CLI's own migrations and seed are off.
+  // Local Supabase stack for the end-to-end tests only (`supabase start`). Never run
+  // `supabase link` or `supabase config push` with this file: its auth settings (local
+  // redirect URLs, password sign-in, no Google) would break and weaken a real project.
+  // Schema changes live in db/migrations and are applied with `pnpm db:migrate`, so the
+  // CLI's own migrations and seed are off.
   "project_id": "dealer",
 
   "api": {
