@@ -26,12 +26,12 @@ test("products export as CSV and Excel", async ({ page, context, baseURL }) => {
   const text = await readFile((await csv.path())!, "utf8");
   expect(text).toContain('"PWB-20000"');
   expect(text).toContain('"5790"');
-  await expect(page.getByText("Exported 2 products")).toBeVisible();
+  await expect(page.getByText("Exported 2 products").first()).toBeVisible();
 
   await page.goto(`/w/${slug}/products?q=charger`);
   await page.getByRole("button", { name: "Export" }).click();
   const xlsxDownload = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: "Excel (.xlsx)" }).click();
   expect((await xlsxDownload).suggestedFilename()).toMatch(/\.xlsx$/);
-  await expect(page.getByText("Exported 1 product")).toBeVisible();
+  await expect(page.getByText("Exported 1 product").first()).toBeVisible();
 });
