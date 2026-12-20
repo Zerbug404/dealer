@@ -18,7 +18,7 @@ Nothing in M0 is a placeholder. The workspace shows only what M0 builds; later i
 | Workspace frame | `brand-900` sidebar with the business name and switcher (lists only businesses the user belongs to), nav items for Overview, Team and Settings only; top bar with user menu. Phone: slide-over menu. |
 | Overview (empty) | Greeting, and a setup checklist with only the steps that work in M0: add your logo, invite your team. No stat cards or charts yet. |
 | Team | List members with role; owner creates an invite link for a role (owner or staff), copies it or shares it on WhatsApp; link expires in 7 days; accepting signs the person in and adds the membership; owner can remove staff. |
-| Settings: business details | Name, legal name, business type, city, address, WhatsApp number, logo upload (PNG, JPG or WebP, up to 2 MB, cropped square), description. |
+| Settings: business details | Name, legal name, business type, city, address, WhatsApp number, logo upload (PNG, JPG or WebP, up to 5 MB chosen, cropped to a 512 px square in the browser; stored files up to 2 MB), description. |
 | Error pages | Designed 404 and error pages. A user opening another business's URL gets the 404 page. |
 
 Email invitations are not in M0; invite links are shared by the owner. Email arrives with order alerts in M4.
