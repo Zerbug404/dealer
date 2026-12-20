@@ -1,0 +1,34 @@
+---
+name: design-system
+description: DEALER design tokens, components and screen patterns. Use for any UI work, any new component, or any change to a screen's layout, styling or copy.
+---
+
+# DEALER design system
+
+Sources of truth:
+
+- Tokens: `docs/design/tokens.md`
+- UI rules: `docs/rules/ui.md`
+- Reference screens (quality benchmark, open them before building a primary screen): `docs/design/references/1-business-overview.png`, `2-product-management.png`, `3-storefront.png`, `4-cart-and-checkout.png`, `5-order-management.png`
+
+## How to build UI
+
+1. Use existing components in `src/ui/` first. A new component needs a reason in the pull request and goes into `src/ui/` with a catalogue entry.
+2. Style only with the Tailwind theme generated from the tokens (`bg-surface`, `text-secondary`, `rounded-lg`, `p-4`...). No raw hex values, no arbitrary values like `w-[37px]` unless matching a token.
+3. Build phone layout first for storefront and checkout, desktop first for the workspace; check both.
+4. Build all four states: empty, loading skeleton, error with a retry, full.
+5. Copy: short, specific, sentence case. Prefer verbs on buttons ("Confirm order", "Import products").
+
+## Patterns from the reference screens
+
+- **Workspace frame:** `brand-900` sidebar (264 px) with business switcher, nav with counts in `brand-600` pills, active item `brand-600` background with white text; white top bar with search (`/` or Ctrl+K), notification bell, user menu.
+- **Stat cards:** icon in a `brand-50` square, label `text-secondary`, value `value` token, change in `brand-600` (up) or `danger` (down) with "vs previous 30 days". Hide change when there is no previous period.
+- **Tables:** white card, header row `text-secondary` 13 px medium, rows 56 to 64 px tall with image thumb, name + secondary line; numbers right-aligned tabular; status badge; row menu; pagination bottom right.
+- **Storefront:** white header with store logo, name, type, location, product count, WhatsApp Contact button (secondary with WhatsApp icon); tabs Home, Products, Categories, About, Trade Access; search with `brand-600` button; banner `rounded-xl`; category tiles; product cards with image, tag, name, brand, price block, cart button (`brand-600` square).
+- **Price block:** price in `text` semibold; for approved buyers the list label badge and crossed-out retail in `text-secondary`. Guests see retail and, if the store has trade lists, a quiet "Trade prices available" link to request access. Never show trade prices to guests.
+- **Checkout:** stepper Cart, Details, Review, Submit; on desktop cart, details and order summary side by side; summary card tinted `brand-50`; primary action "Send order on WhatsApp" with the WhatsApp icon; note that the order is saved in DEALER.
+- **Order panel:** right side panel on desktop, full page on phone; header with number (Geist Mono, copy button), date, channel, status badge; buyer card; tabs Items, Notes and activity, Customer; totals with tinted total row; footer actions only for the current status.
+
+## Never
+
+Gradients, glows, glass, emoji, stock illustrations, lorem ipsum, invented numbers, "coming soon" items, more than one primary button in a view, centred long text in the workspace.

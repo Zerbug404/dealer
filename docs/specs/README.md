@@ -1,0 +1,19 @@
+# Specs
+
+Planning documents (living docs, kept outside the repository):
+
+- [DEALER MVP specification](https://claude.ai/artifact/1tA2WCXx181Dr8yjJHyYT1) - screens, business rules, database model, design system, sequence, Claude Code setup. **The build reference.**
+- [DEALER MVP plan: build small, build properly](https://claude.ai/artifact/Kw87i6o8P4k5E9C94XSXye) - scope, foundation, milestones, acceptance criteria.
+- [DEALER product and execution plan](https://claude.ai/artifact/Brmys3MkHS2jPEyVwz7k5D) - long-term vision. Not build scope.
+
+Milestones (about 12 weeks):
+
+| Milestone | Spec | Status |
+| --- | --- | --- |
+| M0 Foundation | [M0-foundation.md](M0-foundation.md) | Ready for review |
+| M1 Products and import | to be written at the end of M0 | |
+| M2 Storefront | | |
+| M3 Price lists and trade access | | |
+| M4 Checkout, WhatsApp, orders | | |
+| M5 Billing and overview | | |
+| M6 Admin and launch checks | | |

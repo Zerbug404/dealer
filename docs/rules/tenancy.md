@@ -1,0 +1,17 @@
+# Tenancy rules
+
+The most expensive mistake in this product is one business seeing another business's data. These rules exist to make that impossible by default.
+
+1. **Every business-owned table has `business_id uuid not null`**, a foreign key to `businesses`, and an index that starts with `business_id`. The only table without it is `users`.
+2. **Row-level security is enabled on every table.** Policies allow a row only when `business_id = current_setting('app.business_id')::uuid`. Storefront reads use separate, narrower policies (active products of active stores only).
+3. **The app connects as a role without `BYPASSRLS`.** The service role key is used only in background jobs that set `app.business_id` themselves, and in platform admin code that writes to `audit_log`.
+4. **Workspace code uses `withBusiness(businessId, userId, fn)`**, which:
+   - checks the user is a member of the business (and the role, when an action needs one),
+   - opens a transaction,
+   - runs `set_config('app.business_id', ..., true)` and `set_config('app.user_id', ..., true)`,
+   - runs `fn` with that transaction.
+   Raw database access outside `withBusiness` is a review failure.
+5. **IDs in URLs are never trusted.** A product, order or price list id from a request is always looked up inside the current business.
+6. **Cross-business tests are required** for every new table, server action and route: create business A and business B, act as a member of A, and assert that B's rows are invisible and unchangeable. Use the `tenant-isolation-tests` skill.
+7. **Trade access is the only sanctioned cross-business read.** A buyer business sees a seller's prices for exactly one price list, resolved on the server.
+8. **Order links** (`/o/{token}`) use a 32-byte random token and show only buyer-safe fields. They never expose internal notes or other orders.
