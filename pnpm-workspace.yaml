@@ -1,3 +1,12 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# ExcelJS 4.4 pins old unzipper and uuid versions with advisories (zip extraction
+# to disk, uuid buffers). These only affect ExcelJS's Node code, which DEALER
+# does not ship: the browser uses ExcelJS's own prebuilt bundle (with JSZip).
+# The overrides keep `pnpm audit` honest. archiver's glob advisory is accepted:
+# it only matters when zipping folders from disk, which DEALER never does.
+overrides:
+  exceljs>unzipper: ^0.12.5
+  exceljs>uuid: ^11.1.1
