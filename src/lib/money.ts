@@ -1,0 +1,53 @@
+// Money helpers (docs/rules/money.md). Amounts are integer cents; no floating
+// point is used for arithmetic. Cents stay below Number.MAX_SAFE_INTEGER because
+// the database allows at most 10^11 (one billion rupees).
+
+export const maxCents = 100_000_000_000;
+
+/**
+ * Reads a price typed by a person or found in a spreadsheet, such as "Rs 1,250.50",
+ * "1250.5", "LKR 1,250" or "1250". Returns cents, or null when it is not a valid
+ * amount of at most 2 decimals, or is negative or too large.
+ */
+export function parseMoney(input: string | number): number | null {
+  const text = String(input)
+    .trim()
+    .replace(/^(rs\.?|lkr)\s*/i, "")
+    .replace(/,/g, "")
+    .replace(/\s+/g, "");
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
+  if (!match) return null;
+  const whole = match[1] ?? "";
+  const fraction = match[2] ?? "";
+  if (whole.length > 12) return null;
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return cents <= maxCents ? cents : null;
+}
+
+/**
+ * Raises or lowers an amount by a percentage with up to 2 decimals (for example
+ * -12.5), rounding half up to the cent once. Never returns less than zero.
+ */
+export function changeByPercent(cents: number, percent: number): number {
+  const basisPoints = Math.round(percent * 100); // 12.5% -> 1250
+  // cents * (10000 + bp) / 10000, rounded half up, in integers.
+  const scaled = cents * (10_000 + basisPoints);
+  const result = Math.floor((scaled + 5_000) / 10_000);
+  return Math.min(Math.max(result, 0), maxCents);
+}
+
+/** Screen format: "Rs 12,990", or "Rs 12,990.50" when there are cents. */
+export function formatMoney(cents: number): string {
+  const rupees = Math.floor(cents / 100);
+  const rest = cents % 100;
+  const whole = rupees.toLocaleString("en-US");
+  return rest === 0 ? `Rs ${whole}` : `Rs ${whole}.${String(rest).padStart(2, "0")}`;
+}
+
+/** Plain number for spreadsheets: "12990" or "12990.5". */
+export function moneyForExport(cents: number): string {
+  const rupees = Math.floor(cents / 100);
+  const rest = cents % 100;
+  if (rest === 0) return String(rupees);
+  return `${rupees}.${String(rest).padStart(2, "0").replace(/0$/, "")}`;
+}
