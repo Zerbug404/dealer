@@ -6,7 +6,7 @@ export function Card({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("rounded-lg border border-border bg-surface", className)} {...props} />;
 }
 
-type CardHeaderProps = { title: string; description?: string; action?: ReactNode };
+type CardHeaderProps = { title: string; description?: ReactNode; action?: ReactNode };
 
 export function CardHeader({ title, description, action }: CardHeaderProps) {
   return (
