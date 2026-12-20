@@ -7,6 +7,7 @@ import {
   listCategoryOptions,
   listProducts,
   productTotals,
+  type CategoryOption,
   type ProductListRow,
 } from "@/modules/catalog/queries";
 import { getProductForEdit } from "@/modules/catalog/products";
@@ -31,7 +32,7 @@ import {
   ProductListBody,
   ProductListState,
 } from "./product-filters";
-import { ProductPanel } from "./product-panel";
+import { ProductPanel, ProductPanelLoading, ProductPanelMissing } from "./product-panel";
 import { RowActions } from "./row-actions";
 
 export const metadata: Metadata = { title: "Products · DEALER" };
@@ -255,11 +256,10 @@ async function Products({
   const listParams = await searchParams;
   const query = parseProductListQuery(listParams);
   const panel = productPanelParam(listParams);
-  const [totals, list, categories, editing] = await Promise.all([
+  const [totals, list, categories] = await Promise.all([
     productTotals(business.id, user.id),
     listProducts(business.id, user.id, query),
     listCategoryOptions(business.id, user.id),
-    panel.edit ? getProductForEdit(business.id, user.id, panel.edit) : Promise.resolve(null),
   ]);
   const base = `/w/${business.slug}/products`;
   const listHref = `${base}${productListSearch(query)}`;
@@ -288,11 +288,22 @@ async function Products({
         {totals.products > 0 ? addProduct : null}
       </div>
 
-      {panel.isNew || editing ? (
+      {panel.edit ? (
+        <Suspense key={panel.edit} fallback={<ProductPanelLoading closeHref={listHref} />}>
+          <EditPanel
+            businessId={business.id}
+            userId={user.id}
+            slug={business.slug}
+            productId={panel.edit}
+            categories={categories}
+            closeHref={listHref}
+          />
+        </Suspense>
+      ) : panel.isNew ? (
         <ProductPanel
-          key={editing?.id ?? "new"}
+          key="new"
           slug={business.slug}
-          product={editing}
+          product={null}
           categories={categories}
           closeHref={listHref}
         />
@@ -375,6 +386,24 @@ async function Products({
       )}
     </div>
   );
+}
+
+async function EditPanel({
+  businessId,
+  userId,
+  productId,
+  ...props
+}: {
+  businessId: string;
+  userId: string;
+  slug: string;
+  productId: string;
+  categories: CategoryOption[];
+  closeHref: string;
+}) {
+  const product = await getProductForEdit(businessId, userId, productId);
+  if (!product) return <ProductPanelMissing closeHref={props.closeHref} />;
+  return <ProductPanel key={product.id} product={product} {...props} />;
 }
 
 function ProductsSkeleton() {

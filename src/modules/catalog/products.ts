@@ -56,12 +56,17 @@ export function getProductForEdit(
 ): Promise<EditableProduct | null> {
   if (!uuidPattern.test(productId)) return Promise.resolve(null);
   return withBusiness(businessId, userId, async ({ tx }) => {
-    const [product] = await tx.select().from(products).where(eq(products.id, productId));
+    const [product] = await tx
+      .select()
+      .from(products)
+      .where(and(eq(products.businessId, businessId), eq(products.id, productId)));
     if (!product) return null;
     const variants = await tx
       .select()
       .from(productVariants)
-      .where(eq(productVariants.productId, productId))
+      .where(
+        and(eq(productVariants.businessId, businessId), eq(productVariants.productId, productId)),
+      )
       .orderBy(asc(productVariants.position), asc(productVariants.createdAt));
     return {
       id: product.id,
@@ -88,9 +93,11 @@ export function getProductForEdit(
   });
 }
 
-function databaseCode(error: unknown): string | undefined {
+function databaseError(error: unknown): { code?: string; constraint?: string } {
   const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  return (cause as { code?: string } | undefined)?.code;
+  const { code, constraint_name: constraint } =
+    (cause as { code?: string; constraint_name?: string } | undefined) ?? {};
+  return { code, constraint };
 }
 
 /**
@@ -126,6 +133,7 @@ export function saveProduct(
       .from(productVariants)
       .where(
         and(
+          eq(productVariants.businessId, businessId),
           inArray(sql`lower(${productVariants.sku})`, keys),
           productId ? sql`${productVariants.productId} <> ${productId}::uuid` : sql`true`,
         ),
@@ -138,7 +146,7 @@ export function saveProduct(
         const [updated] = await tx
           .update(products)
           .set(fields)
-          .where(eq(products.id, productId))
+          .where(and(eq(products.businessId, businessId), eq(products.id, productId)))
           .returning({ id: products.id });
         if (!updated) throw new NotFoundError();
         id = updated.id;
@@ -191,9 +199,11 @@ export function saveProduct(
       }
       return id;
     } catch (error) {
-      if (databaseCode(error) === "23503") throw new UnknownCategoryError();
-      if (databaseCode(error) === "23505")
+      const { code, constraint } = databaseError(error);
+      if (code === "23503" && constraint?.includes("category")) throw new UnknownCategoryError();
+      if (code === "23505" && constraint === "product_variants_sku_idx") {
         throw new SkuTakenError(input.variants.map((v) => v.sku));
+      }
       throw error;
     }
   });
@@ -205,7 +215,7 @@ export function deleteProduct(businessId: string, userId: string, productId: str
   return withBusiness(businessId, userId, async ({ tx }) => {
     const deleted = await tx
       .delete(products)
-      .where(eq(products.id, productId))
+      .where(and(eq(products.businessId, businessId), eq(products.id, productId)))
       .returning({ id: products.id });
     if (deleted.length === 0) throw new NotFoundError();
   });

@@ -130,6 +130,28 @@ describe("productInput", () => {
     ]);
   });
 
+  it("handles option names that look like object properties", () => {
+    for (const option of ["constructor", "toString", "__proto__"]) {
+      const product = simple({ optionNames: [option] });
+      expect(() => productInput.safeParse(product)).not.toThrow();
+      expect(productInput.safeParse(product).success).toBe(false);
+      const filled = simple({
+        optionNames: [option],
+        variants: [{ ...simple().variants[0], options: Object.fromEntries([[option, "A"]]) }],
+      });
+      expect(() => productInput.safeParse(filled)).not.toThrow();
+      if (option !== "__proto__") expect(productInput.safeParse(filled).success).toBe(true);
+    }
+  });
+
+  it("refuses the same variant twice", () => {
+    const id = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
+    const product = withSizes();
+    product.variants = product.variants.map((variant) => ({ ...variant, id }));
+    const result = productInput.safeParse(product);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toContain("variants.1.id");
+  });
+
   it("refuses duplicate option names and options that are not declared", () => {
     expect(productInput.safeParse(simple({ optionNames: ["Size", "size"] })).success).toBe(false);
     const extra = simple();
@@ -253,6 +275,11 @@ describe("saveProductAction", () => {
         simple({ variants: [{ ...simple().variants[0], id: bVariant!.id, sku: "A-1" }] }),
       ),
     ).toMatchObject({ ok: false });
+    const aVariants = await admin()
+      .select()
+      .from(productVariants)
+      .where(eq(productVariants.productId, aProduct));
+    expect(aVariants.map((variant) => variant.sku)).toEqual(["A-1"]);
     expect(
       await saveProductAction(
         a.slug,
@@ -280,6 +307,50 @@ describe("saveProductAction", () => {
       .from(productVariants)
       .where(eq(productVariants.id, bVariant!.id));
     expect(variant!.productId).toBe(bProduct);
+  });
+
+  it("cannot move a variant from another product of the same business", async () => {
+    const business = await seller();
+    session.userId = business.userId;
+    const { id: first } = (await saveProductAction(business.slug, null, simple())) as {
+      id: string;
+    };
+    const { id: second } = (await saveProductAction(
+      business.slug,
+      null,
+      simple({ name: "Second", variants: [{ ...simple().variants[0], sku: "SEC-1" }] }),
+    )) as { id: string };
+    const [firstVariant] = await admin()
+      .select()
+      .from(productVariants)
+      .where(eq(productVariants.productId, first));
+    const result = await saveProductAction(
+      business.slug,
+      second,
+      simple({
+        name: "Second",
+        variants: [{ ...simple().variants[0], id: firstVariant!.id, sku: "SEC-1" }],
+      }),
+    );
+    expect(result).toMatchObject({ ok: false });
+    const [still] = await admin()
+      .select()
+      .from(productVariants)
+      .where(eq(productVariants.id, firstVariant!.id));
+    expect(still).toMatchObject({ productId: first, sku: "CAB-1" });
+    expect(
+      await admin().select().from(productVariants).where(eq(productVariants.productId, second)),
+    ).toHaveLength(1);
+  });
+
+  it("does not open another business's product for editing", async () => {
+    const a = await seller();
+    const b = await seller();
+    session.userId = b.userId;
+    const { id } = (await saveProductAction(b.slug, null, simple())) as { id: string };
+    expect(await getProductForEdit(a.businessId, a.userId, id)).toBeNull();
+    expect(await getProductForEdit(a.businessId, a.userId, "not-an-id")).toBeNull();
+    expect(await getProductForEdit(b.businessId, b.userId, id)).toMatchObject({ id });
   });
 
   it("sends signed-out people to sign in", async () => {

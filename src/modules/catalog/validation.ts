@@ -90,6 +90,7 @@ export const productInput = z
     }
     const combinations = new Map<string, number>();
     const skus = new Map<string, number>();
+    const ids = new Set<string>();
     product.variants.forEach((variant, index) => {
       const keys = Object.keys(variant.options);
       const extra = keys.filter((key) => !product.optionNames.includes(key));
@@ -101,7 +102,7 @@ export const productInput = z
         });
       }
       product.optionNames.forEach((name) => {
-        if (!variant.options[name]) {
+        if (!optionValue(variant.options, name)) {
           context.addIssue({
             code: "custom",
             path: ["variants", index, "options", name],
@@ -111,7 +112,7 @@ export const productInput = z
       });
       if (product.optionNames.length > 0) {
         const combination = product.optionNames
-          .map((name) => (variant.options[name] ?? "").toLowerCase())
+          .map((name) => optionValue(variant.options, name).toLowerCase())
           .join("\u0000");
         if (combinations.has(combination)) {
           context.addIssue({
@@ -120,6 +121,16 @@ export const productInput = z
             message: "Another variant has the same options.",
           });
         } else combinations.set(combination, index);
+      }
+      if (variant.id) {
+        if (ids.has(variant.id)) {
+          context.addIssue({
+            code: "custom",
+            path: ["variants", index, "id"],
+            message: "This variant appears twice. Reload the page.",
+          });
+        }
+        ids.add(variant.id);
       }
       const key = skuKey(variant.sku);
       if (skus.has(key)) {
@@ -131,6 +142,11 @@ export const productInput = z
       } else skus.set(key, index);
     });
   });
+
+/** An option value, read only from the object's own keys. */
+export function optionValue(options: Record<string, string>, name: string): string {
+  return Object.hasOwn(options, name) ? (options[name] ?? "") : "";
+}
 
 export type ProductInput = z.infer<typeof productInput>;
 export type VariantInput = z.infer<typeof variantInput>;

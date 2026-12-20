@@ -3,7 +3,7 @@
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { deleteProductAction } from "@/modules/catalog/actions";
 import { Button } from "@/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/ui/dialog";
@@ -22,6 +22,7 @@ export function RowActions({ slug, productId, name, editHref }: RowActionsProps)
   const router = useRouter();
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
+  const keepButton = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -68,11 +69,18 @@ export function RowActions({ slug, productId, name, editHref }: RowActionsProps)
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent
           title={`Delete ${name}?`}
+          onOpenAutoFocus={(event) => {
+            // Start on the safe choice.
+            event.preventDefault();
+            keepButton.current?.focus();
+          }}
           description="The product and all its variants are removed. This cannot be undone."
           footer={
             <>
               <DialogClose asChild>
-                <Button variant="secondary">Keep product</Button>
+                <Button variant="secondary" ref={keepButton}>
+                  Keep product
+                </Button>
               </DialogClose>
               <Button variant="danger" onClick={remove} disabled={pending}>
                 {pending ? "Deleting" : "Delete product"}

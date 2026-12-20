@@ -16,6 +16,8 @@ type ContentProps = {
   footer?: ReactNode;
   children?: ReactNode;
   className?: string;
+  /** Called as the dialog opens; prevent the default to focus something else. */
+  onOpenAutoFocus?: (event: Event) => void;
 };
 
 function CloseButton() {
@@ -49,11 +51,19 @@ function Overlay() {
 }
 
 /** Centred dialog for short decisions and small forms. */
-export function DialogContent({ title, description, footer, children, className }: ContentProps) {
+export function DialogContent({
+  title,
+  description,
+  footer,
+  children,
+  className,
+  onOpenAutoFocus,
+}: ContentProps) {
   return (
     <DialogPrimitive.Portal>
       <Overlay />
       <DialogPrimitive.Content
+        onOpenAutoFocus={onOpenAutoFocus}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
           "fixed top-1/2 left-1/2 z-50 flex max-h-dvh w-full max-w-lg -translate-x-1/2 -translate-y-1/2 animate-pop-in flex-col rounded-lg border border-border bg-surface shadow-overlay",
@@ -94,13 +104,13 @@ export function SidePanelContent({
           className,
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
           <Header title={title} description={description} />
           <CloseButton />
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">{children}</div>
         {footer ? (
-          <div className="flex flex-col-reverse gap-3 border-t border-border px-6 py-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-3 border-t border-border px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
             {footer}
           </div>
         ) : null}

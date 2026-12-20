@@ -2,7 +2,7 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { saveProductAction } from "@/modules/catalog/actions";
 import type { EditableProduct } from "@/modules/catalog/products";
@@ -14,6 +14,7 @@ import { Checkbox } from "@/ui/checkbox";
 import { Dialog, DialogClose, SidePanelContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
+import { Skeleton } from "@/ui/skeleton";
 import { Select } from "@/ui/select";
 import { useToast } from "@/ui/toast";
 
@@ -84,6 +85,17 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
   const [pending, startTransition] = useTransition();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  /** Shows errors and moves focus to the first field that has one. */
+  function showErrors(next: Record<string, string>, message: string) {
+    setErrors(next);
+    setFormError(message);
+    requestAnimationFrame(() => {
+      const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      (field ?? formRef.current?.querySelector<HTMLElement>('[role="alert"]'))?.focus();
+    });
+  }
 
   const [name, setName] = useState(product?.name ?? "");
   const [description, setDescription] = useState(product?.description ?? "");
@@ -185,8 +197,14 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
     };
     const parsed = productInput.safeParse(values);
     if (!parsed.success) {
-      setErrors(fieldErrors(parsed.error));
-      setFormError("Check the highlighted fields.");
+      const found = fieldErrors(parsed.error);
+      // Without a name there is nothing to make a SKU from; ask for the name only.
+      if (!name.trim()) {
+        filled.forEach((variant, index) => {
+          if (!variant.sku.trim()) delete found[`variants.${index}.sku`];
+        });
+      }
+      showErrors(found, "Check the highlighted fields.");
       return;
     }
     setErrors({});
@@ -196,8 +214,7 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
         toast({ tone: "success", title: product ? "Product saved" : "Product added" });
         close();
       } else {
-        setErrors(result.fieldErrors ?? {});
-        setFormError(result.error);
+        showErrors(result.fieldErrors ?? {}, result.error);
       }
     });
   }
@@ -222,6 +239,7 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
         }
       >
         <form
+          ref={formRef}
           id={formId}
           noValidate
           className="flex flex-col gap-8"
@@ -231,7 +249,11 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
           }}
         >
           {formError ? (
-            <p role="alert" className="rounded-md bg-danger-bg px-4 py-3 text-body text-danger">
+            <p
+              role="alert"
+              tabIndex={-1}
+              className="rounded-md bg-danger-bg px-4 py-3 text-body text-danger"
+            >
               {formError}
               {errors.variants ? ` ${errors.variants}` : null}
             </p>
@@ -365,13 +387,17 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
                 {hasOptions ? "Variants" : "SKU, price and stock"}
               </h3>
               <p className="text-small text-text-secondary">
-                Prices are Retail prices in LKR. Leave stock empty if you do not track it.
+                Retail prices in Rs. Leave stock empty if you do not track it.
               </p>
             </div>
             <Checkbox
               id={fieldId("hasOptions")}
               label="This product has options"
-              description="For example sizes or colours, each with its own SKU and price."
+              description={
+                hasOptions && variants.length > 1
+                  ? `Unticking keeps only the first variant. The other ${variants.length - 1} are removed when you save.`
+                  : "For example sizes or colours, each with its own SKU and price."
+              }
               checked={hasOptions}
               onChange={(event) => toggleOptions(event.target.checked)}
             />
@@ -421,7 +447,7 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
                     key={variant.key}
                     className={
                       hasOptions
-                        ? "flex flex-col gap-4 rounded-md border border-border p-4"
+                        ? "flex flex-col gap-4 rounded-lg border border-border p-4"
                         : "flex flex-col gap-4"
                     }
                   >
@@ -567,6 +593,49 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
           </section>
         </form>
       </SidePanelContent>
+    </Dialog>
+  );
+}
+
+/** Shown while a product loads for editing. */
+export function ProductPanelLoading({ closeHref }: { closeHref: string }) {
+  const router = useRouter();
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => (open ? null : router.replace(closeHref, { scroll: false }))}
+    >
+      <SidePanelContent title="Edit product">
+        <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading product">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div key={index} className="flex flex-col gap-2">
+              <Skeleton className="h-5 w-28" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ))}
+        </div>
+      </SidePanelContent>
+    </Dialog>
+  );
+}
+
+/** Shown when the product in the link is gone or belongs elsewhere. */
+export function ProductPanelMissing({ closeHref }: { closeHref: string }) {
+  const router = useRouter();
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => (open ? null : router.replace(closeHref, { scroll: false }))}
+    >
+      <SidePanelContent
+        title="Product not found"
+        description="It may have been deleted. Close this panel to see your products."
+        footer={
+          <DialogClose asChild>
+            <Button variant="secondary">Close</Button>
+          </DialogClose>
+        }
+      />
     </Dialog>
   );
 }
