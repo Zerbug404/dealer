@@ -17,10 +17,12 @@ export function admin() {
   return drizzle(adminClient);
 }
 
+/** A person who has signed in: an Auth user, which the trigger copies into `users`. */
 export async function createUser(name = "Test user") {
   const id = randomUUID();
   await admin().execute(
-    sql`insert into users (id, email, name) values (${id}, ${`${id}@example.test`}, ${name})`,
+    sql`insert into auth.users (id, email, raw_user_meta_data)
+        values (${id}, ${`${id}@example.test`}, ${JSON.stringify({ full_name: name })}::jsonb)`,
   );
   return { id, name };
 }

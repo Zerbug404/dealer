@@ -31,8 +31,8 @@ export default async function setup() {
   await sql.unsafe(`create database ${database}`);
   await sql.end();
 
-  // Recreate the Supabase data API roles and their default grants, so the tests
-  // prove the migrations take that access away.
+  // Recreate the Supabase data API roles, their default grants and a stand-in for
+  // auth.users, so the migrations run as they would on Supabase.
   const fresh = postgres(adminUrl.toString(), { max: 1, onnotice: () => {} });
   await fresh.unsafe(`
     do $$ begin
@@ -40,6 +40,13 @@ export default async function setup() {
       if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
     end $$;
     grant usage on schema public to anon, authenticated;
+    -- Minimal stand-in for Supabase Auth's users table.
+    create schema if not exists auth;
+    create table if not exists auth.users (
+      id uuid primary key,
+      email text,
+      raw_user_meta_data jsonb not null default '{}'::jsonb
+    );
     alter default privileges in schema public grant all on tables to anon, authenticated;
   `);
   await fresh.end();
