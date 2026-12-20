@@ -58,6 +58,6 @@ test("an import file is matched, previewed and saved", async ({ page, context, b
 
   await page.getByRole("link", { name: "View products" }).click();
   await expect(page.getByText("Showing 1–3 of 3 products")).toBeVisible();
-  await expect(page.getByText("PHONE-STAND")).toBeVisible();
+  await expect(page.getByText("PHONE-STAND").first()).toBeVisible();
   await expect(page.getByText("Rs 4,100").first()).toBeVisible();
 });
