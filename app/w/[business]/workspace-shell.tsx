@@ -21,7 +21,7 @@ import { SidebarNavLink } from "@/ui/sidebar-nav";
 export type ShellProps = {
   user: { name: string; email: string | null; avatarUrl: string | null };
   role: Role;
-  business: { slug: string; name: string; subtitle: string };
+  business: { slug: string; name: string; subtitle: string; logoUrl: string | null };
   businesses: { slug: string; name: string }[];
   children: ReactNode;
 };
@@ -39,7 +39,7 @@ function BusinessSwitcher({
         aria-label={`Switch business. Current business: ${business.name}`}
         className="flex w-full items-center gap-3 rounded-lg border border-brand-700 p-3 text-left transition-colors hover:bg-brand-700 focus-visible:outline-text-on-brand"
       >
-        <Avatar name={business.name} />
+        <Avatar name={business.name} src={business.logoUrl} shape="square" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body font-semibold text-text-on-brand">
             {business.name}

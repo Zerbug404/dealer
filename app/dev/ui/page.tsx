@@ -181,6 +181,7 @@ export default function ComponentCatalogue() {
             <CardHeader title="Team" description="People who can manage this business." />
             <CardBody className="flex items-center gap-3">
               <Avatar name="Amaya Perera" />
+              <Avatar name="Haction Lanka" shape="square" />
               <div className="flex flex-col">
                 <span className="text-body font-medium">Amaya Perera</span>
                 <span className="text-small text-text-secondary">Owner</span>
