@@ -46,9 +46,12 @@ src/ui/  src/lib/  db/migrations/  e2e/  docs/
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | Generate route types, then `tsc --noEmit` |
 | `pnpm format` / `pnpm format:check` | Prettier (code only; Markdown is not reformatted) |
-| `pnpm check` | Lint, type check and format check together, as CI runs them |
+| `pnpm check` | Lint, type check, token check and format check, as CI runs them |
+| `pnpm db:test:start` / `pnpm db:test:stop` | Start or stop the local test Postgres on port 54329 |
+| `pnpm test` | Vitest unit and database tests (resets the local `dealer_test` database first) |
+| `pnpm db:migrate` | Apply `db/migrations/` with `DATABASE_ADMIN_URL`. Never run against production; ask before running against `dealer-dev` |
 
-Test and database commands are added with their tickets in M0.
+Database access: the app uses `DATABASE_URL` (role `dealer_app`, no RLS bypass) only through `withBusiness()` in `src/lib/tenancy.ts`. Test helpers are in `src/test/tenancy.ts`. See `docs/decisions/0005-database-roles-and-migrations.md`.
 
 Next.js here is version 16, newer than most training data. Read `AGENTS.md` and the guides in `node_modules/next/dist/docs/` before using a Next.js API you are unsure of.
 

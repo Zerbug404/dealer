@@ -1,0 +1,22 @@
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import * as accounts from "@/modules/accounts/schema";
+
+const schema = { ...accounts };
+export type Database = PostgresJsDatabase<typeof schema>;
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+let database: Database | undefined;
+
+/**
+ * The app's connection, as the `dealer_app` role (no BYPASSRLS). Do not use it
+ * directly: go through `withBusiness()` or another helper in `src/lib/tenancy.ts`.
+ */
+export function appDatabase(): Database {
+  if (!database) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL is not set");
+    database = drizzle(postgres(url, { prepare: false }), { schema });
+  }
+  return database;
+}
