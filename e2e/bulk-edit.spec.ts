@@ -28,7 +28,7 @@ test("selected products are changed and deleted in bulk", async ({ page, context
   await dialog.getByRole("textbox", { name: "Percentage" }).fill("10");
   await expectAccessible(page);
   await dialog.getByRole("button", { name: "Apply to 2 products" }).click();
-  await expect(page.getByText("Updated 2 products")).toBeVisible();
+  await expect(page.getByText("Updated 2 products").first()).toBeVisible();
   await expect(page.getByText("Rs 4,500").first()).toBeVisible();
   await expect(page.getByText("Rs 3,600").first()).toBeVisible();
   await expect(page.getByText("Rs 1,250.50").first()).toBeVisible();
@@ -38,6 +38,6 @@ test("selected products are changed and deleted in bulk", async ({ page, context
   await expect(page.getByRole("dialog")).toContainText("Delete 3 products?");
   await expect(page.getByRole("button", { name: "Keep products" })).toBeFocused();
   await page.getByRole("button", { name: "Delete 3 products" }).click();
-  await expect(page.getByText("Deleted 3 products")).toBeVisible();
+  await expect(page.getByText("Deleted 3 products").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "No products yet" })).toBeVisible();
 });
