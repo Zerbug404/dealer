@@ -7,7 +7,9 @@ import { initials } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 
 const acceptedTypes = ["image/png", "image/jpeg", "image/webp"];
-const maxBytes = 2 * 1024 * 1024;
+// The chosen file may be up to 5 MB: the browser crops and shrinks it to a 512 px
+// square before upload, so what reaches the server stays far below its 2 MB limit.
+const maxBytes = 5 * 1024 * 1024;
 const outputSize = 512;
 
 /** Crops the image to a centred square and scales it to 512 px, as WebP (PNG where WebP is unsupported). */
@@ -71,7 +73,7 @@ export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
       return;
     }
     if (file.size > maxBytes) {
-      setMessage({ kind: "error", text: "The image must be 2 MB or smaller." });
+      setMessage({ kind: "error", text: "The image must be 5 MB or smaller." });
       return;
     }
     run("upload", async () => {
@@ -126,7 +128,7 @@ export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
 
       <div className="flex flex-col gap-3">
         <p id="logo-hint" className="text-small text-text-secondary">
-          PNG, JPG or WebP, up to 2 MB. We crop it to a square from the centre.
+          PNG, JPG or WebP, up to 5 MB. We crop it to a square from the centre.
         </p>
         <div className="flex flex-wrap gap-2">
           <input
