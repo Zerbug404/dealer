@@ -101,6 +101,20 @@ create or replace function app.current_business_id() returns uuid
 
 revoke execute on function app.current_business_id() from public;
 
+-- The function must run as a role that is not subject to row-level security
+-- (superuser or BYPASSRLS; on Supabase, `postgres`). Otherwise the memberships
+-- policy would call it recursively and every query would fail. Stop here instead.
+do $$
+begin
+  if not exists (
+    select 1 from pg_proc p join pg_roles r on r.oid = p.proowner
+    where p.oid = 'app.current_business_id()'::regprocedure and (r.rolsuper or r.rolbypassrls)
+  ) then
+    raise exception 'Run migrations as a superuser or a role with BYPASSRLS (on Supabase: postgres)';
+  end if;
+end
+$$;
+
 grant execute on function app.current_business_id() to dealer_app;
 
 create trigger users_updated_at before update on users
