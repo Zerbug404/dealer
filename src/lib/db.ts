@@ -1,9 +1,10 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as accounts from "@/modules/accounts/schema";
+import * as catalog from "@/modules/catalog/schema";
 import * as pricing from "@/modules/pricing/schema";
 
-const schema = { ...accounts, ...pricing };
+const schema = { ...accounts, ...catalog, ...pricing };
 export type Database = PostgresJsDatabase<typeof schema>;
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
