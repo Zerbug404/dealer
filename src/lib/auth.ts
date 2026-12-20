@@ -1,0 +1,21 @@
+import { redirect } from "next/navigation";
+import { signInPath } from "./auth-paths";
+import { createSupabaseServerClient } from "./supabase/server";
+
+export type CurrentUser = { id: string; email: string };
+
+/** The signed-in user, from a verified Supabase token, or null. */
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub) return null;
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
+}
+
+/** The signed-in user; sends anyone else to sign in. Use in every workspace page and action. */
+export async function requireUser(next?: string): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect(signInPath(next));
+  return user;
+}

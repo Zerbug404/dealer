@@ -10,7 +10,7 @@ const timestamps = {
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey(),
-  email: text("email").notNull().unique(),
+  email: text("email").unique(),
   name: text("name").notNull().default(""),
   avatarUrl: text("avatar_url"),
   ...timestamps,
