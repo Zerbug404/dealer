@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { withUser } from "@/lib/tenancy";
 import { slugProblem, type CreateBusinessInput } from "./rules";
+import type { Role } from "./schema";
 
 /** Another business already uses the store address. */
 export class SlugTakenError extends Error {
@@ -54,4 +55,22 @@ export async function createBusiness(userId: string, input: CreateBusinessInput)
     if (code === "DL001") throw new BusinessLimitError();
     throw error;
   }
+}
+
+export type MyBusiness = {
+  id: string;
+  slug: string;
+  name: string;
+  role: Role;
+  status: "active" | "suspended";
+};
+
+/** The businesses the user belongs to, by name. */
+export function listMyBusinesses(userId: string): Promise<MyBusiness[]> {
+  return withUser(userId, async ({ tx }) => {
+    const rows = await tx.execute<MyBusiness>(
+      sql`select id, slug, name, role, status from app.my_businesses()`,
+    );
+    return [...rows];
+  });
 }
