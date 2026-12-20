@@ -1,5 +1,6 @@
 import { asc, sql, type SQL } from "drizzle-orm";
 import { withBusiness } from "@/lib/tenancy";
+import { moneyForExport } from "@/lib/money";
 import { likePattern, type ProductListQuery, type StockState } from "./rules";
 import { categories, type ProductStatus } from "./schema";
 
@@ -178,4 +179,150 @@ export function listCategoryOptions(businessId: string, userId: string): Promise
       .from(categories)
       .orderBy(asc(categories.position), asc(categories.name)),
   );
+}
+
+/** Export size limits. Pages keep each server response well under the host's 4.5 MB cap. */
+export const exportLimits = { maxRows: 20_000, pageRows: 2_000, pageBytes: 3_000_000 };
+export type ExportLimits = typeof exportLimits;
+
+/** Export columns, in the import's own field order and labels, so a file imports back. */
+export const exportFields = [
+  "groupId",
+  "name",
+  "sku",
+  "option1Name",
+  "option1Value",
+  "option2Name",
+  "option2Value",
+  "retailPrice",
+  "stockQty",
+  "lowStockLevel",
+  "barcode",
+  "category",
+  "brand",
+  "description",
+  "tag",
+  "unit",
+  "packSize",
+  "minOrderQty",
+  "status",
+  "imageUrls",
+] as const;
+
+type ExportRecord = {
+  product_id: string;
+  name: string;
+  description: string;
+  brand: string;
+  tag: string;
+  unit: string;
+  pack_size: number;
+  min_order_qty: number;
+  status: ProductStatus;
+  option_names: string[];
+  images: string[];
+  category_name: string | null;
+  sku: string;
+  barcode: string;
+  options: Record<string, string>;
+  retail_price: string | number;
+  stock_qty: number | null;
+  low_stock_level: number | null;
+};
+
+export type ExportPage =
+  | { tooMany: true }
+  | {
+      tooMany: false;
+      rows: string[][];
+      /** Where the next page starts, or null on the last page. */
+      nextOffset: number | null;
+      /** Only on the first page: how many rows and products the whole export holds. */
+      totals: { rows: number; products: number } | null;
+    };
+
+/**
+ * One page of the export: a row of text per variant for the products matching the list
+ * filters, newest product first, in `exportFields` order, from `offset`. A page ends at
+ * `pageRows` rows or `pageBytes` of text. Image cells hold public links built with
+ * `imageUrl`. The first page refuses when more than `maxRows` rows match.
+ */
+export function exportProductRows(
+  businessId: string,
+  userId: string,
+  query: ProductListQuery,
+  imageUrl: (path: string) => string,
+  offset = 0,
+  limits: ExportLimits = exportLimits,
+): Promise<ExportPage> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const stock = query.stock ? sql`s.stock_state = ${query.stock}` : sql`true`;
+    const filters = sql`p.business_id = ${businessId}::uuid and ${listFilters(query)}`;
+    const from = sql`
+      from summary s
+      join products p on p.business_id = ${businessId}::uuid and p.id = s.id
+      join product_variants v on v.business_id = p.business_id and v.product_id = p.id
+      where ${stock}`;
+    let totals: { rows: number; products: number } | null = null;
+    if (offset === 0) {
+      const [count] = await tx.execute<{ rows: number; products: number }>(sql`
+        with summary as (${productSummary(filters)})
+        select count(*)::int as rows, count(distinct p.id)::int as products ${from}`);
+      totals = { rows: count?.rows ?? 0, products: count?.products ?? 0 };
+      if (totals.rows > limits.maxRows) return { tooMany: true };
+    }
+    const records = await tx.execute<ExportRecord>(sql`
+      with summary as (${productSummary(filters)})
+      select p.id as product_id, p.name, p.description, p.brand, p.tag, p.unit, p.pack_size,
+        p.min_order_qty, p.status, p.option_names, p.images, s.category_name,
+        v.sku, v.barcode, v.options, v.retail_price, v.stock_qty, v.low_stock_level
+      ${from}
+      order by s.created_at desc, s.id, v.position, v.id
+      limit ${limits.pageRows + 1} offset ${offset}`);
+    const rows: string[][] = [];
+    let bytes = 0;
+    for (const record of records.slice(0, limits.pageRows)) {
+      const row = exportRow(record, imageUrl);
+      const size = row.reduce((sum, cell) => sum + Buffer.byteLength(cell) + 4, 0);
+      if (rows.length > 0 && bytes + size > limits.pageBytes) break;
+      rows.push(row);
+      bytes += size;
+    }
+    const more = rows.length < records.length;
+    return { tooMany: false, rows, nextOffset: more ? offset + rows.length : null, totals };
+  });
+}
+
+function exportRow(record: ExportRecord, imageUrl: (path: string) => string): string[] {
+  const option = (index: number) => {
+    const name = record.option_names[index];
+    if (!name) return ["", ""];
+    return [name, Object.hasOwn(record.options, name) ? String(record.options[name]) : ""];
+  };
+  const [option1Name, option1Value] = option(0);
+  const [option2Name, option2Value] = option(1);
+  const values: Record<(typeof exportFields)[number], string> = {
+    // The product id keeps variants together on re-import, even when two products share a name.
+    groupId: record.option_names.length > 0 ? record.product_id : "",
+    name: record.name,
+    sku: record.sku,
+    option1Name: option1Name!,
+    option1Value: option1Value!,
+    option2Name: option2Name!,
+    option2Value: option2Value!,
+    retailPrice: moneyForExport(Number(record.retail_price)),
+    stockQty: record.stock_qty === null ? "" : String(record.stock_qty),
+    lowStockLevel: record.low_stock_level === null ? "" : String(record.low_stock_level),
+    barcode: record.barcode,
+    category: record.category_name ?? "",
+    brand: record.brand,
+    description: record.description,
+    tag: record.tag,
+    unit: record.unit,
+    packSize: String(record.pack_size),
+    minOrderQty: String(record.min_order_qty),
+    status: record.status,
+    imageUrls: record.images.map(imageUrl).join(" "),
+  };
+  return exportFields.map((field) => values[field]);
 }
