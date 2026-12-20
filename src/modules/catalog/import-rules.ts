@@ -618,3 +618,40 @@ export function errorReportCsv(sheet: Sheet, errors: ImportRowError[]): string {
   }
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
+
+// Batches for the server -------------------------------------------------------------
+
+export type ImportBatchProduct = Omit<ImportProduct, "variants"> & {
+  variants: (Omit<ImportVariant, "options"> & { options: [string, string][] })[];
+};
+
+/**
+ * Splits checked products into batches of at most `rows` variants, never splitting a
+ * product. Options travel as [name, value] pairs in the product's option order.
+ */
+export function importBatches(checked: ImportProduct[], rows = 250): ImportBatchProduct[][] {
+  const batches: ImportBatchProduct[][] = [];
+  let current: ImportBatchProduct[] = [];
+  let size = 0;
+  for (const product of checked) {
+    const item: ImportBatchProduct = {
+      ...product,
+      variants: product.variants.map((variant) => ({
+        ...variant,
+        options: product.optionNames.map((name) => [
+          name,
+          Object.hasOwn(variant.options, name) ? variant.options[name]! : "",
+        ]),
+      })),
+    };
+    if (size + item.variants.length > rows && current.length > 0) {
+      batches.push(current);
+      current = [];
+      size = 0;
+    }
+    current.push(item);
+    size += item.variants.length;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
+}
