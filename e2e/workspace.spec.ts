@@ -1,0 +1,48 @@
+import { expect, test } from "@playwright/test";
+import { createUser, signIn } from "./support/supabase";
+import { createBusiness, uniqueSlug } from "./support/workspace";
+
+test("a new user creates a business and lands in its workspace", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const user = await createUser("Nimal Perera");
+  await signIn(context, user, baseURL!);
+
+  // A reserved store link is refused with a clear message before anything is created.
+  await page.goto("/w/new");
+  await page.getByLabel("Store link").fill("admin");
+  await expect(page.getByText("This link is reserved. Choose another.")).toBeVisible();
+
+  const slug = uniqueSlug("nimal");
+  await createBusiness(page, "Nimal Traders", slug);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Nimal");
+
+  // Signing in again opens the same business.
+  await page.goto("/w");
+  await expect(page).toHaveURL(new RegExp(`/w/${slug}$`));
+});
+
+test("another business's workspace shows not found", async ({ browser, baseURL }) => {
+  const otherContext = await browser.newContext();
+  const other = await otherContext.newPage();
+  const otherUser = await createUser("Other Owner");
+  await signIn(otherContext, otherUser, baseURL!);
+  const otherSlug = uniqueSlug("other");
+  await createBusiness(other, "Other Imports", otherSlug);
+  await otherContext.close();
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const user = await createUser("Kamal Silva");
+  await signIn(context, user, baseURL!);
+  await createBusiness(page, "Kamal Stores", uniqueSlug("kamal"));
+
+  for (const path of [`/w/${otherSlug}`, `/w/${otherSlug}/team`, `/w/${otherSlug}/settings`]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(page.getByText("Other Imports")).toHaveCount(0);
+  }
+  await context.close();
+});

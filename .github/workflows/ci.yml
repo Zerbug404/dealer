@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -49,3 +52,50 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3100
+      DATABASE_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      DATABASE_URL: postgresql://dealer_app:dealer_app@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      # A throwaway local Supabase (database, auth, storage) for this run only.
+      - run: supabase start
+      - name: Use the local Supabase URL and keys
+        run: |
+          set -euo pipefail
+          status=$(supabase status -o json)
+          echo "Status fields: $(echo "$status" | jq -c 'keys')"
+          publishable=$(echo "$status" | jq -r '.PUBLISHABLE_KEY // .ANON_KEY')
+          secret=$(echo "$status" | jq -r '.SECRET_KEY // .SERVICE_ROLE_KEY')
+          if [ -z "$secret" ] || [ "$secret" = null ] || [ -z "$publishable" ] || [ "$publishable" = null ]; then
+            echo "supabase status did not give the local keys"; exit 1
+          fi
+          echo "::add-mask::$secret"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$(echo "$status" | jq -r '.API_URL')"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$publishable"
+            echo "E2E_SUPABASE_SECRET_KEY=$secret"
+          } >> "$GITHUB_ENV"
+      - run: pnpm db:migrate
+      - run: psql "$DATABASE_ADMIN_URL" -c "alter role dealer_app login password 'dealer_app'"
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
