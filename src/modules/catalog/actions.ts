@@ -8,7 +8,7 @@ import { maxCents } from "@/lib/money";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { applyBulkChange, maxBulkProducts, PriceTooHighError, TooManyProductsError } from "./bulk";
 import { deleteProduct, saveProduct, SkuTakenError, UnknownCategoryError } from "./products";
-import { parseProductListQuery, productPageSizes } from "./rules";
+import { parseProductListQuery, productPageSizes, productStockFilters } from "./rules";
 import { fieldErrors, productInput } from "./validation";
 
 // Server actions for products. Staff and owners may both use them (docs/glossary.md).
@@ -104,12 +104,13 @@ export async function deleteProductAction(slug: string, productId: string): Prom
 
 export type BulkResult = { ok: true; products: number } | { ok: false; error: string };
 
+// Strict, so a mistyped or stale filter is refused instead of widening to every product.
 const listFilterInput = z
   .object({
-    q: z.string().max(200),
-    category: z.string().max(60),
-    status: z.string().max(20),
-    stock: z.string().max(20),
+    q: z.string().max(100),
+    category: z.union([z.literal("none"), z.uuid()]),
+    status: z.enum(["active", "hidden"]),
+    stock: z.enum(productStockFilters),
   })
   .partial()
   .strict();

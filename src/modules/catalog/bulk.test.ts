@@ -346,13 +346,18 @@ describe("bulk changes", () => {
     expect(
       await bulkProductsAction(seller.slug, { kind: "ids", ids: ["nope"] }, { kind: "delete" }),
     ).toMatchObject({ ok: false });
-    expect(
-      await bulkProductsAction(
-        seller.slug,
-        { kind: "filter", filters: { other: "x" } },
-        { kind: "delete" },
-      ),
-    ).toMatchObject({ ok: false });
+    for (const filters of [
+      { other: "x" },
+      { status: "draft" },
+      { stock: "plenty" },
+      { category: "mugs" },
+      { q: "x".repeat(101) },
+    ]) {
+      expect(
+        await bulkProductsAction(seller.slug, { kind: "filter", filters }, { kind: "delete" }),
+      ).toMatchObject({ ok: false });
+    }
+    expect(Object.keys(await prices(seller.businessId))).toHaveLength(4);
     session.userId = null;
     await expect(bulkProductsAction(seller.slug, selection, { kind: "delete" })).rejects.toThrow(
       "redirect:/sign-in",
