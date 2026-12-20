@@ -34,7 +34,23 @@ jobs:
         if: env.HAS_TOKEN == 'true'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          plugin_marketplaces: "https://github.com/anthropics/claude-plugins-official.git"
-          plugins: "code-review@claude-plugins-official"
-          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
-          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
+          # A direct prompt instead of the code-review plugin: the plugin's first step
+          # sometimes decided a PR needed no review and skipped it without saying so.
+          prompt: |
+            Review pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
+
+            1. Read CLAUDE.md and every file in docs/rules/. These are the project rules.
+            2. Read the change with `gh pr view ${{ github.event.pull_request.number }}` and
+               `gh pr diff ${{ github.event.pull_request.number }}`. Open changed files for context when needed.
+            3. Look only at the changed code. Report significant problems you can verify:
+               bugs, security issues (especially anything that could let one business see or
+               change another business's data), and clear breaks of the project rules.
+               Skip style nits, guesses and anything already true before this PR.
+            4. Post each problem as an inline comment on the line it concerns, using
+               mcp__github_inline_comment__create_inline_comment. Say what is wrong, why, and how to fix it.
+            5. Finish with one summary comment using
+               `gh pr comment ${{ github.event.pull_request.number }} --body "..."`: start with
+               "## Claude review", then either "No issues found." or the number of issues and a
+               one-line list. End the comment with a line saying it checked bugs, security and the project rules.
+          claude_args: >-
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Read,Grep,Glob"
