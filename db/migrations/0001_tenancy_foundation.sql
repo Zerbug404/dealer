@@ -87,13 +87,19 @@ create index memberships_business_id_idx on memberships (business_id, role);
 create index memberships_user_id_idx on memberships (user_id);
 
 -- The business in the settings, but only when the user in the settings is a
--- member of it. Policies use this, so a forged app.business_id alone shows nothing.
+-- member of it. Every policy uses this, so a forged app.business_id alone shows
+-- nothing. It is security definer (runs as the migration owner, which is not
+-- subject to RLS) so that the memberships policy can use it without recursion.
+-- It takes no arguments, so it cannot be used to probe other memberships.
 create or replace function app.current_business_id() returns uuid
-  language sql stable
+  language sql stable security definer
+  set search_path = ''
   as $$
-    select m.business_id from memberships m
+    select m.business_id from public.memberships m
     where m.business_id = app.setting_business_id() and m.user_id = app.current_user_id()
   $$;
+
+revoke execute on function app.current_business_id() from public;
 
 grant execute on function app.current_business_id() to dealer_app;
 
@@ -130,13 +136,11 @@ create policy businesses_current_update on businesses
   using (id = (select app.current_business_id()))
   with check (id = (select app.current_business_id()));
 
--- Memberships compare with the raw setting: app.current_business_id() reads this
--- table, so using it here would recurse. The app can only read memberships;
--- adding, changing and removing members goes through owner-checked functions in
--- ticket 8.
+-- The app can only read memberships; adding, changing and removing members goes
+-- through owner-checked functions in ticket 8.
 create policy memberships_current_select on memberships
   for select to dealer_app
-  using (business_id = (select app.setting_business_id()));
+  using (business_id = (select app.current_business_id()));
 
 -- Users edit their name and picture only. Email and id come from Supabase Auth.
 grant select on users to dealer_app;
