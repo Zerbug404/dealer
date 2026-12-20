@@ -13,13 +13,21 @@ type FieldProps = {
   hint?: string;
   error?: string;
   className?: string;
+  /** Announce changes to the hint or error as they happen (for checks while typing). */
+  live?: boolean;
   /** One Input, Textarea or Select. Field gives it the id and links the hint or error. */
   children: ReactElement<ControlProps>;
 };
 
 /** Label, hint and error message around one input. */
-export function Field({ id, label, hint, error, className, children }: FieldProps) {
-  const messageId = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+export function Field({ id, label, hint, error, className, live, children }: FieldProps) {
+  const messageId = live
+    ? `${id}-message`
+    : error
+      ? `${id}-error`
+      : hint
+        ? `${id}-hint`
+        : undefined;
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       <label htmlFor={id} className="text-body font-medium text-text">
@@ -30,7 +38,15 @@ export function Field({ id, label, hint, error, className, children }: FieldProp
         "aria-describedby": messageId,
         "aria-invalid": error ? true : undefined,
       })}
-      {error ? (
+      {live ? (
+        <p
+          id={messageId}
+          aria-live="polite"
+          className={cn("text-small", error ? "text-danger" : "text-text-secondary")}
+        >
+          {error ?? hint}
+        </p>
+      ) : error ? (
         <p id={messageId} className="text-small text-danger">
           {error}
         </p>

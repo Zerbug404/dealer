@@ -12,7 +12,13 @@ import {
   createUser,
   expectDatabaseError,
 } from "@/test/tenancy";
-import { BusinessLimitError, createBusiness, isSlugAvailable, SlugTakenError } from "./businesses";
+import {
+  BusinessLimitError,
+  createBusiness,
+  isSlugAvailable,
+  listMyBusinesses,
+  SlugTakenError,
+} from "./businesses";
 import { createBusinessInput } from "./rules";
 
 function input(slug = `shop-${randomUUID().slice(0, 8)}`) {
@@ -198,5 +204,47 @@ describe("whatsapp", () => {
       ),
       /businesses_whatsapp_format/,
     );
+  });
+});
+
+describe("listMyBusinesses", () => {
+  it("lists only the businesses the person belongs to, with their role", async () => {
+    const user = await createUser();
+    const owned = await createBusiness(user.id, input());
+    const other = await createTestBusiness({ name: "Other business" });
+    const staffOf = await createTestBusiness({ name: "Staff business" });
+    await admin().execute(
+      sql`insert into memberships (business_id, user_id, role) values (${staffOf.businessId}, ${user.id}, 'staff')`,
+    );
+
+    const list = await listMyBusinesses(user.id);
+    expect(
+      list.map(({ id, role }) => ({ id, role })).sort((a, b) => a.id.localeCompare(b.id)),
+    ).toEqual(
+      [
+        { id: owned.businessId, role: "owner" },
+        { id: staffOf.businessId, role: "staff" },
+      ].sort((a, b) => a.id.localeCompare(b.id)),
+    );
+    expect(list.some(({ id }) => id === other.businessId)).toBe(false);
+  });
+
+  it("is empty for a person with no business and without a user", async () => {
+    const user = await createUser();
+    expect(await listMyBusinesses(user.id)).toEqual([]);
+    const rows = await asGuest((tx) => tx.execute(sql`select * from app.my_businesses()`));
+    expect([...rows]).toEqual([]);
+  });
+
+  it("is closed to the Supabase API roles and pins its search path", async () => {
+    const [row] = await admin().execute<{ anon: boolean; authenticated: boolean }>(
+      sql`select has_function_privilege('anon', 'app.my_businesses()', 'execute') as anon,
+                 has_function_privilege('authenticated', 'app.my_businesses()', 'execute') as authenticated`,
+    );
+    expect(row).toEqual({ anon: false, authenticated: false });
+    const [config] = await admin().execute<{ proconfig: string[] }>(
+      sql`select proconfig from pg_proc where oid = 'app.my_businesses()'::regprocedure`,
+    );
+    expect(config?.proconfig).toContain('search_path=""');
   });
 });

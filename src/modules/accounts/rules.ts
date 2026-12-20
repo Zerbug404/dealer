@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isReservedSlug } from "@/lib/reserved-slugs";
-import { businessTypes } from "./schema";
+import { businessTypes } from "./business-types";
 
 // Pure rules for creating a business. Shared by the form, the server action and tests.
 

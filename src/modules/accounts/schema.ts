@@ -1,4 +1,5 @@
 import { bigint, char, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import type { BusinessType } from "./business-types";
 
 // Mirrors db/migrations/0001_tenancy_foundation.sql. The SQL file is the source of
 // truth for constraints and row-level security; this file gives queries their types.
@@ -16,15 +17,7 @@ export const users = pgTable("users", {
   ...timestamps,
 });
 
-export const businessTypes = [
-  "importer",
-  "wholesaler",
-  "distributor",
-  "manufacturer",
-  "retailer",
-  "other",
-] as const;
-export type BusinessType = (typeof businessTypes)[number];
+export { businessTypes, type BusinessType } from "./business-types";
 
 export const businesses = pgTable("businesses", {
   id: uuid("id").primaryKey().defaultRandom(),
