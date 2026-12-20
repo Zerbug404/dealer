@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "./env";
+import { isWorkspacePath } from "@/lib/auth-paths";
 
 /**
  * Refreshes the Supabase session cookie on every request and sends signed-out
@@ -33,7 +34,7 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims?.sub);
 
-  if (!signedIn && request.nextUrl.pathname.startsWith("/w")) {
+  if (!signedIn && isWorkspacePath(request.nextUrl.pathname)) {
     const target = request.nextUrl.clone();
     target.pathname = "/sign-in";
     target.search = "";

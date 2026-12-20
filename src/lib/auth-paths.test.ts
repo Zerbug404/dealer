@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeNextPath, signInPath } from "./auth-paths";
+import { isWorkspacePath, safeNextPath, signInPath } from "./auth-paths";
 
 describe("safeNextPath", () => {
   it.each([
@@ -32,5 +32,20 @@ describe("safeNextPath", () => {
 describe("signInPath", () => {
   it("encodes the return path", () => {
     expect(signInPath("/w?x=1&y=2")).toBe("/sign-in?next=%2Fw%3Fx%3D1%26y%3D2");
+  });
+});
+
+describe("isWorkspacePath", () => {
+  it("matches the workspace and paths under it", () => {
+    expect(isWorkspacePath("/w")).toBe(true);
+    expect(isWorkspacePath("/w/")).toBe(true);
+    expect(isWorkspacePath("/w/acme/orders")).toBe(true);
+  });
+
+  it("does not match other paths that start with w", () => {
+    expect(isWorkspacePath("/wholesale")).toBe(false);
+    expect(isWorkspacePath("/website")).toBe(false);
+    expect(isWorkspacePath("/")).toBe(false);
+    expect(isWorkspacePath("/s/w")).toBe(false);
   });
 });

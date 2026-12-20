@@ -18,3 +18,8 @@ export function safeNextPath(next: string | null | undefined, fallback = "/w"): 
 export function signInPath(next?: string): string {
   return next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in";
 }
+
+/** True for the signed-in workspace (`/w` and everything under `/w/`), not for paths like `/wholesale`. */
+export function isWorkspacePath(pathname: string): boolean {
+  return pathname === "/w" || pathname.startsWith("/w/");
+}
