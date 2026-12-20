@@ -108,3 +108,25 @@ export function SidePanelContent({
     </DialogPrimitive.Portal>
   );
 }
+
+/** Navigation panel from the left, for the workspace menu on phones. */
+export function NavPanelContent({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <DialogPrimitive.Portal>
+      <Overlay />
+      <DialogPrimitive.Content
+        aria-describedby={undefined}
+        className="fixed inset-y-0 left-0 z-50 flex w-sidebar max-w-full animate-slide-in-left flex-col bg-brand-900 pb-safe-bottom shadow-overlay"
+      >
+        <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
+        <DialogPrimitive.Close
+          aria-label="Close menu"
+          className="absolute top-5 right-3 flex size-touch items-center justify-center rounded-md text-text-on-brand transition-colors hover:bg-brand-700 focus-visible:outline-text-on-brand"
+        >
+          <X aria-hidden className="size-5" strokeWidth={1.5} />
+        </DialogPrimitive.Close>
+        <div className="flex-1 overflow-y-auto">{children}</div>
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  );
+}

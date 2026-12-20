@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createBusinessInput, normaliseWhatsapp, slugProblem, suggestSlug } from "./rules";
+import {
+  createBusinessInput,
+  formatWhatsapp,
+  normaliseWhatsapp,
+  slugProblem,
+  suggestSlug,
+} from "./rules";
 
 describe("suggestSlug", () => {
   it("turns a business name into a store address", () => {
@@ -114,5 +120,12 @@ describe("createBusinessInput", () => {
     expect(result.success).toBe(false);
     const fields = result.error!.issues.map((issue) => issue.path[0]);
     expect(fields.sort()).toEqual(["businessType", "city", "name", "slug", "whatsapp"]);
+  });
+});
+
+describe("formatWhatsapp", () => {
+  it("spaces Sri Lankan numbers and leaves others as stored", () => {
+    expect(formatWhatsapp("+94771234567")).toBe("+94 77 123 4567");
+    expect(formatWhatsapp("+447700900123")).toBe("+447700900123");
   });
 });

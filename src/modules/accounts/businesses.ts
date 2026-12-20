@@ -1,7 +1,7 @@
-import { sql } from "drizzle-orm";
-import { withUser } from "@/lib/tenancy";
+import { eq, sql } from "drizzle-orm";
+import { withBusiness, withUser } from "@/lib/tenancy";
 import { slugProblem, type CreateBusinessInput } from "./rules";
-import type { Role } from "./schema";
+import { businesses, users, type Role } from "./schema";
 
 /** Another business already uses the store address. */
 export class SlugTakenError extends Error {
@@ -72,5 +72,34 @@ export function listMyBusinesses(userId: string): Promise<MyBusiness[]> {
       sql`select id, slug, name, role, status from app.my_businesses()`,
     );
     return [...rows];
+  });
+}
+
+/** The signed-in person's own name and picture. */
+export function getMyProfile(userId: string) {
+  return withUser(userId, async ({ tx }) => {
+    const [row] = await tx
+      .select({ name: users.name, email: users.email, avatarUrl: users.avatarUrl })
+      .from(users)
+      .where(eq(users.id, userId));
+    return row ?? null;
+  });
+}
+
+/** Details of a business the user belongs to. Throws NotFoundError for anyone else. */
+export function getBusinessDetails(businessId: string, userId: string) {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const [row] = await tx
+      .select({
+        name: businesses.name,
+        slug: businesses.slug,
+        businessType: businesses.businessType,
+        city: businesses.city,
+        whatsapp: businesses.whatsapp,
+        timeZone: businesses.timeZone,
+      })
+      .from(businesses)
+      .where(eq(businesses.id, businessId));
+    return row!;
   });
 }
