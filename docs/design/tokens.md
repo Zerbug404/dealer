@@ -1,0 +1,63 @@
+# Design tokens
+
+Brand inputs from the founder: Deep Forest Green `#103B32`, Primary Green `#087F4F`, Background `#F7F8FA`, Primary Text `#17212B`, Geist typography.
+
+## Colour
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `brand-900` | `#103B32` | Workspace sidebar, dark storefront header |
+| `brand-700` | `#06683F` | Primary hover and pressed; text on `brand-50` |
+| `brand-600` | `#087F4F` | Primary buttons, active nav, links, focus ring, positive change |
+| `brand-50` | `#E8F4EE` | Selected rows, success badges |
+| `bg` | `#F7F8FA` | Page background |
+| `surface` | `#FFFFFF` | Cards, tables, panels, inputs |
+| `border` | `#E4E7EC` | Card and table borders, dividers |
+| `border-strong` | `#CDD3DB` | Input borders, hover borders |
+| `text` | `#17212B` | Primary text |
+| `text-secondary` | `#5B6672` | Labels, descriptions, secondary lines |
+| `text-on-brand` | `#FFFFFF` | Text on `brand-900` and `brand-600` |
+| `warning` / `warning-bg` | `#B54708` / `#FEF3E2` | Pending, low stock |
+| `danger` / `danger-bg` | `#C0362C` / `#FDECEB` | Declined, out of stock, destructive |
+| `info` / `info-bg` | `#1D5FBF` / `#EAF1FC` | Information notes, some price list badges |
+
+Contrast (WCAG): `text` on `bg` 15.3:1 · white on `brand-600` 5.1:1 · white on `brand-900` 12.4:1 · `text-secondary` on white 5.9:1 · status colours on their backgrounds 4.8 to 5.4:1. `brand-600` on `brand-50` is 4.47:1, so green badges use `brand-700` text.
+
+Price list badge colours: Retail uses neutral grey; other lists take, in creation order, one of six fixed hues (green, blue, violet, amber, teal, rose), each as dark text on a light tint that passes 4.5:1.
+
+## Type
+
+- Geist Sans for interface text; Geist Mono for SKUs, order and bill numbers. Load with `next/font` (`geist` package).
+- Tabular figures for all money and counts.
+
+| Token | Size / line height (px) | Use |
+| --- | --- | --- |
+| `caption` | 12 / 16 | Captions, badge text |
+| `small` | 13 / 20 | Table secondary lines |
+| `body` | 14 / 20 | Workspace body |
+| `body-lg` | 16 / 24 | Storefront body, inputs on phones |
+| `title-sm` | 18 / 28 | Card and section titles |
+| `value` | 24 / 32 | Stat card values |
+| `title` | 30 / 38 | Page titles |
+| `display` | 40 / 48 | Storefront hero, desktop only |
+
+Weights: 400 regular, 500 medium, 600 semibold. No 700+.
+
+## Space, shape, elevation, motion
+
+- Spacing scale (px): 4, 8, 12, 16, 20, 24, 32, 40, 48, 64.
+- Radius (px): `sm` 6 (inputs, badges) · `md` 8 (buttons) · `lg` 12 (cards, panels) · `xl` 16 (banners) · `full`.
+- Elevation: cards have a 1 px `border`, no shadow. Menus, popovers and the order side panel use `0 8px 24px rgb(16 24 40 / 0.08)`.
+- Layout: sidebar 264 px; content max 1,440 px; gutters 24 px desktop, 16 px phone; breakpoints 640, 1,024, 1,280 px.
+- Motion: 150 ms ease-out for hover and press; 200 ms for panels and menus; disabled under `prefers-reduced-motion`.
+- Icons: Lucide, 1.5 px stroke, 20 px in workspace, 22 px on storefronts.
+
+## Formats
+
+- Money: `Rs 12,990` on screens; `LKR 12,990.00` on bills.
+- Dates: `20 Dec 2026, 10:24 AM` (Asia/Colombo by default).
+- Phone: `+94 77 345 6789`.
+
+## Status colours
+
+Pending: warning · Confirmed: brand · Completed: neutral grey · Declined: danger · Cancelled: grey outline.

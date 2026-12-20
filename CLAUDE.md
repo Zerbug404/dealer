@@ -1,0 +1,51 @@
+# DEALER
+
+B2B commerce SaaS for Sri Lankan importers, wholesalers and distributors. A business signs in with Google, imports its catalog from Excel, styles a storefront, sets price lists, approves trade buyers, receives orders that are saved before WhatsApp opens, confirms them with a bill, and sees real analytics.
+
+Philosophy: **build small, build properly, upgrade by need.** Build only what the current milestone spec asks for.
+
+## Read before working
+
+- Glossary: @docs/glossary.md
+- Tenancy rules: @docs/rules/tenancy.md
+- Money and data rules: @docs/rules/money.md
+- Module rules: @docs/rules/modules.md
+- UI rules: @docs/rules/ui.md
+- Current milestone spec: `docs/specs/` (start with the README there)
+
+## Non-negotiables
+
+1. Every business-owned table has `business_id` and row-level security. Workspace code reaches the database only through `withBusiness()`. Every new table or route gets cross-business tests (use the `tenant-isolation-tests` skill).
+2. Money is integer cents (`bigint`) plus a currency code. Never floats.
+3. Orders and bills copy names and prices at the time they are made. Later edits never change them.
+4. Guests and buyers without approved trade access never receive trade prices, not even in page data.
+5. No fake UI: every visible button works, every number comes from real data. Anything not built is absent, not disabled.
+6. Styles only from design tokens (`design-system` skill). No raw hex values, arbitrary sizes, gradients or emoji in the interface.
+7. Modules talk through their public functions only; no module queries another module's tables.
+8. Tests first. A change is done when type check, lint, unit and end-to-end tests pass.
+
+## Stack
+
+Next.js (App Router, TypeScript strict) · Supabase (PostgreSQL, Auth with Google, Storage; dev project `dealer-dev`, Singapore) · Drizzle ORM · Zod · Tailwind CSS + Radix primitives · TanStack Table · Recharts · Inngest · ExcelJS + Papa Parse · React PDF · Resend · Cloudflare Turnstile · Sentry · Vitest + Playwright · Vercel.
+
+## Layout (target)
+
+```
+app/(site) (auth) w/[business] s/[store] o/[token] admin api
+src/modules/{accounts,catalog,pricing,storefront,orders,billing,analytics,admin}/
+  schema.ts queries.ts actions.ts rules.ts *.test.ts
+src/ui/  src/lib/  db/migrations/  e2e/  docs/
+```
+
+## Commands
+
+Added in M0 when the app is scaffolded. Until then there is nothing to build or test.
+
+## How we work
+
+- Process skills: Matt Pocock's Skills (`grill-with-docs`, `to-spec`, `to-tickets`, `implement`, `diagnosing-bugs`). Do not mix in other process frameworks.
+- One ticket per pull request, about 400 changed lines or fewer.
+- Use the `security-reviewer` agent for changes to auth, RLS policies, server actions, imports or order links; the `design-reviewer` agent for any UI change.
+- Every UI pull request includes phone (360 px) and desktop (1,440 px) screenshots.
+- Never run commands against production, read `.env` files, or change secrets. Ask before adding dependencies or applying migrations.
+- Record significant choices in `docs/decisions/`.
