@@ -18,4 +18,6 @@ M0 adds staff by link, shared by the owner on WhatsApp or by copy and paste. Ema
 
 ## Consequences
 
+A signed-out person's sign-in carries `next=/invite/{token}` through Google and back, so the token appears in Supabase Auth and hosting request logs. The token is single use and short-lived, so we accept this for M0. An owner can have at most 20 unused links at a time.
+
 Anyone holding an unused link can join, which is the point of a link. Short expiry (24 hours for owner links), single use and revoking limit the risk. Changing roles and removing owners wait until there is a need.

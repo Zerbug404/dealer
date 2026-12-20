@@ -7,7 +7,12 @@ import { Card, CardBody } from "@/ui/card";
 import { GoogleMark } from "@/ui/google-mark";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Sign in · DEALER" };
+// The address can carry ?next=/invite/{token}, so keep it out of referrers and search engines.
+export const metadata: Metadata = {
+  title: "Sign in · DEALER",
+  referrer: "no-referrer",
+  robots: { index: false, follow: false },
+};
 
 const errors: Record<string, string> = {
   failed: "Sign-in did not finish. Try again.",

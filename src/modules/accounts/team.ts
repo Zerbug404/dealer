@@ -7,6 +7,16 @@ import { invitations, memberships, type Role } from "./schema";
 
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
+/** At most this many unused, unexpired links per business. */
+export const maxLiveInvitations = 20;
+
+export class InvitationLimitError extends Error {
+  constructor() {
+    super("Too many unused invite links.");
+    this.name = "InvitationLimitError";
+  }
+}
+
 /** A new invite token: 32 random bytes, base64url. Only its hash is stored. */
 export function newInviteToken(): string {
   return randomBytes(32).toString("base64url");
@@ -55,6 +65,13 @@ export function createInvitation(businessId: string, userId: string, role: Role)
     businessId,
     userId,
     async ({ tx }) => {
+      // A cap on live links, so a lost owner session cannot hand out unlimited access.
+      const [live] = await tx.execute<{ count: number }>(
+        sql`select count(*)::int as count from invitations
+            where business_id = ${businessId} and accepted_at is null and revoked_at is null
+              and expires_at > now()`,
+      );
+      if (live!.count >= maxLiveInvitations) throw new InvitationLimitError();
       const token = newInviteToken();
       // Only these columns: the rest keep their defaults (the app has no grant on them).
       const [row] = await tx.execute<{ id: string; expires_at: string | Date }>(
@@ -143,12 +160,12 @@ export function removeStaff(businessId: string, userId: string, memberUserId: st
 
 export type InvitationStatus = "valid" | "expired" | "used" | "revoked" | "unavailable" | "invalid";
 
+export type InvitationPreview =
+  | { status: "valid"; businessName: string; role: Role }
+  | { status: Exclude<InvitationStatus, "valid">; businessName: null; role: null };
+
 /** What the invite page shows. The business name and role only for a link that still works. */
-export async function previewInvitation(token: string): Promise<{
-  status: InvitationStatus;
-  businessName: string | null;
-  role: Role | null;
-}> {
+export async function previewInvitation(token: string): Promise<InvitationPreview> {
   const hash = inviteTokenHash(token);
   if (!hash) return { status: "invalid", businessName: null, role: null };
   return withGuest(async ({ tx }) => {
@@ -157,7 +174,11 @@ export async function previewInvitation(token: string): Promise<{
       business_name: string | null;
       role: Role | null;
     }>(sql`select * from app.invitation_preview(${hash})`);
-    return { status: row!.status, businessName: row!.business_name, role: row!.role };
+    if (row!.status === "valid" && row!.business_name && row!.role) {
+      return { status: "valid", businessName: row!.business_name, role: row!.role };
+    }
+    const status = row!.status === "valid" ? "invalid" : row!.status;
+    return { status, businessName: null, role: null };
   });
 }
 
