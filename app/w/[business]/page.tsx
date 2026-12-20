@@ -1,9 +1,12 @@
+import { CircleCheck, Circle } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { io } from "next/cache";
 import { Suspense } from "react";
 import { greeting } from "@/lib/time";
 import { businessTypeLabels } from "@/modules/accounts/business-types";
 import { formatWhatsapp } from "@/modules/accounts/rules";
+import { buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { storeDomain } from "@/lib/site";
@@ -20,9 +23,66 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+type SetupStep = { label: string; done: boolean; href?: string; action?: string };
+
+/** Only steps that work in this milestone (docs/specs/M0-foundation.md). Hidden once all are done. */
+function SetupChecklist({ steps }: { steps: SetupStep[] }) {
+  const remaining = steps.filter((step) => !step.done).length;
+  if (remaining === 0) return null;
+  return (
+    <Card className="max-w-2xl">
+      <CardHeader
+        title="Set up your business"
+        description={
+          <span className="tabular-nums">
+            {steps.length - remaining} of {steps.length} done
+          </span>
+        }
+      />
+      <CardBody>
+        <ol className="flex flex-col divide-y divide-border">
+          {steps.map((step) => (
+            <li
+              key={step.label}
+              className="flex min-h-touch items-center gap-3 py-3 first:pt-0 last:pb-0"
+            >
+              {step.done ? (
+                <CircleCheck
+                  aria-hidden="true"
+                  className="size-5 shrink-0 text-brand-600"
+                  strokeWidth={1.5}
+                />
+              ) : (
+                <Circle
+                  aria-hidden="true"
+                  className="size-5 shrink-0 text-text-secondary"
+                  strokeWidth={1.5}
+                />
+              )}
+              <span
+                className={
+                  step.done ? "flex-1 text-body text-text-secondary" : "flex-1 text-body text-text"
+                }
+              >
+                {step.label}
+                <span className="sr-only">{step.done ? ", done" : ", to do"}</span>
+              </span>
+              {!step.done && step.href ? (
+                <Link href={step.href} className={buttonClasses({ variant: "secondary" })}>
+                  {step.action}
+                </Link>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      </CardBody>
+    </Card>
+  );
+}
+
 async function Overview({ params }: { params: PageProps<"/w/[business]">["params"] }) {
   const { business: slug } = await params;
-  const { user, business } = await loadWorkspace(slug);
+  const { user, role, business } = await loadWorkspace(slug);
   const firstName = user.name.includes("@") ? "" : user.name.split(/\s+/)[0];
   await io();
   const hello = greeting(new Date(), business.timeZone);
@@ -35,6 +95,20 @@ async function Overview({ params }: { params: PageProps<"/w/[business]">["params
         </h1>
         <p className="text-body text-text-secondary">This is the workspace for {business.name}.</p>
       </div>
+
+      {role === "owner" ? (
+        <SetupChecklist
+          steps={[
+            { label: "Create your business", done: true },
+            {
+              label: "Add your logo",
+              done: Boolean(business.logoPath),
+              href: `/w/${business.slug}/settings`,
+              action: "Add logo",
+            },
+          ]}
+        />
+      ) : null}
 
       <Card className="max-w-2xl">
         <CardHeader title="Your store" />
