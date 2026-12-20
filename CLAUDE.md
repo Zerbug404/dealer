@@ -39,7 +39,18 @@ src/ui/  src/lib/  db/migrations/  e2e/  docs/
 
 ## Commands
 
-Added in M0 when the app is scaffolded. Until then there is nothing to build or test.
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Start the development server |
+| `pnpm build` | Production build |
+| `pnpm lint` | ESLint |
+| `pnpm typecheck` | Generate route types, then `tsc --noEmit` |
+| `pnpm format` / `pnpm format:check` | Prettier (code only; Markdown is not reformatted) |
+| `pnpm check` | Lint, type check and format check together, as CI runs them |
+
+Test and database commands are added with their tickets in M0.
+
+Next.js here is version 16, newer than most training data. Read `AGENTS.md` and the guides in `node_modules/next/dist/docs/` before using a Next.js API you are unsure of.
 
 ## How we work
 
