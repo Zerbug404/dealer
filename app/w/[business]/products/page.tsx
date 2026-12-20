@@ -33,6 +33,7 @@ import {
   ProductListState,
 } from "./product-filters";
 import { ProductPanel, ProductPanelLoading, ProductPanelMissing } from "./product-panel";
+import { ExportMenu } from "./export-menu";
 import { RowActions } from "./row-actions";
 
 export const metadata: Metadata = { title: "Products · DEALER" };
@@ -273,6 +274,9 @@ async function Products({
     </Link>
   );
   const filtered = Boolean(query.search || query.category || query.status || query.stock);
+  const exportFilters = Object.fromEntries(
+    new URLSearchParams(productListSearch({ ...query, page: 1, perPage: 25 })),
+  );
   const first = (query.page - 1) * query.perPage + 1;
   const last = first + list.rows.length - 1;
 
@@ -285,7 +289,7 @@ async function Products({
             Your catalogue with SKUs, stock and Retail prices.
           </p>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
           <Link href={`${base}/categories`} className={buttonClasses({ variant: "secondary" })}>
             <Tags aria-hidden strokeWidth={1.5} />
             Categories
@@ -295,6 +299,14 @@ async function Products({
               <Upload aria-hidden strokeWidth={1.5} />
               Import
             </Link>
+          ) : null}
+          {totals.products > 0 ? (
+            <ExportMenu
+              slug={business.slug}
+              filters={exportFilters}
+              filtered={filtered}
+              timeZone={business.timeZone}
+            />
           ) : null}
           {totals.products > 0 ? addProduct : null}
         </div>
