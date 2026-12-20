@@ -6,6 +6,7 @@ import {
   ChevronsUpDown,
   House,
   Menu,
+  Package,
   Plus,
   Settings,
   Users,
@@ -104,6 +105,15 @@ function SidebarContents({
               icon={House}
               label="Overview"
               active={pathname === base}
+              onNavigate={onNavigate}
+            />
+          </li>
+          <li>
+            <SidebarNavLink
+              href={`${base}/products`}
+              icon={Package}
+              label="Products"
+              active={pathname.startsWith(`${base}/products`)}
               onNavigate={onNavigate}
             />
           </li>

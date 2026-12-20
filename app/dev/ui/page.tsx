@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { House, PackageOpen, Plus, Settings, Upload } from "lucide-react";
+import { House, Package, PackageOpen, Plus, Settings, TriangleAlert, Upload } from "lucide-react";
 import { Avatar } from "@/ui/avatar";
 import { SidebarNavLink } from "@/ui/sidebar-nav";
 import { Badge } from "@/ui/badge";
@@ -13,6 +13,7 @@ import { Field } from "@/ui/field";
 import { Input, PrefixInput, Textarea } from "@/ui/input";
 import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
+import { StatCard } from "@/ui/stat-card";
 import { OverlayDemo } from "./overlay-demo";
 import { SwitchDemo } from "./switch-demo";
 
@@ -173,6 +174,14 @@ export default function ComponentCatalogue() {
           <SidebarNavLink href="/dev/ui" icon={House} label="Active item" active />
           <SidebarNavLink href="/dev/ui" icon={Settings} label="Other item" />
         </nav>
+      </Section>
+
+      <Section title="Stat cards">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatCard icon={Package} label="Products" value="2,847" />
+          <StatCard icon={TriangleAlert} label="Low stock" value="235" tone="warning" />
+          <StatCard icon={PackageOpen} label="Out of stock" value="12" tone="danger" />
+        </div>
       </Section>
 
       <Section title="Card, avatar and skeleton">

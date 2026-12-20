@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   generateSku,
+  likePattern,
+  parseProductListQuery,
+  productListSearch,
   normalizeSku,
   parseStatus,
   parseWholeNumber,
@@ -62,5 +65,64 @@ describe("variants", () => {
     expect(stockState(0, null)).toBe("out");
     expect(stockState(3, 5)).toBe("low");
     expect(stockState(10, 5)).toBe("in_stock");
+  });
+});
+
+describe("parseProductListQuery", () => {
+  it("uses defaults for an empty or hand-edited URL", () => {
+    const defaults = {
+      search: "",
+      category: null,
+      status: null,
+      stock: null,
+      page: 1,
+      perPage: 25,
+    };
+    expect(parseProductListQuery({})).toEqual(defaults);
+    expect(
+      parseProductListQuery({
+        category: "x'; drop table",
+        status: "deleted",
+        stock: "lots",
+        page: "-3",
+        per: "1000",
+      }),
+    ).toEqual(defaults);
+  });
+
+  it("reads valid filters", () => {
+    const id = "6F9619FF-8B86-D011-B42D-00C04FC964FF";
+    expect(
+      parseProductListQuery({
+        q: "  cable ",
+        category: id,
+        status: "hidden",
+        stock: "low",
+        page: "3",
+        per: ["50", "100"],
+      }),
+    ).toEqual({
+      search: "cable",
+      category: id.toLowerCase(),
+      status: "hidden",
+      stock: "low",
+      page: 3,
+      perPage: 50,
+    });
+    expect(parseProductListQuery({ category: "none" }).category).toBe("none");
+  });
+
+  it("round-trips through productListSearch, leaving out defaults", () => {
+    expect(productListSearch({ page: 1, perPage: 25 })).toBe("");
+    const search = productListSearch({ search: "a b", status: "active", page: 2, perPage: 100 });
+    expect(search).toBe("?q=a+b&status=active&per=100&page=2");
+    const parsed = parseProductListQuery(Object.fromEntries(new URLSearchParams(search)));
+    expect(parsed).toMatchObject({ search: "a b", status: "active", page: 2, perPage: 100 });
+  });
+});
+
+describe("likePattern", () => {
+  it("escapes wildcards", () => {
+    expect(likePattern("50%_off\\")).toBe("%50\\%\\_off\\\\%");
   });
 });

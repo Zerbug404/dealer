@@ -79,3 +79,71 @@ export function stockState(stockQty: number | null, lowStockLevel: number | null
   if (lowStockLevel !== null && stockQty <= lowStockLevel) return "low";
   return "in_stock";
 }
+
+// Products list ------------------------------------------------------------------
+
+export const productPageSizes = [25, 50, 100] as const;
+export type ProductPageSize = (typeof productPageSizes)[number];
+export const productStockFilters = ["in_stock", "low", "out", "untracked"] as const;
+export type ProductStockFilter = (typeof productStockFilters)[number];
+
+export type ProductListQuery = {
+  search: string;
+  /** A category id, "none" for products without a category, or null for all. */
+  category: string | null;
+  status: ProductStatus | null;
+  stock: ProductStockFilter | null;
+  page: number;
+  perPage: ProductPageSize;
+};
+
+const listStatuses: readonly string[] = ["active", "hidden"] satisfies ProductStatus[];
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function firstValue(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+}
+
+/**
+ * Reads the products list filters from a URL. Anything unknown falls back to the
+ * default, so a hand-edited link never errors.
+ */
+export function parseProductListQuery(
+  params: Record<string, string | string[] | undefined>,
+): ProductListQuery {
+  const category = firstValue(params.category);
+  const status = firstValue(params.status);
+  const stock = firstValue(params.stock);
+  const page = Number.parseInt(firstValue(params.page), 10);
+  const perPage = Number.parseInt(firstValue(params.per), 10);
+  return {
+    search: firstValue(params.q).slice(0, 100),
+    category: category === "none" || uuidPattern.test(category) ? category.toLowerCase() : null,
+    status: listStatuses.includes(status) ? (status as ProductStatus) : null,
+    stock: (productStockFilters as readonly string[]).includes(stock)
+      ? (stock as ProductStockFilter)
+      : null,
+    page: Number.isSafeInteger(page) && page >= 1 && page <= 100_000 ? page : 1,
+    perPage: (productPageSizes as readonly number[]).includes(perPage)
+      ? (perPage as ProductPageSize)
+      : 25,
+  };
+}
+
+/** The URL query for a products list, leaving out defaults. */
+export function productListSearch(query: Partial<ProductListQuery>): string {
+  const params = new URLSearchParams();
+  if (query.search) params.set("q", query.search);
+  if (query.category) params.set("category", query.category);
+  if (query.status) params.set("status", query.status);
+  if (query.stock) params.set("stock", query.stock);
+  if (query.perPage && query.perPage !== 25) params.set("per", String(query.perPage));
+  if (query.page && query.page > 1) params.set("page", String(query.page));
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+/** Escapes % and _ so a search is matched literally by ILIKE. */
+export function likePattern(search: string): string {
+  return `%${search.replace(/[\\%_]/g, (match) => `\\${match}`)}%`;
+}
