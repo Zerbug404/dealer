@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { appDatabase, type Transaction } from "@/lib/db";
-import { withBusiness, type BusinessContext } from "@/lib/tenancy";
+import type { Transaction } from "@/lib/db";
+import { withBusiness, withGuest, type BusinessContext } from "@/lib/tenancy";
 import type { Role } from "@/modules/accounts/schema";
 
 // Shared helpers for cross-business tests (.claude/skills/tenant-isolation-tests).
@@ -59,7 +59,7 @@ export function asMember<T>(
 
 /** Runs `fn` as the app role with no business or user set. */
 export function asGuest<T>(fn: (tx: Transaction) => Promise<T>) {
-  return appDatabase().transaction(fn);
+  return withGuest(({ tx }) => fn(tx));
 }
 
 /** Expects a database error whose Postgres message matches, e.g. /permission denied/. */
