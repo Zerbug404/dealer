@@ -48,3 +48,17 @@ export async function withBusiness<T>(
     return fn({ tx, businessId, userId, role });
   });
 }
+
+export type UserContext = { tx: Transaction; userId: string };
+
+/**
+ * Runs `fn` in a transaction for a signed-in user who is not acting for a business
+ * yet, such as when creating one. No business rows are visible in it.
+ */
+export async function withUser<T>(userId: string, fn: (context: UserContext) => Promise<T>) {
+  if (!uuidPattern.test(userId)) throw new NotFoundError();
+  return appDatabase().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+    return fn({ tx, userId });
+  });
+}
