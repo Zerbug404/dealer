@@ -12,11 +12,13 @@ Brand inputs from the founder: Deep Forest Green `#103B32`, Primary Green `#087F
 | `brand-50` | `#E8F4EE` | Selected rows, success badges |
 | `bg` | `#F7F8FA` | Page background |
 | `surface` | `#FFFFFF` | Cards, tables, panels, inputs |
+| `muted` | `#EEF0F3` | Skeletons, neutral badges, ghost button hover |
 | `border` | `#E4E7EC` | Card and table borders, dividers |
 | `border-strong` | `#CDD3DB` | Input borders, hover borders |
 | `text` | `#17212B` | Primary text |
 | `text-secondary` | `#5B6672` | Labels, descriptions, secondary lines |
 | `text-on-brand` | `#FFFFFF` | Text on `brand-900` and `brand-600` |
+| `scrim` | `#17212B` at 40% | Backdrop behind dialogs and side panels |
 | `warning` / `warning-bg` | `#B54708` / `#FEF3E2` | Pending, low stock |
 | `danger` / `danger-bg` | `#C0362C` / `#FDECEB` | Declined, out of stock, destructive |
 | `info` / `info-bg` | `#1D5FBF` / `#EAF1FC` | Information notes, some price list badges |

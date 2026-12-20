@@ -1,0 +1,39 @@
+import type { ComponentProps } from "react";
+import { cn } from "@/lib/cn";
+
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonSize = "md" | "lg";
+
+const base =
+  "inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-5 [&_svg]:shrink-0";
+
+const variants: Record<ButtonVariant, string> = {
+  primary: "bg-brand-600 text-text-on-brand hover:bg-brand-700 active:bg-brand-700",
+  secondary: "border border-border-strong bg-surface text-text hover:bg-bg active:bg-muted",
+  ghost: "text-text hover:bg-muted active:bg-muted",
+  danger: "bg-danger text-text-on-brand hover:opacity-90 active:opacity-90",
+};
+
+const sizes: Record<ButtonSize, string> = {
+  md: "h-touch px-4 text-body-lg sm:h-10 sm:text-body",
+  lg: "h-touch px-5 text-body-lg",
+};
+
+/** Class names for a button, for use on links styled as buttons. */
+export function buttonClasses({
+  variant = "primary",
+  size = "md",
+  className,
+}: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}): string {
+  return cn(base, variants[variant], sizes[size], className);
+}
+
+export type ButtonProps = ComponentProps<"button"> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+};
+
+/** One primary button per view; everything else is secondary or ghost. */
+export function Button({ variant, size, className, type = "button", ...props }: ButtonProps) {
+  return <button type={type} className={buttonClasses({ variant, size, className })} {...props} />;
+}
