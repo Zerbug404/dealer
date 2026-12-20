@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Package, PackageX, Plus, TriangleAlert } from "lucide-react";
+import { Eye, EyeOff, Package, PackageX, Plus, Tags, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -285,7 +285,13 @@ async function Products({
             Your catalogue with SKUs, stock and Retail prices.
           </p>
         </div>
-        {totals.products > 0 ? addProduct : null}
+        <div className="flex flex-wrap gap-3">
+          <Link href={`${base}/categories`} className={buttonClasses({ variant: "secondary" })}>
+            <Tags aria-hidden strokeWidth={1.5} />
+            Categories
+          </Link>
+          {totals.products > 0 ? addProduct : null}
+        </div>
       </div>
 
       {panel.edit ? (
