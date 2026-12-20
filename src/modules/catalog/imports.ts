@@ -44,6 +44,8 @@ export type VariantWrite = {
   id: string | null;
   sku: string;
   options: Record<string, string>;
+  /** True when the stored option values differ from the file's (letter case ignored). */
+  optionsChanged: boolean;
   changes: Partial<Pick<StoredVariant, "barcode" | "retailPrice" | "stockQty" | "lowStockLevel">>;
 };
 
@@ -300,7 +302,14 @@ export async function planImportBatch(
         }
         const changed =
           Object.keys(changes).length > 0 || optionsChanged || (firstRow && productChanged);
-        write.variants.push({ line: variant.line, id: match.id, sku: match.sku, options, changes });
+        write.variants.push({
+          line: variant.line,
+          id: match.id,
+          sku: match.sku,
+          options,
+          optionsChanged,
+          changes,
+        });
         rows.push({ line: variant.line, outcome: changed ? "updated" : "unchanged" });
         firstRow = false;
         continue;
@@ -346,6 +355,7 @@ export async function planImportBatch(
         id: null,
         sku: variant.sku,
         options,
+        optionsChanged: true,
         changes: {
           barcode: variant.barcode ?? "",
           retailPrice: variant.retailPrice,

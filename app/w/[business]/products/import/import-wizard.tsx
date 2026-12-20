@@ -9,9 +9,16 @@ import {
   SkipForward,
   PackagePlus,
 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type ChangeEvent } from "react";
 import { cn } from "@/lib/cn";
-import { previewImportAction } from "@/modules/catalog/import-actions";
+import {
+  finishImportAction,
+  previewImportAction,
+  saveImportBatchAction,
+  startImportAction,
+} from "@/modules/catalog/import-actions";
 import {
   checkImport,
   errorReportCsv,
@@ -53,7 +60,16 @@ type Step =
       done: number;
       total: number;
     }
-  | { name: "preview"; file: Loaded; mapping: ImportMapping; mode: ImportMode; preview: Preview };
+  | {
+      name: "preview";
+      file: Loaded;
+      mapping: ImportMapping;
+      mode: ImportMode;
+      preview: Preview;
+      error?: string;
+    }
+  | { name: "importing"; file: Loaded; done: number; total: number }
+  | { name: "done"; file: Loaded; preview: Preview };
 
 const count = new Intl.NumberFormat("en-US");
 const shownErrors = 50;
@@ -341,7 +357,9 @@ function MapStep({
   );
 }
 
-function CheckingStep({ step }: { step: Extract<Step, { name: "checking" }> }) {
+function CheckingStep({ step }: { step: Extract<Step, { name: "checking" | "importing" }> }) {
+  const saving = step.name === "importing";
+  const verb = saving ? "Saved" : "Checked";
   const percent = step.total === 0 ? 0 : Math.round((step.done / step.total) * 100);
   return (
     <Card>
@@ -352,11 +370,11 @@ function CheckingStep({ step }: { step: Extract<Step, { name: "checking" }> }) {
       <CardBody className="flex flex-col gap-3">
         <div
           role="progressbar"
-          aria-label="Checking rows"
+          aria-label={saving ? "Importing" : "Checking rows"}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          aria-valuetext={`Checked ${count.format(step.done)} of ${count.format(step.total)} rows`}
+          aria-valuetext={`${verb} ${count.format(step.done)} of ${count.format(step.total)} rows`}
           className="h-2 w-full overflow-hidden rounded-full bg-muted"
         >
           <div
@@ -365,7 +383,7 @@ function CheckingStep({ step }: { step: Extract<Step, { name: "checking" }> }) {
           />
         </div>
         <p className="text-small text-text-secondary tabular-nums">
-          Checked {count.format(step.done)} of {count.format(step.total)} rows
+          {verb} {count.format(step.done)} of {count.format(step.total)} rows
         </p>
       </CardBody>
     </Card>
@@ -374,18 +392,32 @@ function CheckingStep({ step }: { step: Extract<Step, { name: "checking" }> }) {
 
 function PreviewStep({
   step,
+  productsHref,
   onBack,
+  onImport,
   onRestart,
 }: {
-  step: Extract<Step, { name: "preview" }>;
+  step: Extract<Step, { name: "preview" | "done" }>;
+  productsHref: string;
   onBack: () => void;
+  onImport: () => void;
   onRestart: () => void;
 }) {
   const { counts, errors, report } = step.preview;
+  const finished = step.name === "done";
+  const importable = counts.new + counts.updated;
   const shown = errors.slice(0, shownErrors);
   return (
     <div className="flex flex-col gap-6">
-      <ul aria-label="Preview totals" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+      {finished ? (
+        <p role="status" className="text-body text-text">
+          Import finished. {count.format(counts.new)} added, {count.format(counts.updated)} updated.
+        </p>
+      ) : null}
+      <ul
+        aria-label={finished ? "Import totals" : "Preview totals"}
+        className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5"
+      >
         <li>
           <StatCard icon={PackagePlus} label="New" value={count.format(counts.new)} />
         </li>
@@ -418,8 +450,10 @@ function PreviewStep({
           title={errors.length > 0 ? "Rows to fix" : "No errors"}
           description={
             errors.length > 0
-              ? `These rows will not be imported. ${errors.length > shownErrors ? `Showing the first ${shownErrors}; the report has all ${count.format(errors.length)}.` : "Fix them in your file, or download the report."}`
-              : "Every row can be imported. Nothing has been saved yet."
+              ? `${finished ? "These rows were not imported." : "These rows will not be imported."} ${errors.length > shownErrors ? `Showing the first ${shownErrors}; the report has all ${count.format(errors.length)}.` : "Fix them in your file, or download the report."}`
+              : finished
+                ? "Every row was imported."
+                : "Every row can be imported. Nothing has been saved yet."
           }
         />
         {errors.length > 0 ? (
@@ -461,13 +495,37 @@ function PreviewStep({
         ) : null}
       </Card>
 
+      {step.name === "preview" && step.error ? (
+        <p role="alert" className="text-body text-danger">
+          {step.error}
+        </p>
+      ) : null}
+
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <Button variant="secondary" onClick={onRestart}>
-          Choose another file
-        </Button>
-        <Button variant="secondary" onClick={onBack}>
-          Change columns
-        </Button>
+        {finished ? (
+          <>
+            <Button variant="secondary" onClick={onRestart}>
+              Import another file
+            </Button>
+            <Link href={productsHref} className={buttonClasses()}>
+              View products
+            </Link>
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={onRestart}>
+              Choose another file
+            </Button>
+            <Button variant="secondary" onClick={onBack}>
+              Change columns
+            </Button>
+            {importable > 0 ? (
+              <Button onClick={onImport}>
+                Import {count.format(importable)} {importable === 1 ? "row" : "rows"}
+              </Button>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   );
@@ -475,6 +533,7 @@ function PreviewStep({
 
 /** Upload, match columns and preview an import. Nothing is saved in these steps. */
 export function ImportWizard({ slug }: { slug: string }) {
+  const router = useRouter();
   const [step, setStep] = useState<Step>({ name: "upload" });
   const run = useRef(0);
 
@@ -548,6 +607,79 @@ export function ImportWizard({ slug }: { slug: string }) {
     });
   }
 
+  async function save(current: Extract<Step, { name: "preview" }>) {
+    const { file, mapping, mode } = current;
+    const checked = checkImport(file.sheet, mapping);
+    const batches = importBatches(checked.products);
+    const total = batches.reduce(
+      (sum, batch) => sum + batch.reduce((rows, product) => rows + product.variants.length, 0),
+      0,
+    );
+    const id = ++run.current;
+    const started = await startImportAction(slug, {
+      fileName: file.fileName.slice(0, 255),
+      mapping: saveMapping(file.sheet.headers, mapping),
+      mode,
+      totalRows: checked.rowCount,
+    }).catch(() => ({ ok: false as const, error: "The import did not start. Try again." }));
+    if (run.current !== id) return;
+    if (!started.ok) {
+      setStep({ ...current, error: started.error });
+      return;
+    }
+    const counts: Record<RowOutcome, number> = {
+      new: 0,
+      updated: 0,
+      unchanged: 0,
+      skipped: 0,
+      error: 0,
+    };
+    const errors = [...checked.errors];
+    let done = 0;
+    let unsent = 0;
+    setStep({ name: "importing", file, done, total });
+    for (const products of batches) {
+      const rows = products.reduce((sum, product) => sum + product.variants.length, 0);
+      let result: Awaited<ReturnType<typeof saveImportBatchAction>>;
+      try {
+        result = await saveImportBatchAction(slug, started.jobId, { mode, products });
+      } catch {
+        result = { ok: false, error: "This part of the import was not saved." };
+      }
+      if (run.current !== id) return;
+      if (result.ok) {
+        for (const row of result.rows) {
+          counts[row.outcome] += 1;
+          if (row.outcome === "error") errors.push({ line: row.line, message: row.message ?? "" });
+        }
+      } else {
+        // Keep going: the rest can still save, and running the file again finishes these rows.
+        unsent += rows;
+        for (const product of products) {
+          for (const variant of product.variants) {
+            counts.error += 1;
+            errors.push({
+              line: variant.line,
+              message: `${result.error} Import the file again to retry.`,
+            });
+          }
+        }
+      }
+      done += rows;
+      setStep({ name: "importing", file, done, total });
+    }
+    await finishImportAction(slug, started.jobId, checked.errors.length + unsent).catch(() => null);
+    if (run.current !== id) return;
+    counts.error += checked.errors.length;
+    errors.sort((a, b) => a.line - b.line);
+    router.refresh();
+    setStep({
+      name: "done",
+      file,
+      preview: { counts, errors, report: errorReportCsv(file.sheet, errors) },
+    });
+  }
+
   function restart() {
     run.current += 1;
     setStep({ name: "upload" });
@@ -561,9 +693,13 @@ export function ImportWizard({ slug }: { slug: string }) {
             ["upload", "1. Choose file"],
             ["map", "2. Match columns"],
             ["preview", "3. Preview"],
+            ["done", "4. Import"],
           ] as const
         ).map(([name, label]) => {
-          const current = step.name === name || (name === "preview" && step.name === "checking");
+          const current =
+            step.name === name ||
+            (name === "preview" && step.name === "checking") ||
+            (name === "done" && step.name === "importing");
           return (
             <li
               key={name}
@@ -584,13 +720,19 @@ export function ImportWizard({ slug }: { slug: string }) {
           onRestart={restart}
         />
       ) : null}
-      {step.name === "checking" ? <CheckingStep step={step} /> : null}
-      {step.name === "preview" ? (
+      {step.name === "checking" || step.name === "importing" ? <CheckingStep step={step} /> : null}
+      {step.name === "preview" || step.name === "done" ? (
         <PreviewStep
           step={step}
-          onBack={() =>
-            setStep({ name: "map", file: step.file, mapping: step.mapping, mode: step.mode })
-          }
+          productsHref={`/w/${slug}/products`}
+          onBack={() => {
+            if (step.name === "preview") {
+              setStep({ name: "map", file: step.file, mapping: step.mapping, mode: step.mode });
+            }
+          }}
+          onImport={() => {
+            if (step.name === "preview") void save(step);
+          }}
           onRestart={restart}
         />
       ) : null}

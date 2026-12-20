@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Package, PackageX, Plus, Tags, TriangleAlert } from "lucide-react";
+import { Eye, EyeOff, Package, PackageX, Plus, Tags, TriangleAlert, Upload } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -290,6 +290,12 @@ async function Products({
             <Tags aria-hidden strokeWidth={1.5} />
             Categories
           </Link>
+          {totals.products > 0 ? (
+            <Link href={`${base}/import`} className={buttonClasses({ variant: "secondary" })}>
+              <Upload aria-hidden strokeWidth={1.5} />
+              Import
+            </Link>
+          ) : null}
           {totals.products > 0 ? addProduct : null}
         </div>
       </div>
@@ -320,8 +326,16 @@ async function Products({
           <EmptyState
             icon={Package}
             title="No products yet"
-            description="Add your first product with its SKU, price and stock."
-            action={addProduct}
+            description="Import your catalogue from Excel or CSV, or add products one by one."
+            action={
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Link href={`${base}/import`} className={buttonClasses({ variant: "secondary" })}>
+                  <Upload aria-hidden strokeWidth={1.5} />
+                  Import products
+                </Link>
+                {addProduct}
+              </div>
+            }
           />
         </Card>
       ) : (

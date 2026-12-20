@@ -177,3 +177,58 @@ export function deleteCategory(
     if (deleted.length === 0) throw new NotFoundError();
   });
 }
+
+/**
+ * Category ids for names, created at the end of the list when missing (letter case
+ * ignored). Runs inside the caller's transaction. Names past the category limit
+ * are left out of the result.
+ */
+export async function ensureCategories(
+  tx: BusinessContext["tx"],
+  businessId: string,
+  names: string[],
+): Promise<Map<string, string>> {
+  const wanted = new Map<string, string>();
+  for (const name of names) {
+    const clean = name.trim().replace(/\s+/g, " ").slice(0, maxCategoryNameLength);
+    if (clean && !wanted.has(clean.toLowerCase())) wanted.set(clean.toLowerCase(), clean);
+  }
+  const ids = new Map<string, string>();
+  if (wanted.size === 0) return ids;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('categories:' || ${businessId}))`);
+  const rows = await tx
+    .select({ id: categories.id, name: categories.name, position: categories.position })
+    .from(categories)
+    .where(eq(categories.businessId, businessId));
+  // Match names the way the unique index does: lower() in Postgres.
+  const matches = await tx.execute<{ key: string; id: string }>(sql`
+    select k.key, c.id from unnest(${sql.param([...wanted.keys()])}::text[]) as k(key)
+    join categories c on c.business_id = ${businessId} and lower(c.name) = lower(k.key)`);
+  for (const row of matches) ids.set(row.key, row.id);
+  let count = rows.length;
+  let position = rows.reduce((last, row) => Math.max(last, row.position), -1);
+  for (const [key, name] of wanted) {
+    if (ids.has(key)) continue;
+    if (count >= maxCategories) break;
+    position += 1;
+    count += 1;
+    const slug = await freeSlug(tx, businessId, name, null);
+    const [row] = await tx
+      .insert(categories)
+      .values({ businessId, name, slug, position })
+      .onConflictDoNothing()
+      .returning({ id: categories.id });
+    if (row) {
+      ids.set(key, row.id);
+      continue;
+    }
+    const [existing] = await tx
+      .select({ id: categories.id })
+      .from(categories)
+      .where(
+        and(eq(categories.businessId, businessId), sql`lower(${categories.name}) = lower(${name})`),
+      );
+    if (existing) ids.set(key, existing.id);
+  }
+  return ids;
+}

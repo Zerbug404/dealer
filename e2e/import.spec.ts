@@ -13,11 +13,7 @@ const csv = [
   "LAMP-1,Desk lamp,,5",
 ].join("\n");
 
-test("an import file is matched, checked and previewed without saving", async ({
-  page,
-  context,
-  baseURL,
-}) => {
+test("an import file is matched, previewed and saved", async ({ page, context, baseURL }) => {
   await signIn(context, await createUser("Kasun Owner"), baseURL!);
   const slug = uniqueSlug("kasun");
   await createBusiness(page, "Kasun Distributors", slug);
@@ -26,7 +22,8 @@ test("an import file is matched, checked and previewed without saving", async ({
     { name: "PD wall charger", sku: "CHR-PD-33W", price: 399_000, stock: 3 },
   ]);
 
-  await page.goto(`/w/${slug}/products/import`);
+  await page.goto(`/w/${slug}/products`);
+  await page.getByRole("link", { name: "Import" }).click();
   await expect(page.getByRole("heading", { name: "Choose a file" })).toBeVisible();
   await expectAccessible(page);
 
@@ -54,7 +51,13 @@ test("an import file is matched, checked and previewed without saving", async ({
   await page.getByRole("button", { name: "Download error report" }).click();
   expect((await download).suggestedFilename()).toBe("stock-errors.csv");
 
-  // Nothing was saved: the products list still has the two seeded products.
-  await page.goto(`/w/${slug}/products`);
-  await expect(page.getByText("Showing 1–2 of 2 products")).toBeVisible();
+  await page.getByRole("button", { name: "Import 2 rows" }).click();
+  await expect(page.getByText("Import finished. 1 added, 1 updated.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Import totals" })).toContainText("2Errors");
+  await expectAccessible(page);
+
+  await page.getByRole("link", { name: "View products" }).click();
+  await expect(page.getByText("Showing 1–3 of 3 products")).toBeVisible();
+  await expect(page.getByText("PHONE-STAND")).toBeVisible();
+  await expect(page.getByText("Rs 4,100").first()).toBeVisible();
 });
