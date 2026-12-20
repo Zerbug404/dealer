@@ -27,7 +27,7 @@ Staff can do everything on this page; it is product work (glossary).
 ## Import rules
 
 - **One row per variant.** Rows with the same Product name (or the same Group ID, when that column is mapped) and option values form one product. A row without options is a product with one variant.
-- **SKU is the key.** SKUs are trimmed and compared case-insensitively, unique per business. A row whose SKU exists updates that variant and its product; a new SKU creates it. Rows without a SKU get one generated from the product name (`TSHIRT-RED-L` style) and are always new.
+- **SKU is the key.** SKUs are trimmed and compared case-insensitively, unique per business. A row whose SKU exists updates that variant and its product; a new SKU creates it. Rows without a SKU get one generated from the product name and option values (`TSHIRT-RED-L` style). The generated SKU is the same every time for the same name and options, so importing the same file again matches the same variants instead of creating copies. Two rows in one file that would generate the same SKU are errors on the later rows, asking for a SKU.
 - **Duplicates inside the file** (the same SKU twice) are errors on the later rows.
 - **Validation** (shared Zod schemas, also used by the product form): name required, up to 200 characters; Retail price required for new variants, a number of at most 2 decimals, 0 or more, read as LKR; stock a whole number or empty; pack size and minimum order quantity whole numbers of at least 1; status one of active or hidden (also accepts yes/no, true/false, 1/0); category created on the fly when it does not exist; unknown columns ignored.
 - **Money** is parsed from text such as `Rs 1,250.50`, `1250.5` or `1,250` into integer cents with no floating point (`src/lib/money.ts`).
@@ -41,7 +41,7 @@ Staff can do everything on this page; it is product work (glossary).
 2. **Storage (migration 0008, needs approval):** a public `product-images` bucket, `{business_id}/{product_id}/{uuid}.webp`, member-only writes through a definer check like logos. The browser resizes uploads to at most 1,600 px WebP.
 3. **Module `catalog`:** `schema.ts`, `rules.ts` (SKU normalising, grouping rows into products, column auto-mapping, money and number parsing, validation), `queries.ts` (list with filters and totals, product by id, export rows), `actions.ts` (create, update, delete, bulk, import batch, image fetch batch), all inside `withBusiness`.
 4. **Spreadsheet parsing in the browser** with ExcelJS (`.xlsx`) and Papa Parse (`.csv`), already in the planned stack. The server receives validated rows as JSON in batches, never the raw file, and validates again with the same schemas.
-5. **Image URL fetching on the server** with guards: `https` only, public hosts only (no private, loopback or link-local addresses after DNS lookup), 10 second timeout, 10 MB limit, content checked by its bytes (PNG, JPG, WebP, GIF), resized and stored as WebP. Up to 8 per product.
+5. **Image URL fetching on the server** with guards: `https` on port 443 only; the host is resolved once, every address is checked against private, loopback, link-local and reserved ranges, and the request connects to that checked address (pinned, so DNS rebinding cannot swap it); redirects are followed by hand, at most 3, and every hop is checked the same way; 10 second timeout; the 10 MB limit is enforced while reading the stream, not after; content checked by its bytes (PNG, JPG, WebP, GIF), resized and stored as WebP. Up to 8 per product. Ticket 8 gets a `security-reviewer` pass.
 6. **No background job service yet.** The browser drives batches and shows progress, which handles 5,000 rows comfortably. A background queue (Inngest) is added only when a real need appears (decision record).
 7. **Extensible by design:** prices for other lists will live in `prices (variant_id, price_list_id)` in M3; import and export will add one column per price list then. Stock fields exist now; automatic stock changes are not in the MVP.
 
@@ -61,7 +61,7 @@ Staff can do everything on this page; it is product work (glossary).
 ## Acceptance criteria
 
 - A 2,000-row sample catalogue (with variants, categories, image URLs and 20 deliberate errors) imports in under 2 minutes on staging; the preview lists exactly the 20 errors, and the error report contains exactly those rows.
-- Importing the same file again creates nothing new and reports every row as unchanged; changing prices in the file and importing again updates only those variants.
+- Importing the same file again (including its rows without a SKU) creates nothing new and reports every row as unchanged; changing prices in the file and importing again updates only those variants.
 - An exported file imports back without changes.
 - Bulk price changes round half up to the cent once per variant and never produce negative prices.
 - Every new table, action and route has cross-business tests; a member of business A cannot read, update, import into or export from business B, including by guessing product ids, category ids or SKUs.
