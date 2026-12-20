@@ -1,0 +1,24 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# builds
+.next/
+out/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# local tooling
+.DS_Store
+*.log
+.vercel/
+supabase/.temp/
+.claude/settings.local.json
