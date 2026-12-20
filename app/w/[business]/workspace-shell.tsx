@@ -1,6 +1,15 @@
 "use client";
 
-import { Check, ChevronDown, ChevronsUpDown, House, Menu, Plus, Settings } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronsUpDown,
+  House,
+  Menu,
+  Plus,
+  Settings,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
@@ -94,6 +103,15 @@ function SidebarContents({
               icon={House}
               label="Overview"
               active={pathname === base}
+              onNavigate={onNavigate}
+            />
+          </li>
+          <li>
+            <SidebarNavLink
+              href={`${base}/team`}
+              icon={Users}
+              label="Team"
+              active={pathname.startsWith(`${base}/team`)}
               onNavigate={onNavigate}
             />
           </li>

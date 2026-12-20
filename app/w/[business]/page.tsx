@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { greeting } from "@/lib/time";
 import { businessTypeLabels } from "@/modules/accounts/business-types";
 import { formatWhatsapp } from "@/modules/accounts/rules";
+import { listMembers } from "@/modules/accounts/team";
 import { buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
@@ -83,6 +84,7 @@ function SetupChecklist({ steps }: { steps: SetupStep[] }) {
 async function Overview({ params }: { params: PageProps<"/w/[business]">["params"] }) {
   const { business: slug } = await params;
   const { user, role, business } = await loadWorkspace(slug);
+  const members = role === "owner" ? await listMembers(business.id, user.id) : [];
   const firstName = user.name.includes("@") ? "" : user.name.split(/\s+/)[0];
   await io();
   const hello = greeting(new Date(), business.timeZone);
@@ -105,6 +107,12 @@ async function Overview({ params }: { params: PageProps<"/w/[business]">["params
               done: Boolean(business.logoPath),
               href: `/w/${business.slug}/settings`,
               action: "Add logo",
+            },
+            {
+              label: "Invite your team",
+              done: members.length > 1,
+              href: `/w/${business.slug}/team`,
+              action: "Invite",
             },
           ]}
         />
