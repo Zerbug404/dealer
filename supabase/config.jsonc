@@ -1,0 +1,50 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Local Supabase stack for the end-to-end tests only (`pnpm e2e:stack`). It is never
+  // linked to dealer-dev or production. Schema changes live in db/migrations and are
+  // applied with `pnpm db:migrate`, so the CLI's own migrations and seed are off.
+  "project_id": "dealer",
+
+  "api": {
+    "enabled": true,
+    "port": 54321,
+    "schemas": ["public", "graphql_public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000,
+  },
+
+  "db": {
+    "port": 54322,
+    "shadow_port": 54320,
+    "major_version": 17,
+    "migrations": { "enabled": false },
+    "seed": { "enabled": false },
+  },
+
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+
+  "storage": {
+    "enabled": true,
+    "file_size_limit": "50MiB",
+  },
+
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:3100",
+    "additional_redirect_urls": ["http://127.0.0.1:3100/auth/callback"],
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    "refresh_token_reuse_interval": 10,
+    // Test users are created by the tests through the admin API, never by sign-up.
+    "enable_signup": false,
+    "enable_anonymous_sign_ins": false,
+    "email": {
+      "enabled": true,
+      "enable_confirmations": false,
+    },
+  },
+}

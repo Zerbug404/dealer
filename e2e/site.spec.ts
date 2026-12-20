@@ -1,0 +1,29 @@
+import { expect, test } from "@playwright/test";
+
+// Pages anyone can open without signing in.
+
+test("landing, terms and privacy pages open", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  for (const path of ["/terms", "/privacy"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
+});
+
+test("the workspace sends signed-out visitors to sign in", async ({ page }) => {
+  await page.goto("/w/some-business/team");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fw%2Fsome-business%2Fteam$/);
+  await expect(page.getByRole("button", { name: /Sign in with Google/ })).toBeVisible();
+});
+
+test("an unknown page shows not found", async ({ page }) => {
+  const response = await page.goto("/no-such-page");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+});
+
+test("a made-up invite link explains that it is not valid", async ({ page }) => {
+  await page.goto(`/invite/${"x".repeat(43)}`);
+  await expect(page.getByRole("heading", { name: "This link is not valid" })).toBeVisible();
+});

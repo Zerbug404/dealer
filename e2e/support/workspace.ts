@@ -1,0 +1,21 @@
+import { randomBytes } from "node:crypto";
+import { expect, type Page } from "@playwright/test";
+
+/** A store link that is unique to this run and passes the slug rules. */
+export function uniqueSlug(prefix: string): string {
+  return `${prefix}-${randomBytes(4).toString("hex")}`;
+}
+
+/** Fills in the create business form and waits for the new workspace. */
+export async function createBusiness(page: Page, name: string, slug: string) {
+  await page.goto("/w");
+  await expect(page).toHaveURL(/\/w\/new$/);
+  await page.getByLabel("Business name").fill(name);
+  await page.getByLabel("Store link").fill(slug);
+  await page.getByLabel("WhatsApp number").fill("077 123 4567");
+  await page.getByLabel("Business type").selectOption("wholesaler");
+  await page.getByLabel("City").fill("Colombo");
+  await page.getByRole("button", { name: "Create business" }).click();
+  await expect(page).toHaveURL(new RegExp(`/w/${slug}$`));
+  await expect(page.getByText(`This is the workspace for ${name}.`)).toBeVisible();
+}
