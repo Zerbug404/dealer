@@ -110,12 +110,14 @@ describe("memberships", () => {
       ),
       /permission denied/,
     );
-    await expectDatabaseError(
-      asMember(staff, ({ tx }) =>
-        tx.delete(memberships).where(eq(memberships.businessId, a.businessId)),
-      ),
-      /permission denied/,
+    // Since 0006 owners may delete staff rows; staff deleting anything removes nothing.
+    const deleted = await asMember(staff, ({ tx }) =>
+      tx
+        .delete(memberships)
+        .where(eq(memberships.businessId, a.businessId))
+        .returning({ id: memberships.id }),
     );
+    expect(deleted).toEqual([]);
   });
 
   it("without a business set, the app sees no memberships", async () => {

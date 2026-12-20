@@ -1,4 +1,13 @@
-import { bigint, char, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  char,
+  customType,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 import type { BusinessType } from "./business-types";
 
 // Mirrors db/migrations/0001_tenancy_foundation.sql. The SQL file is the source of
@@ -56,3 +65,24 @@ export const memberships = pgTable(
   },
   (table) => [unique().on(table.businessId, table.userId)],
 );
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+export const invitations = pgTable("invitations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  businessId: uuid("business_id")
+    .notNull()
+    .references(() => businesses.id, { onDelete: "cascade" }),
+  role: text("role").$type<Role>().notNull(),
+  // The app role cannot read this column; select other columns explicitly.
+  tokenHash: bytea("token_hash").notNull().unique(),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => users.id),
+  // Set by a trigger: 7 days, or 24 hours for owner links (migration 0006).
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  acceptedBy: uuid("accepted_by").references(() => users.id),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  ...timestamps,
+});

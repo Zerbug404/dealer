@@ -62,3 +62,12 @@ export async function withUser<T>(userId: string, fn: (context: UserContext) => 
     return fn({ tx, userId });
   });
 }
+
+/**
+ * Runs `fn` in a transaction with no user and no business: nothing in our tables is
+ * visible. For security definer functions that serve signed-out visitors, such as
+ * the invite page.
+ */
+export async function withGuest<T>(fn: (context: { tx: Transaction }) => Promise<T>) {
+  return appDatabase().transaction(async (tx) => fn({ tx }));
+}
