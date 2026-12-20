@@ -18,6 +18,7 @@ Brand inputs from the founder: Deep Forest Green `#103B32`, Primary Green `#087F
 | `text` | `#17212B` | Primary text |
 | `text-secondary` | `#5B6672` | Labels, descriptions, secondary lines |
 | `text-on-brand` | `#FFFFFF` | Text on `brand-900` and `brand-600` |
+| `scrim` | `#17212B` at 40% | Backdrop behind dialogs and side panels |
 | `warning` / `warning-bg` | `#B54708` / `#FEF3E2` | Pending, low stock |
 | `danger` / `danger-bg` | `#C0362C` / `#FDECEB` | Declined, out of stock, destructive |
 | `info` / `info-bg` | `#1D5FBF` / `#EAF1FC` | Information notes, some price list badges |

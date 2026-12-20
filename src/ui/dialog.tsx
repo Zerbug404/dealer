@@ -1,0 +1,110 @@
+"use client";
+
+import { X } from "lucide-react";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
+
+export const Dialog = DialogPrimitive.Root;
+export const DialogTrigger = DialogPrimitive.Trigger;
+export const DialogClose = DialogPrimitive.Close;
+
+type ContentProps = {
+  title: ReactNode;
+  description?: string;
+  /** Buttons at the bottom; the primary action goes last. */
+  footer?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+};
+
+function CloseButton() {
+  return (
+    <DialogPrimitive.Close
+      aria-label="Close"
+      className="flex size-touch shrink-0 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-muted hover:text-text sm:size-10"
+    >
+      <X aria-hidden className="size-5" strokeWidth={1.5} />
+    </DialogPrimitive.Close>
+  );
+}
+
+function Header({ title, description }: { title: ReactNode; description?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 pt-2">
+      <DialogPrimitive.Title className="text-title-sm font-semibold text-text">
+        {title}
+      </DialogPrimitive.Title>
+      {description ? (
+        <DialogPrimitive.Description className="text-body text-text-secondary">
+          {description}
+        </DialogPrimitive.Description>
+      ) : null}
+    </div>
+  );
+}
+
+function Overlay() {
+  return <DialogPrimitive.Overlay className="fixed inset-0 z-40 animate-fade-in bg-scrim" />;
+}
+
+/** Centred dialog for short decisions and small forms. */
+export function DialogContent({ title, description, footer, children, className }: ContentProps) {
+  return (
+    <DialogPrimitive.Portal>
+      <Overlay />
+      <DialogPrimitive.Content
+        {...(description ? {} : { "aria-describedby": undefined })}
+        className={cn(
+          "fixed top-1/2 left-1/2 z-50 flex max-h-dvh w-full max-w-lg -translate-x-1/2 -translate-y-1/2 animate-pop-in flex-col rounded-lg border border-border bg-surface shadow-overlay",
+          "max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-safe-bottom",
+          className,
+        )}
+      >
+        <div className="flex items-start justify-between gap-4 px-6 py-4">
+          <Header title={title} description={description} />
+          <CloseButton />
+        </div>
+        {children ? <div className="overflow-y-auto px-6 pb-4">{children}</div> : null}
+        {footer ? (
+          <div className="flex flex-col-reverse gap-3 border-t border-border px-6 py-4 sm:flex-row sm:justify-end">
+            {footer}
+          </div>
+        ) : null}
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  );
+}
+
+/** Panel from the right on desktop, full screen on phones. Used for order details. */
+export function SidePanelContent({
+  title,
+  description,
+  footer,
+  children,
+  className,
+}: ContentProps) {
+  return (
+    <DialogPrimitive.Portal>
+      <Overlay />
+      <DialogPrimitive.Content
+        {...(description ? {} : { "aria-describedby": undefined })}
+        className={cn(
+          "fixed inset-y-0 right-0 z-50 flex w-full animate-slide-in-right flex-col bg-surface pb-safe-bottom shadow-overlay sm:max-w-xl sm:border-l sm:border-border",
+          className,
+        )}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
+          <Header title={title} description={description} />
+          <CloseButton />
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        {footer ? (
+          <div className="flex flex-col-reverse gap-3 border-t border-border px-6 py-4 sm:flex-row sm:justify-end">
+            {footer}
+          </div>
+        ) : null}
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  );
+}

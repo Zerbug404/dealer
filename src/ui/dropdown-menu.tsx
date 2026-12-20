@@ -1,0 +1,60 @@
+"use client";
+
+import { DropdownMenu as MenuPrimitive } from "radix-ui";
+import type { ComponentProps } from "react";
+import { cn } from "@/lib/cn";
+
+export const DropdownMenu = MenuPrimitive.Root;
+export const DropdownMenuTrigger = MenuPrimitive.Trigger;
+
+export function DropdownMenuContent({
+  className,
+  align = "end",
+  sideOffset = 4,
+  ...props
+}: ComponentProps<typeof MenuPrimitive.Content>) {
+  return (
+    <MenuPrimitive.Portal>
+      <MenuPrimitive.Content
+        align={align}
+        sideOffset={sideOffset}
+        className={cn(
+          "z-50 min-w-48 animate-fade-in rounded-md border border-border bg-surface p-1 shadow-overlay",
+          className,
+        )}
+        {...props}
+      />
+    </MenuPrimitive.Portal>
+  );
+}
+
+type ItemProps = ComponentProps<typeof MenuPrimitive.Item> & { tone?: "default" | "danger" };
+
+export function DropdownMenuItem({ className, tone = "default", ...props }: ItemProps) {
+  return (
+    <MenuPrimitive.Item
+      className={cn(
+        "flex min-h-touch cursor-pointer items-center gap-2 rounded-sm px-3 text-body outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-brand-50 data-highlighted:outline-2 data-highlighted:-outline-offset-2 data-highlighted:outline-brand-600 data-highlighted:outline-solid sm:min-h-10 [&_svg]:size-5 [&_svg]:shrink-0",
+        tone === "danger" ? "text-danger" : "text-text",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function DropdownMenuLabel({
+  className,
+  ...props
+}: ComponentProps<typeof MenuPrimitive.Label>) {
+  return (
+    <MenuPrimitive.Label
+      className={cn("px-3 py-2 text-small text-text-secondary", className)}
+      {...props}
+    />
+  );
+}
+
+export function DropdownMenuSeparator() {
+  return <MenuPrimitive.Separator className="my-1 h-px bg-border" />;
+}

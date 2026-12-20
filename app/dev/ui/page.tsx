@@ -12,6 +12,7 @@ import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
 import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
+import { OverlayDemo } from "./overlay-demo";
 import { SwitchDemo } from "./switch-demo";
 
 export const metadata: Metadata = { title: "Component catalogue", robots: { index: false } };
@@ -64,7 +65,7 @@ export default function ComponentCatalogue() {
   if (process.env.NODE_ENV === "production") notFound();
 
   return (
-    <main className="max-w-content mx-auto flex w-full flex-col gap-12 px-4 py-10 sm:px-6">
+    <main className="mx-auto flex w-full max-w-content flex-col gap-12 px-4 py-10 sm:px-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-title font-semibold">Component catalogue</h1>
         <p className="text-body text-text-secondary">
@@ -76,8 +77,8 @@ export default function ComponentCatalogue() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {colours.map(([name, swatch]) => (
             <div key={name} className="flex flex-col gap-2">
-              <div className={`border-border h-14 rounded-md border ${swatch}`} />
-              <span className="text-small font-mono">{name}</span>
+              <div className={`h-14 rounded-md border border-border ${swatch}`} />
+              <span className="font-mono text-small">{name}</span>
             </div>
           ))}
         </div>
@@ -87,13 +88,13 @@ export default function ComponentCatalogue() {
         <div className="flex flex-col gap-3">
           {typeScale.map(([name, size]) => (
             <div key={name} className="flex items-baseline gap-6">
-              <span className="text-small text-text-secondary w-20 shrink-0 font-mono">{name}</span>
+              <span className="w-20 shrink-0 font-mono text-small text-text-secondary">{name}</span>
               <span className={size}>Confirm order</span>
             </div>
           ))}
           <div className="flex items-baseline gap-6">
-            <span className="text-small text-text-secondary w-20 shrink-0 font-mono">mono</span>
-            <span className="text-body font-mono">OD-10456 · SKU EB-PRO-BLK</span>
+            <span className="w-20 shrink-0 font-mono text-small text-text-secondary">mono</span>
+            <span className="font-mono text-body">OD-10456 · SKU EB-PRO-BLK</span>
           </div>
         </div>
       </Section>
@@ -183,6 +184,10 @@ export default function ComponentCatalogue() {
             </CardBody>
           </Card>
         </div>
+      </Section>
+
+      <Section title="Dialog, side panel, toast and menu">
+        <OverlayDemo />
       </Section>
 
       <Section title="Empty state">

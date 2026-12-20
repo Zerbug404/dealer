@@ -15,7 +15,7 @@ type SwitchProps = {
 export function Switch({ label, checked, onCheckedChange, disabled, className }: SwitchProps) {
   const id = useId();
   return (
-    <div className={cn("min-h-touch flex items-center gap-3", className)}>
+    <div className={cn("flex min-h-touch items-center gap-3", className)}>
       <button
         id={id}
         type="button"
@@ -31,12 +31,12 @@ export function Switch({ label, checked, onCheckedChange, disabled, className }:
         <span
           aria-hidden
           className={cn(
-            "bg-surface inline-block size-5 rounded-full transition-transform",
+            "inline-block size-5 rounded-full bg-surface transition-transform",
             checked ? "translate-x-5.5" : "translate-x-0.5",
           )}
         />
       </button>
-      <label htmlFor={id} className="text-body text-text cursor-pointer">
+      <label htmlFor={id} className="cursor-pointer text-body text-text">
         {label}
       </label>
     </div>

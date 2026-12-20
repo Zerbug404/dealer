@@ -12,12 +12,12 @@ export function Checkbox({ id, label, description, className, ...props }: Checkb
   return (
     <label
       htmlFor={id}
-      className={cn("min-h-touch flex cursor-pointer items-start gap-3 py-3", className)}
+      className={cn("flex min-h-touch cursor-pointer items-start gap-3 py-3", className)}
     >
       <input
         id={id}
         type="checkbox"
-        className="accent-brand-600 mt-0.5 size-5 shrink-0 cursor-pointer"
+        className="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand-600"
         aria-describedby={description ? `${id}-description` : undefined}
         {...props}
       />

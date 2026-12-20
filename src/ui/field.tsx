@@ -22,7 +22,7 @@ export function Field({ id, label, hint, error, className, children }: FieldProp
   const messageId = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <label htmlFor={id} className="text-body text-text font-medium">
+      <label htmlFor={id} className="text-body font-medium text-text">
         {label}
       </label>
       {cloneElement(children, {
