@@ -148,6 +148,7 @@ export async function readSpreadsheet(file: { name: string; size: number }, byte
     throw new SpreadsheetError("Choose a file of 10 MB or less.");
   }
   if (kind === "csv") return readCsv(bytes, (await import("papaparse")).default);
-  const ExcelJS = await import("exceljs");
-  return readXlsx(bytes, ExcelJS.default ?? ExcelJS);
+  // The prebuilt browser bundle: the package's main entry pulls in Node-only code.
+  const ExcelJS = await import("exceljs/dist/exceljs.min.js");
+  return readXlsx(bytes, (ExcelJS.default ?? ExcelJS) as typeof import("exceljs"));
 }
