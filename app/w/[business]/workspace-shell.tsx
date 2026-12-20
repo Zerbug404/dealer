@@ -44,12 +44,13 @@ function BusinessSwitcher({
 }: Omit<ShellProps, "user" | "role" | "children"> & { onNavigate?: () => void }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`Switch business. Current business: ${business.name}`}
-        className="flex w-full items-center gap-3 rounded-lg border border-brand-700 p-3 text-left transition-colors hover:bg-brand-700 focus-visible:outline-text-on-brand"
-      >
-        <Avatar name={business.name} src={business.logoUrl} shape="square" />
+      <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg border border-brand-700 p-3 text-left transition-colors hover:bg-brand-700 focus-visible:outline-text-on-brand">
+        {/* The visible text names the button, so voice control users can say what they see. */}
+        <span aria-hidden className="contents">
+          <Avatar name={business.name} src={business.logoUrl} shape="square" />
+        </span>
         <span className="flex min-w-0 flex-1 flex-col">
+          <span className="sr-only">Switch business. Current business: </span>
           <span className="truncate text-body font-semibold text-text-on-brand">
             {business.name}
           </span>
@@ -138,12 +139,13 @@ function UserMenu({ user, role }: Pick<ShellProps, "user" | "role">) {
     <>
       <form ref={signOutForm} action={signOut} hidden />
       <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={`Account menu for ${user.name}`}
-          className="flex min-h-touch items-center gap-3 rounded-md px-2 transition-colors hover:bg-muted"
-        >
-          <Avatar name={user.name} src={user.avatarUrl} size="sm" />
-          <span className="hidden min-w-0 flex-col text-left sm:flex">
+        <DropdownMenuTrigger className="flex min-h-touch items-center gap-3 rounded-md px-2 transition-colors hover:bg-muted">
+          <span aria-hidden className="contents">
+            <Avatar name={user.name} src={user.avatarUrl} size="sm" />
+          </span>
+          <span className="sr-only">Account menu: </span>
+          {/* On phones only the avatar shows; the name and role are still read out. */}
+          <span className="sr-only min-w-0 flex-col text-left sm:not-sr-only sm:flex">
             <span className="max-w-48 truncate text-body font-medium text-text">{user.name}</span>
             <span className="text-small text-text-secondary">{roleLabels[role]}</span>
           </span>
