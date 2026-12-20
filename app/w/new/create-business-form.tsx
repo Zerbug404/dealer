@@ -11,7 +11,8 @@ import {
 import { slugProblem, suggestSlug } from "@/modules/accounts/rules";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
-import { Input } from "@/ui/input";
+import { storeDomain } from "@/lib/site";
+import { Input, PrefixInput } from "@/ui/input";
 import { Select } from "@/ui/select";
 
 const fieldOrder = ["name", "slug", "whatsapp", "businessType", "city"] as const;
@@ -73,14 +74,14 @@ export function CreateBusinessForm() {
     (current && !current.available ? current.message : undefined);
   const lasting = "It cannot be changed later.";
   const slugStatus = !slug
-    ? `Your store's web address, made from the business name. ${lasting}`
+    ? `Buyers open your store at this link. ${lasting}`
     : slugProblem(slug)
       ? `Use 3 to 40 lowercase letters, numbers and hyphens. ${lasting}`
       : failedCheck === slug && !current
-        ? "This address could not be checked now. It is checked again when you create the business."
+        ? "This link could not be checked now. It is checked again when you create the business."
         : checking || !current
-          ? "Checking this address."
-          : `Available. Your store will be at /s/${slug}. ${lasting}`;
+          ? "Checking this link."
+          : `Available. Your store will be at ${storeDomain}/${slug}. ${lasting}`;
 
   return (
     <form
@@ -117,8 +118,9 @@ export function CreateBusinessForm() {
         />
       </Field>
 
-      <Field id="slug" label="Store address" hint={slugStatus} error={slugError} live>
-        <Input
+      <Field id="slug" label="Store link" hint={slugStatus} error={slugError} live>
+        <PrefixInput
+          prefix={storeDomain}
           name="slug"
           autoCapitalize="none"
           autoCorrect="off"

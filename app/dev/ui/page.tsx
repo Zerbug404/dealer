@@ -10,7 +10,7 @@ import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
 import { EmptyState } from "@/ui/empty-state";
 import { Field } from "@/ui/field";
-import { Input, Textarea } from "@/ui/input";
+import { Input, PrefixInput, Textarea } from "@/ui/input";
 import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
 import { OverlayDemo } from "./overlay-demo";
@@ -142,8 +142,8 @@ export default function ComponentCatalogue() {
             <Field id="name" label="Business name" hint={nameHint}>
               <Input />
             </Field>
-            <Field id="slug" label="Store address" error={slugError}>
-              <Input defaultValue="unitech" />
+            <Field id="slug" label="Store link" error={slugError}>
+              <PrefixInput prefix="dealer.lk" defaultValue="unitech" />
             </Field>
             <Field id="type" label="Business type">
               <Select defaultValue="importer">

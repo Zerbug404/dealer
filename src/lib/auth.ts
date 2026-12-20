@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { signInPath } from "./auth-paths";
 import { createSupabaseServerClient } from "./supabase/server";
@@ -6,6 +7,8 @@ export type CurrentUser = { id: string; email: string };
 
 /** The signed-in user, from a verified Supabase token, or null. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
+  // Reading the session checks its expiry against the clock, so it must run per request.
+  await io();
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims;
