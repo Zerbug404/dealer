@@ -38,10 +38,10 @@ Staff can mark products as featured (product work) but cannot change storefront 
 
 1. **Storefront read path (migration 0009, needs approval for dealer-dev):**
    - `app.current_store_id()`: security definer; returns the business id in `app.store_id` only when that business is active.
-   - Narrow `select` policies for `dealer_app` on `businesses`, `categories`, `products` (status active), `product_variants` (of active products) that use `app.current_store_id()`. Workspace policies stay as they are; the two never mix in one transaction.
-   - `withStore(slug, fn)` in `src/lib/tenancy.ts`: resolves the slug through a definer function that returns only active stores, opens a read-only transaction, sets `app.store_id`, runs `fn`. Storefront code reaches the database only through it.
+   - Narrow `select` policies for `dealer_app` on `categories` (with an active product), `products` (status active) and `product_variants` (of active products) that use `app.current_store_id()`, which is null whenever a business or user is set, so the two contexts never mix. The business is read through `app.store_profile()` (public fields only).
+   - `withStore(slug, fn)` in `src/lib/tenancy.ts`: resolves the slug through a definer function that returns only active stores, opens a read-only transaction, sets `app.store_id`, runs `fn`. Storefront code reads the database only through it; analytics events are written only through `recordStoreEvent`.
    - `products.featured boolean not null default false` (with an update grant) and `businesses.settings jsonb not null default '{}'`, read through a Zod schema with defaults so old rows never break.
-   - `analytics_events` (business_id, session_id, kind, product_id, occurred_at) with RLS: insert only through the store path for the current store, select only for members (M5). Index on (business_id, occurred_at).
+   - `analytics_events` (business_id, session_id, kind, product_id, occurred_at) with RLS: written only by the definer function `app.record_store_event()` (it checks the store and product and sets the id and time), read only by members (M5). Index on (business_id, occurred_at).
 2. **Storage (migration 0010, needs approval):** a public `store-banners` bucket, `{business_id}/{uuid}.webp`, owner-only writes like logos, 2 MB WebP after the browser resizes to at most 2,400 px.
 3. **Module `storefront`** (`queries.ts`, `rules.ts`, `actions.ts`): it owns no tables; it reads catalog data through new catalog functions that take a store context (`listStoreProducts`, `getStoreProduct`, `listStoreCategories`) and business settings through accounts. Filters and sort are pure functions in `rules.ts`.
 4. **Caching:** store pages use Next.js cache components with tags per store (`store:{id}`), revalidated by catalog and settings actions. Search results with free text are not cached.
@@ -59,7 +59,7 @@ Staff can mark products as featured (product work) but cannot change storefront 
 6. Storefront settings page: description, accent, announcement, sections; Featured in the product form and bulk edit; cache revalidation.
 7. Banner slides: bucket and upload (migration 0010) and the home banner.
 8. Analytics events: session cookie, beacon route, bot and member filtering.
-9. Speed and quality pass: image sizes, caching checks, Lighthouse budget in CI, end-to-end tests at 360 px and 1,440 px, axe on every store page; Overview step "Style your store".
+9. Speed and quality pass: image sizes, caching checks, speed budget check in CI, end-to-end tests at 360 px and 1,440 px, axe on every store page; Overview step "Style your store".
 
 ## Acceptance criteria
 
