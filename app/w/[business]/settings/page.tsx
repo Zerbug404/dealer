@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { storeDomain } from "@/lib/site";
+import { formatWhatsapp } from "@/modules/accounts/rules";
+import { Card, CardBody, CardHeader } from "@/ui/card";
+import { Skeleton } from "@/ui/skeleton";
+import { loadWorkspace } from "../workspace";
+import { DetailsForm } from "./details-form";
+
+export const metadata: Metadata = { title: "Settings · DEALER" };
+
+async function Settings({ params }: { params: PageProps<"/w/[business]/settings">["params"] }) {
+  const { business: slug } = await params;
+  const { role, business } = await loadWorkspace(slug);
+  // Staff cannot change settings (docs/glossary.md), so the page does not exist for them.
+  if (role !== "owner") notFound();
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-title font-semibold text-text">Settings</h1>
+      <Card className="max-w-3xl">
+        <CardHeader
+          title="Business details"
+          description={`Your store link is ${storeDomain}/${business.slug}. It cannot be changed.`}
+        />
+        <CardBody>
+          <DetailsForm
+            slug={business.slug}
+            initial={{
+              name: business.name,
+              legalName: business.legalName ?? "",
+              businessType: business.businessType,
+              city: business.city,
+              address: business.address ?? "",
+              whatsapp: formatWhatsapp(business.whatsapp),
+              description: business.description ?? "",
+            }}
+          />
+        </CardBody>
+      </Card>
+    </div>
+  );
+}
+
+function SettingsSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true">
+      <Skeleton className="h-9 w-40" />
+      <Skeleton className="h-96 w-full max-w-3xl rounded-lg" />
+    </div>
+  );
+}
+
+export default function SettingsPage(props: PageProps<"/w/[business]/settings">) {
+  return (
+    <Suspense fallback={<SettingsSkeleton />}>
+      <Settings params={props.params} />
+    </Suspense>
+  );
+}

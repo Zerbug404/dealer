@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { admin, createBusiness as createTestBusiness, createUser } from "@/test/tenancy";
-import { checkSlugAction, createBusinessAction } from "./actions";
+import { addMember, admin, createBusiness as createTestBusiness, createUser } from "@/test/tenancy";
+import { checkSlugAction, createBusinessAction, updateBusinessDetailsAction } from "./actions";
 import { businesses } from "./schema";
 
 // The signed-in user for each test; null means signed out.
 const session = vi.hoisted(() => ({ userId: null as string | null }));
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => {
@@ -95,5 +97,78 @@ describe("checkSlugAction", () => {
     expect(await checkSlugAction(`free-${randomUUID().slice(0, 8)}`)).toMatchObject({
       available: true,
     });
+  });
+});
+
+describe("updateBusinessDetailsAction", () => {
+  const details = (name = "Renamed") =>
+    form({ name, businessType: "retailer", city: "Jaffna", whatsapp: "+94 77 123 4567" });
+
+  it("sends a signed-out person to sign in", async () => {
+    const a = await createTestBusiness();
+    expect(await redirectOf(updateBusinessDetailsAction(a.slug, {}, details()))).toBe(
+      "redirect:/sign-in",
+    );
+  });
+
+  it("saves for an owner", async () => {
+    const a = await createTestBusiness();
+    session.userId = a.userId;
+    expect(await updateBusinessDetailsAction(a.slug, {}, details())).toMatchObject({ saved: true });
+    const [row] = await admin().select().from(businesses).where(eq(businesses.id, a.businessId));
+    expect(row).toMatchObject({ name: "Renamed", city: "Jaffna" });
+  });
+
+  it("refuses staff and other businesses, and changes nothing", async () => {
+    const a = await createTestBusiness({ name: "Business A" });
+    const b = await createTestBusiness({ name: "Business B" });
+    session.userId = await addMember(a.businessId, "staff");
+    expect((await updateBusinessDetailsAction(a.slug, {}, details())).formError).toMatch(/owner/);
+    session.userId = b.userId;
+    expect((await updateBusinessDetailsAction(a.slug, {}, details())).formError).toMatch(
+      /not found/,
+    );
+    const [row] = await admin().select().from(businesses).where(eq(businesses.id, a.businessId));
+    expect(row?.name).toBe("Business A");
+  });
+
+  it("returns field errors", async () => {
+    const a = await createTestBusiness();
+    session.userId = a.userId;
+    const state = await updateBusinessDetailsAction(a.slug, {}, form({ name: "", whatsapp: "1" }));
+    expect(Object.keys(state.errors ?? {}).sort()).toEqual([
+      "businessType",
+      "city",
+      "name",
+      "whatsapp",
+    ]);
+  });
+});
+
+describe("updateBusinessDetailsAction, protected fields", () => {
+  it("ignores fields Settings does not own, and refuses suspended or unknown businesses", async () => {
+    const a = await createTestBusiness();
+    session.userId = a.userId;
+    const data = form({
+      name: "Shop",
+      businessType: "retailer",
+      city: "Jaffna",
+      whatsapp: "0771234567",
+    });
+    data.set("slug", "stolen-link");
+    data.set("status", "suspended");
+    data.set("nextOrderNo", "999");
+    await updateBusinessDetailsAction(a.slug, {}, data);
+    const [row] = await admin().select().from(businesses).where(eq(businesses.id, a.businessId));
+    expect(row).toMatchObject({ slug: a.slug, status: "active", nextOrderNo: 1n });
+
+    expect((await updateBusinessDetailsAction("no-such-shop", {}, data)).formError).toMatch(
+      /not found/,
+    );
+    await admin()
+      .update(businesses)
+      .set({ status: "suspended" })
+      .where(eq(businesses.id, a.businessId));
+    expect((await updateBusinessDetailsAction(a.slug, {}, data)).formError).toMatch(/not found/);
   });
 });

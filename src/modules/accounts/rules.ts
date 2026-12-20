@@ -83,3 +83,21 @@ export const createBusinessInput = z.object({
 });
 
 export type CreateBusinessInput = z.infer<typeof createBusinessInput>;
+
+/** Optional text: trimmed, at most `max` characters, and null when empty. */
+function optionalText(max: number) {
+  return z
+    .string()
+    .trim()
+    .max(max, `Use ${max} characters or fewer.`)
+    .transform((value) => value || null);
+}
+
+/** Details an owner can change in Settings. The store link cannot be changed. */
+export const businessDetailsInput = createBusinessInput.omit({ slug: true }).extend({
+  legalName: optionalText(160),
+  address: optionalText(300),
+  description: optionalText(500),
+});
+
+export type BusinessDetailsInput = z.infer<typeof businessDetailsInput>;
