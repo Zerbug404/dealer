@@ -34,12 +34,20 @@ test("a 2,000-row catalogue imports with exactly its 20 errors", async ({
   await createBusiness(page, "Large Imports", slug);
 
   await page.goto(`/w/${slug}/products/import`);
-  await page.getByLabel("Choose file").setInputFiles({
+  // A file picked before the page hydrates is ignored, so pick it again until
+  // the wizard moves on.
+  const file = {
     name: "catalogue.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(sampleCatalogue()),
-  });
-  await expect(page.getByRole("heading", { name: "Match your columns" })).toBeVisible();
+  };
+  const mapping = page.getByRole("heading", { name: "Match your columns" });
+  await expect(async () => {
+    if (!(await mapping.isVisible())) {
+      await page.getByLabel("Choose file").setInputFiles(file, { timeout: 2_000 });
+    }
+    await expect(mapping).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByRole("button", { name: "Check rows" }).click();
   const totals = page.getByRole("list", { name: "Preview totals" });
   await expect(totals).toContainText("1,980New", { timeout: 120_000 });
