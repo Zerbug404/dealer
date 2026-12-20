@@ -73,8 +73,9 @@ describe("column mapping", () => {
   });
 
   it("explains mappings that cannot work", () => {
-    expect(mappingProblems(["A"], {})).toEqual([
-      "Choose the column with the product name or the SKU.",
+    expect(mappingProblems(["A"], {})).toEqual(["Choose the column with the product name."]);
+    expect(mappingProblems(["A"], { sku: 0 })).toEqual([
+      "Choose the column with the product name.",
     ]);
     expect(mappingProblems(["A", "B"], { name: 0, sku: 0, option1Name: 1 })).toEqual([
       "Product name and SKU use the same column.",

@@ -173,9 +173,7 @@ export function saveMapping(headers: string[], mapping: ImportMapping): SavedImp
 /** Problems with the mapping itself, shown before the preview. */
 export function mappingProblems(headers: string[], mapping: ImportMapping): string[] {
   const problems: string[] = [];
-  if (mapping.name === undefined && mapping.sku === undefined) {
-    problems.push("Choose the column with the product name or the SKU.");
-  }
+  if (mapping.name === undefined) problems.push("Choose the column with the product name.");
   const seen = new Map<number, ImportFieldKey>();
   for (const key of importFieldKeys) {
     const index = mapping[key];
