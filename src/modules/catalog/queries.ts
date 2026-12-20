@@ -1,5 +1,5 @@
 import { asc, sql, type SQL } from "drizzle-orm";
-import { withBusiness } from "@/lib/tenancy";
+import { withBusiness, type BusinessContext } from "@/lib/tenancy";
 import { moneyForExport } from "@/lib/money";
 import { likePattern, type ProductListQuery, type StockState } from "./rules";
 import { categories, type ProductStatus } from "./schema";
@@ -85,6 +85,27 @@ function listFilters(query: ProductListQuery): SQL {
   else if (query.category) parts.push(sql`p.category_id = ${query.category}::uuid`);
   if (query.status) parts.push(sql`p.status = ${query.status}`);
   return sql.join(parts, sql` and `);
+}
+
+/**
+ * Ids of the products matching the list filters, for bulk changes, newest first. At most
+ * `limit` ids; callers pass one more than they allow to detect too many. Catalog-internal:
+ * runs in the caller's own withBusiness transaction, so other modules must not call it.
+ */
+export async function matchingProductIds(
+  tx: BusinessContext["tx"],
+  businessId: string,
+  query: ProductListQuery,
+  limit: number,
+): Promise<string[]> {
+  const stock = query.stock ? sql`s.stock_state = ${query.stock}` : sql`true`;
+  const filters = sql`p.business_id = ${businessId}::uuid and ${listFilters(query)}`;
+  const rows = await tx.execute<{ id: string }>(sql`
+    select s.id from (${productSummary(filters)}) s
+    where ${stock}
+    order by s.created_at desc, s.id
+    limit ${limit}`);
+  return rows.map((row) => row.id);
 }
 
 type SummaryRecord = {
