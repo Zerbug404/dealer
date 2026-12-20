@@ -1,0 +1,72 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { appDatabase, type Transaction } from "@/lib/db";
+import { withBusiness, type BusinessContext } from "@/lib/tenancy";
+import type { Role } from "@/modules/accounts/schema";
+
+// Shared helpers for cross-business tests (.claude/skills/tenant-isolation-tests).
+// Setup data is written with the owner connection, which RLS does not restrict.
+
+let adminClient: postgres.Sql | undefined;
+
+/** Owner connection for test setup and for checking rows behind the app's back. */
+export function admin() {
+  adminClient ??= postgres(process.env.DATABASE_ADMIN_URL!, { max: 2, onnotice: () => {} });
+  return drizzle(adminClient);
+}
+
+export async function createUser(name = "Test user") {
+  const id = randomUUID();
+  await admin().execute(
+    sql`insert into users (id, email, name) values (${id}, ${`${id}@example.test`}, ${name})`,
+  );
+  return { id, name };
+}
+
+/** A business with one member (an owner unless `role` says otherwise). */
+export async function createBusiness({ role = "owner" as Role, name = "Test business" } = {}) {
+  const user = await createUser(`${name} ${role}`);
+  const slug = `t-${randomUUID().slice(0, 8)}`;
+  const [row] = await admin().execute<{ id: string }>(
+    sql`insert into businesses (slug, name, business_type) values (${slug}, ${name}, 'wholesaler') returning id`,
+  );
+  const businessId = row!.id;
+  await admin().execute(
+    sql`insert into memberships (business_id, user_id, role) values (${businessId}, ${user.id}, ${role})`,
+  );
+  return { businessId, slug, userId: user.id };
+}
+
+export async function addMember(businessId: string, role: Role) {
+  const user = await createUser(`Member ${role}`);
+  await admin().execute(
+    sql`insert into memberships (business_id, user_id, role) values (${businessId}, ${user.id}, ${role})`,
+  );
+  return user.id;
+}
+
+/** Runs `fn` as a member of the business, through `withBusiness`. */
+export function asMember<T>(
+  business: { businessId: string; userId: string },
+  fn: (context: BusinessContext) => Promise<T>,
+) {
+  return withBusiness(business.businessId, business.userId, fn);
+}
+
+/** Runs `fn` as the app role with no business or user set. */
+export function asGuest<T>(fn: (tx: Transaction) => Promise<T>) {
+  return appDatabase().transaction(fn);
+}
+
+/** Expects a database error whose Postgres message matches, e.g. /permission denied/. */
+export async function expectDatabaseError(promise: Promise<unknown>, pattern: RegExp) {
+  const error = await promise.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  if (!(error instanceof Error)) throw new Error("Expected a database error, but the query ran");
+  const message = error.cause instanceof Error ? error.cause.message : error.message;
+  if (!pattern.test(message)) throw new Error(`Expected ${pattern}, got: ${message}`);
+}

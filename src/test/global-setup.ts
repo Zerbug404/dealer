@@ -1,0 +1,55 @@
+import { execFileSync } from "node:child_process";
+import postgres from "postgres";
+
+/**
+ * Resets the test database, applies migrations and lets `dealer_app` log in with a
+ * test password. Refuses to run against anything but a local `*_test` database.
+ */
+function localTestDatabase(variable: string): URL {
+  const url = new URL(process.env[variable] ?? "");
+  const database = url.pathname.slice(1);
+  if (!["localhost", "127.0.0.1"].includes(url.hostname) || !/^[a-z0-9_]+_test$/.test(database)) {
+    throw new Error(
+      `${variable} must point at a local *_test database, not ${url.host}/${database}`,
+    );
+  }
+  return url;
+}
+
+export default async function setup() {
+  const adminUrl = localTestDatabase("DATABASE_ADMIN_URL");
+  const appUrl = localTestDatabase("DATABASE_URL");
+  const database = adminUrl.pathname.slice(1);
+  if (appUrl.pathname !== adminUrl.pathname || appUrl.port !== adminUrl.port) {
+    throw new Error("DATABASE_URL and DATABASE_ADMIN_URL must use the same test database");
+  }
+
+  const maintenance = new URL(adminUrl);
+  maintenance.pathname = "/postgres";
+  const sql = postgres(maintenance.toString(), { max: 1, onnotice: () => {} });
+  await sql.unsafe(`drop database if exists ${database} with (force)`);
+  await sql.unsafe(`create database ${database}`);
+  await sql.end();
+
+  // Recreate the Supabase data API roles and their default grants, so the tests
+  // prove the migrations take that access away.
+  const fresh = postgres(adminUrl.toString(), { max: 1, onnotice: () => {} });
+  await fresh.unsafe(`
+    do $$ begin
+      if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+      if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+    end $$;
+    grant usage on schema public to anon, authenticated;
+    alter default privileges in schema public grant all on tables to anon, authenticated;
+  `);
+  await fresh.end();
+
+  execFileSync("node", ["scripts/migrate.mjs"], {
+    env: { ...process.env, DATABASE_ADMIN_URL: adminUrl.toString() },
+    stdio: "inherit",
+  });
+
+  const admin = postgres(adminUrl.toString(), { max: 1, onnotice: () => {} });
+  await admin.unsafe(`alter role dealer_app login password 'dealer_app'`);
+  await admin.end();
+}
