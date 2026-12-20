@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ChevronsUpDown, House, Menu, Plus } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown, House, Menu, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
@@ -75,8 +75,9 @@ function BusinessSwitcher({
 function SidebarContents({
   business,
   businesses,
+  role,
   onNavigate,
-}: Omit<ShellProps, "user" | "role" | "children"> & { onNavigate?: () => void }) {
+}: Omit<ShellProps, "user" | "children"> & { onNavigate?: () => void }) {
   const pathname = usePathname();
   const base = `/w/${business.slug}`;
   return (
@@ -96,6 +97,17 @@ function SidebarContents({
               onNavigate={onNavigate}
             />
           </li>
+          {role === "owner" ? (
+            <li>
+              <SidebarNavLink
+                href={`${base}/settings`}
+                icon={Settings}
+                label="Settings"
+                active={pathname.startsWith(`${base}/settings`)}
+                onNavigate={onNavigate}
+              />
+            </li>
+          ) : null}
         </ul>
       </nav>
     </div>
@@ -139,7 +151,7 @@ export function WorkspaceShell({ user, role, business, businesses, children }: S
     <div className="flex flex-1">
       <aside className="hidden w-sidebar shrink-0 lg:block">
         <div className="fixed inset-y-0 left-0 w-sidebar overflow-y-auto bg-brand-900">
-          <SidebarContents business={business} businesses={businesses} />
+          <SidebarContents business={business} businesses={businesses} role={role} />
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -152,7 +164,12 @@ export function WorkspaceShell({ user, role, business, businesses, children }: S
               <Menu aria-hidden className="size-5" strokeWidth={1.5} />
             </DialogTrigger>
             <NavPanelContent title="Menu">
-              <SidebarContents business={business} businesses={businesses} onNavigate={close} />
+              <SidebarContents
+                business={business}
+                businesses={businesses}
+                role={role}
+                onNavigate={close}
+              />
             </NavPanelContent>
           </Dialog>
           <span className="min-w-0 flex-1 truncate text-body font-semibold text-text lg:hidden">

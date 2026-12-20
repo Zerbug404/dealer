@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
-import { withBusiness, withUser } from "@/lib/tenancy";
-import { slugProblem, type CreateBusinessInput } from "./rules";
+import { and, eq, sql } from "drizzle-orm";
+import { NotFoundError, withBusiness, withUser } from "@/lib/tenancy";
+import { slugProblem, type BusinessDetailsInput, type CreateBusinessInput } from "./rules";
 import { businesses, users, type Role } from "./schema";
 
 /** Another business already uses the store address. */
@@ -97,9 +97,34 @@ export function getBusinessDetails(businessId: string, userId: string) {
         city: businesses.city,
         whatsapp: businesses.whatsapp,
         timeZone: businesses.timeZone,
+        legalName: businesses.legalName,
+        address: businesses.address,
+        description: businesses.description,
       })
       .from(businesses)
       .where(eq(businesses.id, businessId));
     return row!;
   });
+}
+
+/** Saves the business details. Owners only: staff get ForbiddenError, others NotFoundError. */
+export function updateBusinessDetails(
+  businessId: string,
+  userId: string,
+  input: BusinessDetailsInput,
+) {
+  return withBusiness(
+    businessId,
+    userId,
+    async ({ tx }) => {
+      // A suspended business cannot be edited.
+      const updated = await tx
+        .update(businesses)
+        .set(input)
+        .where(and(eq(businesses.id, businessId), eq(businesses.status, "active")))
+        .returning({ id: businesses.id });
+      if (updated.length === 0) throw new NotFoundError();
+    },
+    { requireRole: "owner" },
+  );
 }

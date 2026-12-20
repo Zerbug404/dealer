@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { reservedSlugs } from "@/lib/reserved-slugs";
-import { NotFoundError, withBusiness, withUser } from "@/lib/tenancy";
+import { ForbiddenError, NotFoundError, withBusiness, withUser } from "@/lib/tenancy";
 import { businesses, memberships } from "@/modules/accounts/schema";
 import { priceLists } from "@/modules/pricing/schema";
 import {
+  addMember,
   admin,
   asGuest,
   createBusiness as createTestBusiness,
@@ -20,8 +21,9 @@ import {
   isSlugAvailable,
   listMyBusinesses,
   SlugTakenError,
+  updateBusinessDetails,
 } from "./businesses";
-import { createBusinessInput } from "./rules";
+import { businessDetailsInput, createBusinessInput } from "./rules";
 
 function input(slug = `shop-${randomUUID().slice(0, 8)}`) {
   return createBusinessInput.parse({
@@ -265,5 +267,54 @@ describe("getBusinessDetails", () => {
     const b = await createTestBusiness({ name: "Business B" });
     expect(await getBusinessDetails(a.businessId, a.userId)).toMatchObject({ name: "Business A" });
     await expect(getBusinessDetails(b.businessId, a.userId)).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("updateBusinessDetails", () => {
+  const details = businessDetailsInput.parse({
+    name: "Perera Traders",
+    legalName: "Perera Traders (Pvt) Ltd",
+    businessType: "wholesaler",
+    city: "Galle",
+    address: "12 Main Street",
+    whatsapp: "077 123 4567",
+    description: "",
+  });
+
+  it("lets an owner save the details", async () => {
+    const a = await createTestBusiness();
+    await updateBusinessDetails(a.businessId, a.userId, details);
+    const [row] = await admin().select().from(businesses).where(eq(businesses.id, a.businessId));
+    expect(row).toMatchObject({
+      legalName: "Perera Traders (Pvt) Ltd",
+      city: "Galle",
+      whatsapp: "+94771234567",
+      description: null,
+    });
+  });
+
+  it("refuses staff and people from other businesses", async () => {
+    const a = await createTestBusiness({ name: "Business A" });
+    const staff = await addMember(a.businessId, "staff");
+    const b = await createTestBusiness({ name: "Business B" });
+    await expect(updateBusinessDetails(a.businessId, staff, details)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(updateBusinessDetails(a.businessId, b.userId, details)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    const [row] = await admin().select().from(businesses).where(eq(businesses.id, a.businessId));
+    expect(row?.name).toBe("Business A");
+  });
+
+  it("refuses a suspended business", async () => {
+    const a = await createTestBusiness();
+    await admin()
+      .update(businesses)
+      .set({ status: "suspended" })
+      .where(eq(businesses.id, a.businessId));
+    await expect(updateBusinessDetails(a.businessId, a.userId, details)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 });
