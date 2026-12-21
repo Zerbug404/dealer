@@ -140,7 +140,19 @@ async function writeProduct(
         : variant.changes;
       const updated =
         Object.keys(set).length === 0
-          ? [{ id: variant.id }]
+          ? // Nothing to write, but the variant must still exist (a product edit may
+            // have removed it since planning).
+            await tx
+              .select({ id: productVariants.id })
+              .from(productVariants)
+              .where(
+                and(
+                  eq(productVariants.businessId, businessId),
+                  eq(productVariants.productId, productId),
+                  eq(productVariants.id, variant.id),
+                ),
+              )
+              .for("update")
           : await tx
               .update(productVariants)
               .set(set)

@@ -117,7 +117,7 @@ describe("price list columns in the browser check", () => {
     expect(checked.errors).toEqual([
       {
         line: 3,
-        message: "Enter the Wholesale price as a number, such as 1250.50, or - to remove it.",
+        message: 'Enter the Wholesale price as a number, such as 1250.50, or "-" to remove it.',
       },
     ]);
   });

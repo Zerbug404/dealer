@@ -124,7 +124,8 @@ export function autoMapLists(
   mapping: ImportMapping,
 ): Record<string, number> {
   const used = new Set(importFieldKeys.flatMap((key) => mapping[key] ?? []));
-  const lists: Record<string, number> = {};
+  // No prototype, so a list named like an object property is still a plain key.
+  const lists: Record<string, number> = Object.create(null);
   for (const name of listNames) {
     const wanted = new Set([priceListHeader(name), `${name} price`, name].map(headerKey));
     const index = headers.findIndex(
@@ -434,7 +435,7 @@ function readRow(
     if (!text) continue;
     const price = text === "-" ? null : parseMoney(text);
     if (price === null && text !== "-") {
-      problems.push(`Enter the ${list} price as a number, such as 1250.50, or - to remove it.`);
+      problems.push(`Enter the ${list} price as a number, such as 1250.50, or "-" to remove it.`);
     } else (variant.listPrices ??= []).push([list, price]);
   }
   const barcode = cell(row, mapping, "barcode");

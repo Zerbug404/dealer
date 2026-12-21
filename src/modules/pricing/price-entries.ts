@@ -196,9 +196,11 @@ export async function changeVariantPrices(
         set: { price: sql`excluded.price` },
       });
   } catch (error) {
-    // A list deleted since it was looked up fails its foreign key.
+    // A list deleted since it was looked up fails its foreign key; a missing
+    // variant is the caller's to report.
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-    if ((cause as { code?: string } | undefined)?.code === "23503") {
+    const details = cause as { code?: string; constraint_name?: string } | undefined;
+    if (details?.code === "23503" && details.constraint_name?.includes("price_list_id")) {
       throw new UnknownPriceListError();
     }
     throw error;

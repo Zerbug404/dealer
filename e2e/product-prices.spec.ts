@@ -158,7 +158,7 @@ test("an import sets and removes prices in a list by column", async ({
   });
   await expect(page.getByRole("heading", { name: "Match your columns" })).toBeVisible();
   await expect(page.getByLabel("Price: Reseller")).toHaveValue("3");
-  await expect(page.getByText("an empty cell keeps the entered price")).toBeVisible();
+  await expect(page.getByText("an empty cell keeps the current price")).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: "Check rows" }).click();
   await page.getByRole("button", { name: "Import 2 rows" }).click();

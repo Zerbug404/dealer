@@ -347,7 +347,8 @@ function MapStep({
               );
             })}
             {listNames.map((list) => {
-              const index = step.mapping.lists?.[list];
+              const mapped = step.mapping.lists;
+              const index = mapped && Object.hasOwn(mapped, list) ? mapped[list] : undefined;
               const selectId = `map-list-${listNames.indexOf(list)}`;
               const sample = sampleFor(sheet, index);
               return (
@@ -360,11 +361,17 @@ function MapStep({
                   </label>
                   <Select
                     id={selectId}
-                    aria-describedby={sample ? `${selectId}-sample` : "map-lists-hint"}
+                    aria-describedby={
+                      sample ? `${selectId}-sample map-lists-hint` : "map-lists-hint"
+                    }
                     className="sm:w-64 sm:shrink-0"
                     value={index === undefined ? "" : String(index)}
                     onChange={(event) => {
-                      const lists = { ...step.mapping.lists };
+                      // No prototype, so a list named like an object property is a plain key.
+                      const lists: Record<string, number> = Object.assign(
+                        Object.create(null),
+                        step.mapping.lists,
+                      );
                       if (event.target.value === "") delete lists[list];
                       else lists[list] = Number(event.target.value);
                       onChange({ ...step.mapping, lists }, step.mode);
@@ -381,7 +388,7 @@ function MapStep({
                     id={`${selectId}-sample`}
                     className="min-w-0 truncate text-small text-text-secondary"
                   >
-                    {sample ? `Example: ${sample}` : null}
+                    {sample ? `Example: ${sample === "-" ? '"-"' : sample}` : null}
                   </span>
                 </div>
               );
@@ -389,7 +396,9 @@ function MapStep({
           </div>
           {listNames.length > 0 ? (
             <p id="map-lists-hint" className="text-small text-text-secondary">
-              In price list columns, an empty cell keeps the entered price and - removes it.
+              {
+                'In price list columns, an empty cell keeps the current price and a cell with "-" removes it.'
+              }
             </p>
           ) : null}
         </div>
