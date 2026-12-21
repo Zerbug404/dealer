@@ -45,6 +45,18 @@ export function changeByPercent(cents: number, percent: number): number {
   return Math.min(Math.max(result, 0), maxCents);
 }
 
+/**
+ * Takes a percentage given in basis points (1 to 9,999, so 2,000 is 20 %) off an
+ * amount, rounding half up to the cent once. Integers only.
+ */
+export function takePercentOff(cents: number, basisPoints: number): number {
+  assertCents(cents);
+  if (!Number.isInteger(basisPoints) || basisPoints < 1 || basisPoints > 9_999) {
+    throw new RangeError(`Not a valid percentage in basis points: ${basisPoints}`);
+  }
+  return Math.floor((cents * (10_000 - basisPoints) + 5_000) / 10_000);
+}
+
 /** Screen format: "Rs 12,990", or "Rs 12,990.50" when there are cents. */
 export function formatMoney(cents: number): string {
   assertCents(cents);
