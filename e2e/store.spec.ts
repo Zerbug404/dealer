@@ -22,7 +22,9 @@ for (const [label, viewport] of [
       { name: "Hidden cable", sku: "CBL-2", price: 99_000, hidden: true },
     ]);
 
-    const guest = await browser.newPage({ viewport });
+    // axe needs a page from its own context, not browser.newPage().
+    const guestContext = await browser.newContext({ viewport });
+    const guest = await guestContext.newPage();
     await guest.goto(`/s/${slug.toUpperCase()}`);
     await expect(guest.getByRole("heading", { level: 1, name: "Harbour Traders" })).toBeVisible();
     await expect(guest.getByText("1 product", { exact: true })).toBeVisible();
@@ -34,7 +36,7 @@ for (const [label, viewport] of [
     await expect(guest.getByRole("heading", { name: "About Harbour Traders" })).toBeVisible();
     await expect(guest.getByText("Hidden cable")).toHaveCount(0);
     await expectAccessible(guest);
-    await guest.close();
+    await guestContext.close();
   });
 }
 
