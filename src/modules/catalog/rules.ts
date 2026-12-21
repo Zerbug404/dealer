@@ -93,6 +93,8 @@ export type ProductListQuery = {
   category: string | null;
   status: ProductStatus | null;
   stock: ProductStockFilter | null;
+  /** A price list id: only products with an entered price in that list. */
+  priceList: string | null;
   page: number;
   perPage: ProductPageSize;
 };
@@ -114,6 +116,7 @@ export function parseProductListQuery(
   const category = firstValue(params.category);
   const status = firstValue(params.status);
   const stock = firstValue(params.stock);
+  const priceList = firstValue(params.list);
   const page = Number.parseInt(firstValue(params.page), 10);
   const perPage = Number.parseInt(firstValue(params.per), 10);
   return {
@@ -123,6 +126,7 @@ export function parseProductListQuery(
     stock: (productStockFilters as readonly string[]).includes(stock)
       ? (stock as ProductStockFilter)
       : null,
+    priceList: uuidPattern.test(priceList) ? priceList.toLowerCase() : null,
     page: Number.isSafeInteger(page) && page >= 1 && page <= 100_000 ? page : 1,
     perPage: (productPageSizes as readonly number[]).includes(perPage)
       ? (perPage as ProductPageSize)
@@ -137,6 +141,7 @@ export function productListSearch(query: Partial<ProductListQuery>): string {
   if (query.category) params.set("category", query.category);
   if (query.status) params.set("status", query.status);
   if (query.stock) params.set("stock", query.stock);
+  if (query.priceList) params.set("list", query.priceList);
   if (query.perPage && query.perPage !== 25) params.set("per", String(query.perPage));
   if (query.page && query.page > 1) params.set("page", String(query.page));
   const text = params.toString();

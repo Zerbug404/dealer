@@ -115,6 +115,7 @@ const listFilterInput = z
     category: z.union([z.literal("none"), z.uuid()]),
     status: z.enum(["active", "hidden"]),
     stock: z.enum(productStockFilters),
+    list: z.uuid(),
   })
   .partial()
   .strict();

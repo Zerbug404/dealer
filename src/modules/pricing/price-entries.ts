@@ -1,4 +1,4 @@
-import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "@/lib/db";
 import { withBusiness } from "@/lib/tenancy";
 import { priceLists, prices } from "./schema";
@@ -15,6 +15,18 @@ export class UnknownPriceListError extends Error {
     super("Unknown price list");
     this.name = "UnknownPriceListError";
   }
+}
+
+/**
+ * A condition, for catalog's product list query, that the variant whose id is
+ * `variantId` has an entered price in the list, within the business in `businessId`.
+ */
+export function hasEnteredPrice(businessId: SQL, variantId: SQL, priceListId: string): SQL {
+  return sql`exists (
+    select 1 from prices pr
+    where pr.business_id = ${businessId} and pr.variant_id = ${variantId}
+      and pr.price_list_id = ${priceListId}::uuid
+  )`;
 }
 
 /** Entered prices for these variants of the business, by variant id. */

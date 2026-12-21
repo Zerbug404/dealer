@@ -2,17 +2,18 @@ import { Eye, EyeOff, Package, PackageX, Plus, Tags, TriangleAlert, Upload } fro
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { formatMoney } from "@/lib/money";
 import {
   listCategoryOptions,
   listProducts,
   productTotals,
+  variantRetailPrices,
   type CategoryOption,
   type ProductListRow,
 } from "@/modules/catalog/queries";
 import { getProductForEdit } from "@/modules/catalog/products";
 import { enteredPricesFor } from "@/modules/pricing/price-entries";
 import { listPriceLists, type PriceListRow } from "@/modules/pricing/price-lists";
+import { resolvePrices } from "@/modules/pricing/rules";
 import {
   parseProductListQuery,
   productListSearch,
@@ -35,6 +36,17 @@ import {
   ProductListState,
 } from "./product-filters";
 import { ProductPanel, ProductPanelLoading, ProductPanelMissing } from "./product-panel";
+import {
+  PriceColumnCells,
+  PriceColumnHeaders,
+  PriceColumnLines,
+  PriceColumns,
+  PriceColumnsArea,
+  PriceColumnsMenu,
+  PriceRangeText,
+  RetailLabel,
+  type PriceRange,
+} from "./price-columns";
 import { BulkBar, BulkSelection, SelectPage, SelectProduct } from "./bulk-edit";
 import { ExportMenu } from "./export-menu";
 import { RowActions } from "./row-actions";
@@ -59,8 +71,7 @@ const stockTones: Record<StockState, BadgeTone> = {
 
 function price(row: ProductListRow) {
   if (row.minPrice === null || row.maxPrice === null) return "No price";
-  if (row.minPrice === row.maxPrice) return formatMoney(row.minPrice);
-  return `${formatMoney(row.minPrice)} – ${formatMoney(row.maxPrice)}`;
+  return <PriceRangeText range={{ min: row.minPrice, max: row.maxPrice }} />;
 }
 
 function StockBadge({ row }: { row: ProductListRow }) {
@@ -102,7 +113,16 @@ function variantsLine(row: ProductListRow) {
 
 type RowLinks = { slug: string; editHref: (id: string) => string };
 
-function ProductTable({ rows, links }: { rows: ProductListRow[]; links: RowLinks }) {
+function ProductTable({
+  rows,
+  links,
+  ranges,
+}: {
+  rows: ProductListRow[];
+  links: RowLinks;
+  /** Each product's price range per price list, by product id. */
+  ranges: Record<string, Record<string, PriceRange>>;
+}) {
   return (
     <>
       <table className="hidden w-full text-left lg:table">
@@ -117,15 +137,19 @@ function ProductTable({ rows, links }: { rows: ProductListRow[]; links: RowLinks
             <th scope="col" className="px-3 py-3 font-medium">
               SKU
             </th>
-            <th scope="col" className="hidden px-3 py-3 font-medium xl:table-cell">
+            <th
+              scope="col"
+              className="hidden px-3 py-3 font-medium xl:group-data-no-price-columns/prices:table-cell"
+            >
               Category
             </th>
             <th scope="col" className="px-3 py-3 text-right font-medium">
               Stock
             </th>
             <th scope="col" className="px-3 py-3 text-right font-medium">
-              Retail price
+              Retail
             </th>
+            <PriceColumnHeaders />
             <th scope="col" className="px-3 py-3 font-medium">
               Status
             </th>
@@ -159,21 +183,24 @@ function ProductTable({ rows, links }: { rows: ProductListRow[]; links: RowLinks
               </td>
               <td className="px-3 py-2">
                 <div className="flex flex-col">
-                  <span className="font-mono text-small text-text">{row.firstSku ?? "No SKU"}</span>
+                  <span className="font-mono text-small whitespace-nowrap text-text">
+                    {row.firstSku ?? "No SKU"}
+                  </span>
                   {variantsLine(row) ? (
                     <span className="text-small text-text-secondary">{variantsLine(row)}</span>
                   ) : null}
                 </div>
               </td>
-              <td className="hidden px-3 py-2 text-body text-text-secondary xl:table-cell">
+              <td className="hidden px-3 py-2 text-body text-text-secondary xl:group-data-no-price-columns/prices:table-cell">
                 {row.categoryName ?? "No category"}
               </td>
               <td className="px-3 py-2 text-right">
                 <StockBadge row={row} />
               </td>
-              <td className="px-3 py-2 text-right text-body whitespace-nowrap text-text tabular-nums">
+              <td className="px-3 py-2 text-right text-body text-text tabular-nums">
                 {price(row)}
               </td>
+              <PriceColumnCells ranges={ranges[row.id] ?? {}} />
               <td className="px-3 py-2">
                 <StatusBadge status={row.status} />
               </td>
@@ -205,6 +232,7 @@ function ProductTable({ rows, links }: { rows: ProductListRow[]; links: RowLinks
                   {row.name}
                 </Link>
                 <span className="text-body whitespace-nowrap text-text tabular-nums">
+                  <RetailLabel />
                   {price(row)}
                 </span>
               </div>
@@ -215,6 +243,7 @@ function ProductTable({ rows, links }: { rows: ProductListRow[]; links: RowLinks
                   .map((part) => ` · ${part}`)
                   .join("")}
               </span>
+              <PriceColumnLines ranges={ranges[row.id] ?? {}} />
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <StatusBadge status={row.status} />
                 {row.stockState === "untracked" ? (
@@ -267,15 +296,19 @@ async function Products({
   const listParams = await searchParams;
   const query = parseProductListQuery(listParams);
   const panel = productPanelParam(listParams);
-  const panelOpen = Boolean(panel.edit || panel.isNew);
   const [totals, list, categories, allLists] = await Promise.all([
     productTotals(business.id, user.id),
     listProducts(business.id, user.id, query),
     listCategoryOptions(business.id, user.id),
-    // The product form has a price field per list besides Retail.
-    panelOpen ? listPriceLists(business.id, user.id) : Promise.resolve([]),
+    listPriceLists(business.id, user.id),
   ]);
   const priceLists = allLists.filter((item) => !item.isRetail);
+  const ranges = await priceRanges(
+    business.id,
+    user.id,
+    list.rows.map((row) => row.id),
+    priceLists,
+  );
   const base = `/w/${business.slug}/products`;
   const listHref = `${base}${productListSearch(query)}`;
   const withParam = (name: string, value: string) =>
@@ -287,7 +320,9 @@ async function Products({
       Add product
     </Link>
   );
-  const filtered = Boolean(query.search || query.category || query.status || query.stock);
+  const filtered = Boolean(
+    query.search || query.category || query.status || query.stock || query.priceList,
+  );
   const exportFilters = Object.fromEntries(
     new URLSearchParams(productListSearch({ ...query, page: 1, perPage: 25 })),
   );
@@ -369,82 +404,133 @@ async function Products({
         </Card>
       ) : (
         <ProductListState>
-          <ul
-            aria-label="Totals"
-            className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5"
+          <PriceColumns
+            storeKey={`${business.id}:${user.id}`}
+            lists={priceLists.map((item) => ({ id: item.id, name: item.name }))}
           >
-            <li>
-              <StatCard icon={Package} label="Products" value={count.format(totals.products)} />
-            </li>
-            <li>
-              <StatCard icon={Eye} label="Active" value={count.format(totals.active)} />
-            </li>
-            <li>
-              <StatCard icon={EyeOff} label="Hidden" value={count.format(totals.hidden)} />
-            </li>
-            <li>
-              <StatCard
-                icon={TriangleAlert}
-                label="Low stock"
-                value={count.format(totals.low)}
-                tone="warning"
-              />
-            </li>
-            <li className="col-span-2 lg:col-span-1">
-              <StatCard
-                icon={PackageX}
-                label="Out of stock"
-                value={count.format(totals.out)}
-                tone="danger"
-              />
-            </li>
-          </ul>
-
-          <ProductFilters query={query} categories={categories} />
-
-          <ProductListBody>
-            <Card className="overflow-hidden">
-              {list.rows.length === 0 ? (
-                <EmptyState
-                  icon={Package}
-                  title={filtered ? "No products match" : "No products on this page"}
-                  description={
-                    filtered
-                      ? "Try another search or clear the filters."
-                      : "Go back to the first page to see your products."
-                  }
-                  action={
-                    <Link href={base} className={buttonClasses({ variant: "secondary" })}>
-                      {filtered ? "Clear filters" : "Go to first page"}
-                    </Link>
-                  }
+            <ul
+              aria-label="Totals"
+              className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5"
+            >
+              <li>
+                <StatCard icon={Package} label="Products" value={count.format(totals.products)} />
+              </li>
+              <li>
+                <StatCard icon={Eye} label="Active" value={count.format(totals.active)} />
+              </li>
+              <li>
+                <StatCard icon={EyeOff} label="Hidden" value={count.format(totals.hidden)} />
+              </li>
+              <li>
+                <StatCard
+                  icon={TriangleAlert}
+                  label="Low stock"
+                  value={count.format(totals.low)}
+                  tone="warning"
                 />
-              ) : (
-                <BulkSelection
-                  key={listHref}
-                  pageIds={list.rows.map((row) => row.id)}
-                  total={list.total}
-                >
-                  <div className="flex items-center gap-1 px-1 py-2 sm:px-5 sm:py-4">
-                    <div className="lg:hidden">
-                      <SelectPage label="Select all products on this page" />
+              </li>
+              <li className="col-span-2 lg:col-span-1">
+                <StatCard
+                  icon={PackageX}
+                  label="Out of stock"
+                  value={count.format(totals.out)}
+                  tone="danger"
+                />
+              </li>
+            </ul>
+
+            <ProductFilters
+              query={query}
+              categories={categories}
+              priceLists={priceLists.map((item) => ({ id: item.id, name: item.name }))}
+            />
+
+            <ProductListBody>
+              <Card className="overflow-hidden">
+                {list.rows.length === 0 ? (
+                  <EmptyState
+                    icon={Package}
+                    title={filtered ? "No products match" : "No products on this page"}
+                    description={
+                      filtered
+                        ? "Try another search or clear the filters."
+                        : "Go back to the first page to see your products."
+                    }
+                    action={
+                      <Link href={base} className={buttonClasses({ variant: "secondary" })}>
+                        {filtered ? "Clear filters" : "Go to first page"}
+                      </Link>
+                    }
+                  />
+                ) : (
+                  <BulkSelection
+                    key={listHref}
+                    pageIds={list.rows.map((row) => row.id)}
+                    total={list.total}
+                  >
+                    <div className="flex items-center gap-1 px-1 py-2 sm:px-5 sm:py-4">
+                      <div className="lg:hidden">
+                        <SelectPage label="Select all products on this page" />
+                      </div>
+                      <p className="text-body text-text-secondary tabular-nums">
+                        Showing {count.format(first)}–{count.format(last)} of{" "}
+                        {count.format(list.total)} {list.total === 1 ? "product" : "products"}
+                      </p>
+                      <div className="ml-auto">
+                        <PriceColumnsMenu />
+                      </div>
                     </div>
-                    <p className="text-body text-text-secondary tabular-nums">
-                      Showing {count.format(first)}–{count.format(last)} of{" "}
-                      {count.format(list.total)} {list.total === 1 ? "product" : "products"}
-                    </p>
-                  </div>
-                  <BulkBar slug={business.slug} filters={exportFilters} categories={categories} />
-                  <ProductTable rows={list.rows} links={links} />
-                  <Pagination query={query} total={list.total} />
-                </BulkSelection>
-              )}
-            </Card>
-          </ProductListBody>
+                    <BulkBar slug={business.slug} filters={exportFilters} categories={categories} />
+                    <PriceColumnsArea>
+                      <ProductTable rows={list.rows} links={links} ranges={ranges} />
+                    </PriceColumnsArea>
+                    <Pagination query={query} total={list.total} />
+                  </BulkSelection>
+                )}
+              </Card>
+            </ProductListBody>
+          </PriceColumns>
         </ProductListState>
       )}
     </div>
   );
+}
+
+/** Each product's lowest and highest price per price list, worked out by resolvePrices. */
+async function priceRanges(
+  businessId: string,
+  userId: string,
+  productIds: string[],
+  lists: PriceListRow[],
+): Promise<Record<string, Record<string, PriceRange>>> {
+  if (lists.length === 0 || productIds.length === 0) return {};
+  const variants = await variantRetailPrices(businessId, userId, productIds);
+  const entered = await enteredPricesFor(
+    businessId,
+    userId,
+    variants.map((variant) => variant.variantId),
+  );
+  const ranges: Record<string, Record<string, PriceRange>> = {};
+  for (const list of lists) {
+    const own = new Map<string, number>();
+    for (const [variantId, prices] of entered) {
+      if (prices[list.id] !== undefined) own.set(variantId, prices[list.id]!);
+    }
+    const resolved = resolvePrices(
+      list,
+      variants.map((variant) => ({ id: variant.variantId, retailPrice: variant.retailPrice })),
+      own,
+    );
+    for (const variant of variants) {
+      const price = resolved.get(variant.variantId)!.price;
+      const byList = (ranges[variant.productId] ??= {});
+      const range = byList[list.id];
+      byList[list.id] = range
+        ? { min: Math.min(range.min, price), max: Math.max(range.max, price) }
+        : { min: price, max: price };
+    }
+  }
+  return ranges;
 }
 
 async function EditPanel({

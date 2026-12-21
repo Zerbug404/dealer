@@ -76,6 +76,7 @@ describe("parseProductListQuery", () => {
       category: null,
       status: null,
       stock: null,
+      priceList: null,
       page: 1,
       perPage: 25,
     };
@@ -85,6 +86,7 @@ describe("parseProductListQuery", () => {
         category: "x'; drop table",
         status: "deleted",
         stock: "lots",
+        list: "retail",
         page: "-3",
         per: "1000",
       }),
@@ -99,6 +101,7 @@ describe("parseProductListQuery", () => {
         category: id,
         status: "hidden",
         stock: "low",
+        list: id,
         page: "3",
         per: ["50", "100"],
       }),
@@ -107,6 +110,7 @@ describe("parseProductListQuery", () => {
       category: id.toLowerCase(),
       status: "hidden",
       stock: "low",
+      priceList: id.toLowerCase(),
       page: 3,
       perPage: 50,
     });
