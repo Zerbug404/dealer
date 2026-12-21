@@ -742,10 +742,11 @@ describe("app.store_checkout", () => {
         delivery: boolean;
         delivery_fee: string;
         free_delivery_over: string | null;
+        message_template: string | null;
       }>(sql`select * from app.store_checkout()`),
     );
 
-  it("gives the store's methods and delivery amounts and nothing else", async () => {
+  it("gives the store's methods, delivery amounts and message and nothing else", async () => {
     const s = await store();
     const other = await store();
     await admin().execute(sql`update businesses set settings = jsonb_set(settings, '{checkout}',
@@ -758,6 +759,7 @@ describe("app.store_checkout", () => {
       delivery: true,
       delivery_fee: "45000",
       free_delivery_over: "2000000",
+      message_template: "x",
     });
     // Defaults, and the other store's settings stay its own.
     expect((await read(other.slug))[0]).toEqual({
@@ -765,6 +767,7 @@ describe("app.store_checkout", () => {
       delivery: false,
       delivery_fee: "0",
       free_delivery_over: null,
+      message_template: null,
     });
   });
 
