@@ -9,6 +9,7 @@ import {
   listStoreBrands,
   listStoreCategories,
   listStoreCategoryTiles,
+  listStoreProductCards,
   listStoreProducts,
   type StoreCategory,
   type StoreCategoryTile,
@@ -16,6 +17,13 @@ import {
   type StoreProductDetail,
 } from "@/modules/catalog/store";
 import { storeOffersTrade } from "@/modules/pricing/store";
+import {
+  storePrices,
+  tradeCatalogMaxOffset,
+  tradeCatalogPage,
+  type TradeCatalogFilter,
+} from "@/modules/pricing/trade-prices";
+import type { StoreBuyer } from "./buyer";
 import { stockStatus, storePageSize, type StockStatus, type StoreProductQuery } from "./rules";
 
 export type StoreSummary = StoreProfile & {
@@ -46,19 +54,104 @@ export const loadStore = cache(async (slug: string): Promise<StoreSummary | null
   }
 });
 
+/** An approved buyer's price on a product card: the range of their list's prices. */
+export type TradeCardPrice = {
+  low: number;
+  high: number;
+  label: string;
+  /** Show the lowest Retail price crossed out next to the lower trade price. */
+  strikeRetail: boolean;
+};
+
+/** A product card with the viewer's trade price, or null when they see Retail. */
+export type StoreCard = StoreProductCard & { trade: TradeCardPrice | null };
+
+const retailCard = (card: StoreProductCard): StoreCard => ({ ...card, trade: null });
+
+/**
+ * Cards for an approved buyer: the page is chosen and ordered on their prices
+ * (app.trade_catalog_page), then the cards are read as a guest would read them.
+ * The two reads never share a transaction (decision 0009).
+ */
+async function tradeCards(
+  slug: string,
+  buyer: StoreBuyer,
+  filter: TradeCatalogFilter,
+): Promise<{ rows: StoreCard[]; total: number }> {
+  if (filter.offset > tradeCatalogMaxOffset) {
+    // Past the last page the database serves: no cards, but keep the real total
+    // so the pager can lead back.
+    const first = await tradeCatalogPage(buyer.userId, slug, buyer.buyerId, {
+      ...filter,
+      limit: 1,
+      offset: 0,
+    });
+    return { rows: [], total: first.total };
+  }
+  const page = await tradeCatalogPage(buyer.userId, slug, buyer.buyerId, filter);
+  const cards = await withStore(slug, (context) =>
+    listStoreProductCards(
+      context,
+      page.rows.map((row) => row.productId),
+    ),
+  );
+  const prices = new Map(page.rows.map((row) => [row.productId, row]));
+  return {
+    total: page.total,
+    rows: cards.map((card) => {
+      const price = prices.get(card.id)!;
+      return {
+        ...card,
+        trade: {
+          low: price.lowPrice,
+          high: price.highPrice,
+          label: buyer.label,
+          strikeRetail: buyer.showRetailStrike && price.lowPrice < card.minPrice,
+        },
+      };
+    }),
+  };
+}
+
 export type StoreProductsPage = {
-  rows: StoreProductCard[];
+  rows: StoreCard[];
   total: number;
   categories: StoreCategory[];
   brands: string[];
 };
 
-/** One page of a store's products for the query, with the filter choices. Null when the store is not available. */
+/**
+ * One page of a store's products for the query, with the filter choices. An approved
+ * buyer's page is filtered and sorted on their prices. Null when the store is not
+ * available.
+ */
 export async function loadStoreProducts(
   slug: string,
   query: StoreProductQuery,
+  buyer: StoreBuyer | null = null,
 ): Promise<StoreProductsPage | null> {
   try {
+    if (buyer) {
+      const [list, choices] = await Promise.all([
+        tradeCards(slug, buyer, {
+          search: query.search,
+          categorySlug: query.category,
+          brand: query.brand,
+          minPrice: query.minPrice,
+          maxPrice: query.maxPrice,
+          inStock: query.inStock,
+          featuredOnly: false,
+          sort: query.sort,
+          limit: storePageSize,
+          offset: (query.page - 1) * storePageSize,
+        }),
+        withStore(slug, async (context) => ({
+          categories: await listStoreCategories(context),
+          brands: await listStoreBrands(context),
+        })),
+      ]);
+      return { ...list, ...choices };
+    }
     return await withStore(slug, async (context) => {
       const [list, categories, brands] = [
         await listStoreProducts(context, {
@@ -75,7 +168,7 @@ export async function loadStoreProducts(
         await listStoreCategories(context),
         await listStoreBrands(context),
       ];
-      return { ...list, categories, brands };
+      return { ...list, rows: list.rows.map(retailCard), categories, brands };
     });
   } catch (error) {
     if (error instanceof NotFoundError) return null;
@@ -123,10 +216,35 @@ export const loadStoreProduct = cache(
   },
 );
 
+/** An approved buyer's price for one variant. */
+export type TradeVariantPrice = { price: number; strikeRetail: boolean };
+
+/**
+ * An approved buyer's prices for a product's variants, by variant id, with their
+ * list label; null for everyone who sees Retail.
+ */
+export async function loadTradeVariantPrices(
+  slug: string,
+  buyer: StoreBuyer | null,
+  variantIds: string[],
+): Promise<{ label: string; prices: Record<string, TradeVariantPrice> } | null> {
+  if (!buyer || variantIds.length === 0) return null;
+  const resolved = await storePrices(buyer.userId, slug, buyer.buyerId, variantIds);
+  if (!resolved) return null;
+  const prices: Record<string, TradeVariantPrice> = {};
+  let label = buyer.label;
+  for (const [id, price] of resolved) {
+    prices[id] = { price: price.price, strikeRetail: price.strikeRetail };
+    // The label read with the prices, so the two always belong to the same list.
+    label = price.label ?? label;
+  }
+  return { label, prices };
+}
+
 export type StoreHome = {
   categories: StoreCategoryTile[];
-  featured: StoreProductCard[];
-  newArrivals: StoreProductCard[];
+  featured: StoreCard[];
+  newArrivals: StoreCard[];
 };
 
 /** How many products the Featured and New arrivals sections show. */
@@ -143,21 +261,42 @@ const homeList = {
   offset: 0,
 };
 
-/** What the store home's turned-on sections show. Null when the store is not available. */
+/**
+ * What the store home's turned-on sections show, with an approved buyer's prices.
+ * Null when the store is not available.
+ */
 export async function loadStoreHome(
   slug: string,
   sections: HomeSectionKind[],
+  buyer: StoreBuyer | null = null,
 ): Promise<StoreHome | null> {
   const wants = new Set(sections);
   try {
+    if (buyer) {
+      const section = async (featuredOnly: boolean) =>
+        (
+          await tradeCards(slug, buyer, {
+            ...homeList,
+            featuredOnly,
+            sort: "newest",
+          })
+        ).rows;
+      const [categories, featured, newArrivals] = await Promise.all([
+        wants.has("categories") ? withStore(slug, listStoreCategoryTiles) : [],
+        wants.has("featured") ? section(true) : [],
+        wants.has("new_arrivals") ? section(false) : [],
+      ]);
+      return { categories, featured, newArrivals };
+    }
     return await withStore(slug, async (context) => ({
       categories: wants.has("categories") ? await listStoreCategoryTiles(context) : [],
       featured: wants.has("featured")
-        ? (await listStoreProducts(context, { ...homeList, sort: "newest", featuredOnly: true }))
-            .rows
+        ? (
+            await listStoreProducts(context, { ...homeList, sort: "newest", featuredOnly: true })
+          ).rows.map(retailCard)
         : [],
       newArrivals: wants.has("new_arrivals")
-        ? (await listStoreProducts(context, { ...homeList, sort: "newest" })).rows
+        ? (await listStoreProducts(context, { ...homeList, sort: "newest" })).rows.map(retailCard)
         : [],
     }));
   } catch (error) {

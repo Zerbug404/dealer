@@ -36,7 +36,7 @@ Store accents: a store colours its buttons, links and active states with one of 
 | rose | `#BE123C` | `#9A0F31` | `#FCE9EE` | 6.3:1 |
 | amber | `#A4500A` | `#833F08` | `#FBF0E6` | 5.6:1 |
 
-Price list badge colours: Retail uses neutral grey; other lists take, in creation order, one of six fixed hues (green, blue, violet, amber, teal, rose), each as dark text on a light tint that passes 4.5:1.
+Price list badge colours: Retail uses neutral grey; other lists take, in creation order, one of six fixed hues (green, blue, violet, amber, teal, rose), each as dark text on a light tint that passes 4.5:1. These hues are for the workspace, where an owner compares lists. On store pages a buyer only ever sees their own list, so its label badge is neutral grey: the store's accent colour stays for actions, and the label never reads like a stock status.
 
 ## Type
 

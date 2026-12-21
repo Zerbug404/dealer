@@ -35,6 +35,8 @@ export type MyTradeAccess = {
   status: TradeAccessStatus;
   /** The buyer-facing label of the list, only while approved. */
   listLabel: string | null;
+  /** The list shows Retail crossed out next to a lower price (false unless approved). */
+  showRetailStrike: boolean;
   requestedAt: Date;
   decidedAt: Date | null;
 };
@@ -49,16 +51,18 @@ export async function myTradeAccess(
     const [row] = await tx.execute<{
       status: TradeAccessStatus;
       list_label: string | null;
+      show_retail_strike: boolean | null;
       requested_at: string | Date;
       decided_at: string | Date | null;
     }>(
-      sql`select status, list_label, requested_at, decided_at
+      sql`select status, list_label, show_retail_strike, requested_at, decided_at
           from app.my_trade_access(${storeSlug}, ${buyerBusinessId}::uuid)`,
     );
     if (!row) return null;
     return {
       status: row.status,
       listLabel: row.list_label,
+      showRetailStrike: row.show_retail_strike === true,
       requestedAt: new Date(row.requested_at),
       decidedAt: row.decided_at === null ? null : new Date(row.decided_at),
     };

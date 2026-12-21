@@ -2,9 +2,10 @@ import { PackageSearch } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { visibleBanners, type HomeSectionKind } from "@/modules/accounts/settings";
-import type { StoreCategoryTile, StoreProductCard } from "@/modules/catalog/store";
+import type { StoreCategoryTile } from "@/modules/catalog/store";
+import { loadStoreBuyer } from "@/modules/storefront/buyer";
 import { storeProductSearch } from "@/modules/storefront/rules";
-import { loadStore, loadStoreHome } from "@/modules/storefront/queries";
+import { loadStore, loadStoreHome, type StoreCard } from "@/modules/storefront/queries";
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { CategoryTiles, CategoryTilesSkeleton } from "./category-tiles";
@@ -43,7 +44,7 @@ function Section({
   );
 }
 
-function ProductGrid({ slug, products }: { slug: string; products: StoreProductCard[] }) {
+function ProductGrid({ slug, products }: { slug: string; products: StoreCard[] }) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
       {products.map((product) => (
@@ -68,8 +69,8 @@ function HomeSection({
   kind: HomeSectionKind;
   slug: string;
   categories: StoreCategoryTile[];
-  featured: StoreProductCard[];
-  newArrivals: StoreProductCard[];
+  featured: StoreCard[];
+  newArrivals: StoreCard[];
 }) {
   switch (kind) {
     case "categories":
@@ -114,9 +115,11 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
   if (!store) return null;
   const slug = store.slug;
   const sections = store.storefront.sections.filter((section) => section.enabled);
+  const buyer = await loadStoreBuyer(slug, store.id);
   const home = await loadStoreHome(
     slug,
     sections.map((section) => section.kind),
+    buyer,
   );
   if (!home) return null;
   const shown = sections.filter((section) =>
@@ -136,7 +139,7 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
           {store.storefront.announcement}
         </p>
       ) : null}
-      {store.offersTrade ? <TradePricesLink slug={slug} /> : null}
+      {store.offersTrade && !buyer ? <TradePricesLink slug={slug} /> : null}
       {banners.length > 0 ? <StoreBanners slides={banners} /> : null}
       {shown.length > 0 ? (
         shown.map((section) => (

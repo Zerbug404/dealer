@@ -6,6 +6,8 @@ import type { StoreContext } from "@/lib/tenancy";
 import { likePattern } from "./rules";
 import { categories, products, productVariants } from "./schema";
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** How many products the store shows: active, with at least one variant. */
 export async function countStoreProducts({ tx, storeId }: StoreContext): Promise<number> {
   const [row] = await tx
@@ -31,6 +33,8 @@ export type StoreProductFilter = {
   inStock: boolean;
   /** Only products the business marks as featured (home page section). */
   featuredOnly?: boolean;
+  /** Only these products (trade prices pick the page; see listStoreProductCards). */
+  productIds?: string[];
   sort: "featured" | "newest" | "price_asc" | "price_desc";
   limit: number;
   offset: number;
@@ -90,6 +94,10 @@ export async function listStoreProducts(
   }
   if (filter.brand) where.push(sql`lower(p.brand) = lower(${filter.brand})`);
   if (filter.featuredOnly) where.push(sql`p.featured`);
+  if (filter.productIds) {
+    const ids = filter.productIds.filter((id) => uuidPattern.test(id));
+    where.push(sql`p.id = any (${`{${ids.join(",")}}`}::uuid[])`);
+  }
   const having: SQL[] = [sql`true`];
   if (filter.minPrice !== null) having.push(sql`min_price >= ${filter.minPrice}`);
   if (filter.maxPrice !== null) having.push(sql`min_price <= ${filter.maxPrice}`);
@@ -130,6 +138,31 @@ export async function listStoreProducts(
       outOfStock: record.out_of_stock,
     })),
   };
+}
+
+/**
+ * Cards for the given products of the store, in the given order. Products that are
+ * hidden, have no variants or belong to another store are left out.
+ */
+export async function listStoreProductCards(
+  context: StoreContext,
+  productIds: string[],
+): Promise<StoreProductCard[]> {
+  if (productIds.length === 0) return [];
+  const { rows } = await listStoreProducts(context, {
+    search: "",
+    categorySlug: null,
+    brand: null,
+    minPrice: null,
+    maxPrice: null,
+    inStock: false,
+    productIds,
+    sort: "newest",
+    limit: productIds.length,
+    offset: 0,
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return productIds.flatMap((id) => byId.get(id) ?? []);
 }
 
 export type StoreCategory = { name: string; slug: string };
@@ -217,8 +250,6 @@ export type StoreProductDetail = {
   category: StoreCategory | null;
   variants: StoreProductVariant[];
 };
-
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * One active product of the store with its variants in order, or null when the

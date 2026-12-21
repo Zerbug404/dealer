@@ -11,7 +11,7 @@ import {
   stockStatusLabels,
   type StockStatus,
 } from "@/modules/storefront/rules";
-import type { StorefrontVariant } from "@/modules/storefront/queries";
+import type { StorefrontVariant, TradeVariantPrice } from "@/modules/storefront/queries";
 import { Badge, type BadgeTone } from "@/ui/badge";
 
 const stockTones: Record<StockStatus, BadgeTone> = {
@@ -20,26 +20,42 @@ const stockTones: Record<StockStatus, BadgeTone> = {
   out_of_stock: "danger",
 };
 
-type Props = { optionNames: string[]; variants: StorefrontVariant[] };
+type Props = {
+  optionNames: string[];
+  variants: StorefrontVariant[];
+  /** An approved buyer's prices by variant id, with their list label; null for Retail. */
+  trade: { label: string; prices: Record<string, TradeVariantPrice> } | null;
+};
 
 function firstChoice(variants: StorefrontVariant[]): Record<string, string> {
   const available = variants.find((variant) => variant.stock !== "out_of_stock");
   return { ...(available ?? variants[0])!.options };
 }
 
-/** Retail price, stock and SKU of the chosen variant, with the options as buttons. */
-export function VariantPicker({ optionNames, variants }: Props) {
+/** Price, stock and SKU of the chosen variant, with the options as buttons. */
+export function VariantPicker({ optionNames, variants, trade }: Props) {
   const [selection, setSelection] = useState(() => firstChoice(variants));
   const variant = findVariant(optionNames, variants, selection) ?? variants[0]!;
   const status = variant.stock;
   const values = optionValues(optionNames, variants);
+  const tradePrice = trade?.prices[variant.id] ?? null;
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3" aria-live="polite">
-        <p className="text-value font-semibold text-text tabular-nums">
-          {formatMoney(variant.retailPrice)}
+        <p className="flex flex-wrap items-baseline gap-x-3 tabular-nums">
+          {tradePrice ? <span className="sr-only">Your price </span> : null}
+          <span className="text-value font-semibold text-text">
+            {formatMoney(tradePrice?.price ?? variant.retailPrice)}
+          </span>
+          {tradePrice?.strikeRetail ? (
+            <s className="text-body-lg text-text-secondary">
+              <span className="sr-only">Retail </span>
+              {formatMoney(variant.retailPrice)}
+            </s>
+          ) : null}
         </p>
+        {trade && tradePrice ? <Badge tone="neutral">{trade.label}</Badge> : null}
         {status ? (
           <Badge tone={stockTones[status]} dot>
             {stockStatusLabels[status]}
