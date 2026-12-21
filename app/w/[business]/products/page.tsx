@@ -458,7 +458,12 @@ async function EditPanel({
 
 function ProductsSkeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading products">
+    <div
+      className="flex flex-col gap-6"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading products"
+    >
       <div className="flex flex-col gap-2">
         <Skeleton className="h-9 w-40" />
         <Skeleton className="h-5 w-80 max-w-full" />

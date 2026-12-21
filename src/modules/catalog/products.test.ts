@@ -161,6 +161,27 @@ describe("productInput", () => {
 });
 
 describe("saveProductAction", () => {
+  it("marks a product as featured and leaves the flag alone when it is not sent", async () => {
+    const business = await seller("staff");
+    session.userId = business.userId;
+    const created = (await saveProductAction(business.slug, null, simple({ featured: true }))) as {
+      id: string;
+    };
+    const read = () => getProductForEdit(business.businessId, business.userId, created.id);
+    expect((await read())?.featured).toBe(true);
+    const product = (await read())!;
+    await saveProductAction(business.slug, created.id, {
+      ...simple({ name: "Renamed" }),
+      variants: product.variants,
+    });
+    expect(await read()).toMatchObject({ name: "Renamed", featured: true });
+    await saveProductAction(business.slug, created.id, {
+      ...simple({ featured: false }),
+      variants: product.variants,
+    });
+    expect((await read())?.featured).toBe(false);
+  });
+
   it("creates a product with its variants, for owners and staff", async () => {
     for (const role of ["owner", "staff"] as const) {
       const business = await seller(role);

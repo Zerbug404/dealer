@@ -107,6 +107,7 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
   const [packSize, setPackSize] = useState(String(product?.packSize ?? 1));
   const [minOrderQty, setMinOrderQty] = useState(String(product?.minOrderQty ?? 1));
   const [status, setStatus] = useState(product?.status ?? "active");
+  const [featured, setFeatured] = useState(product?.featured ?? false);
   const [optionNames, setOptionNames] = useState<string[]>(product?.optionNames ?? []);
   const [variants, setVariants] = useState<VariantDraft[]>(() => draftsFrom(product));
   const hasOptions = optionNames.length > 0;
@@ -182,6 +183,7 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
       packSize: wholeNumber(packSize) ?? Number.NaN,
       minOrderQty: wholeNumber(minOrderQty) ?? Number.NaN,
       status,
+      featured,
       optionNames: optionNames.map((option) => option.trim()),
       variants: filled.map((variant) => ({
         ...(variant.id ? { id: variant.id } : {}),
@@ -380,6 +382,13 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
                 </Select>
               </Field>
             </div>
+            <Checkbox
+              id={fieldId("featured")}
+              label="Featured"
+              description="Shown in the Featured section of your store home."
+              checked={featured}
+              onChange={(event) => setFeatured(event.target.checked)}
+            />
           </section>
 
           <section className="flex flex-col gap-4" aria-labelledby={`${formId}-variants`}>
@@ -624,7 +633,12 @@ export function ProductPanelLoading({ closeHref }: { closeHref: string }) {
       onOpenChange={(open) => (open ? null : router.replace(closeHref, { scroll: false }))}
     >
       <SidePanelContent title="Edit product">
-        <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading product">
+        <div
+          className="flex flex-col gap-6"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading product"
+        >
           {Array.from({ length: 5 }, (_, index) => (
             <div key={index} className="flex flex-col gap-2">
               <Skeleton className="h-5 w-28" />

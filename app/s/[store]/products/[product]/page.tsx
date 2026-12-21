@@ -155,7 +155,12 @@ async function StoreProduct({ params }: { params: Params }) {
 
 function ProductSkeleton() {
   return (
-    <div className="flex flex-col gap-4 lg:gap-6" aria-busy="true" aria-label="Loading product">
+    <div
+      className="flex flex-col gap-4 lg:gap-6"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading product"
+    >
       <Skeleton className="h-6 w-32" />
       <div className="grid gap-6 lg:grid-cols-5 lg:gap-10">
         <Skeleton className="aspect-square w-full rounded-lg lg:col-span-2" />

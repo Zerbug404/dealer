@@ -7,6 +7,7 @@ import {
   type CreateBusinessInput,
 } from "./rules";
 import { businesses, users, type Role } from "./schema";
+import { readStorefrontSettings, type StorefrontSettingsInput } from "./settings";
 
 /** Another business already uses the store address. */
 export class SlugTakenError extends Error {
@@ -156,6 +157,43 @@ export function setBusinessLogo(businessId: string, userId: string, path: string
       if (!current) throw new NotFoundError();
       await tx.update(businesses).set({ logoPath: path }).where(eq(businesses.id, businessId));
       return current.logoPath;
+    },
+    { requireRole: "owner" },
+  );
+}
+
+/** The storefront settings as stored (with defaults), and whether the owner has ever saved them. */
+export function getStorefrontSettings(businessId: string, userId: string) {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const [row] = await tx
+      .select({ storefront: sql<unknown>`${businesses.settings} -> 'storefront'` })
+      .from(businesses)
+      .where(eq(businesses.id, businessId));
+    return {
+      settings: readStorefrontSettings(row?.storefront ?? null),
+      saved: row?.storefront !== null && row?.storefront !== undefined,
+    };
+  });
+}
+
+/** Saves the storefront settings, leaving other settings untouched. Owners of active businesses only. */
+export function updateStorefrontSettings(
+  businessId: string,
+  userId: string,
+  input: StorefrontSettingsInput,
+) {
+  return withBusiness(
+    businessId,
+    userId,
+    async ({ tx }) => {
+      const updated = await tx
+        .update(businesses)
+        .set({
+          settings: sql`jsonb_set(${businesses.settings}, '{storefront}', ${JSON.stringify(input)}::jsonb, true)`,
+        })
+        .where(and(eq(businesses.id, businessId), eq(businesses.status, "active")))
+        .returning({ id: businesses.id });
+      if (updated.length === 0) throw new NotFoundError();
     },
     { requireRole: "owner" },
   );

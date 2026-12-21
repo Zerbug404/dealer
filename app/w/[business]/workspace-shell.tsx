@@ -9,6 +9,7 @@ import {
   Package,
   Plus,
   Settings,
+  Store,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -118,6 +119,17 @@ function SidebarContents({
               onNavigate={onNavigate}
             />
           </li>
+          {role === "owner" ? (
+            <li>
+              <SidebarNavLink
+                href={`${base}/storefront`}
+                icon={Store}
+                label="Storefront"
+                active={pathname.startsWith(`${base}/storefront`)}
+                onNavigate={onNavigate}
+              />
+            </li>
+          ) : null}
           <li>
             <SidebarNavLink
               href={`${base}/team`}

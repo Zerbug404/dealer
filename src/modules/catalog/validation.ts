@@ -62,6 +62,8 @@ export const productInput = z
     packSize: count("pack size"),
     minOrderQty: count("minimum order"),
     status: z.enum(["active", "hidden"]),
+    /** Shown in the store home Featured section. Left unchanged when absent. */
+    featured: z.boolean().optional(),
     optionNames: z
       .array(z.string().trim().min(1, "Name the option.").max(30, "Use 30 characters or fewer."))
       .max(maxOptionsPerProduct, `Use at most ${maxOptionsPerProduct} options.`),
