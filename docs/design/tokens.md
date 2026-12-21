@@ -25,6 +25,17 @@ Brand inputs from the founder: Deep Forest Green `#103B32`, Primary Green `#087F
 
 Contrast (WCAG): `text` on `bg` 15.3:1 · white on `brand-600` 5.1:1 · white on `brand-900` 12.4:1 · `text-secondary` on white 5.9:1 · status colours on their backgrounds 4.8 to 5.4:1. `brand-600` on `brand-50` is 4.47:1, so green badges use `brand-700` text.
 
+Store accents: a store colours its buttons, links and active states with one of six accents. Each has `accent` (white text on it and it on white both pass 4.5:1), `accent-strong` (hover, and text on the tint) and `accent-tint`. Layout, type and spacing never change per store.
+
+| Accent | `accent` | `accent-strong` | `accent-tint` | White on accent |
+| --- | --- | --- | --- | --- |
+| green (default) | `#087F4F` | `#06683F` | `#E8F4EE` | 5.1:1 |
+| blue | `#1D5FBF` | `#174C99` | `#EAF1FC` | 6.1:1 |
+| violet | `#6A3FC1` | `#55329A` | `#F1ECFA` | 6.8:1 |
+| teal | `#0F766E` | `#0B5E58` | `#E6F4F2` | 5.5:1 |
+| rose | `#BE123C` | `#9A0F31` | `#FCE9EE` | 6.3:1 |
+| amber | `#A4500A` | `#833F08` | `#FBF0E6` | 5.6:1 |
+
 Price list badge colours: Retail uses neutral grey; other lists take, in creation order, one of six fixed hues (green, blue, violet, amber, teal, rose), each as dark text on a light tint that passes 4.5:1.
 
 ## Type

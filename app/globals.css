@@ -31,6 +31,12 @@
   --color-info: #1d5fbf;
   --color-info-bg: #eaf1fc;
 
+  /* Store accent (docs/design/tokens.md): buttons, links and active states on store
+     pages. Green by default; a store picks another through data-accent. */
+  --color-accent: #087f4f;
+  --color-accent-strong: #06683f;
+  --color-accent-tint: #e8f4ee;
+
   --text-*: initial;
   --text-caption: 0.75rem;
   --text-caption--line-height: 1rem;
@@ -117,6 +123,35 @@
 }
 
 @layer base {
+  [data-accent="blue"] {
+    --color-accent: #1d5fbf;
+    --color-accent-strong: #174c99;
+    --color-accent-tint: #eaf1fc;
+  }
+  [data-accent="violet"] {
+    --color-accent: #6a3fc1;
+    --color-accent-strong: #55329a;
+    --color-accent-tint: #f1ecfa;
+  }
+  [data-accent="teal"] {
+    --color-accent: #0f766e;
+    --color-accent-strong: #0b5e58;
+    --color-accent-tint: #e6f4f2;
+  }
+  [data-accent="rose"] {
+    --color-accent: #be123c;
+    --color-accent-strong: #9a0f31;
+    --color-accent-tint: #fce9ee;
+  }
+  [data-accent="amber"] {
+    --color-accent: #a4500a;
+    --color-accent-strong: #833f08;
+    --color-accent-tint: #fbf0e6;
+  }
+  [data-accent] :focus-visible {
+    outline-color: var(--color-accent);
+  }
+
   html {
     color: var(--color-text);
     background-color: var(--color-bg);

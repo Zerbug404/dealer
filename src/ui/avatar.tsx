@@ -4,14 +4,19 @@ import { cn } from "@/lib/cn";
 type AvatarProps = {
   name: string;
   src?: string | null;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
   /** Round for people, square for business logos. */
   shape?: "round" | "square";
   className?: string;
 };
 
-const sizes = { sm: "size-8 text-caption", md: "size-10 text-body", lg: "size-12 text-title-sm" };
-const pixels = { sm: 32, md: 40, lg: 48 };
+const sizes = {
+  sm: "size-8 text-caption",
+  md: "size-10 text-body",
+  lg: "size-12 text-title-sm",
+  xl: "size-16 text-value",
+};
+const pixels = { sm: 32, md: 40, lg: 48, xl: 64 };
 
 /** First letters of the first two words, for names without a picture. */
 export function initials(name: string): string {

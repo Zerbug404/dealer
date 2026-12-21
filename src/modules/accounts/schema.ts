@@ -45,7 +45,7 @@ export const businesses = pgTable("businesses", {
   status: text("status").$type<"active" | "suspended">().notNull().default("active"),
   nextOrderNo: bigint("next_order_no", { mode: "bigint" }).notNull().default(1n),
   nextBillNo: bigint("next_bill_no", { mode: "bigint" }).notNull().default(1n),
-  // Typed and defaulted in settings.ts (migration 0009).
+  // Typed and defaulted in settings.ts (migration 0009); storefront settings live under "storefront".
   settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
   ...timestamps,
 });
