@@ -91,6 +91,15 @@ test("a list's prices change in bulk after a preview", async ({ page, context, b
     { name: "Desk lamp", sku: "LMP-1", price: 450_000 },
     { name: "Floor fan", sku: "FAN-1", price: 800_000 },
   ]);
+
+test("an import sets and removes prices in a list by column", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Import Lists Owner"), baseURL!);
+  const slug = uniqueSlug("importprice");
+  await createBusiness(page, "Imported Lists Traders", slug);
   await page.goto(`/w/${slug}/price-lists`);
   await page.getByRole("button", { name: "New price list" }).click();
   const create = page.getByRole("dialog", { name: "New price list" });
@@ -136,4 +145,28 @@ test("a list's prices change in bulk after a preview", async ({ page, context, b
   const table = page.getByRole("table");
   await expect(table.getByRole("row", { name: /Desk lamp/ })).toContainText("Rs 3,150");
   await expect(table.getByRole("row", { name: /Floor fan/ })).toContainText("Rs 3,500");
+
+  await page.goto(`/w/${slug}/products/import`);
+  await page.getByLabel("Choose file").setInputFiles({
+    name: "prices.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      ["SKU,Name,Price,Price: Reseller", "LMP-1,Desk lamp,4500,4100", "FAN-1,Floor fan,8000,"].join(
+        "\n",
+      ),
+    ),
+  });
+  await expect(page.getByRole("heading", { name: "Match your columns" })).toBeVisible();
+  await expect(page.getByLabel("Price: Reseller")).toHaveValue("3");
+  await expect(page.getByText("an empty cell keeps the entered price")).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Check rows" }).click();
+  await page.getByRole("button", { name: "Import 2 rows" }).click();
+  await expect(page.getByText("Import finished. 2 added, 0 updated.")).toBeVisible();
+
+  await page.goto(`/w/${slug}/products`);
+  await page.getByRole("link", { name: "Desk lamp" }).first().click();
+  await expect(
+    page.getByRole("dialog", { name: "Edit product" }).getByLabel("Reseller (Rs)"),
+  ).toHaveValue("4100");
 });

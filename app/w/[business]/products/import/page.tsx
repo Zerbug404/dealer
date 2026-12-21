@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { listPriceLists } from "@/modules/pricing/price-lists";
 import { Skeleton } from "@/ui/skeleton";
 import { loadWorkspace } from "../../workspace";
 import { ImportWizard } from "./import-wizard";
@@ -14,7 +15,8 @@ async function ImportPage({
   params: PageProps<"/w/[business]/products/import">["params"];
 }) {
   const { business: slug } = await params;
-  const { business } = await loadWorkspace(slug);
+  const { user, business } = await loadWorkspace(slug);
+  const lists = (await listPriceLists(business.id, user.id)).filter((list) => !list.isRetail);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -33,7 +35,7 @@ async function ImportPage({
           </p>
         </div>
       </div>
-      <ImportWizard slug={business.slug} />
+      <ImportWizard slug={business.slug} listNames={lists.map((list) => list.name)} />
     </div>
   );
 }

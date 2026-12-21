@@ -1,5 +1,10 @@
 import { and, eq, sql } from "drizzle-orm";
 import { type BusinessContext, NotFoundError, withBusiness } from "@/lib/tenancy";
+import {
+  changeVariantPrices,
+  UnknownPriceListError,
+  type VariantPriceChanges,
+} from "@/modules/pricing/price-entries";
 import { ensureCategories, maxCategories } from "./categories";
 import type { ImportBatchInput } from "./import-input";
 import type { SavedImportMapping } from "./import-rules";
@@ -123,40 +128,55 @@ async function writeProduct(
       and(eq(productVariants.businessId, businessId), eq(productVariants.productId, productId)),
     );
   let position = last?.position ?? -1;
+  const priceChanges: VariantPriceChanges[] = [];
 
   for (const variant of write.variants) {
     if (variant.id && unchanged.has(variant.line)) continue;
+    let variantId = variant.id;
     if (variant.id) {
-      const set = variant.optionsChanged
+      // A row that changes only list prices has nothing to write here.
+      const set: Record<string, unknown> = variant.optionsChanged
         ? { ...variant.changes, options: variant.options }
         : variant.changes;
-      const updated = await tx
-        .update(productVariants)
-        .set(set)
-        .where(
-          and(
-            eq(productVariants.businessId, businessId),
-            eq(productVariants.productId, productId),
-            eq(productVariants.id, variant.id),
-          ),
-        )
-        .returning({ id: productVariants.id });
+      const updated =
+        Object.keys(set).length === 0
+          ? [{ id: variant.id }]
+          : await tx
+              .update(productVariants)
+              .set(set)
+              .where(
+                and(
+                  eq(productVariants.businessId, businessId),
+                  eq(productVariants.productId, productId),
+                  eq(productVariants.id, variant.id),
+                ),
+              )
+              .returning({ id: productVariants.id });
       if (updated.length === 0) throw new NotFoundError();
     } else {
       position += 1;
-      await tx.insert(productVariants).values({
-        businessId,
-        productId,
-        sku: variant.sku,
-        options: variant.options,
-        barcode: variant.changes.barcode ?? "",
-        retailPrice: variant.changes.retailPrice!,
-        stockQty: variant.changes.stockQty ?? null,
-        lowStockLevel: variant.changes.lowStockLevel ?? null,
-        position,
-      });
+      const [inserted] = await tx
+        .insert(productVariants)
+        .values({
+          businessId,
+          productId,
+          sku: variant.sku,
+          options: variant.options,
+          barcode: variant.changes.barcode ?? "",
+          retailPrice: variant.changes.retailPrice!,
+          stockQty: variant.changes.stockQty ?? null,
+          lowStockLevel: variant.changes.lowStockLevel ?? null,
+          position,
+        })
+        .returning({ id: productVariants.id });
+      variantId = inserted!.id;
+    }
+    if (Object.keys(variant.prices.set).length > 0 || variant.prices.remove.length > 0) {
+      priceChanges.push({ variantId: variantId!, ...variant.prices });
     }
   }
+  // In the product's savepoint, so a product and its prices save together.
+  await changeVariantPrices(tx, businessId, priceChanges);
   return productId;
 }
 
@@ -229,6 +249,8 @@ export function saveImportBatch(
         const { code, constraint } = databaseError(error);
         if (code === "23505" && constraint?.startsWith("product_variants_sku")) {
           fail("Another product took this SKU while importing. Run the import again.");
+        } else if (error instanceof UnknownPriceListError) {
+          fail("A price list was changed or deleted while importing. Run the import again.");
         } else if (error instanceof NotFoundError || code === "23503") {
           fail("This product changed while importing. Run the import again.");
         } else {

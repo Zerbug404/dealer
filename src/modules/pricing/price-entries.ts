@@ -127,3 +127,80 @@ export async function replaceVariantPrices(
     throw error;
   }
 }
+
+/**
+ * This business's lists other than Retail with one of these names (letter case
+ * ignored), by lower-case name. Imports name lists in their files, never ids.
+ */
+export async function priceListIdsByName(
+  tx: Transaction,
+  businessId: string,
+  names: readonly string[],
+): Promise<Map<string, string>> {
+  const wanted = [...new Set(names.map((name) => name.toLowerCase()))];
+  if (wanted.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: priceLists.id, name: priceLists.name })
+    .from(priceLists)
+    .where(
+      and(
+        eq(priceLists.businessId, businessId),
+        eq(priceLists.isRetail, false),
+        inArray(sql`lower(${priceLists.name})`, wanted),
+      ),
+    );
+  return new Map(rows.map((row) => [row.name.toLowerCase(), row.id]));
+}
+
+/** Entered prices to set and to remove for one variant, by list id. */
+export type VariantPriceChanges = { variantId: string; set: EnteredPrices; remove: string[] };
+
+/**
+ * Sets and removes entered prices of variants, leaving their other lists alone.
+ * Runs inside the caller's `withBusiness` transaction; list ids must come from
+ * priceListIdsByName in the same transaction.
+ */
+export async function changeVariantPrices(
+  tx: Transaction,
+  businessId: string,
+  rows: readonly VariantPriceChanges[],
+): Promise<void> {
+  try {
+    for (const row of rows) {
+      if (row.remove.length > 0) {
+        await tx
+          .delete(prices)
+          .where(
+            and(
+              eq(prices.businessId, businessId),
+              eq(prices.variantId, row.variantId),
+              inArray(prices.priceListId, row.remove),
+            ),
+          );
+      }
+    }
+    const values = rows.flatMap((row) =>
+      Object.entries(row.set).map(([priceListId, price]) => ({
+        businessId,
+        priceListId,
+        variantId: row.variantId,
+        price,
+      })),
+    );
+    if (values.length === 0) return;
+    await tx
+      .insert(prices)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [prices.priceListId, prices.variantId],
+        set: { price: sql`excluded.price` },
+      });
+  } catch (error) {
+    // A list deleted since it was looked up fails its foreign key.
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+    if ((cause as { code?: string } | undefined)?.code === "23503") {
+      throw new UnknownPriceListError();
+    }
+    throw error;
+  }
+}
