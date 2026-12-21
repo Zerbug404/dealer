@@ -71,3 +71,62 @@ export async function withUser<T>(userId: string, fn: (context: UserContext) => 
 export async function withGuest<T>(fn: (context: { tx: Transaction }) => Promise<T>) {
   return appDatabase().transaction(async (tx) => fn({ tx }));
 }
+
+export type StoreContext = { tx: Transaction; storeId: string };
+
+// Lowercase letters and digits in groups joined by single hyphens.
+const storeSlugPattern = /^[a-z0-9]+(?:[-][a-z0-9]+)*$/;
+
+async function enterStore(tx: Transaction, slug: string): Promise<string> {
+  const normalized = slug.toLowerCase();
+  if (normalized.length > 60 || !storeSlugPattern.test(normalized)) throw new NotFoundError();
+  const rows = await tx.execute<{ id: string | null }>(
+    sql`select app.store_id_for_slug(${normalized}) as id`,
+  );
+  const storeId = rows[0]?.id;
+  if (!storeId) throw new NotFoundError();
+  await tx.execute(sql`select set_config('app.store_id', ${storeId}, true)`);
+  return storeId;
+}
+
+/**
+ * Runs `fn` for a guest reading a store (docs/decisions/0009-storefront-read-path.md),
+ * in a read-only transaction. The slug must name an active store; otherwise
+ * NotFoundError. Only the store policies match inside: its categories with active
+ * products, its active products and their variants. The business itself is read
+ * through `app.store_profile()`, which returns public fields only.
+ */
+export async function withStore<T>(slug: string, fn: (context: StoreContext) => Promise<T>) {
+  if (slug.length > 60) throw new NotFoundError();
+  return appDatabase().transaction(async (tx) => {
+    await tx.execute(sql`set transaction read only`);
+    const storeId = await enterStore(tx, slug);
+    return fn({ tx, storeId });
+  });
+}
+
+export type StoreEvent =
+  | { sessionId: string; kind: "visit" }
+  | { sessionId: string; kind: "product_view"; productId: string };
+
+/**
+ * Records one anonymous analytics event for an active store. The database checks the
+ * store and product and picks the id and time. Returns false when it does not qualify.
+ */
+export async function recordStoreEvent(slug: string, event: StoreEvent): Promise<boolean> {
+  if (slug.length > 60 || !uuidPattern.test(event.sessionId)) return false;
+  const productId = event.kind === "product_view" ? event.productId : null;
+  if (productId !== null && !uuidPattern.test(productId)) return false;
+  return appDatabase().transaction(async (tx) => {
+    try {
+      await enterStore(tx, slug);
+    } catch (error) {
+      if (error instanceof NotFoundError) return false;
+      throw error;
+    }
+    const rows = await tx.execute<{ recorded: boolean }>(
+      sql`select app.record_store_event(${event.sessionId}::uuid, ${event.kind}, ${productId}::uuid) as recorded`,
+    );
+    return rows[0]?.recorded === true;
+  });
+}

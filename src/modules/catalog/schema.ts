@@ -1,4 +1,13 @@
-import { bigint, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { businesses, users } from "@/modules/accounts/schema";
 
 // Mirrors db/migrations/0007_catalog.sql, which is the source of truth for
@@ -41,6 +50,7 @@ export const products = pgTable("products", {
   optionNames: text("option_names").array().notNull().default([]),
   images: text("images").array().notNull().default([]),
   status: text("status").$type<ProductStatus>().notNull().default("active"),
+  featured: boolean("featured").notNull().default(false),
   ...timestamps,
 });
 
