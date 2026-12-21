@@ -97,7 +97,61 @@ describe("requestTradeAccessAction", () => {
       {},
       form({ store: store.slug, buyer: store.businessId }),
     );
-    expect(state.error).toBeDefined();
+    expect(state.error).toBe("This business cannot ask this store for trade prices.");
+    expect(session.cookies.has(buyingAsCookie)).toBe(false);
+    const [row] = await admin().execute(
+      sql`select count(*)::int as n from trade_access where business_id = ${store.businessId}`,
+    );
+    expect(row).toEqual({ n: 0 });
+  });
+
+  it("refuses a suspended buyer business", async () => {
+    const store = await createBusiness();
+    const buyer = await createBusiness();
+    await admin().execute(
+      sql`update businesses set status = 'suspended' where id = ${buyer.businessId}`,
+    );
+    session.userId = buyer.userId;
+    const state = await requestTradeAccessAction(
+      {},
+      form({ store: store.slug, buyer: buyer.businessId }),
+    );
+    expect(state.error).toBe("This business cannot ask this store for trade prices.");
+  });
+
+  it("says when to ask again after a recent decline", async () => {
+    const store = await createBusiness();
+    const buyer = await createBusiness();
+    session.userId = buyer.userId;
+    await requestTradeAccessAction({}, form({ store: store.slug, buyer: buyer.businessId }));
+    await admin().execute(
+      sql`update trade_access set status = 'declined' where buyer_business_id = ${buyer.businessId}`,
+    );
+    session.cookies.clear();
+    const state = await requestTradeAccessAction(
+      {},
+      form({ store: store.slug, buyer: buyer.businessId, message: "Again" }),
+    );
+    expect(state).toEqual({
+      error: "You can ask again 7 days after the store's last answer.",
+      message: "Again",
+    });
+    expect(session.cookies.has(buyingAsCookie)).toBe(false);
+  });
+
+  it("explains the rate limit", async () => {
+    const buyer = await createBusiness();
+    session.userId = buyer.userId;
+    for (let i = 0; i < 10; i++) {
+      const store = await createBusiness();
+      await requestTradeAccessAction({}, form({ store: store.slug, buyer: buyer.businessId }));
+    }
+    const last = await createBusiness();
+    const state = await requestTradeAccessAction(
+      {},
+      form({ store: last.slug, buyer: buyer.businessId }),
+    );
+    expect(state.error).toBe("Too many requests in a short time. Try again later.");
   });
 
   it("explains a message that is too long and keeps it", async () => {
@@ -124,6 +178,24 @@ describe("requestTradeAccessAction", () => {
 });
 
 describe("chooseBuyingAsAction", () => {
+  it("sends a signed-out person to sign in, and malformed input home", async () => {
+    const store = await createBusiness();
+    const buyer = await createBusiness();
+    expect(
+      await errorOf(chooseBuyingAsAction(form({ store: store.slug, buyer: buyer.businessId }))),
+    ).toBe(`redirect:/sign-in?next=/s/${store.slug}/trade`);
+    expect(await errorOf(chooseBuyingAsAction(form({ store: "x!", buyer: "y" })))).toBe(
+      "redirect:/",
+    );
+  });
+
+  it("never remembers the store's own business for that store", async () => {
+    const store = await createBusiness();
+    session.userId = store.userId;
+    await errorOf(chooseBuyingAsAction(form({ store: store.slug, buyer: store.businessId })));
+    expect(session.cookies.has(buyingAsCookie)).toBe(false);
+  });
+
   it("remembers one of the person's own businesses", async () => {
     const store = await createBusiness();
     const first = await createBusiness();

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { isStoreSlug } from "@/lib/tenancy";
+import { isStoreSlug, NotFoundError, withStore } from "@/lib/tenancy";
 import { buyerBusinessesFor, rememberBuyer } from "./buying-as";
 import { maxTradeRequestMessage } from "./rules";
 import { requestTradeAccess } from "./trade-access";
@@ -53,6 +53,11 @@ export async function requestTradeAccessAction(
   if (outcome === "limited") {
     return { error: "Too many requests in a short time. Try again later.", message };
   }
+  if (outcome === "declined" || outcome === "revoked") {
+    // An old form sent during the wait after a decision.
+    revalidatePath(tradePath(store));
+    return { error: "You can ask again 7 days after the store's last answer.", message };
+  }
   await rememberBuyer(buyer);
   revalidatePath(tradePath(store));
   return {};
@@ -69,9 +74,12 @@ export async function chooseBuyingAsAction(formData: FormData): Promise<void> {
   if (!parsed.success) redirect("/");
   const { store, buyer } = parsed.data;
   const user = await requireUser(tradePath(store));
-  // The store's own id is not needed here: the page never offers it, and the
-  // database refuses a request from a store to itself.
-  const { candidates } = await buyerBusinessesFor(user.id, "");
+  const storeId = await withStore(store, async ({ storeId }) => storeId).catch((error) => {
+    if (error instanceof NotFoundError) return null;
+    throw error;
+  });
+  if (!storeId) redirect(tradePath(store));
+  const { candidates } = await buyerBusinessesFor(user.id, storeId);
   if (candidates.some((business) => business.id === buyer)) await rememberBuyer(buyer);
   redirect(tradePath(store));
 }

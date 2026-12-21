@@ -22,16 +22,26 @@ import { TradeRequestForm } from "./trade-request-form";
 
 export const metadata: Metadata = { title: "Trade prices", robots: { index: false } };
 
-function Panel({ store, children }: { store: StoreSummary; children: React.ReactNode }) {
+function Panel({
+  store,
+  intro = true,
+  children,
+}: {
+  store: StoreSummary;
+  intro?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <Card className="w-full max-w-2xl">
       <CardBody className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <h2 className="text-title-sm font-semibold text-text">Trade prices</h2>
-          <p className="max-w-prose text-body-lg text-text-secondary">
-            Resellers and other businesses can ask {store.name} for trade prices. Once {store.name}{" "}
-            approves your business, you see your prices on this store.
-          </p>
+          {intro ? (
+            <p className="max-w-prose text-body-lg text-text-secondary">
+              Resellers and other businesses can ask {store.name} for trade prices. {store.name}{" "}
+              reviews each request.
+            </p>
+          ) : null}
         </div>
         {children}
       </CardBody>
@@ -41,12 +51,14 @@ function Panel({ store, children }: { store: StoreSummary; children: React.React
 
 function Status({ access, store, now }: { access: MyTradeAccess; store: StoreSummary; now: Date }) {
   // Buyers on DEALER are in Sri Lanka at launch; dates show in its time zone.
-  const date = (value: Date) => formatDate(value, "Asia/Colombo");
+  const date = (value: Date) => (
+    <span className="whitespace-nowrap">{formatDate(value, "Asia/Colombo")}</span>
+  );
   switch (access.status) {
     case "requested":
       return (
         <div className="flex flex-col gap-2">
-          <Badge tone="info" className="self-start">
+          <Badge tone="warning" className="self-start">
             Requested
           </Badge>
           <p className="text-body-lg text-text">
@@ -76,15 +88,15 @@ function Status({ access, store, now }: { access: MyTradeAccess; store: StoreSum
       const again = access.decidedAt ? nextTradeRequestAt(access.decidedAt, now) : null;
       return (
         <div className="flex flex-col gap-2">
-          <Badge tone="neutral" className="self-start">
+          <Badge tone={access.status === "declined" ? "danger" : "neutral"} className="self-start">
             {access.status === "declined" ? "Declined" : "Access ended"}
           </Badge>
           <p className="text-body-lg text-text">
             {access.status === "declined"
               ? `${store.name} declined your request`
               : `${store.name} ended your trade access`}
-            {access.decidedAt ? ` on ${date(access.decidedAt)}` : ""}.
-            {again ? ` You can ask again from ${date(again)}.` : " You can ask again below."}
+            {access.decidedAt ? <> on {date(access.decidedAt)}</> : null}.
+            {again ? <> You can ask again from {date(again)}.</> : " You can ask again below."}
           </p>
         </div>
       );
@@ -150,7 +162,7 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
       (!access.decidedAt || nextTradeRequestAt(access.decidedAt, now) === null));
 
   return (
-    <Panel store={store}>
+    <Panel store={store} intro={canAsk}>
       {candidates.length > 1 ? (
         <form
           action={chooseBuyingAsAction}
@@ -158,7 +170,7 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
         >
           <input type="hidden" name="store" value={store.slug} />
           <Field id="buying-as" label="Buying as" className="sm:min-w-72">
-            <Select name="buyer" defaultValue={buyer.id}>
+            <Select name="buyer" size="lg" defaultValue={buyer.id}>
               {candidates.map((business) => (
                 <option key={business.id} value={business.id}>
                   {business.name}
@@ -166,7 +178,7 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
               ))}
             </Select>
           </Field>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="secondary" size="lg">
             Switch business
           </Button>
         </form>
@@ -175,7 +187,9 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
           Buying as <span className="font-medium text-text">{buyer.name}</span>
         </p>
       )}
-      {access ? <Status access={access} store={store} now={now} /> : null}
+      <div role="status" className="empty:hidden">
+        {access ? <Status access={access} store={store} now={now} /> : null}
+      </div>
       {canAsk ? (
         <TradeRequestForm slug={store.slug} buyerId={buyer.id} storeName={store.name} />
       ) : null}
@@ -186,7 +200,7 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
 function TradeSkeleton() {
   return (
     <div
-      className="flex w-full max-w-2xl flex-col gap-4 rounded-lg border border-border bg-surface p-6"
+      className="flex w-full max-w-2xl flex-col gap-4 rounded-lg border border-border bg-surface p-5 sm:p-6"
       role="status"
       aria-busy="true"
       aria-label="Loading"
