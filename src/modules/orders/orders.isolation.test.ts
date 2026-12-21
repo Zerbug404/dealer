@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { takePercentOff } from "@/lib/money";
+import { resolvePrices } from "@/modules/pricing/rules";
 import type { Transaction } from "@/lib/db";
 import { withBusiness, withGuest, withUser } from "@/lib/tenancy";
 import { priceLists } from "@/modules/pricing/schema";
@@ -752,5 +753,55 @@ describe("app.record_store_event", () => {
     expect(await record("checkout_started", s.lamp.productId)).toBe(false);
     expect(await record("order_submitted", null)).toBe(false);
     expect(await record("order_confirmed", null)).toBe(false);
+  });
+});
+
+describe("submit prices agree with resolvePrices", () => {
+  it("for entered prices, percentages that round, zero and the largest Retail", async () => {
+    const seller = await createBusiness({ name: "Agreement" });
+    const [list] = await admin()
+      .insert(priceLists)
+      .values([
+        { businessId: seller.businessId, name: "Retail", label: "Retail", isRetail: true },
+        { businessId: seller.businessId, name: "Odd", label: "Odd price", percentOffBp: 3333 },
+      ])
+      .returning()
+      .then((rows) => rows.slice(1));
+    const buyer = await createBusiness({ name: "Agreement buyer" });
+    await admin().execute(sql`insert into trade_access
+        (business_id, buyer_business_id, status, price_list_id, decided_at)
+      values (${seller.businessId}, ${buyer.businessId}, 'approved', ${list!.id}, now())`);
+    const retails = [1, 5, 15, 333, 999_99, 0, 100_000_000_000];
+    const variants = await Promise.all(
+      retails.map((retail, index) => product(seller.businessId, `P${index}`, retail)),
+    );
+    // One entered price, which wins over the percentage.
+    await admin().execute(sql`insert into prices (business_id, price_list_id, variant_id, price)
+      values (${seller.businessId}, ${list!.id}, ${variants[3]!.variantId}, 7)`);
+    const expected = resolvePrices(
+      {
+        id: list!.id,
+        isRetail: false,
+        label: "Odd price",
+        percentOffBp: 3333,
+        showRetailStrike: false,
+      },
+      variants.map((v, index) => ({ id: v.variantId, retailPrice: retails[index]! })),
+      new Map([[variants[3]!.variantId, 7]]),
+    );
+    const total = [...expected.values()].reduce((sum, p) => sum + p.price, 0);
+    const result = await submitAs(buyer.userId, {
+      slug: seller.slug,
+      buyerId: buyer.businessId,
+      lines: variants.map((v) => ({ variantId: v.variantId, quantity: 1 })),
+      expected: total,
+    });
+    expect(result.outcome).toBe("created");
+    const lines = await admin().execute<{ variant_id: string; unit_price: string }>(
+      sql`select variant_id, unit_price from order_items where order_id = ${result.order_id}`,
+    );
+    for (const line of lines) {
+      expect(Number(line.unit_price)).toBe(expected.get(line.variant_id)!.price);
+    }
   });
 });
