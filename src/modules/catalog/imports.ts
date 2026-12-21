@@ -1,6 +1,11 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { type BusinessContext, withBusiness } from "@/lib/tenancy";
 import type { ImportBatchInput, ImportProductInput } from "./import-input";
+import {
+  enteredPricesIn,
+  priceListIdsByName,
+  type EnteredPrices,
+} from "@/modules/pricing/price-entries";
 import { maxImportVariantsPerProduct } from "./import-rules";
 import { skuKey } from "./rules";
 import { categories, products, productVariants, type ProductStatus } from "./schema";
@@ -47,6 +52,8 @@ export type VariantWrite = {
   /** True when the stored option values differ from the file's (letter case ignored). */
   optionsChanged: boolean;
   changes: Partial<Pick<StoredVariant, "barcode" | "retailPrice" | "stockQty" | "lowStockLevel">>;
+  /** Entered prices to set and remove, by price list id. */
+  prices: { set: EnteredPrices; remove: string[] };
 };
 
 export type ProductWrite = {
@@ -155,6 +162,20 @@ export async function planImportBatch(
       variantsBySku.set(skuKey(row.sku), row);
     }
   }
+
+  // Price list columns name lists; only this business's lists other than Retail count.
+  const listNames = batch.products.flatMap((product) =>
+    product.variants.flatMap((variant) => (variant.listPrices ?? []).map(([name]) => name)),
+  );
+  const listIds = await priceListIdsByName(tx, businessId, listNames);
+  const entered =
+    listIds.size > 0
+      ? await enteredPricesIn(
+          tx,
+          businessId,
+          [...variantsBySku.values()].map((variant) => variant.id),
+        )
+      : new Map<string, EnteredPrices>();
 
   const categoryIds = [
     ...new Set(
@@ -271,6 +292,25 @@ export async function planImportBatch(
     for (const [index, variant] of product.variants.entries()) {
       const match = found[index];
       const options = optionsRecord(product, variant.options, names);
+      const unknownList = (variant.listPrices ?? []).find(
+        ([name]) => !listIds.has(name.toLowerCase()),
+      );
+      if (unknownList) {
+        fail(
+          variant.line,
+          `There is no price list called ${unknownList[0]}. Add it on the Price lists page, or leave its column out.`,
+        );
+        continue;
+      }
+      const own = match ? (entered.get(match.id) ?? {}) : {};
+      const prices: VariantWrite["prices"] = { set: {}, remove: [] };
+      for (const [name, price] of variant.listPrices ?? []) {
+        const listId = listIds.get(name.toLowerCase())!;
+        if (price === null) {
+          if (own[listId] !== undefined) prices.remove.push(listId);
+        } else if (own[listId] !== price) prices.set[listId] = price;
+      }
+      const pricesChanged = Object.keys(prices.set).length > 0 || prices.remove.length > 0;
       if (match && match.productId !== targetId) {
         const other = storedProducts.get(match.productId);
         fail(
@@ -301,7 +341,10 @@ export async function planImportBatch(
           continue;
         }
         const changed =
-          Object.keys(changes).length > 0 || optionsChanged || (firstRow && productChanged);
+          Object.keys(changes).length > 0 ||
+          optionsChanged ||
+          pricesChanged ||
+          (firstRow && productChanged);
         write.variants.push({
           line: variant.line,
           id: match.id,
@@ -309,6 +352,7 @@ export async function planImportBatch(
           options,
           optionsChanged,
           changes,
+          prices,
         });
         rows.push({ line: variant.line, outcome: changed ? "updated" : "unchanged" });
         firstRow = false;
@@ -362,6 +406,7 @@ export async function planImportBatch(
           stockQty: variant.stockQty ?? null,
           lowStockLevel: variant.lowStockLevel ?? null,
         },
+        prices,
       });
       rows.push({ line: variant.line, outcome: "new" });
       firstRow = false;

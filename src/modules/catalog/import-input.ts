@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { maxCents } from "@/lib/money";
+import { maxPriceLists } from "@/modules/pricing/input";
 import { isAllowedImageUrl, maxImportVariantsPerProduct } from "./import-rules";
 import {
   maxImagesPerProduct,
@@ -51,6 +52,20 @@ const importVariantInput = z
     retailPrice: z.int().min(0).max(maxCents).optional(),
     stockQty: optionalStock,
     lowStockLevel: optionalStock,
+    // Pairs, like options; list names are looked up inside the business when planning.
+    listPrices: z
+      .array(
+        z.tuple([
+          z.string().trim().min(1).max(60).refine(safe),
+          z.int().min(0).max(maxCents).nullable(),
+        ]),
+      )
+      .max(maxPriceLists)
+      .refine(
+        (pairs) => new Set(pairs.map(([name]) => name.toLowerCase())).size === pairs.length,
+        "Repeated price list",
+      )
+      .optional(),
   })
   .strict();
 

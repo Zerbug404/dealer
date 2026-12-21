@@ -106,8 +106,38 @@ export function priceListHeader(name: string): string {
   return `Price: ${name}`;
 }
 
-/** Column index (from 0) of each mapped field. */
-export type ImportMapping = Partial<Record<ImportFieldKey, number>>;
+/**
+ * Column index (from 0) of each mapped field, and of each price list's column by
+ * the list's name.
+ */
+export type ImportMapping = Partial<Record<ImportFieldKey, number>> & {
+  lists?: Record<string, number>;
+};
+
+/**
+ * Matches price list columns by header: "Price: Reseller", "Reseller price" or
+ * just "Reseller". Columns already used by a field are left alone.
+ */
+export function autoMapLists(
+  headers: string[],
+  listNames: readonly string[],
+  mapping: ImportMapping,
+): Record<string, number> {
+  const used = new Set(importFieldKeys.flatMap((key) => mapping[key] ?? []));
+  // No prototype, so a list named like an object property is still a plain key.
+  const lists: Record<string, number> = Object.create(null);
+  for (const name of listNames) {
+    const wanted = new Set([priceListHeader(name), `${name} price`, name].map(headerKey));
+    const index = headers.findIndex(
+      (header, position) => !used.has(position) && wanted.has(headerKey(header)),
+    );
+    if (index !== -1) {
+      lists[name] = index;
+      used.add(index);
+    }
+  }
+  return lists;
+}
 /** A mapping saved by header text, so it can be reused for the next file. */
 export type SavedImportMapping = Partial<Record<ImportFieldKey, string>>;
 
@@ -180,6 +210,7 @@ export function mappingProblems(headers: string[], mapping: ImportMapping): stri
   const problems: string[] = [];
   if (mapping.name === undefined) problems.push("Choose the column with the product name.");
   const seen = new Map<number, ImportFieldKey>();
+  const listColumns = new Map<number, string>();
   for (const key of importFieldKeys) {
     const index = mapping[key];
     if (index === undefined) continue;
@@ -194,6 +225,21 @@ export function mappingProblems(headers: string[], mapping: ImportMapping): stri
       );
     }
     seen.set(index, key);
+  }
+  for (const [list, index] of Object.entries(mapping.lists ?? {})) {
+    const label = priceListHeader(list);
+    if (index < 0 || index >= headers.length) {
+      problems.push(`${label} points at a column that is not in the file.`);
+      continue;
+    }
+    const other = seen.get(index);
+    if (other) problems.push(`${importFields[other].label} and ${label} use the same column.`);
+    else if (listColumns.has(index)) {
+      problems.push(
+        `${priceListHeader(listColumns.get(index)!)} and ${label} use the same column.`,
+      );
+    }
+    listColumns.set(index, list);
   }
   for (const n of [1, 2] as const) {
     const name = mapping[`option${n}Name`] !== undefined;
@@ -229,6 +275,11 @@ export type ImportVariant = {
   retailPrice?: number;
   stockQty?: number;
   lowStockLevel?: number;
+  /**
+   * Prices by list name, for list columns with a value: cents to set, or null to
+   * remove the entered price ("-" in the file). Lists left out keep their price.
+   */
+  listPrices?: [string, number | null][];
 };
 
 export type ImportProduct = {
@@ -378,6 +429,14 @@ function readRow(
     if (Number.isNaN(value) || value > 100_000_000) {
       problems.push(`${label} must be a whole number of 0 or more.`);
     } else variant[key] = value;
+  }
+  for (const [list, index] of Object.entries(mapping.lists ?? {})) {
+    const text = (row.cells[index] ?? "").trim();
+    if (!text) continue;
+    const price = text === "-" ? null : parseMoney(text);
+    if (price === null && text !== "-") {
+      problems.push(`Enter the ${list} price as a number, such as 1250.50, or "-" to remove it.`);
+    } else (variant.listPrices ??= []).push([list, price]);
   }
   const barcode = cell(row, mapping, "barcode");
   if (barcode) {

@@ -25,7 +25,9 @@ import {
   importBatches,
   importFieldKeys,
   importFields,
+  autoMapLists,
   mappingProblems,
+  priceListHeader,
   maxImportRows,
   restoreMapping,
   saveMapping,
@@ -242,11 +244,13 @@ function sampleFor(sheet: Sheet, index: number | undefined) {
 
 function MapStep({
   step,
+  listNames,
   onChange,
   onCheck,
   onRestart,
 }: {
   step: Extract<Step, { name: "map" }>;
+  listNames: string[];
   onChange: (mapping: ImportMapping, mode: ImportMode) => void;
   onCheck: () => void;
   onRestart: () => void;
@@ -297,48 +301,106 @@ function MapStep({
           ))}
         </fieldset>
 
-        <div className="flex flex-col divide-y divide-border border-y border-border">
-          {importFieldKeys.map((key) => {
-            const index = step.mapping[key];
-            const selectId = `map-${key}`;
-            const sample = sampleFor(sheet, index);
-            return (
-              <div
-                key={key}
-                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4"
-              >
-                <label htmlFor={selectId} className="text-body text-text sm:w-56 sm:shrink-0">
-                  {importFields[key].label}
-                  {key === "name" ? <span className="text-text-secondary"> (required)</span> : null}
-                </label>
-                <Select
-                  id={selectId}
-                  aria-describedby={sample ? `${selectId}-sample` : undefined}
-                  className="sm:w-64 sm:shrink-0"
-                  value={index === undefined ? "" : String(index)}
-                  onChange={(event) => {
-                    const next = { ...step.mapping };
-                    if (event.target.value === "") delete next[key];
-                    else next[key] = Number(event.target.value);
-                    onChange(next, step.mode);
-                  }}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col divide-y divide-border border-y border-border">
+            {importFieldKeys.map((key) => {
+              const index = step.mapping[key];
+              const selectId = `map-${key}`;
+              const sample = sampleFor(sheet, index);
+              return (
+                <div
+                  key={key}
+                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4"
                 >
-                  <option value="">Not in file</option>
-                  {sheet.headers.map((header, position) => (
-                    <option key={position} value={position}>
-                      {header}
-                    </option>
-                  ))}
-                </Select>
-                <span
-                  id={`${selectId}-sample`}
-                  className="min-w-0 truncate text-small text-text-secondary"
+                  <label htmlFor={selectId} className="text-body text-text sm:w-56 sm:shrink-0">
+                    {importFields[key].label}
+                    {key === "name" ? (
+                      <span className="text-text-secondary"> (required)</span>
+                    ) : null}
+                  </label>
+                  <Select
+                    id={selectId}
+                    aria-describedby={sample ? `${selectId}-sample` : undefined}
+                    className="sm:w-64 sm:shrink-0"
+                    value={index === undefined ? "" : String(index)}
+                    onChange={(event) => {
+                      const next = { ...step.mapping };
+                      if (event.target.value === "") delete next[key];
+                      else next[key] = Number(event.target.value);
+                      onChange(next, step.mode);
+                    }}
+                  >
+                    <option value="">Not in file</option>
+                    {sheet.headers.map((header, position) => (
+                      <option key={position} value={position}>
+                        {header}
+                      </option>
+                    ))}
+                  </Select>
+                  <span
+                    id={`${selectId}-sample`}
+                    className="min-w-0 truncate text-small text-text-secondary"
+                  >
+                    {sample ? `Example: ${sample}` : null}
+                  </span>
+                </div>
+              );
+            })}
+            {listNames.map((list) => {
+              const mapped = step.mapping.lists;
+              const index = mapped && Object.hasOwn(mapped, list) ? mapped[list] : undefined;
+              const selectId = `map-list-${listNames.indexOf(list)}`;
+              const sample = sampleFor(sheet, index);
+              return (
+                <div
+                  key={list}
+                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4"
                 >
-                  {sample ? `Example: ${sample}` : null}
-                </span>
-              </div>
-            );
-          })}
+                  <label htmlFor={selectId} className="text-body text-text sm:w-56 sm:shrink-0">
+                    {priceListHeader(list)}
+                  </label>
+                  <Select
+                    id={selectId}
+                    aria-describedby={
+                      sample ? `${selectId}-sample map-lists-hint` : "map-lists-hint"
+                    }
+                    className="sm:w-64 sm:shrink-0"
+                    value={index === undefined ? "" : String(index)}
+                    onChange={(event) => {
+                      // No prototype, so a list named like an object property is a plain key.
+                      const lists: Record<string, number> = Object.assign(
+                        Object.create(null),
+                        step.mapping.lists,
+                      );
+                      if (event.target.value === "") delete lists[list];
+                      else lists[list] = Number(event.target.value);
+                      onChange({ ...step.mapping, lists }, step.mode);
+                    }}
+                  >
+                    <option value="">Not in file</option>
+                    {sheet.headers.map((header, position) => (
+                      <option key={position} value={position}>
+                        {header}
+                      </option>
+                    ))}
+                  </Select>
+                  <span
+                    id={`${selectId}-sample`}
+                    className="min-w-0 truncate text-small text-text-secondary"
+                  >
+                    {sample ? `Example: ${sample === "-" ? '"-"' : sample}` : null}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {listNames.length > 0 ? (
+            <p id="map-lists-hint" className="text-small text-text-secondary">
+              {
+                'In price list columns, an empty cell keeps the current price and a cell with "-" removes it.'
+              }
+            </p>
+          ) : null}
         </div>
 
         {problems.length > 0 || step.error ? (
@@ -539,7 +601,7 @@ function PreviewStep({
 }
 
 /** Upload, match columns and preview an import. Nothing is saved in these steps. */
-export function ImportWizard({ slug }: { slug: string }) {
+export function ImportWizard({ slug, listNames }: { slug: string; listNames: string[] }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>({ name: "upload" });
   const run = useRef(0);
@@ -548,7 +610,8 @@ export function ImportWizard({ slug }: { slug: string }) {
     setStep({ name: "upload", reading: true });
     try {
       const sheet = await readSpreadsheet(file, await file.arrayBuffer());
-      const mapping = restoreMapping(sheet.headers, loadSavedMapping(slug));
+      const restored = restoreMapping(sheet.headers, loadSavedMapping(slug));
+      const mapping = { ...restored, lists: autoMapLists(sheet.headers, listNames, restored) };
       setStep({ name: "map", file: { fileName: file.name, sheet }, mapping, mode: "upsert" });
     } catch (error) {
       setStep({
@@ -739,6 +802,7 @@ export function ImportWizard({ slug }: { slug: string }) {
       {step.name === "map" ? (
         <MapStep
           step={step}
+          listNames={listNames}
           onChange={(mapping, mode) => setStep({ ...step, mapping, mode, error: undefined })}
           onCheck={() => void check(step)}
           onRestart={restart}
