@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
-import { importFields } from "./import-rules";
+import { importFields, priceListHeader } from "./import-rules";
+import { listPriceLists } from "@/modules/pricing/price-lists";
 import { exportFields, exportLimits, exportProductRows } from "./queries";
 import { parseProductListQuery } from "./rules";
 
@@ -61,7 +62,17 @@ export async function exportProductsAction(
   }
   const query = { ...parseProductListQuery(parsedFilters.data ?? {}), page: 1 };
   try {
-    const page = await exportProductRows(business.id, user.id, query, imageUrl, parsedOffset.data);
+    const lists = (await listPriceLists(business.id, user.id))
+      .filter((list) => !list.isRetail)
+      .map((list) => ({ id: list.id, name: list.name }));
+    const page = await exportProductRows(
+      business.id,
+      user.id,
+      query,
+      imageUrl,
+      lists,
+      parsedOffset.data,
+    );
     if (page.tooMany) {
       return {
         ok: false,
@@ -70,7 +81,10 @@ export async function exportProductsAction(
     }
     return {
       ok: true,
-      headers: exportFields.map((field) => importFields[field].label),
+      headers: [
+        ...exportFields.map((field) => importFields[field].label),
+        ...lists.map((list) => priceListHeader(list.name)),
+      ],
       rows: page.rows,
       nextOffset: page.nextOffset,
       totals: page.totals,

@@ -35,18 +35,26 @@ export async function enteredPricesFor(
   userId: string,
   variantIds: readonly string[],
 ): Promise<Map<string, EnteredPrices>> {
+  if (variantIds.length === 0) return new Map();
+  return withBusiness(businessId, userId, ({ tx }) => enteredPricesIn(tx, businessId, variantIds));
+}
+
+/** The same, inside the caller's `withBusiness` transaction (exports and imports). */
+export async function enteredPricesIn(
+  tx: Transaction,
+  businessId: string,
+  variantIds: readonly string[],
+): Promise<Map<string, EnteredPrices>> {
   const found = new Map<string, EnteredPrices>();
   if (variantIds.length === 0) return found;
-  const rows = await withBusiness(businessId, userId, ({ tx }) =>
-    tx
-      .select({
-        variantId: prices.variantId,
-        priceListId: prices.priceListId,
-        price: prices.price,
-      })
-      .from(prices)
-      .where(and(eq(prices.businessId, businessId), inArray(prices.variantId, [...variantIds]))),
-  );
+  const rows = await tx
+    .select({
+      variantId: prices.variantId,
+      priceListId: prices.priceListId,
+      price: prices.price,
+    })
+    .from(prices)
+    .where(and(eq(prices.businessId, businessId), inArray(prices.variantId, [...variantIds])));
   for (const row of rows) {
     const entry = found.get(row.variantId) ?? {};
     entry[row.priceListId] = row.price;

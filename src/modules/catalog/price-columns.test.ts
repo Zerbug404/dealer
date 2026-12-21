@@ -1,5 +1,6 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { admin, createBusiness } from "@/test/tenancy";
+import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { priceLists } from "@/modules/pricing/schema";
 import { bulkProductsAction, saveProductAction } from "./actions";
 import { exportProductsAction } from "./export-actions";
@@ -112,5 +113,26 @@ describe("products list by price list", () => {
     expect(exported.ok && exported.rows.length).toBe(0);
     // A list id that is not a uuid is refused rather than widening to every product.
     expect((await exportProductsAction(a.slug, { list: "nope" })).ok).toBe(false);
+  });
+
+  it("exports one column per price list with entered prices only", async () => {
+    const a = await sellerWithProducts();
+    const b = await sellerWithProducts();
+    // B's list has a different name, so a leak would show as an extra column.
+    await admin().update(priceLists).set({ name: "Their list" }).where(eq(priceLists.id, b.listId));
+    session.userId = a.userId;
+    const exported = await exportProductsAction(a.slug, {});
+    if (!exported.ok) throw new Error(exported.error);
+    const column = exported.headers.indexOf("Price: Reseller");
+    expect(column).toBe(exported.headers.length - 1);
+    expect(exported.headers).not.toContain("Price: Their list");
+    const bySku = Object.fromEntries(exported.rows.map((row) => [row[2], row[column]]));
+    // The Fan has no entered price, so its cell stays empty and re-imports as "keep".
+    expect(bySku).toEqual({ [`L-${a.slug}`]: "900", [`F-${a.slug}`]: "" });
+
+    // Staff see and export prices too (product work).
+    session.userId = await addMember(a.businessId, "staff");
+    const asStaff = await exportProductsAction(a.slug, {});
+    expect(asStaff.ok && asStaff.headers.at(-1)).toBe("Price: Reseller");
   });
 });

@@ -101,6 +101,11 @@ export const importFields: Record<ImportFieldKey, { label: string; aliases: stri
   },
 };
 
+/** The column header for a price list's prices; exports write it and imports match it. */
+export function priceListHeader(name: string): string {
+  return `Price: ${name}`;
+}
+
 /** Column index (from 0) of each mapped field. */
 export type ImportMapping = Partial<Record<ImportFieldKey, number>>;
 /** A mapping saved by header text, so it can be reused for the next file. */

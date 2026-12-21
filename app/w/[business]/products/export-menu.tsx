@@ -59,6 +59,15 @@ export function ExportMenu({
             toast({ tone: "error", title: page.error });
             return;
           }
+          // Price list columns come from the lists at each call, so a list added,
+          // renamed or deleted mid-export would shift cells under the wrong header.
+          if (offset > 0 && page.headers.join("\u0000") !== headers.join("\u0000")) {
+            toast({
+              tone: "error",
+              title: "Your price lists changed during the export. Export again.",
+            });
+            return;
+          }
           headers = page.headers;
           if (page.totals) products = page.totals.products;
           rows.push(...page.rows);
