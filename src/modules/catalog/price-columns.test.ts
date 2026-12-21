@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { admin, createBusiness } from "@/test/tenancy";
+import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { priceLists } from "@/modules/pricing/schema";
 import { bulkProductsAction, saveProductAction } from "./actions";
 import { exportProductsAction } from "./export-actions";
@@ -129,5 +129,10 @@ describe("products list by price list", () => {
     const bySku = Object.fromEntries(exported.rows.map((row) => [row[2], row[column]]));
     // The Fan has no entered price, so its cell stays empty and re-imports as "keep".
     expect(bySku).toEqual({ [`L-${a.slug}`]: "900", [`F-${a.slug}`]: "" });
+
+    // Staff see and export prices too (product work).
+    session.userId = await addMember(a.businessId, "staff");
+    const asStaff = await exportProductsAction(a.slug, {});
+    expect(asStaff.ok && asStaff.headers.at(-1)).toBe("Price: Reseller");
   });
 });
