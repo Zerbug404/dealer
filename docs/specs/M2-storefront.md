@@ -1,6 +1,6 @@
 # M2 Storefront
 
-Weeks 5 to 7 · Status: in progress
+Weeks 5 to 7 · Status: done
 
 ## Goal
 
@@ -31,7 +31,7 @@ Staff can mark products as featured (product work) but cannot change storefront 
 - **Prices are Retail only** in M2 and come from `product_variants.retail_price`. The storefront module never reads price lists or trade data (M3 adds them behind `resolvePrices`).
 - **IDs in store URLs are never trusted.** A product id from `/s/{slug}/products/{id}` is looked up inside that store; a product of another store shows the store's own "Product not found" page.
 - **No personal data in analytics.** Events hold business id, a random session id (a first-party cookie, 30 minutes sliding), kind (`visit`, `product_view`), product id and time. No IP addresses, user agents, names or phone numbers are stored. Requests with bot user agents, prefetches and the business's own members are not recorded.
-- **Store pages are cached** and refreshed when the business changes products, categories or settings, so a link shared to a large WhatsApp group does not slow anything down.
+- **Store pages are cached** and refreshed when the business changes products, categories or settings, so a link shared to a large WhatsApp group does not slow anything down. (As built they render per request; see technical scope 4.)
 - **Accent colours** are a fixed set in the design tokens, each checked for 4.5:1 contrast on white and with white text. A store's accent colours its buttons, links and active states only; layout, type and spacing stay the same for every store.
 
 ## Technical scope
@@ -45,6 +45,7 @@ Staff can mark products as featured (product work) but cannot change storefront 
 2. **Storage (migration 0010, needs approval):** a public `store-banners` bucket, `{business_id}/{uuid}.webp`, owner-only writes like logos, owners pick images up to 5 MB; the browser optimises them (at most 2,400 px) and the server takes up to 3 MB of optimised image, because Vercel refuses request bodies over 4.5 MB; what is stored is the server's WebP re-encode, at most 2 MB. The bucket policy allows 6 files per business; separate phone images need a higher limit (a new migration, with approval).
 3. **Module `storefront`** (`queries.ts`, `rules.ts`, `actions.ts`): it owns no tables; it reads catalog data through new catalog functions that take a store context (`listStoreProducts`, `getStoreProduct`, `listStoreCategories`) and business settings through accounts. Filters and sort are pure functions in `rules.ts`.
 4. **Caching:** store pages use Next.js cache components with tags per store (`store:{id}`), revalidated by catalog and settings actions. Search results with free text are not cached.
+   *As built:* store pages render on each request instead. They already meet the speed budget on a 2,000-product store (largest paint about 1 s in CI), changes show at once, and from M3 prices depend on who is looking, so a shared cache would need splitting per buyer anyway. Caching is added only if traffic shows a need.
 5. **Images** go through `next/image` with fixed sizes per slot so layout never shifts; the product-images and store-banners buckets are allowed as remote patterns.
 6. **Speed budget:** on a throttled mid-range phone profile (4x CPU slowdown, fast 4G), home, products and product pages reach Largest Contentful Paint under 2.5 s, Cumulative Layout Shift under 0.1, and ship under 120 KB of JavaScript (compressed) beyond the framework. Checked in CI with Playwright and the browser's own performance entries on the seeded production build, so no new dependency is needed.
 7. **Analytics recording:** a small route handler `POST /s/{slug}/events` called with `navigator.sendBeacon` after the page shows; it checks the store, the kind and the product id, and drops bots and members.

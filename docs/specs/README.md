@@ -11,9 +11,9 @@ Milestones (about 12 weeks):
 | Milestone | Spec | Status |
 | --- | --- | --- |
 | M0 Foundation | [M0-foundation.md](M0-foundation.md) | Done (Sentry deferred) |
-| M1 Products and import | [M1-products.md](M1-products.md) | Done except product photos and image links (waiting for migration 0008) |
-| M2 Storefront | [M2-storefront.md](M2-storefront.md) | In progress |
-| M3 Price lists and trade access | | |
+| M1 Products and import | [M1-products.md](M1-products.md) | Done |
+| M2 Storefront | [M2-storefront.md](M2-storefront.md) | Done (analytics events in review) |
+| M3 Price lists and trade access | [M3-pricing.md](M3-pricing.md) | Planned |
 | M4 Checkout, WhatsApp, orders | | |
 | M5 Billing and overview | | |
 | M6 Admin and launch checks | | |
