@@ -88,3 +88,12 @@ export function formatPercentOff(basisPoints: number): string {
   const fraction = String(rest).padStart(2, "0").replace(/0$/, "");
   return `${whole}.${fraction} %`;
 }
+
+/** Badge hues for lists other than Retail, in creation order (docs/design/tokens.md). */
+export const priceListHues = ["green", "blue", "violet", "amber", "teal", "rose"] as const;
+export type PriceListHue = (typeof priceListHues)[number];
+
+/** The hue of the list created at `position` (0 for the first list after Retail). */
+export function priceListHue(position: number): PriceListHue {
+  return priceListHues[((position % 6) + 6) % 6]!;
+}

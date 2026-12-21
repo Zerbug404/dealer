@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { maxCents, takePercentOff } from "@/lib/money";
-import { formatPercentOff, parsePercentOff, resolvePrices, type PriceListRule } from "./rules";
+import {
+  formatPercentOff,
+  parsePercentOff,
+  priceListHue,
+  resolvePrices,
+  type PriceListRule,
+} from "./rules";
 
 const retail: PriceListRule = {
   id: "retail",
@@ -132,5 +138,19 @@ describe("percentages", () => {
     expect(formatPercentOff(1_250)).toBe("12.5 %");
     expect(formatPercentOff(5)).toBe("0.05 %");
     expect(formatPercentOff(9_999)).toBe("99.99 %");
+  });
+});
+
+describe("priceListHue", () => {
+  it("takes the six hues in order and starts again after them", () => {
+    expect([0, 1, 2, 3, 4, 5, 6].map(priceListHue)).toEqual([
+      "green",
+      "blue",
+      "violet",
+      "amber",
+      "teal",
+      "rose",
+      "green",
+    ]);
   });
 });

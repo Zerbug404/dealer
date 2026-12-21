@@ -126,6 +126,11 @@
 }
 
 @layer base {
+  [data-accent="green"] {
+    --color-accent: #087f4f;
+    --color-accent-strong: #06683f;
+    --color-accent-tint: #e8f4ee;
+  }
   [data-accent="blue"] {
     --color-accent: #1d5fbf;
     --color-accent-strong: #174c99;
