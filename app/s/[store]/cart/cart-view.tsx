@@ -366,7 +366,7 @@ function Summary({
         href={`/s/${slug}/checkout`}
         className={buttonClasses({ size: "lg", className: "w-full" })}
       >
-        Checkout
+        Check out
       </Link>
     </section>
   );

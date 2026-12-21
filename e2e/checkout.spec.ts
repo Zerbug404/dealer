@@ -31,7 +31,7 @@ for (const [label, viewport] of [
     await guest.goto(`/s/${slug}/products`);
     await guest.getByRole("button", { name: "Add Desk lamp to cart" }).click();
     await guest.getByRole("link", { name: /^Cart, 1 item/ }).click();
-    await guest.getByRole("link", { name: "Checkout", exact: true }).click();
+    await guest.getByRole("link", { name: "Check out", exact: true }).click();
 
     await expect(guest.getByRole("heading", { name: "Your details" })).toBeVisible();
     await guest.getByRole("button", { name: "Review order" }).click();

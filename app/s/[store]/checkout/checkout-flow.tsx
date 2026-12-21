@@ -38,7 +38,10 @@ type Details = {
 };
 type FieldName = "name" | "phone" | "shopName" | "address" | "note";
 type Step = "details" | "review" | "sent";
-type Sent = Extract<PlaceOrderResult, { ok: true }>;
+type Sent = Extract<PlaceOrderResult, { ok: true }> & {
+  /** WhatsApp opened with the message when the order was saved. */
+  opened: boolean;
+};
 
 const steps = ["Cart", "Details", "Review", "Submit"] as const;
 
@@ -79,6 +82,9 @@ export function CheckoutFlow({
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const alert = useRef<HTMLParagraphElement>(null);
+  // A field to focus after the step changes, instead of the step's heading.
+  const focusField = useRef<string | null>(null);
   const started = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -113,8 +119,17 @@ export function CheckoutFlow({
 
   // Each step starts at its heading, for keyboard and screen reader users.
   useEffect(() => {
-    heading.current?.focus();
+    const field = focusField.current ? document.getElementById(focusField.current) : null;
+    focusField.current = null;
+    (field ?? heading.current)?.focus();
   }, [step]);
+
+  // A refusal shows above the form; bring it into view where the buyer is.
+  useEffect(() => {
+    if (!problem) return;
+    alert.current?.focus();
+    alert.current?.scrollIntoView({ block: "center" });
+  }, [problem]);
 
   if (sent) return <SentView sent={sent} slug={slug} storeName={storeName} heading={heading} />;
   if (!ready || (!cart && !loadFailed && lines.length > 0)) return <CartSkeleton />;
@@ -188,10 +203,15 @@ export function CheckoutFlow({
   };
 
   const send = async () => {
+    if (sending) return;
     setSending(true);
     setProblem(null);
     // Opened now, while the tap still counts, so the browser does not block it.
     const whatsapp = window.open("", "_blank");
+    if (whatsapp) {
+      whatsapp.opener = null;
+      whatsapp.document.title = "Saving your order";
+    }
     const result = await placeOrderAction({
       slug,
       lines: cart.lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity })),
@@ -200,10 +220,11 @@ export function CheckoutFlow({
     }).catch(() => null);
     setSending(false);
     if (result?.ok) {
+      const opened = Boolean(whatsapp && result.whatsappUrl);
       if (whatsapp && result.whatsappUrl) whatsapp.location.href = result.whatsappUrl;
       else whatsapp?.close();
       update(() => []);
-      setSent(result);
+      setSent({ ...result, opened });
       setStep("sent");
       return;
     }
@@ -214,21 +235,53 @@ export function CheckoutFlow({
     }
     if (result.reason === "invalid" && result.field) {
       setErrors({ [result.field]: result.message ?? "Check this field." });
+      focusField.current = `checkout-${result.field}`;
+      if (step === "details") document.getElementById(focusField.current)?.focus();
       setStep("details");
       return;
     }
     setProblem(refusalText[result.reason] ?? refusalText.invalid!);
     if (["changed", "unavailable", "quantity"].includes(result.reason)) await refresh();
-    if (result.reason === "method") setStep("details");
+    if (result.reason === "method") {
+      focusField.current = "checkout-method-0";
+      setStep("details");
+    }
   };
 
+  const action =
+    step === "details" ? (
+      <Button size="lg" className="w-full" onClick={toReview}>
+        Review order
+      </Button>
+    ) : (
+      <div className="flex flex-col gap-2 pb-4 sm:pb-0">
+        <Button
+          size="lg"
+          className="w-full aria-disabled:opacity-50"
+          onClick={() => void send()}
+          aria-disabled={sending}
+        >
+          <WhatsAppMark />
+          {sending ? "Sending" : "Send order on WhatsApp"}
+        </Button>
+        <p className="text-small text-text-secondary">
+          Your order is saved in DEALER before WhatsApp opens.
+        </p>
+      </div>
+    );
+
   return (
-    <div className="flex flex-col gap-6 pb-24 sm:pb-0">
+    <div className="flex flex-col gap-6">
       <Stepper current={step === "details" ? 1 : 2} slug={slug} />
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
           {problem ? (
-            <p role="alert" className="rounded-md bg-danger-bg px-4 py-3 text-body text-text">
+            <p
+              ref={alert}
+              tabIndex={-1}
+              role="alert"
+              className="rounded-md bg-danger-bg px-4 py-3 text-body text-text outline-none"
+            >
               {problem}
             </p>
           ) : null}
@@ -324,31 +377,19 @@ export function CheckoutFlow({
           fee={fee}
           total={total}
           method={method}
-          action={
-            <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface p-4 sm:static sm:border-0 sm:bg-transparent sm:p-0">
-              {step === "details" ? (
-                <Button size="lg" className="w-full" onClick={toReview}>
-                  Review order
-                </Button>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <Button
-                    size="lg"
-                    className="w-full"
-                    onClick={() => void send()}
-                    disabled={sending}
-                  >
-                    <WhatsAppMark />
-                    {sending ? "Sending" : "Send order on WhatsApp"}
-                  </Button>
-                  <p className="text-small text-text-secondary">
-                    Your order is saved in DEALER before WhatsApp opens.
-                  </p>
-                </div>
-              )}
-            </div>
-          }
+          action={<div className="hidden sm:block">{action}</div>}
         />
+      </div>
+      {/* On phones the action stays in reach at the bottom, above the footer. */}
+      <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-border bg-surface px-4 pt-4 pb-safe-bottom sm:hidden">
+        <div
+          aria-hidden
+          className="flex justify-between text-body-lg font-semibold text-text tabular-nums"
+        >
+          <span>Total</span>
+          <span>{formatMoney(total)}</span>
+        </div>
+        {action}
       </div>
     </div>
   );
@@ -358,7 +399,7 @@ function Stepper({ current, slug }: { current: number; slug: string }) {
   return (
     <ol
       aria-label="Checkout steps"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 text-body"
+      className="grid grid-cols-4 gap-2 text-small sm:flex sm:items-center sm:gap-4 sm:text-body"
     >
       {steps.map((label, index) => {
         const done = index < current;
@@ -379,14 +420,14 @@ function Stepper({ current, slug }: { current: number; slug: string }) {
             key={label}
             aria-current={here ? "step" : undefined}
             className={cn(
-              "flex items-center gap-2",
+              "flex flex-col items-center gap-1 text-center sm:flex-row sm:gap-2",
               here ? "font-medium text-text" : "text-text-secondary",
             )}
           >
             {index === 0 ? (
               <Link
                 href={`/s/${slug}/cart`}
-                className="inline-flex min-h-touch items-center gap-2 underline-offset-4 hover:underline"
+                className="inline-flex min-h-touch flex-col items-center gap-1 underline-offset-4 hover:underline sm:flex-row sm:gap-2"
               >
                 {marker}
                 {label}
@@ -435,16 +476,26 @@ function MethodChoice({
         }
       : null,
   ].filter((option) => option !== null);
+  if (options.length === 1) {
+    const only = options[0]!;
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="text-body font-medium text-text">{only.label}</p>
+        <p className="text-small text-text-secondary">{only.text}</p>
+      </div>
+    );
+  }
   return (
     <fieldset className="flex flex-col gap-1">
-      <legend className="mb-1 text-body font-medium text-text">How you get the order</legend>
-      {options.map((option) => (
+      <legend className="mb-1 text-body font-medium text-text">Pickup or delivery</legend>
+      {options.map((option, index) => (
         <label
           key={option.value}
           className="flex min-h-touch cursor-pointer items-start gap-3 py-2"
         >
           <input
             type="radio"
+            id={`checkout-method-${index}`}
             name="checkout-method"
             value={option.value}
             checked={method === option.value}
@@ -489,7 +540,10 @@ function Review({
         </p>
         <ul className="flex flex-col divide-y divide-border">
           {cart.lines.map((line) => (
-            <li key={line.variantId} className="flex items-start justify-between gap-4 py-3">
+            <li
+              key={line.variantId}
+              className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
+            >
               <div className="flex min-w-0 flex-col">
                 <span className="text-body-lg text-text sm:text-body">{line.productName}</span>
                 {line.variantLabel ? (
@@ -508,7 +562,7 @@ function Review({
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           <div className="flex items-center justify-between gap-4">
             <h4 className="text-body font-semibold text-text">Your details</h4>
-            <Button variant="ghost" size="lg" onClick={onEdit}>
+            <Button variant="ghost" size="lg" className="-mr-5" onClick={onEdit}>
               Edit details
             </Button>
           </div>
@@ -609,11 +663,14 @@ function SentView({
             tabIndex={-1}
             className="text-title-sm font-semibold text-text outline-none"
           >
-            Order {sent.number} is saved
+            Order <span className="font-mono">{sent.number}</span> is saved
           </h3>
           <p className="max-w-prose text-body-lg text-text">
-            Send the message in WhatsApp so {storeName} sees your order. {storeName} confirms it
-            there, and the order page shows its status.
+            {!sent.whatsappUrl
+              ? `${storeName} sees your order in DEALER and confirms it there. The order page shows its status.`
+              : sent.opened
+                ? `Send the message in WhatsApp so ${storeName} sees your order. ${storeName} confirms it there, and the order page shows its status.`
+                : `WhatsApp did not open. Open it to send the order to ${storeName}. The order page shows its status.`}
           </p>
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             {sent.whatsappUrl ? (
@@ -624,7 +681,7 @@ function SentView({
                 className={buttonClasses({ size: "lg" })}
               >
                 <WhatsAppMark />
-                Open WhatsApp again
+                {sent.opened ? "Open WhatsApp again" : "Open WhatsApp"}
               </a>
             ) : null}
             <a href={sent.link} className={buttonClasses({ variant: "secondary", size: "lg" })}>
