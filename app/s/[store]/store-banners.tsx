@@ -64,7 +64,13 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
             src: slide.url,
             alt: slide.alt,
             fill: true,
-            priority: index === 0,
+            // Preloading would fetch the wide picture on phones too, so with a phone
+            // picture the first slide is only fetched early, not preloaded.
+            ...(index === 0
+              ? slide.phoneUrl
+                ? { loading: "eager" as const, fetchPriority: "high" as const }
+                : { priority: true }
+              : {}),
             sizes,
             className: "object-cover",
           });

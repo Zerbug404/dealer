@@ -168,11 +168,23 @@ describe("banners", () => {
         ],
       },
     }).banners.slides;
+    // A phone picture that is another slide's wide picture is dropped, not the slide.
     expect(read.map((slide) => [slide.path, slide.phonePath])).toEqual([
       [file(1), ""],
-      [file(2), file(3)],
+      [file(2), ""],
+      [file(3), ""],
       [file(4), ""],
     ]);
+    const twice = readStorefrontSettings({
+      banners: {
+        enabled: true,
+        slides: [
+          { path: file(1), phonePath: file(5) },
+          { path: file(2), phonePath: file(5) },
+        ],
+      },
+    }).banners.slides;
+    expect(twice.map((slide) => slide.phonePath)).toEqual([file(5), ""]);
   });
 
   it("merge saved order, descriptions and links with the stored slides only", () => {

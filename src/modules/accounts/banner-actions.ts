@@ -15,7 +15,9 @@ import {
   setStoreBannerPhone,
   TooManyBannersError,
 } from "./businesses";
-import { bannerFiles, maxStoreBanners, type StoreBanners } from "./settings";
+import { bannerFiles, isBannerPath, maxStoreBanners, type StoreBanners } from "./settings";
+
+const bannerPathInput = z.string().min(1).max(200);
 
 // Store banner files (M2 ticket 7). Owners only. Order, descriptions and on/off are
 // saved with the rest of the Storefront page (saveStorefrontSettingsAction).
@@ -50,8 +52,9 @@ async function ownedBusiness(slug: unknown) {
   return business ? { user, business } : null;
 }
 
-async function removeFile(...paths: string[]) {
-  const files = paths.filter(Boolean);
+/** Deletes files, only ever from this business's own folder. */
+async function removeFile(businessId: string, ...paths: string[]) {
+  const files = paths.filter((path) => path && isBannerPath(businessId, path));
   if (files.length === 0) return;
   try {
     const supabase = await createSupabaseServerClient();
@@ -162,7 +165,7 @@ export async function uploadStoreBannerAction(
     revalidate(business.slug);
     return { ok: true, banners };
   } catch (failure) {
-    await removeFile(path);
+    await removeFile(business.id, path);
     if (failure instanceof TooManyBannersError) return { ok: false, error: failure.message };
     if (failure instanceof NotFoundError) return ownerOnly;
     logFailure("addStoreBanner failed", failure);
@@ -179,7 +182,7 @@ export async function removeStoreBannerAction(slug: string, path: string): Promi
   }
   try {
     const { banners, removed } = await removeStoreBanner(found.business.id, found.user.id, path);
-    await removeFile(removed.path, removed.phonePath);
+    await removeFile(found.business.id, removed.path, removed.phonePath);
     revalidate(found.business.slug);
     return { ok: true, banners };
   } catch (error) {
@@ -204,7 +207,7 @@ export async function uploadStoreBannerPhoneAction(
   if (!found) return ownerOnly;
   const { user, business } = found;
   const notFound = { ok: false as const, error: "This banner was not found. Reload the page." };
-  if (typeof bannerPath !== "string" || bannerPath.length > 200) return notFound;
+  if (!bannerPathInput.safeParse(bannerPath).success) return notFound;
   const stored = (await getStorefrontSettings(business.id, user.id)).settings.banners;
   if (!stored.slides.some((slide) => slide.path === bannerPath)) return notFound;
   const read = await readBannerFile(formData, phoneMaxWidth);
@@ -218,11 +221,11 @@ export async function uploadStoreBannerPhoneAction(
       bannerPath,
       phonePath,
     );
-    await removeFile(replaced);
+    await removeFile(business.id, replaced);
     revalidate(business.slug);
     return { ok: true, banners };
   } catch (failure) {
-    await removeFile(phonePath);
+    await removeFile(business.id, phonePath);
     if (failure instanceof NotFoundError) return notFound;
     logFailure("setStoreBannerPhone failed", failure);
     return { ok: false, error: "The phone image was not added. Try again." };
@@ -236,7 +239,7 @@ export async function removeStoreBannerPhoneAction(
 ): Promise<BannersResult> {
   const found = await ownedBusiness(slug);
   if (!found) return ownerOnly;
-  if (typeof bannerPath !== "string" || bannerPath.length > 200) {
+  if (!bannerPathInput.safeParse(bannerPath).success) {
     return { ok: false, error: "This banner was not found. Reload the page." };
   }
   try {
@@ -246,7 +249,7 @@ export async function removeStoreBannerPhoneAction(
       bannerPath,
       "",
     );
-    await removeFile(replaced);
+    await removeFile(found.business.id, replaced);
     revalidate(found.business.slug);
     return { ok: true, banners };
   } catch (error) {

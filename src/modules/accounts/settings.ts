@@ -139,19 +139,15 @@ function normaliseBanners(value: unknown): StoreBanners {
     if (!slide.success || seen.has(slide.data.path) || slides.length >= maxStoreBanners) continue;
     seen.add(slide.data.path);
     const { link, label } = slide.data;
-    // A phone picture that repeats a slide's file is dropped.
-    const phonePath =
-      seen.has(slide.data.phonePath) ||
-      slides.some((kept) => kept.phonePath === slide.data.phonePath)
-        ? ""
-        : slide.data.phonePath;
-    if (phonePath) seen.add(phonePath);
     // A link without button text (or text without a link) is dropped as a pair.
-    slides.push({
-      ...slide.data,
-      phonePath,
-      ...(link && label ? {} : { link: "", label: "" }),
-    });
+    slides.push(link && label ? slide.data : { ...slide.data, link: "", label: "" });
+  }
+  // A phone picture that repeats any slide's wide picture or an earlier phone
+  // picture is dropped; the slides themselves are kept.
+  const used = new Set(slides.map((slide) => slide.path));
+  for (const slide of slides) {
+    if (used.has(slide.phonePath)) slide.phonePath = "";
+    else if (slide.phonePath) used.add(slide.phonePath);
   }
   return { enabled: parsed.data.enabled, slides };
 }

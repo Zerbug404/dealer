@@ -91,7 +91,7 @@ test("an owner adds a banner with a link and can hide it again", async ({
     mimeType: "image/png",
     buffer: wide,
   });
-  await expect(page.getByText("Phone image added to banner 1.")).toBeVisible();
+  await expect(page.getByText("Phone image added.")).toBeVisible();
   await expect(page.getByRole("img", { name: "Phone image for banner 1" })).toBeVisible();
 
   const guestContext = await browser.newContext();
