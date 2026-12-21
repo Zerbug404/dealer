@@ -77,7 +77,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   await seller.goto(`/w/${store}/trade-requests`);
   await expect(seller.getByRole("heading", { name: "Trade requests" })).toBeVisible();
   await expect(
-    seller.getByRole("link", { name: "Trade requests, 1 open request" }).first(),
+    seller.getByRole("link", { name: /^Trade requests\W*1 open request$/ }).first(),
   ).toBeAttached();
   const requests = seller.getByRole("list", { name: "Open requests" });
   await expect(requests.getByRole("heading", { name: "Kandy Resellers" })).toBeVisible();
