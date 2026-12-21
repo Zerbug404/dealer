@@ -1,6 +1,6 @@
 # M3 Price lists and trade access
 
-Weeks 7 to 8 · Status: planned
+Weeks 7 to 8 · Status: done
 
 ## Goal
 
