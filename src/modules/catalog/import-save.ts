@@ -11,7 +11,15 @@ import { importJobs, products, productVariants, type ImportMode } from "./schema
 // A product that fails to save is reported on its rows; the rest of the batch
 // still saves (docs/specs/M1-products.md, "Import rules").
 
-/** Products saved with image links, for the image step (ticket 8). */
+async function hasImages(tx: BusinessContext["tx"], businessId: string, productId: string) {
+  const rows = await tx.execute<{ count: number }>(
+    sql`select cardinality(images) as count from products
+        where business_id = ${businessId} and id = ${productId}`,
+  );
+  return Number(rows[0]?.count ?? 0) > 0;
+}
+
+/** Products saved with image links and no photos yet, for the image step (ticket 8). */
 export type SavedImages = { productId: string; imageUrls: string[] };
 export type BatchResult = { rows: RowResult[]; images: SavedImages[] };
 
@@ -212,7 +220,11 @@ export function saveImportBatch(
         const productId = await tx.transaction((savepoint) =>
           writeProduct(savepoint, businessId, write, categoryId, unchanged),
         );
-        if (write.imageUrls.length > 0) images.push({ productId, imageUrls: write.imageUrls });
+        // Links are fetched only for products without photos, so importing the
+        // same file again never adds the same pictures twice.
+        if (write.imageUrls.length > 0 && !(await hasImages(tx, businessId, productId))) {
+          images.push({ productId, imageUrls: write.imageUrls });
+        }
       } catch (error) {
         const { code, constraint } = databaseError(error);
         if (code === "23505" && constraint?.startsWith("product_variants_sku")) {
