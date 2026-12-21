@@ -69,6 +69,8 @@ for (const [label, viewport] of [
     const orderLink = message.match(/\/o\/[A-Za-z0-9_-]{43}$/)![0];
     const response = await guest.goto(orderLink);
     expect(response!.headers()["cache-control"]).toMatch(/no-store/);
+    expect(response!.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+    expect(response!.headers()["referrer-policy"]).toBe("no-referrer");
     await expect(guest.getByRole("heading", { name: /^Order [A-Z]{2}-00001$/ })).toBeVisible();
     await expect(guest.getByText("Pending", { exact: true })).toBeVisible();
     await expect(guest.getByText("Desk lamp")).toBeVisible();

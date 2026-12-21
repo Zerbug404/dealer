@@ -50,6 +50,7 @@ function PurchaseTable({ purchases, timeZone }: { purchases: Purchase[]; timeZon
   return (
     <>
       <table className="hidden w-full text-left lg:table">
+        <caption className="sr-only">Purchases</caption>
         <thead className="border-b border-border bg-bg text-small font-medium text-text-secondary">
           <tr>
             <th scope="col" className="py-3 pr-3 pl-5 font-medium">
@@ -75,6 +76,7 @@ function PurchaseTable({ purchases, timeZone }: { purchases: Purchase[]; timeZon
               <td className="py-2 pr-3 pl-5">
                 <Link
                   href={`/o/${purchase.token}`}
+                  prefetch={false}
                   className="font-mono font-medium text-accent underline-offset-4 hover:underline"
                 >
                   {purchase.number}
@@ -97,13 +99,16 @@ function PurchaseTable({ purchases, timeZone }: { purchases: Purchase[]; timeZon
           <li key={purchase.token}>
             <Link
               href={`/o/${purchase.token}`}
+              prefetch={false}
               className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-bg"
             >
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="text-body text-text">{purchase.storeName}</span>
                 <span className="text-small text-text-secondary">
                   <span className="font-mono">{purchase.number}</span> ·{" "}
-                  {formatDateTime(purchase.submittedAt, timeZone)}
+                  <span className="whitespace-nowrap">
+                    {formatDateTime(purchase.submittedAt, timeZone)}
+                  </span>
                 </span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">

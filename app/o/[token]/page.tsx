@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/time";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import { getOrderByToken, type OrderLinkView } from "@/modules/orders/order-link";
 import { buyerMessage } from "@/modules/orders/rules";
+import { Badge } from "@/ui/badge";
 import { buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
@@ -25,18 +26,18 @@ export const metadata: Metadata = {
 };
 
 function statusText(order: OrderLinkView): string {
-  const when = order.decidedAt ? formatDateTime(order.decidedAt, order.timeZone) : "";
+  const on = order.decidedAt ? ` on ${formatDateTime(order.decidedAt, order.timeZone)}` : "";
   switch (order.status) {
     case "pending":
-      return `${order.storeName} has your order and confirms it on WhatsApp.`;
+      return `${order.storeName} has your order and will confirm it on WhatsApp.`;
     case "confirmed":
-      return `${order.storeName} confirmed this order on ${when}.`;
+      return `${order.storeName} confirmed this order${on}.`;
     case "completed":
-      return `This order was completed on ${when}.`;
+      return `This order was completed${on}.`;
     case "declined":
-      return `${order.storeName} declined this order on ${when}.`;
+      return `${order.storeName} declined this order${on}.`;
     case "cancelled":
-      return `${order.storeName} cancelled this order on ${when}.`;
+      return `${order.storeName} cancelled this order${on}.`;
   }
 }
 
@@ -120,7 +121,6 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
               {whatsapp ? (
                 <a
                   href={whatsapp}
-                  aria-label={`Message ${order.storeName} on WhatsApp`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={buttonClasses({
@@ -195,7 +195,12 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
             Order summary
           </h2>
           <dl className="flex flex-col gap-2 text-body">
-            <Amount label="Prices" value={order.priceListLabel} />
+            <div className="flex items-center justify-between gap-4 text-text-secondary">
+              <dt>Prices</dt>
+              <dd>
+                <Badge>{order.priceListLabel}</Badge>
+              </dd>
+            </div>
             <Amount label="Subtotal" value={formatMoney(order.subtotal)} />
             {order.method === "delivery" ? (
               <Amount
@@ -218,10 +223,9 @@ function OrderSkeleton() {
   return (
     <main
       aria-busy
-      aria-label="Loading the order"
       className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 py-6 sm:py-8 lg:px-6"
     >
-      <div className="flex flex-col gap-3">
+      <div role="status" aria-label="Loading the order" className="flex flex-col gap-3">
         <Skeleton className="h-5 w-32" />
         <Skeleton className="h-8 w-56" />
         <Skeleton className="h-5 w-44" />

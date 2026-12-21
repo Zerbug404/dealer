@@ -6,7 +6,7 @@ const tones: Record<OrderStatus, BadgeTone> = {
   confirmed: "brand",
   completed: "neutral",
   declined: "danger",
-  cancelled: "neutral",
+  cancelled: "outline",
 };
 
 /** An order's status, the same on the order page, Purchases and the orders inbox. */
