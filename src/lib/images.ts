@@ -102,3 +102,31 @@ export async function toLinkPreviewJpeg(bytes: Uint8Array): Promise<Buffer> {
     throw new UnreadableImageError();
   }
 }
+
+/** Widest stored store banner, in pixels. */
+export const bannerMaxWidth = 2400;
+// The browser shrinks banners to 2,400 px first; 4,096 x 4,096 bounds one decode.
+const maxBannerInputPixels = 4096 * 4096;
+
+/**
+ * Decodes a JPEG, PNG or WebP banner of at most 4,096 x 4,096 pixels, turns it
+ * upright, fits it within 2,400 px wide (never enlarging) and encodes it as WebP.
+ */
+export async function toBannerWebp(bytes: Uint8Array): Promise<Buffer> {
+  if (!looksLikeAcceptedImage(bytes)) throw new UnreadableImageError();
+  try {
+    const image = sharp(bytes, { limitInputPixels: maxBannerInputPixels, failOn: "error" });
+    const { format, pages } = await image.metadata();
+    if (!format || !acceptedFormats.has(format) || (pages ?? 1) > 1) {
+      throw new UnreadableImageError();
+    }
+    return await image
+      .rotate()
+      .resize(bannerMaxWidth, bannerMaxWidth, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+  } catch (error) {
+    if (error instanceof UnreadableImageError) throw error;
+    throw new UnreadableImageError();
+  }
+}

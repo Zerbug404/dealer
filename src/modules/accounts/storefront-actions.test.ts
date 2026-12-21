@@ -1,8 +1,13 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { withStore } from "@/lib/tenancy";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
-import { getStorefrontSettings } from "./businesses";
+import { ForbiddenError, NotFoundError, withStore } from "@/lib/tenancy";
+import {
+  addStoreBanner,
+  getStorefrontSettings,
+  removeStoreBanner,
+  TooManyBannersError,
+} from "./businesses";
 import { businesses } from "./schema";
 import { getStoreProfile } from "./store";
 import { saveStorefrontSettingsAction } from "./storefront-actions";
@@ -95,10 +100,68 @@ describe("saveStorefrontSettingsAction", () => {
     });
     expect(result).toEqual({ ok: true });
     const stored = (await storedSettings(a.businessId)).storefront as Record<string, unknown>;
-    expect(Object.keys(stored).sort()).toEqual(["accent", "announcement", "sections"]);
+    expect(Object.keys(stored).sort()).toEqual(["accent", "announcement", "banners", "sections"]);
     for (const section of stored.sections as Record<string, unknown>[]) {
       expect(Object.keys(section).sort()).toEqual(["enabled", "kind"]);
     }
+  });
+
+  it("keeps uploaded banners and never stores a banner path it did not upload", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const mine = `${a.businessId}/${crypto.randomUUID()}.webp`;
+    const injected = `${a.businessId}/${crypto.randomUUID()}.webp`;
+    await addStoreBanner(a.businessId, a.userId, mine);
+    // Saving without banners (an older page) keeps them as they are.
+    expect(await saveStorefrontSettingsAction(a.slug, valid)).toEqual({ ok: true });
+    expect((await getStorefrontSettings(a.businessId, a.userId)).settings.banners).toEqual({
+      enabled: false,
+      slides: [{ path: mine, alt: "" }],
+    });
+    expect(
+      await saveStorefrontSettingsAction(a.slug, {
+        ...valid,
+        banners: {
+          enabled: true,
+          slides: [
+            { path: injected, alt: "Injected" },
+            { path: mine, alt: "  Summer sale " },
+          ],
+        },
+      }),
+    ).toEqual({ ok: true });
+    const { banners } = (await getStorefrontSettings(a.businessId, a.userId)).settings;
+    expect(banners).toEqual({ enabled: true, slides: [{ path: mine, alt: "Summer sale" }] });
+    // Turning banners off keeps them.
+    await saveStorefrontSettingsAction(a.slug, {
+      ...valid,
+      banners: { ...banners, enabled: false },
+    });
+    expect(
+      (await getStorefrontSettings(a.businessId, a.userId)).settings.banners.slides,
+    ).toHaveLength(1);
+  });
+
+  it("adds at most 3 banners, removes them, and only for the business's own owner", async () => {
+    const a = await createBusiness({ name: "A" });
+    const b = await createBusiness({ name: "B" });
+    const staff = await addMember(a.businessId, "staff");
+    const path = () => `${a.businessId}/${crypto.randomUUID()}.webp`;
+    const first = path();
+    await addStoreBanner(a.businessId, a.userId, first);
+    await addStoreBanner(a.businessId, a.userId, path());
+    await addStoreBanner(a.businessId, a.userId, path());
+    await expect(addStoreBanner(a.businessId, a.userId, path())).rejects.toThrow(
+      TooManyBannersError,
+    );
+    await expect(addStoreBanner(a.businessId, staff, path())).rejects.toThrow(ForbiddenError);
+    await expect(addStoreBanner(a.businessId, b.userId, path())).rejects.toThrow();
+    await expect(addStoreBanner(b.businessId, b.userId, path())).rejects.toThrow(NotFoundError);
+    await expect(removeStoreBanner(a.businessId, staff, first)).rejects.toThrow(ForbiddenError);
+    await expect(removeStoreBanner(b.businessId, b.userId, first)).rejects.toThrow(NotFoundError);
+    const left = await removeStoreBanner(a.businessId, a.userId, first);
+    expect(left.slides).toHaveLength(2);
+    await expect(removeStoreBanner(a.businessId, a.userId, first)).rejects.toThrow(NotFoundError);
   });
 
   it("reads settings only for members of the business", async () => {

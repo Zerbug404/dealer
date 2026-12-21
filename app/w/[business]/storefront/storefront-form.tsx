@@ -10,6 +10,7 @@ import {
   storeAccents,
   type HomeSection,
   type StoreAccent,
+  type StoreBanners,
   type StorefrontSettings,
 } from "@/modules/accounts/settings";
 import { saveStorefrontSettingsAction } from "@/modules/accounts/storefront-actions";
@@ -19,14 +20,16 @@ import { Checkbox } from "@/ui/checkbox";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { useToast } from "@/ui/toast";
+import { BannersCard } from "./banners-card";
 
 type Props = { slug: string; initial: StorefrontSettings };
 
-/** Accent colour, announcement and home sections, saved together. */
+/** Accent colour, announcement, banners and home sections, saved together. */
 export function StorefrontForm({ slug, initial }: Props) {
   const [accent, setAccent] = useState<StoreAccent>(initial.accent);
   const [announcement, setAnnouncement] = useState(initial.announcement);
   const [sections, setSections] = useState<HomeSection[]>(initial.sections);
+  const [banners, setBanners] = useState<StoreBanners>(initial.banners);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [moved, setMoved] = useState("");
@@ -57,6 +60,7 @@ export function StorefrontForm({ slug, initial }: Props) {
         accent,
         announcement,
         sections,
+        banners,
       }).catch(() => null);
       if (result?.ok) {
         toast({ tone: "success", title: "Storefront saved" });
@@ -141,6 +145,8 @@ export function StorefrontForm({ slug, initial }: Props) {
           </Field>
         </CardBody>
       </Card>
+
+      <BannersCard slug={slug} banners={banners} onChange={setBanners} />
 
       <Card>
         <CardHeader

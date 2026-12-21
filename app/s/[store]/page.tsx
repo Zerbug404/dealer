@@ -1,7 +1,7 @@
 import { PackageSearch } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import type { HomeSectionKind } from "@/modules/accounts/settings";
+import { visibleBanners, type HomeSectionKind } from "@/modules/accounts/settings";
 import type { StoreCategoryTile, StoreProductCard } from "@/modules/catalog/store";
 import { storeProductSearch } from "@/modules/storefront/rules";
 import { loadStore, loadStoreHome } from "@/modules/storefront/queries";
@@ -9,6 +9,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { CategoryTiles, CategoryTilesSkeleton } from "./category-tiles";
 import { ProductCard } from "./product-card";
+import { StoreBanners } from "./store-banners";
 
 function Section({
   id,
@@ -125,8 +126,11 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
         : home.newArrivals.length > 0,
   );
 
+  const banners = visibleBanners(store.id, store.storefront.banners);
+
   return (
     <div className="flex flex-col gap-8 lg:gap-10">
+      {banners.length > 0 ? <StoreBanners slides={banners} /> : null}
       {store.storefront.announcement ? (
         <p className="rounded-lg bg-accent-tint px-4 py-3 text-body-lg font-medium text-accent-strong sm:text-body">
           {store.storefront.announcement}
