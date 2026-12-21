@@ -1,5 +1,6 @@
 import {
   bigint,
+  boolean,
   char,
   index,
   integer,
@@ -61,6 +62,7 @@ export const orders = pgTable(
     storeName: text("store_name").notNull(),
     priceListName: text("price_list_name").notNull(),
     priceListLabel: text("price_list_label").notNull(),
+    trade: boolean("trade").notNull().default(false),
     subtotal: bigint("subtotal", { mode: "number" }).notNull(),
     deliveryFee: bigint("delivery_fee", { mode: "number" }).notNull().default(0),
     discount: bigint("discount", { mode: "number" }).notNull().default(0),
