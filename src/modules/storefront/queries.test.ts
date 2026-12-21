@@ -55,6 +55,7 @@ describe("loadStore", () => {
       logoPath: null,
       storefront: readStorefrontSettings({ accent: "teal" }),
       productCount: 3,
+      offersTrade: false,
     });
     // Private fields never reach a store page.
     expect(JSON.stringify(store)).not.toContain("Pvt");
