@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/tenancy";
 import { maxCents } from "@/lib/money";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
+import { UnknownPriceListError } from "@/modules/pricing/price-entries";
 import { applyBulkChange, maxBulkProducts, PriceTooHighError, TooManyProductsError } from "./bulk";
 import { deleteProduct, saveProduct, SkuTakenError, UnknownCategoryError } from "./products";
 import { parseProductListQuery, productPageSizes, productStockFilters } from "./rules";
@@ -78,6 +79,9 @@ export async function saveProductAction(
         error: "This category no longer exists. Choose another.",
         fieldErrors: { categoryId: "Choose another category." },
       };
+    }
+    if (error instanceof UnknownPriceListError) {
+      return { ok: false, error: "A price list was changed or deleted. Reload the page." };
     }
     if (error instanceof NotFoundError) return notFound;
     logFailure("saveProductAction failed", error);

@@ -11,6 +11,8 @@ import {
   type ProductListRow,
 } from "@/modules/catalog/queries";
 import { getProductForEdit } from "@/modules/catalog/products";
+import { enteredPricesFor } from "@/modules/pricing/price-entries";
+import { listPriceLists, type PriceListRow } from "@/modules/pricing/price-lists";
 import {
   parseProductListQuery,
   productListSearch,
@@ -265,11 +267,15 @@ async function Products({
   const listParams = await searchParams;
   const query = parseProductListQuery(listParams);
   const panel = productPanelParam(listParams);
-  const [totals, list, categories] = await Promise.all([
+  const panelOpen = Boolean(panel.edit || panel.isNew);
+  const [totals, list, categories, allLists] = await Promise.all([
     productTotals(business.id, user.id),
     listProducts(business.id, user.id, query),
     listCategoryOptions(business.id, user.id),
+    // The product form has a price field per list besides Retail.
+    panelOpen ? listPriceLists(business.id, user.id) : Promise.resolve([]),
   ]);
+  const priceLists = allLists.filter((item) => !item.isRetail);
   const base = `/w/${business.slug}/products`;
   const listHref = `${base}${productListSearch(query)}`;
   const withParam = (name: string, value: string) =>
@@ -328,6 +334,7 @@ async function Products({
             slug={business.slug}
             productId={panel.edit}
             categories={categories}
+            priceLists={priceLists}
             closeHref={listHref}
           />
         </Suspense>
@@ -336,7 +343,9 @@ async function Products({
           key="new"
           slug={business.slug}
           product={null}
+          enteredPrices={{}}
           categories={categories}
+          priceLists={priceLists}
           closeHref={listHref}
         />
       ) : null}
@@ -449,11 +458,24 @@ async function EditPanel({
   slug: string;
   productId: string;
   categories: CategoryOption[];
+  priceLists: PriceListRow[];
   closeHref: string;
 }) {
   const product = await getProductForEdit(businessId, userId, productId);
   if (!product) return <ProductPanelMissing closeHref={props.closeHref} />;
-  return <ProductPanel key={product.id} product={product} {...props} />;
+  const entered = await enteredPricesFor(
+    businessId,
+    userId,
+    product.variants.map((variant) => variant.id),
+  );
+  return (
+    <ProductPanel
+      key={product.id}
+      product={product}
+      enteredPrices={Object.fromEntries(entered)}
+      {...props}
+    />
+  );
 }
 
 function ProductsSkeleton() {
