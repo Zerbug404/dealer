@@ -119,6 +119,22 @@ describe("createBusinessAction", () => {
     const state = await createBusinessAction({}, valid(other.slug));
     expect(state.errors?.slug).toMatch(/taken/);
   });
+
+  it("limits how many businesses one person creates in an hour", async () => {
+    session.userId = (await createUser()).id;
+    for (let made = 0; made < 10; made += 1) {
+      const slug = `burst-${randomUUID().slice(0, 8)}`;
+      expect(await redirectOf(createBusinessAction({}, valid(slug)))).toContain(`/w/${slug}`);
+    }
+    const slug = `burst-${randomUUID().slice(0, 8)}`;
+    const state = await createBusinessAction({}, valid(slug));
+    expect(state.formError).toMatch(/Too many new businesses/);
+    expect(await admin().select().from(businesses).where(eq(businesses.slug, slug))).toEqual([]);
+    // Someone else is not affected.
+    session.userId = (await createUser()).id;
+    const free = `burst-${randomUUID().slice(0, 8)}`;
+    expect(await redirectOf(createBusinessAction({}, valid(free)))).toContain(`/w/${free}`);
+  });
 });
 
 describe("checkSlugAction", () => {

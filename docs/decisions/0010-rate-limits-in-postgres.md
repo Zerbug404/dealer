@@ -1,6 +1,6 @@
 # 0010 Rate limits in Postgres
 
-Date: 2026-12-21 · Status: proposed (M3)
+Date: 2026-12-21 · Status: accepted (M3 ticket 6, migration 0013)
 
 ## Context
 

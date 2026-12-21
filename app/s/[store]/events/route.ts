@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { isStoreSlug } from "@/lib/tenancy";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
+import { isStoreSlug, storeIsOpen } from "@/lib/tenancy";
 import { recordStorePage } from "@/modules/storefront/events";
 import {
   isBotUserAgent,
@@ -15,7 +16,8 @@ import {
 // store's own members are not counted. Stores no IP address or user agent.
 // The session cookie only groups page views into one visit for counting. It is
 // never an identity: nothing may read it to decide who someone is or what they see.
-// Not rate limited yet: listed in the M3 rate-limit scope (decision 0006).
+// Limited (decision 0010) only for open stores, so unknown addresses add no
+// counters: every beacon of a store, and each session of it.
 
 const maxBodyBytes = 512;
 
@@ -48,9 +50,23 @@ export async function POST(request: NextRequest, context: RouteContext<"/s/[stor
 
   const user = await getCurrentUser().catch(() => null);
   try {
+    if (!(await storeIsOpen(slug))) return done();
+    if (!(await hitRateLimit(rateLimitKey("store-event", "store", slug), rateLimits.storeEvents))) {
+      return done();
+    }
+    const session = readStoreSession(request.cookies.get(storeSessionCookie)?.value);
+    if (
+      session &&
+      !(await hitRateLimit(
+        rateLimitKey("store-event", "store", slug, "session", session),
+        rateLimits.storeSessionEvents,
+      ))
+    ) {
+      return done();
+    }
     const sessionId = await recordStorePage({
       slug,
-      sessionId: readStoreSession(request.cookies.get(storeSessionCookie)?.value),
+      sessionId: session,
       productId: beacon.productId,
       userId: user?.id ?? null,
     });
