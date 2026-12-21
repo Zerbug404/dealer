@@ -91,15 +91,6 @@ test("a list's prices change in bulk after a preview", async ({ page, context, b
     { name: "Desk lamp", sku: "LMP-1", price: 450_000 },
     { name: "Floor fan", sku: "FAN-1", price: 800_000 },
   ]);
-
-test("an import sets and removes prices in a list by column", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await signIn(context, await createUser("Import Lists Owner"), baseURL!);
-  const slug = uniqueSlug("importprice");
-  await createBusiness(page, "Imported Lists Traders", slug);
   await page.goto(`/w/${slug}/price-lists`);
   await page.getByRole("button", { name: "New price list" }).click();
   const create = page.getByRole("dialog", { name: "New price list" });
@@ -145,6 +136,22 @@ test("an import sets and removes prices in a list by column", async ({
   const table = page.getByRole("table");
   await expect(table.getByRole("row", { name: /Desk lamp/ })).toContainText("Rs 3,150");
   await expect(table.getByRole("row", { name: /Floor fan/ })).toContainText("Rs 3,500");
+});
+
+test("an import sets and removes prices in a list by column", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Import Lists Owner"), baseURL!);
+  const slug = uniqueSlug("importprice");
+  await createBusiness(page, "Imported Lists Traders", slug);
+  await page.goto(`/w/${slug}/price-lists`);
+  await page.getByRole("button", { name: "New price list" }).click();
+  const create = page.getByRole("dialog", { name: "New price list" });
+  await create.getByLabel("Name").fill("Reseller");
+  await create.getByRole("button", { name: "Add price list" }).click();
+  await expect(create).toBeHidden();
 
   await page.goto(`/w/${slug}/products/import`);
   await page.getByLabel("Choose file").setInputFiles({
