@@ -87,6 +87,10 @@ describe("quantities", () => {
     expect(fitQuantity(22, bulbs)).toBe(24);
     expect(fitQuantity(3, bulbs)).toBe(12);
     expect(fitQuantity(Number.NaN, bulbs)).toBe(12);
+    // Clamped to the largest whole number of packs, which is still valid.
+    expect(fitQuantity(1_000_000, bulbs)).toBe(99_996);
+    expect(isValidQuantity(fitQuantity(1_000_000, bulbs), bulbs)).toBe(true);
+    expect(stepQuantity(99_996, bulbs, 1)).toBe(99_996);
   });
 });
 

@@ -81,7 +81,12 @@ export function stepQuantity(quantity: number, rule: QuantityRule, direction: 1 
   const smallest = smallestQuantity(rule);
   const next = quantity + direction * rule.packSize;
   if (next < smallest) return smallest;
-  return Math.min(next, Math.floor(maxLineQuantity / rule.packSize) * rule.packSize);
+  return Math.min(next, largestQuantity(rule));
+}
+
+/** The largest whole number of packs within the line limit. */
+export function largestQuantity({ packSize }: QuantityRule): number {
+  return Math.floor(maxLineQuantity / packSize) * packSize;
 }
 
 /** The nearest valid quantity to whatever was typed. */
@@ -89,7 +94,7 @@ export function fitQuantity(input: number, rule: QuantityRule): number {
   const smallest = smallestQuantity(rule);
   if (!Number.isFinite(input) || input <= smallest) return smallest;
   const packs = Math.round(input / rule.packSize);
-  return Math.min(Math.max(packs * rule.packSize, smallest), maxLineQuantity);
+  return Math.min(Math.max(packs * rule.packSize, smallest), largestQuantity(rule));
 }
 
 // Totals -----------------------------------------------------------------------------
