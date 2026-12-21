@@ -691,10 +691,12 @@ create or replace function app.order_by_token(order_token text) returns table (
     where order_token ~ '^[A-Za-z0-9_-]{43}$' and o.token = order_token
   $$;
 
--- How the current store takes orders, for its cart and checkout pages: only the
--- methods and delivery amounts, never the rest of the settings. Read inside withStore.
+-- How the current store takes orders, for its cart and checkout pages: the methods,
+-- the delivery amounts and the WhatsApp message buyers send (null when not set),
+-- never the rest of the settings. Read inside withStore.
 create or replace function app.store_checkout() returns table (
-  pickup boolean, delivery boolean, delivery_fee bigint, free_delivery_over bigint
+  pickup boolean, delivery boolean, delivery_fee bigint, free_delivery_over bigint,
+  message_template text
 )
   language sql stable security definer
   set search_path = ''
@@ -703,7 +705,9 @@ create or replace function app.store_checkout() returns table (
     -- when turned on.
     select c -> 'pickup' is distinct from 'false'::jsonb, coalesce(c -> 'delivery' = 'true'::jsonb, false),
       coalesce(app.settings_cents(c -> 'deliveryFee'), 0),
-      app.settings_cents(c -> 'freeDeliveryOver')
+      app.settings_cents(c -> 'freeDeliveryOver'),
+      case when jsonb_typeof(c -> 'messageTemplate') = 'string'
+        and char_length(c ->> 'messageTemplate') <= 500 then c ->> 'messageTemplate' end
     from public.businesses b,
       lateral (select coalesce(b.settings -> 'checkout', '{}'::jsonb) as c) settings
     where b.id = app.current_store_id()
