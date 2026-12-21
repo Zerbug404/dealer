@@ -89,13 +89,6 @@ async function enterStore(tx: Transaction, slug: string): Promise<string> {
   return storeId;
 }
 
-/**
- * Runs `fn` for a guest reading a store (docs/decisions/0009-storefront-read-path.md),
- * in a read-only transaction. The slug must name an active store; otherwise
- * NotFoundError. Only the store policies match inside: its categories with active
- * products, its active products and their variants. The business itself is read
- * through `app.store_profile()`, which returns public fields only.
- */
 /** True when the slug could name a store (lowercase, at most 60 characters). */
 export function isStoreSlug(slug: string) {
   return slug.length <= 60 && storeSlugPattern.test(slug);
@@ -111,6 +104,13 @@ export async function storeIsOpen(slug: string): Promise<boolean> {
   }
 }
 
+/**
+ * Runs `fn` for a guest reading a store (docs/decisions/0009-storefront-read-path.md),
+ * in a read-only transaction. The slug must name an active store; otherwise
+ * NotFoundError. Only the store policies match inside: its categories with active
+ * products, its active products and their variants. The business itself is read
+ * through `app.store_profile()`, which returns public fields only.
+ */
 export async function withStore<T>(slug: string, fn: (context: StoreContext) => Promise<T>) {
   if (slug.length > 60) throw new NotFoundError();
   return appDatabase().transaction(async (tx) => {
