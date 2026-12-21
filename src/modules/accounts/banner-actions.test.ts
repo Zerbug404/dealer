@@ -98,23 +98,28 @@ describe("store banner actions", () => {
     expect(await removeStoreBannerAction(a.slug, path)).toMatchObject({ ok: false });
   });
 
-  it("refuses images it cannot read, files over 2 MB and a fourth banner", async () => {
+  it("accepts optimised images up to 3 MB, refuses larger or unreadable ones and a seventh banner", async () => {
     const a = await createBusiness();
     session.userId = a.userId;
     expect(
       await uploadStoreBannerAction(a.slug, bannerForm(new TextEncoder().encode("<svg/>"))),
     ).toMatchObject({ ok: false });
     expect(
-      await uploadStoreBannerAction(a.slug, bannerForm(new Uint8Array(2 * 1024 * 1024 + 1))),
-    ).toEqual({ ok: false, error: "The image must be 2 MB or smaller." });
-    for (let index = 0; index < 3; index += 1) {
+      await uploadStoreBannerAction(a.slug, bannerForm(new Uint8Array(3 * 1024 * 1024 + 1))),
+    ).toEqual({ ok: false, error: "This image is too large. Try another." });
+    // A 3 MB upload (bytes after the JPEG's end are ignored when decoding) is accepted.
+    const large = new Uint8Array(3 * 1024 * 1024);
+    large.set(wide);
+    expect((await uploadStoreBannerAction(a.slug, bannerForm(large))).ok).toBe(true);
+    expect(storage.lastBody!.length).toBeLessThan(2 * 1024 * 1024);
+    for (let index = 0; index < 5; index += 1) {
       expect((await uploadStoreBannerAction(a.slug, bannerForm())).ok).toBe(true);
     }
     expect(await uploadStoreBannerAction(a.slug, bannerForm())).toEqual({
       ok: false,
-      error: "A store can have up to 3 banners.",
+      error: "A store can have up to 6 banners.",
     });
-    expect(storage.files.size).toBe(3);
+    expect(storage.files.size).toBe(6);
   });
 
   it("clears old files no banner uses before uploading, and keeps recent ones", async () => {

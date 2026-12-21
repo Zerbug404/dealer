@@ -14,7 +14,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   // Logos and product photos may be up to 2 MB (the browser usually shrinks them first); the default is 1 MB.
-  experimental: { serverActions: { bodySizeLimit: "3mb" } },
+  // Store banners take up to 3 MB of optimised image (banner-actions.ts); multipart
+  // adds a little. Stay under Vercel's 4.5 MB request limit.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   partialPrefetching: true,
   images: {
     // Google profile pictures (only these URLs are stored, see migration 0002), logos and product photos.

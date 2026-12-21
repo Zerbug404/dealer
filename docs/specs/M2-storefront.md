@@ -14,12 +14,12 @@ Guests see Retail prices only. Trade prices, the cart and checkout come in M3 an
 | --- | --- |
 | Store address | `/s/{slug}` (decision 0003). A suspended or unknown store shows a neutral "This store is not available" page with no business details. |
 | Store header | Logo, name, business type, city, product count (active products), Contact on WhatsApp (opens `wa.me/{number}` with a short greeting). Store navigation: Home, Products, Categories, About. |
-| Home | Announcement bar (optional), banner slides (up to 3, optional), category tiles (categories with at least one active product), Featured products (products the business marks as featured), New arrivals (newest active products). The business turns each section on or off and orders them. Sections with nothing to show are left out. |
+| Home | Announcement bar (optional), banner slides (up to 6, optional, off by default), category tiles (categories with at least one active product), Featured products (products the business marks as featured), New arrivals (newest active products). The business turns each section on or off and orders them. Sections with nothing to show are left out. |
 | Products and search | One page for all products, a category, or search results. Search by name, brand or SKU. Filters: category, brand, price range, in stock. Sort: featured, newest, price low to high, price high to low. 24 per page with page links. Empty results say so and offer to clear filters. |
 | Product card | Cover image (or a neutral placeholder), tag, name, brand, Retail price ("Rs 12,990", or "From Rs 12,990" when variants differ), "Out of stock" when every tracked variant is at zero. |
 | Product page | Image gallery, name, brand, tag, variant picker (options as buttons; unavailable combinations disabled), Retail price for the chosen variant, minimum order quantity and pack size, stock status (In stock, Low stock, Out of stock; nothing when not tracked), description, Share on WhatsApp (opens WhatsApp with the product link). Link previews (Open Graph) show the product image, name and price. |
 | About | Store description, business type, city, address when set, WhatsApp number, Contact on WhatsApp. |
-| Storefront settings (workspace) | New `Storefront` page for owners: store description, accent colour (one of 6 curated colours that keep contrast), announcement text (up to 120 characters), banner slides (upload up to 3 images, each with optional alt text), home sections (on or off, order), and Featured on products (a switch in the product form and a bulk change). Preview link opens the store. |
+| Storefront settings (workspace) | New `Storefront` page for owners: store description, accent colour (one of 6 curated colours that keep contrast), announcement text (up to 120 characters), banner slides (off by default; upload up to 6 images of up to 5 MB each, optimised on the server; each with optional alt text, an optional link with button text, and later an optional separate phone image; on, off, add, remove and reorder at any time; turning them off keeps them and leaves no space on the store; never needed to publish), home sections (on or off, order), and Featured on products (a switch in the product form and a bulk change). Preview link opens the store. |
 | Analytics events | Visits and product views are recorded (no personal data, bots excluded). Nothing is shown yet; the Analytics page is M5. |
 | Overview | The setup checklist gains "Style your store", done once the business has saved storefront settings, linking to Storefront. |
 
@@ -42,7 +42,7 @@ Staff can mark products as featured (product work) but cannot change storefront 
    - `withStore(slug, fn)` in `src/lib/tenancy.ts`: resolves the slug through a definer function that returns only active stores, opens a read-only transaction, sets `app.store_id`, runs `fn`. Storefront code reads the database only through it; analytics events are written only through `recordStoreEvent`.
    - `products.featured boolean not null default false` (with an update grant) and `businesses.settings jsonb not null default '{}'`, read through a Zod schema with defaults so old rows never break.
    - `analytics_events` (business_id, session_id, kind, product_id, occurred_at) with RLS: written only by the definer function `app.record_store_event()` (it checks the store and product and sets the id and time), read only by members (M5). Index on (business_id, occurred_at).
-2. **Storage (migration 0010, needs approval):** a public `store-banners` bucket, `{business_id}/{uuid}.webp`, owner-only writes like logos, 2 MB WebP after the browser resizes to at most 2,400 px.
+2. **Storage (migration 0010, needs approval):** a public `store-banners` bucket, `{business_id}/{uuid}.webp`, owner-only writes like logos, owners pick images up to 5 MB; the browser optimises them (at most 2,400 px) and the server takes up to 3 MB of optimised image, because Vercel refuses request bodies over 4.5 MB; what is stored is the server's WebP re-encode, at most 2 MB. The bucket policy allows 6 files per business; separate phone images need a higher limit (a new migration, with approval).
 3. **Module `storefront`** (`queries.ts`, `rules.ts`, `actions.ts`): it owns no tables; it reads catalog data through new catalog functions that take a store context (`listStoreProducts`, `getStoreProduct`, `listStoreCategories`) and business settings through accounts. Filters and sort are pure functions in `rules.ts`.
 4. **Caching:** store pages use Next.js cache components with tags per store (`store:{id}`), revalidated by catalog and settings actions. Search results with free text are not cached.
 5. **Images** go through `next/image` with fixed sizes per slot so layout never shifts; the product-images and store-banners buckets are allowed as remote patterns.
@@ -74,3 +74,11 @@ Staff can mark products as featured (product work) but cannot change storefront 
 
 - Approval before migrations 0009 and 0010 are applied to `dealer-dev`.
 - Optional: the store description and banner images for HACTION's own store, to review the design with real content.
+
+## Banner changes after review (2026-12-21)
+
+The founder's agreed banner requirements were 6 optional banners, a 5 MB optimised upload limit, optional separate phone images and banner links. This spec first said up to 3 slides and a 2 MB upload; that was a drafting mismatch, not a technical constraint. Changes:
+
+- Up to 6 banners, images up to 5 MB optimised before upload, and an optional link per banner (https web address or a path on this site, shown with the owner's button text). Done.
+- Optional separate phone image per banner: needs the store-banners bucket policy to allow more than 6 files per business (6 banners plus 6 phone images), so it ships with a new migration once the founder approves it. That migration also leaves spare room: today the policy allows exactly 6 files, so a leftover file from a failed delete can block the sixth upload until it is cleared (after 10 minutes).
+- Banner links are not tracked as analytics events; the analytics events list is fixed (glossary) and a banner click event can be added when needed.

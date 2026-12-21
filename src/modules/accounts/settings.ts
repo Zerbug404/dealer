@@ -37,8 +37,10 @@ function normaliseSections(value: unknown): HomeSection[] {
   return sections;
 }
 
-export const maxStoreBanners = 3;
+export const maxStoreBanners = 6;
 export const maxBannerAltLength = 120;
+export const maxBannerLinkLength = 500;
+export const maxBannerLabelLength = 30;
 /** A banner file in the store-banners bucket: {business_id}/{uuid}.webp (migration 0010). */
 const bannerPathPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/;
@@ -58,7 +60,54 @@ const bannerAlt = z
       .refine((text) => !/[\p{Cc}\p{Cf}]/u.test(text), "Remove special characters."),
   );
 
-export type StoreBanner = { path: string; alt: string };
+// A banner may link somewhere: a web address (https only) or a path on this site
+// such as /s/{store}/products. Nothing else (no javascript:, mailto:, http: or
+// protocol-relative //host links), and never a user name or password in the address.
+const sitePathPattern = /^\/(?![/\\])[^\s\\]*$/;
+
+export function isBannerLink(link: string): boolean {
+  if (link.length > maxBannerLinkLength) return false;
+  if (sitePathPattern.test(link)) return true;
+  if (!link.startsWith("https://")) return false;
+  try {
+    const url = new URL(link);
+    return url.protocol === "https:" && !url.username && !url.password && url.hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
+const bannerLink = z
+  .string()
+  .max(2000, `Keep the link to ${maxBannerLinkLength} characters.`)
+  .transform((text) => text.trim())
+  .refine(
+    (text) => text === "" || (!/[\p{Cc}\p{Cf}]/u.test(text) && isBannerLink(text)),
+    "Use a web address that starts with https://, or a page of your store such as /s/your-store/products.",
+  )
+  // Web addresses are kept in their normal form, as the browser would read them.
+  .transform((text) => (text.startsWith("https://") ? new URL(text).href : text))
+  .refine(
+    (text) => text.length <= maxBannerLinkLength,
+    `Keep the link to ${maxBannerLinkLength} characters.`,
+  );
+
+const bannerLabel = z
+  .string()
+  .max(1000, `Keep the button text to ${maxBannerLabelLength} characters.`)
+  .transform((text) => text.replace(/\s+/g, " ").trim())
+  .pipe(
+    z
+      .string()
+      .max(maxBannerLabelLength, `Keep the button text to ${maxBannerLabelLength} characters.`)
+      .refine((text) => !/[\p{Cc}\p{Cf}]/u.test(text), "Remove special characters."),
+  );
+
+/**
+ * One slide. `link` and `label` are empty when the banner links nowhere. A link
+ * always has button text, shown on the banner.
+ */
+export type StoreBanner = { path: string; alt: string; link: string; label: string };
 /** Banners are off until the owner turns them on; turning them off keeps the slides. */
 export type StoreBanners = { enabled: boolean; slides: StoreBanner[] };
 export const noBanners: StoreBanners = { enabled: false, slides: [] };
@@ -72,11 +121,18 @@ function normaliseBanners(value: unknown): StoreBanners {
   const slides: StoreBanner[] = [];
   for (const entry of parsed.data.slides) {
     const slide = z
-      .object({ path: z.string().regex(bannerPathPattern), alt: bannerAlt.catch("") })
+      .object({
+        path: z.string().regex(bannerPathPattern),
+        alt: bannerAlt.catch(""),
+        link: bannerLink.catch(""),
+        label: bannerLabel.catch(""),
+      })
       .safeParse(entry);
     if (!slide.success || seen.has(slide.data.path) || slides.length >= maxStoreBanners) continue;
     seen.add(slide.data.path);
-    slides.push(slide.data);
+    const { link, label } = slide.data;
+    // A link without button text (or text without a link) is dropped as a pair.
+    slides.push(link && label ? slide.data : { ...slide.data, link: "", label: "" });
   }
   return { enabled: parsed.data.enabled, slides };
 }
@@ -129,7 +185,33 @@ export const storefrontSettingsInput = z.object({
   banners: z
     .object({
       enabled: z.boolean(),
-      slides: z.array(z.object({ path: z.string().max(200), alt: bannerAlt })).max(maxStoreBanners),
+      slides: z
+        .array(
+          z
+            .object({
+              path: z.string().max(200),
+              alt: bannerAlt,
+              link: bannerLink.default(""),
+              label: bannerLabel.default(""),
+            })
+            .superRefine((slide, context) => {
+              if (slide.link && !slide.label) {
+                context.addIssue({
+                  code: "custom",
+                  path: ["label"],
+                  message: "Add button text for the link.",
+                });
+              }
+              if (slide.label && !slide.link) {
+                context.addIssue({
+                  code: "custom",
+                  path: ["link"],
+                  message: "Add a link for the button, or clear the button text.",
+                });
+              }
+            }),
+        )
+        .max(maxStoreBanners),
     })
     .optional(),
 });

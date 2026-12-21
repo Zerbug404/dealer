@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import sharp from "sharp";
 import { expectAccessible } from "./support/axe";
 import { seedProducts } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
@@ -46,5 +47,64 @@ test("an owner styles the store and buyers see it", async ({ page, context, brow
   await expect(guest.locator('[data-accent="blue"]')).toHaveCount(1);
   await expect(guest.getByRole("heading", { name: "New arrivals" })).toBeVisible();
   await expect(guest.getByRole("region", { name: "Store banners" })).toHaveCount(0);
+  await guestContext.close();
+});
+
+test("an owner adds a banner with a link and can hide it again", async ({
+  page,
+  context,
+  browser,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Banner Owner"), baseURL!);
+  const slug = uniqueSlug("banner");
+  await createBusiness(page, "Banner Traders", slug);
+  await page.goto(`/w/${slug}/storefront`);
+
+  const wide = await sharp({
+    create: { width: 1500, height: 500, channels: 3, background: { r: 8, g: 127, b: 79 } },
+  })
+    .png()
+    .toBuffer();
+  // A file picked right after load can be lost before hydration; retry until it lands.
+  await expect(async () => {
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles({ name: "sale.png", mimeType: "image/png", buffer: wide });
+    await expect(page.getByLabel("Banner 1 description")).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
+
+  await page.getByLabel("Banner 1 description").fill("Summer sale on lamps");
+  // A link needs button text before the page saves.
+  await page.getByLabel("Banner 1 link").fill(`/s/${slug}/products`);
+  await page.getByLabel("Show banners on the store home").check();
+  await page.getByRole("button", { name: "Save storefront" }).click();
+  await expect(page.getByText("Check the link and button text for banner 1.")).toBeVisible();
+  await expect(page.getByText("Add button text for the link.")).toBeVisible();
+  await page.getByLabel("Banner 1 button text").fill("Shop lamps");
+  await page.getByRole("button", { name: "Save storefront" }).click();
+  await expect(page.getByText("Storefront saved").first()).toBeVisible();
+
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  await guest.goto(`/s/${slug}`);
+  const banners = guest.getByRole("region", { name: "Store banners" });
+  const link = banners.getByRole("link", { name: /Shop lamps/ });
+  await expect(link).toHaveAttribute("href", `/s/${slug}/products`);
+
+  // Turning banners off keeps the banner but shows nothing on the store.
+  await page.getByLabel("Show banners on the store home").uncheck();
+  await page.getByRole("button", { name: "Save storefront" }).click();
+  await expect(page.getByText("Storefront saved").first()).toBeVisible();
+  // The earlier "saved" toast may still show, so wait for the store itself.
+  await expect(async () => {
+    await guest.reload();
+    await expect(guest.getByRole("region", { name: "Store banners" })).toHaveCount(0, {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 20_000 });
+  await page.reload();
+  await expect(page.getByLabel("Show banners on the store home")).not.toBeChecked();
+  await expect(page.getByLabel("Banner 1 button text")).toHaveValue("Shop lamps");
   await guestContext.close();
 });

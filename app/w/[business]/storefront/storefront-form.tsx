@@ -20,7 +20,7 @@ import { Checkbox } from "@/ui/checkbox";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { useToast } from "@/ui/toast";
-import { BannersCard } from "./banners-card";
+import { bannerLinkErrors, BannersCard } from "./banners-card";
 
 type Props = { slug: string; initial: StorefrontSettings };
 
@@ -31,6 +31,7 @@ export function StorefrontForm({ slug, initial }: Props) {
   const [sections, setSections] = useState<HomeSection[]>(initial.sections);
   const [banners, setBanners] = useState<StoreBanners>(initial.banners);
   const [error, setError] = useState<string | null>(null);
+  const [checkBanners, setCheckBanners] = useState(false);
   const [pending, startTransition] = useTransition();
   const [moved, setMoved] = useState("");
   const toast = useToast();
@@ -55,6 +56,16 @@ export function StorefrontForm({ slug, initial }: Props) {
 
   function save() {
     setError(null);
+    const broken = banners.slides.findIndex(
+      (slide) => Object.keys(bannerLinkErrors(slide)).length > 0,
+    );
+    if (broken >= 0) {
+      setCheckBanners(true);
+      setError(`Check the link and button text for banner ${broken + 1}.`);
+      const field = bannerLinkErrors(banners.slides[broken]!).link ? "link" : "label";
+      requestAnimationFrame(() => document.getElementById(`banner-${field}-${broken}`)?.focus());
+      return;
+    }
     startTransition(async () => {
       const result = await saveStorefrontSettingsAction(slug, {
         accent,
@@ -146,7 +157,7 @@ export function StorefrontForm({ slug, initial }: Props) {
         </CardBody>
       </Card>
 
-      <BannersCard slug={slug} banners={banners} onChange={setBanners} />
+      <BannersCard slug={slug} banners={banners} onChange={setBanners} showErrors={checkBanners} />
 
       <Card>
         <CardHeader

@@ -246,7 +246,10 @@ export async function addStoreBanner(
   let banners: StoreBanners = { enabled: false, slides: [] };
   await changeStorefront(businessId, userId, (current) => {
     if (current.banners.slides.length >= maxStoreBanners) throw new TooManyBannersError();
-    banners = { ...current.banners, slides: [...current.banners.slides, { path, alt: "" }] };
+    banners = {
+      ...current.banners,
+      slides: [...current.banners.slides, { path, alt: "", link: "", label: "" }],
+    };
     return { ...current, banners };
   });
   return banners;
