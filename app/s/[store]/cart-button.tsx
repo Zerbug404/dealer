@@ -4,12 +4,12 @@ import { ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cartItemCount } from "@/modules/storefront/cart-store";
-import { useCart } from "@/modules/storefront/use-cart";
+import { useStoreCart } from "./store-cart";
 import { buttonClasses } from "@/ui/button";
 
 /** The header's cart link with the number of items in this browser's cart. */
-export function CartButton({ slug, storeId }: { slug: string; storeId: string }) {
-  const { lines, ready } = useCart(storeId);
+export function CartButton() {
+  const { lines, ready, slug } = useStoreCart();
   const count = ready ? cartItemCount(lines) : 0;
   const href = `/s/${slug}/cart`;
   const current = usePathname().toLowerCase() === href;

@@ -51,6 +51,10 @@ export type StoreProductCard = {
   maxPrice: number;
   /** Every variant tracks stock and is at zero; an untracked variant counts as available. */
   outOfStock: boolean;
+  /** The variant, when the product has only one, so the card can add it to the cart. */
+  onlyVariantId: string | null;
+  minOrderQty: number;
+  packSize: number;
 };
 
 type CardRecord = {
@@ -62,6 +66,9 @@ type CardRecord = {
   min_price: string | number;
   max_price: string | number;
   out_of_stock: boolean;
+  only_variant_id: string | null;
+  min_order_qty: number;
+  pack_size: number;
   total: string | number;
 };
 
@@ -105,20 +112,21 @@ export async function listStoreProducts(
   const records = await tx.execute<CardRecord>(sql`
     with cards as (
       select p.id, p.name, p.brand, p.tag, p.images[1] as cover_path, p.featured, p.created_at,
-        v.min_price, v.max_price, v.out_of_stock
+        v.min_price, v.max_price, v.out_of_stock, v.only_variant_id, p.min_order_qty, p.pack_size
       from products p
       cross join lateral (
         select min(pv.retail_price) as min_price, max(pv.retail_price) as max_price,
           -- Untracked stock (null) counts as available, so only every variant at zero is out.
           coalesce(bool_and(pv.stock_qty is not null and pv.stock_qty <= 0), false)
-            as out_of_stock
+            as out_of_stock,
+          case when count(*) = 1 then (array_agg(pv.id))[1] end as only_variant_id
         from product_variants pv
         where pv.business_id = p.business_id and pv.product_id = p.id
       ) v
       where ${sql.join(where, sql` and `)} and v.min_price is not null
     )
-    select id, name, brand, tag, cover_path, min_price, max_price, out_of_stock,
-      count(*) over () as total
+    select id, name, brand, tag, cover_path, min_price, max_price, out_of_stock, only_variant_id,
+      min_order_qty, pack_size, count(*) over () as total
     from cards
     where ${sql.join(having, sql` and `)}
     order by ${storeOrder[filter.sort]}
@@ -136,6 +144,9 @@ export async function listStoreProducts(
       minPrice: Number(record.min_price),
       maxPrice: Number(record.max_price),
       outOfStock: record.out_of_stock,
+      onlyVariantId: record.only_variant_id,
+      minOrderQty: record.min_order_qty,
+      packSize: record.pack_size,
     })),
   };
 }

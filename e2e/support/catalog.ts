@@ -176,3 +176,16 @@ export async function revokeTradeAccess(storeSlug: string, buyerSlug: string) {
     await sql.end();
   }
 }
+
+/** Hides a store's product by name, as the seller would in the product panel. */
+export async function hideProduct(slug: string, name: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change products.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update products set status = 'hidden'
+      where name = ${name} and business_id = (select id from businesses where slug = ${slug})`;
+  } finally {
+    await sql.end();
+  }
+}

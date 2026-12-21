@@ -57,7 +57,7 @@ export function StoreHeader({ store }: { store: StoreSummary }) {
         </div>
         <div className="flex gap-2">
           <ContactOnWhatsApp store={store} className="min-w-0 flex-1 sm:flex-none" />
-          <CartButton slug={store.slug} storeId={store.id} />
+          <CartButton />
         </div>
       </div>
       <StoreNav slug={store.slug} offersTrade={store.offersTrade} />

@@ -223,18 +223,29 @@ export function isBotUserAgent(userAgent: string | null): boolean {
 export const storeSessionSeconds = 30 * 60;
 export const storeSessionCookie = "dealer_store_session";
 
-export type StoreBeacon = { productId: string | null };
+/** A page shown (with its product on a product page), or a product added to the cart. */
+export type StoreBeacon =
+  { event: "page"; productId: string | null } | { event: "add_to_cart"; productId: string };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Reads a beacon body: `{}` for a page, `{ "productId": "…" }` for a product page. */
+/**
+ * Reads a beacon body: `{}` for a page, `{ "productId": "…" }` for a product page,
+ * `{ "event": "add_to_cart", "productId": "…" }` for an add to cart.
+ */
 export function parseStoreBeacon(body: unknown): StoreBeacon | null {
   if (body === null || typeof body !== "object" || Array.isArray(body)) return null;
-  const productId = (body as { productId?: unknown }).productId;
-  if (productId === undefined || productId === null) return { productId: null };
-  return typeof productId === "string" && uuid.test(productId)
-    ? { productId: productId.toLowerCase() }
-    : null;
+  const { productId, event } = body as { productId?: unknown; event?: unknown };
+  const id =
+    productId === undefined || productId === null
+      ? null
+      : typeof productId === "string" && uuid.test(productId)
+        ? productId.toLowerCase()
+        : undefined;
+  if (id === undefined) return null;
+  if (event === undefined) return { event: "page", productId: id };
+  if (event === "add_to_cart" && id !== null) return { event: "add_to_cart", productId: id };
+  return null;
 }
 
 /** A session id from the cookie when it is a valid uuid, else null. */

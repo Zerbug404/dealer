@@ -218,8 +218,44 @@ describe("store catalog reads", () => {
       async (context) => (await listStoreProducts(context, all)).rows[0],
     );
     expect(Object.keys(row!).sort()).toEqual(
-      ["brand", "coverPath", "id", "maxPrice", "minPrice", "name", "outOfStock", "tag"].sort(),
+      [
+        "brand",
+        "coverPath",
+        "id",
+        "maxPrice",
+        "minOrderQty",
+        "minPrice",
+        "name",
+        "onlyVariantId",
+        "outOfStock",
+        "packSize",
+        "tag",
+      ].sort(),
     );
+  });
+
+  it("names the only variant of a single-variant product, for the card's cart button", async () => {
+    const a = await createBusiness();
+    await seed(a.businessId, [
+      { name: "Cable", variants: [{ sku: "A1", price: 1_000 }] },
+      {
+        name: "Shirt",
+        variants: [
+          { sku: "S", price: 2_000 },
+          { sku: "M", price: 2_000 },
+        ],
+      },
+    ]);
+    const rows = await withStore(
+      a.slug,
+      async (context) => (await listStoreProducts(context, all)).rows,
+    );
+    const cable = rows.find((row) => row.name === "Cable")!;
+    const variant = await admin().execute<{ id: string }>(
+      sql`select id from product_variants where business_id = ${a.businessId} and sku = 'A1'`,
+    );
+    expect(cable).toMatchObject({ onlyVariantId: variant[0]!.id, minOrderQty: 1, packSize: 1 });
+    expect(rows.find((row) => row.name === "Shirt")!.onlyVariantId).toBeNull();
   });
 });
 

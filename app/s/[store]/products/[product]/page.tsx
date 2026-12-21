@@ -136,18 +136,15 @@ async function StoreProduct({ params }: { params: Params }) {
             ) : null}
           </div>
           <VariantPicker
+            productId={product.id}
+            productName={product.name}
+            rule={{ minOrderQty: product.minOrderQty, packSize: product.packSize }}
+            facts={facts}
             optionNames={product.optionNames}
             variants={product.variants}
             trade={trade}
           />
           {store.offersTrade && !buyer ? <TradePricesLink slug={store.slug} /> : null}
-          {facts.length > 0 ? (
-            <ul className="flex flex-col gap-1 text-body-lg text-text sm:text-body">
-              {facts.map((fact) => (
-                <li key={fact}>{fact}</li>
-              ))}
-            </ul>
-          ) : null}
           <a
             href={whatsappShareLink(product.name, link)}
             target="_blank"
