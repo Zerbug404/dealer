@@ -63,9 +63,9 @@ Staff can work orders (edit, confirm, decline, complete, cancel, notes) but cann
 
 1. Migration 0017 (orders, items, activity, policies, triggers, definer functions, analytics kinds) and Drizzle schema, with isolation tests for every table and function.
 2. Order rules: transitions, totals, edit validation, quantity steps, number format, WhatsApp message, phone parsing; SQL and TypeScript price agreement test.
-3. Checkout settings page and the Overview step.
+3. Checkout settings page. Its sidebar item and the Overview step arrive with ticket 5, once buyers can place orders, so no setting is offered before it has an effect.
 4. Cart: add to cart on cards and product page, header cart button, cart page with server prices.
-5. Checkout and submit: details, review, submit, WhatsApp hand-off, confirmation; changed-price and unavailable handling.
+5. Checkout and submit (plus the Checkout sidebar item and the Overview step "Set up checkout"): details, review, submit, WhatsApp hand-off, confirmation; changed-price and unavailable handling.
 6. Buyer order page `/o/{token}` and Purchases.
 7. Orders list: tabs, counts, search, filters, CSV export, sidebar pill.
 8. Order panel: details, edit while pending, discount, notes and activity, confirm, decline, complete, cancel, Send on WhatsApp.

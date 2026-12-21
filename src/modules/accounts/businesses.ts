@@ -307,3 +307,46 @@ export async function setStoreBannerPhone(
   });
   return { banners, replaced };
 }
+
+/** Sections of businesses.settings that other modules own the shape of. */
+export type SettingsSection = "checkout";
+
+/**
+ * One settings section as stored (unparsed; its owning module reads it with
+ * defaults), the business name, and whether the section was ever saved. Members.
+ */
+export function getSettingsSection(businessId: string, userId: string, section: SettingsSection) {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const [row] = await tx.execute<{ value: unknown; name: string }>(
+      sql`select settings -> ${section}::text as value, name from businesses where id = ${businessId}`,
+    );
+    if (!row) throw new NotFoundError();
+    return { value: row.value ?? null, saved: row.value != null, businessName: row.name };
+  });
+}
+
+/**
+ * Replaces one settings section, leaving the others untouched, with the business
+ * row locked. Owners of active businesses only; `value` is already validated by
+ * the module that owns the section.
+ */
+export function saveSettingsSection(
+  businessId: string,
+  userId: string,
+  section: SettingsSection,
+  value: object,
+) {
+  return withBusiness(
+    businessId,
+    userId,
+    async ({ tx }) => {
+      const updated = await tx.execute(
+        sql`update businesses
+            set settings = jsonb_set(settings, array[${section}::text], ${JSON.stringify(value)}::jsonb, true)
+            where id = ${businessId} and status = 'active' returning id`,
+      );
+      if (updated.length === 0) throw new NotFoundError();
+    },
+    { requireRole: "owner" },
+  );
+}
