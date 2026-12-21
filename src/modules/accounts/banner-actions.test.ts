@@ -98,15 +98,15 @@ describe("store banner actions", () => {
     expect(await removeStoreBannerAction(a.slug, path)).toMatchObject({ ok: false });
   });
 
-  it("accepts images up to 5 MB, refuses larger or unreadable ones and a seventh banner", async () => {
+  it("accepts optimised images up to 3 MB, refuses larger or unreadable ones and a seventh banner", async () => {
     const a = await createBusiness();
     session.userId = a.userId;
     expect(
       await uploadStoreBannerAction(a.slug, bannerForm(new TextEncoder().encode("<svg/>"))),
     ).toMatchObject({ ok: false });
     expect(
-      await uploadStoreBannerAction(a.slug, bannerForm(new Uint8Array(5 * 1024 * 1024 + 1))),
-    ).toEqual({ ok: false, error: "The image must be 5 MB or smaller." });
+      await uploadStoreBannerAction(a.slug, bannerForm(new Uint8Array(3 * 1024 * 1024 + 1))),
+    ).toEqual({ ok: false, error: "This image is too large. Try another." });
     // A 3 MB upload (bytes after the JPEG's end are ignored when decoding) is accepted.
     const large = new Uint8Array(3 * 1024 * 1024);
     large.set(wide);

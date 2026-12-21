@@ -61,7 +61,9 @@ export function StorefrontForm({ slug, initial }: Props) {
     );
     if (broken >= 0) {
       setCheckBanners(true);
-      setError(`Check the link for banner ${broken + 1}.`);
+      setError(`Check the link and button text for banner ${broken + 1}.`);
+      const field = bannerLinkErrors(banners.slides[broken]!).link ? "link" : "label";
+      requestAnimationFrame(() => document.getElementById(`banner-${field}-${broken}`)?.focus());
       return;
     }
     startTransition(async () => {

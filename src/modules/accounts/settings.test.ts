@@ -107,6 +107,9 @@ describe("banners", () => {
       label: "Shop now",
     });
     expect(slide("/s/acme/products")).toMatchObject({ link: "/s/acme/products" });
+    // Web addresses are stored in their normal form.
+    expect(slide("https://Dealer.LK")).toMatchObject({ link: "https://dealer.lk/" });
+    expect(slide("/%2F/evil.example")).toMatchObject({ link: "/%2F/evil.example" });
     for (const bad of [
       "javascript:alert(1)",
       "http://dealer.lk",
@@ -116,6 +119,10 @@ describe("banners", () => {
       "mailto:a@b.c",
       "data:text/html,x",
       "products",
+      "/\u0000",
+      "/\u202ex",
+      "/a\tb",
+      "https://dealer.lk/\u202e",
     ]) {
       expect(slide(bad), bad).toMatchObject({ link: "", label: "" });
     }

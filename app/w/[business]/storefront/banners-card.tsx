@@ -161,7 +161,7 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
     <Card>
       <CardHeader
         title="Banners"
-        description={`Up to ${maxStoreBanners} wide pictures above your store home, each with an optional link. Optional.`}
+        description={`Up to ${maxStoreBanners} wide pictures above your store home. Each can link to a page. Optional.`}
       />
       <CardBody>
         <div className="flex flex-col gap-4">
@@ -206,11 +206,11 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
                           onChange={(event) => update(slide.path, { alt: event.target.value })}
                         />
                       </Field>
-                      <div className="grid gap-2 sm:grid-cols-3">
+                      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-3">
                         <Field
                           id={`banner-link-${index}`}
                           label={`Banner ${number} link`}
-                          hint="Optional. Where the banner goes when tapped."
+                          hint={`Optional. A page of your store, such as /s/${slug}/products, or an https:// address.`}
                           error={errors.link}
                           className="sm:col-span-2"
                         >
@@ -218,7 +218,6 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
                             // Text, not type="url": a store path like /s/acme/products is allowed.
                             inputMode="url"
                             autoComplete="off"
-                            placeholder="https://"
                             value={slide.link}
                             maxLength={maxBannerLinkLength}
                             onChange={(event) => update(slide.path, { link: event.target.value })}

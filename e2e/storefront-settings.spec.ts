@@ -79,7 +79,7 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await page.getByLabel("Banner 1 link").fill(`/s/${slug}/products`);
   await page.getByLabel("Show banners on the store home").check();
   await page.getByRole("button", { name: "Save storefront" }).click();
-  await expect(page.getByText("Check the link for banner 1.")).toBeVisible();
+  await expect(page.getByText("Check the link and button text for banner 1.")).toBeVisible();
   await expect(page.getByText("Add button text for the link.")).toBeVisible();
   await page.getByLabel("Banner 1 button text").fill("Shop lamps");
   await page.getByRole("button", { name: "Save storefront" }).click();

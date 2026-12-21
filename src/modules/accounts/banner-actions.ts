@@ -22,9 +22,11 @@ import { maxStoreBanners, type StoreBanners } from "./settings";
 export type BannersResult = { ok: true; banners: StoreBanners } | { ok: false; error: string };
 
 const bucket = "store-banners";
-// Uploads up to 5 MB are accepted (the browser usually shrinks them first); what is
-// stored is the server's WebP re-encode, which the bucket caps at 2 MB.
-const maxBannerUploadBytes = 5 * 1024 * 1024;
+// Owners pick images up to 5 MB; the browser optimises them (at most 2,400 px)
+// before upload. Vercel refuses request bodies over 4.5 MB, so the server takes up
+// to 3 MB of optimised image. What is stored is the server's WebP re-encode, which
+// the bucket caps at 2 MB.
+const maxBannerUploadBytes = 3 * 1024 * 1024;
 const maxStoredBannerBytes = 2 * 1024 * 1024;
 const ownerOnly = { ok: false as const, error: "Only an owner can change the storefront." };
 
@@ -103,7 +105,7 @@ export async function uploadStoreBannerAction(
   const file = formData.get("banner");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an image." };
   if (file.size > maxBannerUploadBytes) {
-    return { ok: false, error: "The image must be 5 MB or smaller." };
+    return { ok: false, error: "This image is too large. Try another." };
   }
   const { user, business } = found;
   // Checked again under lock when the slide is recorded; this only saves the work.

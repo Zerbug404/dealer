@@ -79,11 +79,17 @@ export function isBannerLink(link: string): boolean {
 
 const bannerLink = z
   .string()
-  .max(2000, "Keep the link shorter.")
+  .max(2000, `Keep the link to ${maxBannerLinkLength} characters.`)
   .transform((text) => text.trim())
   .refine(
-    (text) => text === "" || isBannerLink(text),
+    (text) => text === "" || (!/[\p{Cc}\p{Cf}]/u.test(text) && isBannerLink(text)),
     "Use a web address that starts with https://, or a page of your store such as /s/your-store/products.",
+  )
+  // Web addresses are kept in their normal form, as the browser would read them.
+  .transform((text) => (text.startsWith("https://") ? new URL(text).href : text))
+  .refine(
+    (text) => text.length <= maxBannerLinkLength,
+    `Keep the link to ${maxBannerLinkLength} characters.`,
   );
 
 const bannerLabel = z

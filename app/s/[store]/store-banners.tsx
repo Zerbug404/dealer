@@ -88,14 +88,17 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
                   className="group absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent"
                 >
                   {image}
-                  <span
-                    className={buttonClasses({
-                      variant: "secondary",
-                      className:
-                        "absolute bottom-3 left-3 min-h-touch shadow-overlay group-hover:bg-muted sm:bottom-6 sm:left-6",
-                    })}
-                  >
-                    {slide.label}
+                  <span className="absolute inset-x-3 bottom-3 flex sm:inset-x-6 sm:bottom-6">
+                    <span
+                      className={buttonClasses({
+                        variant: "secondary",
+                        // The ring keeps focus visible on any picture, light or dark.
+                        className:
+                          "min-h-touch max-w-full shadow-overlay group-hover:bg-muted group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2",
+                      })}
+                    >
+                      <span className="min-w-0 truncate">{slide.label}</span>
+                    </span>
                   </span>
                 </a>
               ) : (
