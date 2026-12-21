@@ -12,7 +12,11 @@ import {
   type OrderListQuery,
   type OrderTab,
 } from "@/modules/orders/list-query";
+import { formatWhatsapp } from "@/modules/accounts/rules";
+import { listMembers } from "@/modules/accounts/team";
+import { getOrderDetail, type OrderDetail } from "@/modules/orders/order-detail";
 import { listOrders, type OrderListRow } from "@/modules/orders/orders-list";
+import { listPriceLists } from "@/modules/pricing/price-lists";
 import { orderStatusLabels } from "@/modules/orders/rules";
 import { buttonClasses } from "@/ui/button";
 import { Card } from "@/ui/card";
@@ -22,6 +26,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { OrderStatusBadge } from "../../../order-status-badge";
 import { loadWorkspace } from "../workspace";
 import { ExportOrdersButton } from "./export-button";
+import { OrderPanel, type PanelActivity, type PanelOrder } from "./order-panel";
 
 // Orders (docs/specs/M4-orders.md, ticket 7): the seller's inbox, by status, with
 // search, dates and CSV export. Owners and staff both work orders.
@@ -48,6 +53,136 @@ const emptyText: Record<OrderTab, string> = {
   all: "Orders from your store appear here.",
 };
 
+function changeText(details: Record<string, unknown>): string | null {
+  const parts: string[] = [];
+  const changed = Array.isArray(details.changed) ? details.changed : [];
+  for (const item of changed as { product?: string; from?: number; to?: number }[]) {
+    parts.push(`${item.product ?? "Item"}: ${item.from} to ${item.to}`);
+  }
+  const removed = Array.isArray(details.removed) ? details.removed : [];
+  for (const item of removed as { product?: string }[]) {
+    parts.push(`Removed ${item.product ?? "an item"}`);
+  }
+  const hidden =
+    Math.max(0, Number(details.changedCount ?? changed.length) - changed.length) +
+    Math.max(0, Number(details.removedCount ?? removed.length) - removed.length);
+  if (hidden > 0) parts.push(hidden === 1 ? "1 more change" : `${hidden} more changes`);
+  const discount = details.discount as { to?: number } | undefined;
+  if (discount && typeof discount.to === "number") {
+    parts.push(discount.to === 0 ? "Discount removed" : `Discount ${formatMoney(discount.to)}`);
+  }
+  if (typeof details.total === "number") parts.push(`New total ${formatMoney(details.total)}`);
+  return parts.length > 0 ? parts.join("\n") : null;
+}
+
+function activityEntries(
+  order: OrderDetail,
+  names: Map<string, string>,
+  timeZone: string,
+): PanelActivity[] {
+  return order.activity.map((entry) => {
+    const who = entry.actorUserId ? (names.get(entry.actorUserId) ?? "A former member") : null;
+    const by = who ? ` by ${who}` : "";
+    const details = entry.details ?? {};
+    const reason = typeof details.reason === "string" ? details.reason : null;
+    const when = formatDateTime(entry.createdAt, timeZone);
+    switch (entry.kind) {
+      case "created":
+        return { id: entry.id, text: `Placed by ${order.customerName}`, detail: null, when };
+      case "confirmed":
+        return { id: entry.id, text: `Confirmed${by}`, detail: null, when };
+      case "completed":
+        return { id: entry.id, text: `Completed${by}`, detail: null, when };
+      case "declined":
+        return { id: entry.id, text: `Declined${by}`, detail: reason, when };
+      case "cancelled":
+        return { id: entry.id, text: `Cancelled${by}`, detail: reason, when };
+      case "edited":
+        return { id: entry.id, text: `Edited${by}`, detail: changeText(details), when };
+      case "discount": {
+        const to = typeof details.to === "number" ? details.to : 0;
+        return {
+          id: entry.id,
+          text: to === 0 ? `Discount removed${by}` : `Discount of ${formatMoney(to)} set${by}`,
+          detail: null,
+          when,
+        };
+      }
+      case "note":
+        return {
+          id: entry.id,
+          text: `Note${by}`,
+          detail: typeof details.text === "string" ? details.text : null,
+          when,
+        };
+      case "shared":
+        return { id: entry.id, text: `Sent on WhatsApp${by}`, detail: null, when };
+    }
+  });
+}
+
+/** The panel for the order in the URL, or nothing when it is not this business's. */
+async function Panel({
+  businessId,
+  userId,
+  slug,
+  orderId,
+  timeZone,
+  closeHref,
+}: {
+  businessId: string;
+  userId: string;
+  slug: string;
+  orderId: string;
+  timeZone: string;
+  closeHref: string;
+}) {
+  const [order, members, lists] = await Promise.all([
+    getOrderDetail(businessId, userId, orderId),
+    listMembers(businessId, userId),
+    listPriceLists(businessId, userId),
+  ]);
+  if (!order) return null;
+  const names = new Map(members.map((member) => [member.userId, member.name]));
+  const retail = lists.find((list) => list.isRetail)?.name ?? "Retail";
+  const panel: PanelOrder = {
+    id: order.id,
+    number: order.number,
+    status: order.status,
+    placed: formatDateTime(order.submittedAt, timeZone),
+    source: order.source,
+    approvedBuyer: order.source === "business" && order.priceListName !== retail,
+    customerName: order.customerName,
+    customerPhone: order.customerPhone,
+    customerWhatsapp: formatWhatsapp(`+${order.customerPhone}`),
+    shopName: order.shopName,
+    method: order.method,
+    address: order.address,
+    note: order.note,
+    priceListName: order.priceListName,
+    subtotal: order.subtotal,
+    deliveryFee: order.deliveryFee,
+    discount: order.discount,
+    total: order.total,
+    reason:
+      order.status === "declined"
+        ? order.declineReason
+        : order.status === "cancelled"
+          ? order.cancelReason
+          : null,
+    lines: order.lines,
+    activity: activityEntries(order, names, timeZone),
+  };
+  return (
+    <OrderPanel
+      key={`${order.id}-${order.status}`}
+      slug={slug}
+      order={panel}
+      closeHref={closeHref}
+    />
+  );
+}
+
 function Customer({ row }: { row: OrderListRow }) {
   return (
     <span className="flex min-w-0 flex-col">
@@ -67,7 +202,21 @@ function Customer({ row }: { row: OrderListRow }) {
   );
 }
 
-function OrderTable({ rows, timeZone }: { rows: OrderListRow[]; timeZone: string }) {
+function OrderTable({
+  rows,
+  timeZone,
+  base,
+  query,
+}: {
+  rows: OrderListRow[];
+  timeZone: string;
+  base: string;
+  query: OrderListQuery;
+}) {
+  const open = (id: string) => {
+    const href = orderListHref(query);
+    return `${base}${href}${href ? "&" : "?"}order=${id}`;
+  };
   return (
     <>
       <table className="hidden w-full text-left lg:table">
@@ -97,7 +246,16 @@ function OrderTable({ rows, timeZone }: { rows: OrderListRow[]; timeZone: string
         <tbody className="divide-y divide-border text-body">
           {rows.map((row) => (
             <tr key={row.id} className="h-16">
-              <td className="py-2 pr-3 pl-5 font-mono font-medium text-text">{row.number}</td>
+              <td className="py-2 pr-3 pl-5">
+                <Link
+                  href={open(row.id)}
+                  scroll={false}
+                  aria-label={`Open order ${row.number}`}
+                  className="inline-flex min-h-touch items-center font-mono font-medium text-accent underline-offset-4 hover:underline sm:min-h-0"
+                >
+                  {row.number}
+                </Link>
+              </td>
               <td className="max-w-xs px-3 py-2">
                 <Customer row={row} />
               </td>
@@ -117,22 +275,28 @@ function OrderTable({ rows, timeZone }: { rows: OrderListRow[]; timeZone: string
       </table>
       <ul className="divide-y divide-border lg:hidden">
         {rows.map((row) => (
-          <li key={row.id} className="flex items-start justify-between gap-4 px-4 py-3">
-            <span className="flex min-w-0 flex-col gap-1">
-              <Customer row={row} />
-              <span className="flex flex-wrap gap-x-1 text-small text-text-secondary">
-                <span className="font-mono">{row.number}</span>
-                <span className="whitespace-nowrap">
-                  · {formatDateTime(row.submittedAt, timeZone)}
+          <li key={row.id}>
+            <Link
+              href={open(row.id)}
+              scroll={false}
+              className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-bg"
+            >
+              <span className="flex min-w-0 flex-col gap-1">
+                <Customer row={row} />
+                <span className="flex flex-wrap gap-x-1 text-small text-text-secondary">
+                  <span className="font-mono">{row.number}</span>
+                  <span className="whitespace-nowrap">
+                    · {formatDateTime(row.submittedAt, timeZone)}
+                  </span>
                 </span>
               </span>
-            </span>
-            <span className="flex shrink-0 flex-col items-end gap-1">
-              <span className="text-body font-medium text-text tabular-nums">
-                {formatMoney(row.total)}
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className="text-body font-medium text-text tabular-nums">
+                  {formatMoney(row.total)}
+                </span>
+                <OrderStatusBadge status={row.status} />
               </span>
-              <OrderStatusBadge status={row.status} />
-            </span>
+            </Link>
           </li>
         ))}
       </ul>
@@ -242,6 +406,7 @@ async function Orders({
   const pages = Math.max(1, Math.ceil(total / ordersPerPage));
   const first = (query.page - 1) * ordersPerPage + 1;
   const tabLabel = tabs.find((tab) => tab.key === query.tab)!.label.toLowerCase();
+  const orderId = typeof raw.order === "string" ? raw.order : null;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -295,6 +460,16 @@ async function Orders({
         </ul>
       </nav>
       <Filters query={query} base={base} showClear={rows.length > 0} />
+      {orderId ? (
+        <Panel
+          businessId={business.id}
+          userId={user.id}
+          slug={business.slug}
+          orderId={orderId}
+          timeZone={business.timeZone}
+          closeHref={`${base}${orderListHref(query)}`}
+        />
+      ) : null}
       <Card className="overflow-hidden">
         {rows.length === 0 ? (
           filtered ? (
@@ -334,7 +509,7 @@ async function Orders({
           )
         ) : (
           <>
-            <OrderTable rows={rows} timeZone={business.timeZone} />
+            <OrderTable rows={rows} timeZone={business.timeZone} base={base} query={query} />
             <div className="flex min-h-touch items-center justify-end gap-2 border-t border-border px-4 py-3 sm:px-5">
               <span className="mr-auto text-body text-text-secondary tabular-nums">
                 Showing {count.format(first)}–{count.format(first + rows.length - 1)} of{" "}

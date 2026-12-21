@@ -1,0 +1,364 @@
+// One order for the seller's order panel, and the changes members make to it
+// (docs/specs/M4-orders.md, ticket 8). Everything runs inside withBusiness; edits
+// and moves lock the order row first so two people cannot apply conflicting edits.
+// The database checks transitions, totals and reasons again (0017_orders.sql).
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import type { Transaction } from "@/lib/db";
+import { withBusiness } from "@/lib/tenancy";
+import {
+  applyEdit,
+  canMove,
+  cleanReason,
+  formatOrderNumber,
+  maxLineQuantity,
+  type OrderStatus,
+} from "./rules";
+import { orderActivity, orderItems, orders, type OrderActivityKind } from "./schema";
+
+export type OrderLine = {
+  id: string;
+  productName: string;
+  variantLabel: string;
+  sku: string;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+};
+
+export type OrderActivityEntry = {
+  id: string;
+  kind: OrderActivityKind;
+  actorUserId: string | null;
+  details: Record<string, unknown>;
+  createdAt: Date;
+};
+
+export type OrderDetail = {
+  id: string;
+  number: string;
+  token: string;
+  status: OrderStatus;
+  source: "guest" | "business";
+  customerName: string;
+  customerPhone: string;
+  shopName: string | null;
+  method: "pickup" | "delivery";
+  address: string | null;
+  note: string | null;
+  storeName: string;
+  priceListName: string;
+  subtotal: number;
+  deliveryFee: number;
+  discount: number;
+  total: number;
+  declineReason: string | null;
+  cancelReason: string | null;
+  submittedAt: Date;
+  lines: OrderLine[];
+  activity: OrderActivityEntry[];
+};
+
+export class OrderNotFoundError extends Error {
+  constructor() {
+    super("Order not found");
+    this.name = "OrderNotFoundError";
+  }
+}
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const orderColumns = {
+  id: orders.id,
+  number: orders.number,
+  prefix: orders.numberPrefix,
+  token: orders.token,
+  status: orders.status,
+  source: orders.source,
+  customerName: orders.customerName,
+  customerPhone: orders.customerPhone,
+  shopName: orders.shopName,
+  method: orders.deliveryMethod,
+  address: orders.deliveryAddress,
+  note: orders.note,
+  storeName: orders.storeName,
+  priceListName: orders.priceListName,
+  subtotal: orders.subtotal,
+  deliveryFee: orders.deliveryFee,
+  discount: orders.discount,
+  total: orders.total,
+  declineReason: orders.declineReason,
+  cancelReason: orders.cancelReason,
+  submittedAt: orders.submittedAt,
+};
+
+async function readLines(tx: Transaction, businessId: string, orderId: string) {
+  return tx
+    .select({
+      id: orderItems.id,
+      productName: orderItems.productName,
+      variantLabel: orderItems.variantLabel,
+      sku: orderItems.sku,
+      unitPrice: orderItems.unitPrice,
+      quantity: orderItems.quantity,
+      lineTotal: orderItems.lineTotal,
+    })
+    .from(orderItems)
+    .where(and(eq(orderItems.businessId, businessId), eq(orderItems.orderId, orderId)))
+    .orderBy(asc(orderItems.position), asc(orderItems.createdAt));
+}
+
+/** The order with its lines and activity, or null when it is not this business's. */
+export async function getOrderDetail(
+  businessId: string,
+  userId: string,
+  orderId: string,
+): Promise<OrderDetail | null> {
+  if (!uuidPattern.test(orderId)) return null;
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const [row] = await tx
+      .select(orderColumns)
+      .from(orders)
+      .where(and(eq(orders.businessId, businessId), eq(orders.id, orderId)));
+    if (!row) return null;
+    const [lines, activity] = await Promise.all([
+      readLines(tx, businessId, orderId),
+      tx
+        .select({
+          id: orderActivity.id,
+          kind: orderActivity.kind,
+          actorUserId: orderActivity.actorUserId,
+          details: orderActivity.details,
+          createdAt: orderActivity.createdAt,
+        })
+        .from(orderActivity)
+        .where(and(eq(orderActivity.businessId, businessId), eq(orderActivity.orderId, orderId)))
+        .orderBy(asc(orderActivity.createdAt), asc(orderActivity.id)),
+    ]);
+    const { prefix, number, ...rest } = row;
+    return { ...rest, number: formatOrderNumber(prefix, number), lines, activity };
+  });
+}
+
+/**
+ * Writes activity rows. Raw SQL that names its columns: members may insert only
+ * business_id, order_id, actor_user_id, kind and details (0017_orders.sql), while
+ * Drizzle's insert would list every column.
+ */
+async function insertActivity(
+  tx: Transaction,
+  rows: {
+    businessId: string;
+    orderId: string;
+    actorUserId: string;
+    kind: OrderActivityKind;
+    details: Record<string, unknown>;
+  }[],
+) {
+  for (const row of rows) {
+    await tx.execute(sql`insert into order_activity (business_id, order_id, actor_user_id, kind, details)
+      values (${row.businessId}, ${row.orderId}, ${row.actorUserId}, ${row.kind}, ${JSON.stringify(row.details)}::jsonb)`);
+  }
+}
+
+/** Locks the order for a change and returns its status and fee, or throws. */
+async function lockOrder(tx: Transaction, businessId: string, orderId: string) {
+  if (!uuidPattern.test(orderId)) throw new OrderNotFoundError();
+  const [row] = await tx
+    .select({ status: orders.status, deliveryFee: orders.deliveryFee, discount: orders.discount })
+    .from(orders)
+    .where(and(eq(orders.businessId, businessId), eq(orders.id, orderId)))
+    .for("update");
+  if (!row) throw new OrderNotFoundError();
+  return row;
+}
+
+/** Lines named in an edit's activity entry; the rest are counted. */
+const shownChanges = 10;
+
+export type EditInput = {
+  quantities: Record<string, number>;
+  removed: string[];
+  discount: number;
+};
+
+export type EditOutcome =
+  | { ok: true }
+  | { ok: false; reason: "not-pending" | "no-lines" | "quantity" | "discount" | "unknown-line" };
+
+/**
+ * Changes a pending order's quantities, removes lines and sets its one discount.
+ * The seller decides quantities, so any whole number from 1 is allowed (the
+ * buyer's minimums and packs apply at checkout). Each change is recorded.
+ */
+export async function editOrder(
+  businessId: string,
+  userId: string,
+  orderId: string,
+  input: EditInput,
+): Promise<EditOutcome> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const order = await lockOrder(tx, businessId, orderId);
+    if (order.status !== "pending") return { ok: false, reason: "not-pending" };
+    const lines = await readLines(tx, businessId, orderId);
+    const result = applyEdit(
+      lines.map((line) => ({ ...line, minOrderQty: 1, packSize: 1 })),
+      input,
+      order.deliveryFee,
+    );
+    if (!result.ok) return { ok: false, reason: result.problem };
+    if (result.lines.some((line) => line.quantity > maxLineQuantity)) {
+      return { ok: false, reason: "quantity" };
+    }
+    const before = new Map(lines.map((line) => [line.id, line]));
+    const changes: { product: string; from: number; to: number }[] = [];
+    for (const line of result.lines) {
+      const old = before.get(line.id)!;
+      if (old.quantity === line.quantity) continue;
+      changes.push({
+        product: old.productName.slice(0, 80),
+        from: old.quantity,
+        to: line.quantity,
+      });
+      await tx
+        .update(orderItems)
+        .set({ quantity: line.quantity, lineTotal: line.unitPrice * line.quantity })
+        .where(and(eq(orderItems.businessId, businessId), eq(orderItems.id, line.id)));
+    }
+    const removed = lines.filter((line) => input.removed.includes(line.id));
+    if (removed.length > 0) {
+      await tx.delete(orderItems).where(
+        and(
+          eq(orderItems.businessId, businessId),
+          eq(orderItems.orderId, orderId),
+          inArray(
+            orderItems.id,
+            removed.map((line) => line.id),
+          ),
+        ),
+      );
+    }
+    await tx
+      .update(orders)
+      .set({
+        subtotal: result.totals.subtotal,
+        discount: result.totals.discount,
+        total: result.totals.total,
+      })
+      .where(and(eq(orders.businessId, businessId), eq(orders.id, orderId)));
+    const entries: { kind: OrderActivityKind; details: Record<string, unknown> }[] = [];
+    if (changes.length > 0 || removed.length > 0) {
+      entries.push({
+        kind: "edited",
+        details: {
+          // Activity details stay under 4 KB: the first lines by name, then a count.
+          ...(changes.length > 0
+            ? { changed: changes.slice(0, shownChanges), changedCount: changes.length }
+            : {}),
+          ...(removed.length > 0
+            ? {
+                removed: removed.slice(0, shownChanges).map((line) => ({
+                  product: line.productName.slice(0, 80),
+                  quantity: line.quantity,
+                })),
+                removedCount: removed.length,
+              }
+            : {}),
+          ...(result.totals.discount !== order.discount
+            ? { discount: { from: order.discount, to: result.totals.discount } }
+            : {}),
+          total: result.totals.total,
+        },
+      });
+    } else if (result.totals.discount !== order.discount) {
+      // One entry per edit: entries in one transaction share a time and could swap.
+      entries.push({
+        kind: "discount",
+        details: { from: order.discount, to: result.totals.discount },
+      });
+    }
+    if (entries.length > 0) {
+      await insertActivity(
+        tx,
+        entries.map((entry) => ({ businessId, orderId, actorUserId: userId, ...entry })),
+      );
+    }
+    return { ok: true };
+  });
+}
+
+export type MoveOutcome = { ok: true } | { ok: false; reason: "not-allowed" | "reason" };
+
+/** Moves the order to a new status, with the reason a decline or cancel needs. */
+export async function moveOrder(
+  businessId: string,
+  userId: string,
+  orderId: string,
+  to: OrderStatus,
+  reasonText = "",
+): Promise<MoveOutcome> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const order = await lockOrder(tx, businessId, orderId);
+    if (!canMove(order.status, to)) return { ok: false, reason: "not-allowed" };
+    const reason = to === "declined" || to === "cancelled" ? cleanReason(reasonText) : null;
+    if ((to === "declined" || to === "cancelled") && !reason)
+      return { ok: false, reason: "reason" };
+    await tx
+      .update(orders)
+      .set({
+        status: to,
+        ...(to === "declined" ? { declineReason: reason } : {}),
+        ...(to === "cancelled" ? { cancelReason: reason } : {}),
+      })
+      .where(and(eq(orders.businessId, businessId), eq(orders.id, orderId)));
+    return { ok: true };
+  });
+}
+
+export const maxNoteLength = 1000;
+
+/** Adds an internal note. Notes are never shown to the buyer. */
+export async function addOrderNote(
+  businessId: string,
+  userId: string,
+  orderId: string,
+  text: string,
+): Promise<boolean> {
+  const note = text.trim();
+  if (note.length === 0 || note.length > maxNoteLength) return false;
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    await lockOrder(tx, businessId, orderId);
+    await insertActivity(tx, [
+      { businessId, orderId, actorUserId: userId, kind: "note", details: { text: note } },
+    ]);
+    return true;
+  });
+}
+
+/** Records that a member shared the order with the buyer, and returns what to send. */
+export async function recordOrderShared(businessId: string, userId: string, orderId: string) {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    await lockOrder(tx, businessId, orderId);
+    const [row] = await tx
+      .select({
+        token: orders.token,
+        status: orders.status,
+        number: orders.number,
+        prefix: orders.numberPrefix,
+        storeName: orders.storeName,
+        total: orders.total,
+        phone: orders.customerPhone,
+      })
+      .from(orders)
+      .where(and(eq(orders.businessId, businessId), eq(orders.id, orderId)));
+    await insertActivity(tx, [
+      {
+        businessId,
+        orderId,
+        actorUserId: userId,
+        kind: "shared",
+        details: { status: row!.status },
+      },
+    ]);
+    return { ...row!, number: formatOrderNumber(row!.prefix, row!.number) };
+  });
+}
