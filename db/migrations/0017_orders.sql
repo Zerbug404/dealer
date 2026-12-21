@@ -682,6 +682,24 @@ create or replace function app.order_by_token(order_token text) returns table (
     where order_token ~ '^[A-Za-z0-9_-]{43}$' and o.token = order_token
   $$;
 
+-- How the current store takes orders, for its cart and checkout pages: only the
+-- methods and delivery amounts, never the rest of the settings. Read inside withStore.
+create or replace function app.store_checkout() returns table (
+  pickup boolean, delivery boolean, delivery_fee bigint, free_delivery_over bigint
+)
+  language sql stable security definer
+  set search_path = ''
+  as $$
+    -- The same reading as app.submit_order: pickup unless turned off, delivery only
+    -- when turned on.
+    select c -> 'pickup' is distinct from 'false'::jsonb, coalesce(c -> 'delivery' = 'true'::jsonb, false),
+      coalesce(app.settings_cents(c -> 'deliveryFee'), 0),
+      app.settings_cents(c -> 'freeDeliveryOver')
+    from public.businesses b,
+      lateral (select coalesce(b.settings -> 'checkout', '{}'::jsonb) as c) settings
+    where b.id = app.current_store_id()
+  $$;
+
 -- A page of the orders a buyer business placed, newest first, for its members only.
 create or replace function app.my_purchases(buyer_id uuid, page_size integer, page_offset integer)
   returns table (
@@ -719,6 +737,7 @@ begin
     'app.submit_order(text, uuid, uuid, jsonb, jsonb, bigint)',
     'app.order_by_token(text)',
     'app.my_purchases(uuid, integer, integer)',
+    'app.store_checkout()',
     'app.record_store_event(uuid, text, uuid)',
     'app.record_order_status()',
     'app.is_clean_text(text, boolean)',
@@ -739,6 +758,7 @@ begin
     to dealer_app;
   grant execute on function app.order_by_token(text) to dealer_app;
   grant execute on function app.my_purchases(uuid, integer, integer) to dealer_app;
+  grant execute on function app.store_checkout() to dealer_app;
   grant execute on function app.record_store_event(uuid, text, uuid) to dealer_app;
 end
 $$;
@@ -753,6 +773,7 @@ begin
       'app.submit_order(text, uuid, uuid, jsonb, jsonb, bigint)'::regprocedure,
       'app.order_by_token(text)'::regprocedure,
       'app.my_purchases(uuid, integer, integer)'::regprocedure,
+      'app.store_checkout()'::regprocedure,
       'app.record_order_status()'::regprocedure,
       'app.check_order_item_change()'::regprocedure,
       'app.check_order_subtotal()'::regprocedure

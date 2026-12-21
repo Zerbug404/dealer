@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { takePercentOff } from "@/lib/money";
 import { resolvePrices } from "@/modules/pricing/rules";
 import type { Transaction } from "@/lib/db";
-import { withBusiness, withGuest, withUser } from "@/lib/tenancy";
+import { withBusiness, withGuest, withStore, withUser } from "@/lib/tenancy";
 import { priceLists } from "@/modules/pricing/schema";
 import { addMember, admin, createBusiness, expectDatabaseError } from "@/test/tenancy";
 
@@ -731,6 +731,49 @@ describe("buyer reads", () => {
         tx.execute(sql`select * from app.my_purchases(${buyer.businessId}, 20, 0)`),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("app.store_checkout", () => {
+  const read = (slug: string) =>
+    withStore(slug, ({ tx }) =>
+      tx.execute<{
+        pickup: boolean;
+        delivery: boolean;
+        delivery_fee: string;
+        free_delivery_over: string | null;
+      }>(sql`select * from app.store_checkout()`),
+    );
+
+  it("gives the store's methods and delivery amounts and nothing else", async () => {
+    const s = await store();
+    const other = await store();
+    await admin().execute(sql`update businesses set settings = jsonb_set(settings, '{checkout}',
+        '{"pickup": false, "delivery": true, "deliveryFee": 45000, "freeDeliveryOver": 2000000,
+          "orderPrefix": "SECRET", "messageTemplate": "x"}')
+      where id = ${s.businessId}`);
+    const [row] = await read(s.slug);
+    expect(row).toEqual({
+      pickup: false,
+      delivery: true,
+      delivery_fee: "45000",
+      free_delivery_over: "2000000",
+    });
+    // Defaults, and the other store's settings stay its own.
+    expect((await read(other.slug))[0]).toEqual({
+      pickup: true,
+      delivery: false,
+      delivery_fee: "0",
+      free_delivery_over: null,
+    });
+  });
+
+  it("returns nothing outside a store context", async () => {
+    const s = await store();
+    const rows = await withBusiness(s.businessId, s.userId, ({ tx }) =>
+      tx.execute(sql`select * from app.store_checkout()`),
+    );
+    expect(rows).toHaveLength(0);
   });
 });
 
