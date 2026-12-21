@@ -77,14 +77,12 @@ describe("prices", () => {
     );
     // Not even the owner connection, which RLS does not restrict.
     await expectDatabaseError(
-      admin()
-        .insert(prices)
-        .values({
-          businessId: a.businessId,
-          priceListId: a.retailId,
-          variantId: a.variantId,
-          price: 1,
-        }),
+      admin().insert(prices).values({
+        businessId: a.businessId,
+        priceListId: a.retailId,
+        variantId: a.variantId,
+        price: 1,
+      }),
       /Retail has no entered prices/,
     );
     for (const price of [-1, 100_000_000_001]) {
