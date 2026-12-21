@@ -64,7 +64,9 @@ for (const { name, viewport } of widths) {
       await staff.getByRole("button", { name: "Join Dilani Wholesale" }).click();
       await expect(staff).toHaveURL(new RegExp(`/w/${slug}$`));
       await staff.goto(`/w/${slug}/team`);
-      await expect(staff.getByText("People who work in this business.")).toBeVisible();
+      await expect(
+        staff.getByText("People who work in this business.").filter({ visible: true }),
+      ).toBeVisible();
       await expectAccessible(staff);
       await staffContext.close();
 
