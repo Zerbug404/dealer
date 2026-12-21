@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { greeting } from "@/lib/time";
 import { businessTypeLabels } from "@/modules/accounts/business-types";
 import { formatWhatsapp } from "@/modules/accounts/rules";
+import { getStorefrontSettings } from "@/modules/accounts/businesses";
 import { listMembers } from "@/modules/accounts/team";
 import { productTotals } from "@/modules/catalog/queries";
 import { buttonClasses } from "@/ui/button";
@@ -27,7 +28,7 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 
 type SetupStep = { label: string; done: boolean; href?: string; action?: string };
 
-/** Only steps that work in this milestone (docs/specs/M0-foundation.md). Hidden once all are done. */
+/** Only steps that work today. Hidden once all are done. */
 function SetupChecklist({ steps }: { steps: SetupStep[] }) {
   const remaining = steps.filter((step) => !step.done).length;
   if (remaining === 0) return null;
@@ -85,10 +86,14 @@ function SetupChecklist({ steps }: { steps: SetupStep[] }) {
 async function Overview({ params }: { params: PageProps<"/w/[business]">["params"] }) {
   const { business: slug } = await params;
   const { user, role, business } = await loadWorkspace(slug);
-  const [members, totals] =
+  const [members, totals, storefront] =
     role === "owner"
-      ? await Promise.all([listMembers(business.id, user.id), productTotals(business.id, user.id)])
-      : [[], null];
+      ? await Promise.all([
+          listMembers(business.id, user.id),
+          productTotals(business.id, user.id),
+          getStorefrontSettings(business.id, user.id),
+        ])
+      : [[], null, null];
   const firstName = user.name.includes("@") ? "" : user.name.split(/\s+/)[0];
   await io();
   const hello = greeting(new Date(), business.timeZone);
@@ -117,6 +122,12 @@ async function Overview({ params }: { params: PageProps<"/w/[business]">["params
               done: (totals?.products ?? 0) > 0,
               href: `/w/${business.slug}/products/import`,
               action: "Import products",
+            },
+            {
+              label: "Style your store",
+              done: storefront?.saved ?? false,
+              href: `/w/${business.slug}/storefront`,
+              action: "Style store",
             },
             {
               label: "Invite your team",

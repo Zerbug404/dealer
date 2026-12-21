@@ -18,6 +18,7 @@ export type BulkSelection =
 export type BulkChange =
   | { kind: "category"; categoryId: string | null }
   | { kind: "status"; status: ProductStatus }
+  | { kind: "featured"; featured: boolean }
   | { kind: "price"; cents: number }
   | { kind: "percent"; percent: number }
   | { kind: "delete" };
@@ -94,6 +95,9 @@ export function applyBulkChange(
       }
       case "status":
         await tx.update(products).set({ status: change.status }).where(mine);
+        break;
+      case "featured":
+        await tx.update(products).set({ featured: change.featured }).where(mine);
         break;
       case "price":
         await tx

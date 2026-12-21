@@ -129,6 +129,7 @@ const bulkSelectionInput = z.discriminatedUnion("kind", [
 const bulkChangeInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("category"), categoryId: z.uuid().nullable() }),
   z.object({ kind: z.literal("status"), status: z.enum(["active", "hidden"]) }),
+  z.object({ kind: z.literal("featured"), featured: z.boolean() }),
   z.object({ kind: z.literal("price"), cents: z.number().int().min(0).max(maxCents) }),
   z.object({
     kind: z.literal("percent"),

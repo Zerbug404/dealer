@@ -94,6 +94,14 @@ describe("bulk changes", () => {
     await bulkProductsAction(seller.slug, selection, { kind: "category", categoryId: null });
     expect((await product(ids.mug))?.categoryId).toBeNull();
 
+    expect(
+      await bulkProductsAction(seller.slug, selection, { kind: "featured", featured: true }),
+    ).toEqual({ ok: true, products: 2 });
+    expect((await product(ids.tee))?.featured).toBe(true);
+    expect((await product(ids.cap))?.featured).toBe(false);
+    await bulkProductsAction(seller.slug, selection, { kind: "featured", featured: false });
+    expect((await product(ids.mug))?.featured).toBe(false);
+
     await bulkProductsAction(seller.slug, selection, { kind: "price", cents: 120_000 });
     expect(await prices(seller.businessId)).toEqual({
       "TEE-S": 120_000,
@@ -253,6 +261,7 @@ describe("bulk changes", () => {
       { kind: "percent", percent: 50 },
       { kind: "status", status: "hidden" },
       { kind: "category", categoryId: null },
+      { kind: "featured", featured: true },
     ]) {
       expect(await bulkProductsAction(a.slug, guessed, change)).toEqual({ ok: true, products: 0 });
     }
@@ -262,7 +271,11 @@ describe("bulk changes", () => {
       MUG: 90_000,
       CAP: 50_000,
     });
-    expect(await product(theirs.mug)).toMatchObject({ status: "active", categoryId: null });
+    expect(await product(theirs.mug)).toMatchObject({
+      status: "active",
+      categoryId: null,
+      featured: false,
+    });
 
     // Mixing my ids with theirs changes only mine.
     const [myTee] = await admin()
@@ -336,6 +349,7 @@ describe("bulk changes", () => {
       { kind: "price", cents: -1 },
       { kind: "price", cents: 1.5 },
       { kind: "status", status: "draft" },
+      { kind: "featured", featured: "yes" },
       { kind: "rename" },
     ]) {
       expect(await bulkProductsAction(seller.slug, selection, change)).toMatchObject({ ok: false });
