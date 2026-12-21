@@ -34,7 +34,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const product = await loadStoreProduct(slug, id);
   if (!product) return { title: "Product not found", robots: { index: false } };
   const description = [priceText(product), product.brand].filter(Boolean).join(" · ");
-  const image = productImageUrl(product.images[0]);
   return {
     title: product.name,
     description,
@@ -43,7 +42,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       title: product.name,
       description,
       url: `${await siteOrigin()}/s/${slug.toLowerCase()}/products/${product.id}`,
-      images: image ? [{ url: image, alt: product.name }] : undefined,
     },
   };
 }

@@ -58,3 +58,25 @@ export async function toProductWebp(bytes: Uint8Array): Promise<Buffer> {
     throw new UnreadableImageError();
   }
 }
+/** Size of link preview images (Open Graph), the size WhatsApp and others crop to. */
+export const linkPreviewSize = { width: 1200, height: 630 };
+
+/**
+ * A JPEG link preview of a stored product photo: the whole photo, centred on
+ * white at 1,200 x 630. JPEG because not every chat app shows WebP previews.
+ */
+export async function toLinkPreviewJpeg(bytes: Uint8Array): Promise<Buffer> {
+  if (!looksLikeAcceptedImage(bytes)) throw new UnreadableImageError();
+  try {
+    return await sharp(bytes, { limitInputPixels: maxInputPixels, failOn: "error" })
+      .resize(linkPreviewSize.width, linkPreviewSize.height, {
+        fit: "contain",
+        background: { r: 255, g: 255, b: 255 },
+      })
+      .flatten({ background: { r: 255, g: 255, b: 255 } })
+      .jpeg({ quality: 80, mozjpeg: true })
+      .toBuffer();
+  } catch {
+    throw new UnreadableImageError();
+  }
+}
