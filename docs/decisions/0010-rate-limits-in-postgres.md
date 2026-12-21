@@ -10,7 +10,7 @@ Decisions 0006 and 0009 left request limits for business creation and the store 
 
 - Limits live in the database we already run: a `rate_limits` table (`key text`, `window_start timestamptz`, `count integer`, primary key on both) with row-level security and no grants to `dealer_app`.
 - One security definer function, `app.hit_rate_limit(key text, max_hits integer, window_seconds integer) returns boolean`, does an `insert ... on conflict do update` that adds one to the current window and returns whether the count is still within the limit. It deletes that key's expired windows in the same statement, so the table stays small without a scheduled job.
-- Keys name the action and who does it, for example `trade-request:user:{id}`, `trade-request:seller:{id}:buyer:{id}`, `create-business:user:{id}`, `store-event:store:{id}:session:{id}`. Keys never hold IP addresses or other personal data, in line with the analytics rules.
+- Keys name the action and who does it, for example `trade-request:user:{id}`, `trade-request:seller:{id}:buyer:{id}` (checked inside `app.request_trade_access`), `create-business:user:{id}`, `store-event:store:{id}:session:{id}`. Keys never hold IP addresses or other personal data, in line with the analytics rules.
 - Each limited action makes this one extra round trip. Limits are fixed windows, which is enough for abuse control. Precise smoothing is not needed.
 
 ## Consequences
