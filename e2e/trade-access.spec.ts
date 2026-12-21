@@ -91,7 +91,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
 
   // The buyer now sees the approval.
   await page.reload();
-  await expect(page.getByRole("status").getByText("Approved")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Approved", { exact: true })).toBeVisible();
   await buyerContext.close();
   await sellerContext.close();
 });
