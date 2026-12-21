@@ -57,9 +57,14 @@ test("an approved buyer sees their prices on the store and a guest sees Retail",
   // Product page, reached by a client navigation whose data request is private too.
   await buyer.goto(`/s/${store}/products`);
   const productHref = await desk.getByRole("link", { name: "Desk lamp" }).getAttribute("href");
-  const rsc = buyer.waitForResponse(
-    (r) => r.url().includes(productHref!) && r.request().headers()["rsc"] === "1",
-  );
+  // The navigation's own data request, not a prefetch: prefetches carry only the
+  // static shell (Retail), which may be cached.
+  const rsc = buyer.waitForResponse((r) => {
+    const headers = r.request().headers();
+    return (
+      r.url().includes(productHref!) && headers["rsc"] === "1" && !headers["next-router-prefetch"]
+    );
+  });
   await desk.getByRole("link", { name: "Desk lamp" }).click();
   expectPrivate((await rsc).headers());
   await expect(buyer.getByRole("heading", { level: 2, name: "Desk lamp" })).toBeVisible();
