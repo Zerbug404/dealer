@@ -665,7 +665,7 @@ $$;
 -- token may read it, signed in or not.
 create or replace function app.order_by_token(order_token text) returns table (
   number bigint, number_prefix text, status text, store_name text, store_slug text,
-  store_whatsapp text, customer_name text, customer_phone text, shop_name text,
+  store_whatsapp text, store_time_zone text, customer_name text, customer_phone text, shop_name text,
   delivery_method text, delivery_address text, note text, price_list_label text,
   subtotal bigint, delivery_fee bigint, discount bigint, total bigint, currency text,
   decline_reason text, cancel_reason text, submitted_at timestamptz, confirmed_at timestamptz,
@@ -674,7 +674,7 @@ create or replace function app.order_by_token(order_token text) returns table (
   language sql stable security definer
   set search_path = ''
   as $$
-    select o.number, o.number_prefix, o.status, o.store_name, b.slug, b.whatsapp,
+    select o.number, o.number_prefix, o.status, o.store_name, b.slug, b.whatsapp, b.time_zone,
       o.customer_name, o.customer_phone, o.shop_name, o.delivery_method, o.delivery_address,
       o.note, o.price_list_label, o.subtotal, o.delivery_fee, o.discount, o.total,
       o.currency::text, o.decline_reason, o.cancel_reason, o.submitted_at, o.confirmed_at,

@@ -669,6 +669,7 @@ describe("buyer reads", () => {
       number: "1",
       status: "pending",
       store_slug: s.slug,
+      store_time_zone: "Asia/Colombo",
       price_list_label: "Retail",
       lines: [{ productName: "Lamp", quantity: 1, unitPrice: 100000, lineTotal: 100000 }],
     });
