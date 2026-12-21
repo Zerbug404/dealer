@@ -18,5 +18,5 @@ Workspace reads go through `withBusiness`, whose policies need a signed-in membe
 ## Consequences
 
 - One connection role, two narrow paths; every store query gets cross-store tests (store A's context sees nothing of store B, hidden products, or suspended stores).
-- Analytics volume is not limited by the database; the event route adds a per-visitor rate limit held in memory (M2 ticket 8).
+- Analytics volume is not limited by the database. A per-visitor limit held in memory would not hold across Vercel's serverless instances, so the event route (`/s/{slug}/events`) gets its limit from the first shared rate limiter with guest checkout (M3, see decision 0006). Until then it accepts only same-origin JSON beacons of at most 512 bytes, drops bots and prefetches, and counts a visit once per 30-minute session.
 - Caching keys must include the store id, since the same code serves every store.

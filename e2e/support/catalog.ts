@@ -102,3 +102,19 @@ export async function seedLargeCatalog(slug: string, count: number, categoryCoun
     await sql.end();
   }
 }
+
+/** Counts the store's analytics events by kind, for tests of visit counting. */
+export async function countStoreEvents(slug: string): Promise<Record<string, number>> {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to read events.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const rows = await sql<{ kind: string; total: number }[]>`
+      select e.kind, count(*)::int as total from analytics_events e
+      join businesses b on b.id = e.business_id
+      where b.slug = ${slug} group by e.kind`;
+    return Object.fromEntries(rows.map((row) => [row.kind, row.total]));
+  } finally {
+    await sql.end();
+  }
+}

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  isBotUserAgent,
+  parseStoreBeacon,
+  readStoreSession,
   chooseOption,
   findVariant,
   isFiltered,
@@ -184,5 +187,35 @@ describe("whatsappShareLink", () => {
     expect(whatsappShareLink("Cable & charger", "https://dealer.lk/s/a/products/1")).toBe(
       "https://wa.me/?text=Cable%20%26%20charger%0Ahttps%3A%2F%2Fdealer.lk%2Fs%2Fa%2Fproducts%2F1",
     );
+  });
+});
+
+describe("analytics rules", () => {
+  const phone =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  it("tells people from bots and previews", () => {
+    expect(isBotUserAgent(phone)).toBe(false);
+    for (const agent of [
+      null,
+      "",
+      "Googlebot/2.1 (+http://www.google.com/bot.html)",
+      "WhatsApp/2.23.20.0 A",
+      "facebookexternalhit/1.1",
+      "curl/8.5.0",
+      "Mozilla/5.0 HeadlessChrome/120.0",
+    ]) {
+      expect(isBotUserAgent(agent)).toBe(true);
+    }
+  });
+  it("reads beacon bodies strictly", () => {
+    const id = "6f1c2b9e-1d2a-4c3b-8a7d-0e1f2a3b4c5d";
+    expect(parseStoreBeacon({})).toEqual({ productId: null });
+    expect(parseStoreBeacon({ productId: id.toUpperCase() })).toEqual({ productId: id });
+    expect(parseStoreBeacon({ productId: "x" })).toBeNull();
+    expect(parseStoreBeacon([])).toBeNull();
+    expect(parseStoreBeacon("x")).toBeNull();
+    expect(readStoreSession(id)).toBe(id);
+    expect(readStoreSession("nope")).toBeNull();
+    expect(readStoreSession(undefined)).toBeNull();
   });
 });
