@@ -6,7 +6,7 @@ import { loadStoreCategories } from "@/modules/storefront/queries";
 import { buttonClasses } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
-import { CategoryTiles } from "../category-tiles";
+import { CategoryTiles, CategoryTilesSkeleton } from "../category-tiles";
 
 export const metadata: Metadata = { title: "Categories" };
 
@@ -53,11 +53,7 @@ export default function StoreCategoriesPage({ params }: PageProps<"/s/[store]/ca
       fallback={
         <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading categories">
           <Skeleton className="h-7 w-40" />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
-            {Array.from({ length: 6 }, (_, index) => (
-              <Skeleton key={index} className="h-18 rounded-lg" />
-            ))}
-          </div>
+          <CategoryTilesSkeleton />
         </div>
       }
     >

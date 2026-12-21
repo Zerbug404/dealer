@@ -20,7 +20,7 @@ async function StoreAbout({ params }: { params: PageProps<"/s/[store]/about">["p
     ...(store.whatsapp ? [{ label: "WhatsApp", value: formatWhatsapp(store.whatsapp) }] : []),
   ];
   return (
-    <Card>
+    <Card className="max-w-3xl">
       <CardBody className="flex flex-col gap-6">
         <h2 className="text-title-sm font-semibold text-text">About {store.name}</h2>
         {store.description ? (

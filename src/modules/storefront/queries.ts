@@ -121,7 +121,7 @@ export type StoreHome = {
 };
 
 /** How many products the Featured and New arrivals sections show. */
-export const homeSectionSize = 8;
+export const homeSectionSize = 6;
 
 const homeList = {
   search: "",

@@ -7,7 +7,7 @@ import { storeProductSearch } from "@/modules/storefront/rules";
 import { loadStore, loadStoreHome } from "@/modules/storefront/queries";
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
-import { CategoryTiles } from "./category-tiles";
+import { CategoryTiles, CategoryTilesSkeleton } from "./category-tiles";
 import { ProductCard } from "./product-card";
 
 function Section({
@@ -30,7 +30,7 @@ function Section({
         {more ? (
           <Link
             href={more.href}
-            className="inline-flex min-h-touch items-center text-body font-medium text-accent hover:underline"
+            className="inline-flex min-h-touch items-center text-body-lg font-medium text-accent hover:underline sm:text-body"
           >
             {more.label}
           </Link>
@@ -43,7 +43,7 @@ function Section({
 
 function ProductGrid({ slug, products }: { slug: string; products: StoreProductCard[] }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
       {products.map((product) => (
         <li key={product.id} className="flex">
           <ProductCard product={product} href={`/s/${slug}/products/${product.id}`} />
@@ -164,16 +164,12 @@ function HomeSkeleton() {
     <div className="flex flex-col gap-8" aria-busy="true" aria-label="Loading store">
       <div className="flex flex-col gap-4">
         <Skeleton className="h-7 w-40" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
-          {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton key={index} className="h-18 rounded-lg" />
-          ))}
-        </div>
+        <CategoryTilesSkeleton />
       </div>
       <div className="flex flex-col gap-4">
         <Skeleton className="h-7 w-40" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
-          {Array.from({ length: 4 }, (_, index) => (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
+          {Array.from({ length: 6 }, (_, index) => (
             <Skeleton key={index} className="aspect-square w-full rounded-lg" />
           ))}
         </div>
