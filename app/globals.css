@@ -175,3 +175,11 @@
     }
   }
 }
+
+/* Scroll containers that offer their own controls (store banners) hide the native bar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

@@ -130,12 +130,12 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
 
   return (
     <div className="flex flex-col gap-8 lg:gap-10">
-      {banners.length > 0 ? <StoreBanners slides={banners} /> : null}
       {store.storefront.announcement ? (
         <p className="rounded-lg bg-accent-tint px-4 py-3 text-body-lg font-medium text-accent-strong sm:text-body">
           {store.storefront.announcement}
         </p>
       ) : null}
+      {banners.length > 0 ? <StoreBanners slides={banners} /> : null}
       {shown.length > 0 ? (
         shown.map((section) => (
           <HomeSection key={section.kind} kind={section.kind} slug={slug} {...home} />

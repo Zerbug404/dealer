@@ -45,6 +45,12 @@ export function BannersCard({ slug, banners, onChange }: Props) {
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);
   const moveButtons = useRef(new Map<string, HTMLButtonElement | null>());
+  // Focus targets, so keyboard focus never drops to the page when rows change.
+  const removeButtons = useRef(new Map<string, HTMLButtonElement | null>());
+  const keepButtons = useRef(new Map<string, HTMLButtonElement | null>());
+  const altInputs = useRef(new Map<string, HTMLInputElement | null>());
+  const focusLater = (target: () => HTMLElement | null | undefined) =>
+    requestAnimationFrame(() => target()?.focus());
   const { slides } = banners;
 
   function onFile(file: File | undefined) {
@@ -82,7 +88,12 @@ export function BannersCard({ slug, banners, onChange }: Props) {
         (slide) => !slides.some((kept) => kept.path === slide.path),
       );
       onChange({ ...banners, slides: [...slides, ...added] });
-      setMessage({ kind: "status", text: "Banner added." });
+      setMessage({
+        kind: "status",
+        text: "Banner added. Describe it, then save the storefront.",
+      });
+      const fresh = added[0]?.path;
+      if (fresh) focusLater(() => altInputs.current.get(fresh));
     });
   }
 
@@ -98,8 +109,12 @@ export function BannersCard({ slug, banners, onChange }: Props) {
         });
         return;
       }
-      onChange({ ...banners, slides: slides.filter((slide) => slide.path !== path) });
+      const index = slides.findIndex((slide) => slide.path === path);
+      const left = slides.filter((slide) => slide.path !== path);
+      onChange({ ...banners, slides: left });
       setMessage({ kind: "status", text: "Banner removed." });
+      const next = left[Math.min(index, left.length - 1)];
+      focusLater(() => (next ? altInputs.current.get(next.path) : input.current));
     });
   }
 
@@ -156,6 +171,9 @@ export function BannersCard({ slug, banners, onChange }: Props) {
                         hint="Read aloud by screen readers. Describe what the picture shows."
                       >
                         <Input
+                          ref={(node) => {
+                            altInputs.current.set(slide.path, node);
+                          }}
                           value={slide.alt}
                           maxLength={maxBannerAltLength}
                           onChange={(event) =>
@@ -184,7 +202,13 @@ export function BannersCard({ slug, banners, onChange }: Props) {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setConfirming(null)}
+                            ref={(node) => {
+                              keepButtons.current.set(slide.path, node);
+                            }}
+                            onClick={() => {
+                              setConfirming(null);
+                              focusLater(() => removeButtons.current.get(slide.path));
+                            }}
                             className={cn(linkButton, "text-text-secondary")}
                           >
                             Keep
@@ -221,8 +245,14 @@ export function BannersCard({ slug, banners, onChange }: Props) {
                           <button
                             type="button"
                             disabled={pending}
+                            ref={(node) => {
+                              removeButtons.current.set(slide.path, node);
+                            }}
                             aria-label={`Remove banner ${number}`}
-                            onClick={() => setConfirming(slide.path)}
+                            onClick={() => {
+                              setConfirming(slide.path);
+                              focusLater(() => keepButtons.current.get(slide.path));
+                            }}
                             className={cn(linkButton, "ml-2 text-danger")}
                           >
                             Remove
@@ -264,8 +294,9 @@ export function BannersCard({ slug, banners, onChange }: Props) {
             </p>
           )}
           <p className="text-small text-text-secondary">
-            Wide pictures work best, about 3 times as wide as tall. Adding or removing a banner
-            saves at once; order, descriptions and showing them save with the page.
+            Wide pictures work best, about 3 times as wide as tall. Phones show the middle part, so
+            keep text and products near the centre. Adding or removing a banner saves at once;
+            order, descriptions and showing them save with Save storefront.
           </p>
           {message ? (
             <p

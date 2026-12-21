@@ -9,11 +9,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { NotFoundError } from "@/lib/tenancy";
 import {
   addStoreBanner,
+  getStorefrontSettings,
   listMyBusinesses,
   removeStoreBanner,
   TooManyBannersError,
 } from "./businesses";
-import type { StoreBanners } from "./settings";
+import { maxStoreBanners, type StoreBanners } from "./settings";
 
 // Store banner files (M2 ticket 7). Owners only. Order, descriptions and on/off are
 // saved with the rest of the Storefront page (saveStorefrontSettingsAction).
@@ -53,6 +54,37 @@ async function removeFile(path: string) {
   }
 }
 
+// Files no slide points to (a failed delete, or a crash between upload and save)
+// count against the bucket's 6-file limit per business, so each upload first
+// removes them. Files under 10 minutes old are left alone: another upload may be
+// about to record them.
+const orphanAgeMs = 10 * 60 * 1000;
+
+async function removeOrphanFiles(businessId: string, stored: StoreBanners) {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.storage.from(bucket).list(businessId, { limit: 100 });
+    if (error) throw error;
+    const kept = new Set(stored.slides.map((slide) => slide.path));
+    const cutoff = Date.now() - orphanAgeMs;
+    const orphans = (data ?? [])
+      .map((file) => ({
+        path: `${businessId}/${file.name}`,
+        created: Date.parse(file.created_at ?? ""),
+      }))
+      .filter(
+        (file) => !kept.has(file.path) && Number.isFinite(file.created) && file.created < cutoff,
+      )
+      .map((file) => file.path);
+    if (orphans.length > 0) {
+      const removed = await supabase.storage.from(bucket).remove(orphans);
+      if (removed.error) throw removed.error;
+    }
+  } catch (error) {
+    logFailure("removing unused store banners failed", error);
+  }
+}
+
 function revalidate(slug: string) {
   revalidatePath(`/w/${slug}/storefront`);
   revalidatePath(`/s/${slug}`, "layout");
@@ -70,6 +102,12 @@ export async function uploadStoreBannerAction(
   if (file.size > maxBannerUploadBytes) {
     return { ok: false, error: "The image must be 2 MB or smaller." };
   }
+  const { user, business } = found;
+  // Checked again under lock when the slide is recorded; this only saves the work.
+  const stored = (await getStorefrontSettings(business.id, user.id)).settings.banners;
+  if (stored.slides.length >= maxStoreBanners) {
+    return { ok: false, error: `A store can have up to ${maxStoreBanners} banners.` };
+  }
   let webp: Buffer;
   try {
     webp = await toBannerWebp(new Uint8Array(await file.arrayBuffer()));
@@ -81,7 +119,7 @@ export async function uploadStoreBannerAction(
     return { ok: false, error: "This image is too large. Try another." };
   }
 
-  const { user, business } = found;
+  await removeOrphanFiles(business.id, stored);
   const path = `${business.id}/${randomUUID()}.webp`;
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.storage.from(bucket).upload(path, webp, {

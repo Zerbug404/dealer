@@ -9,6 +9,7 @@ import { businesses } from "./schema";
 const session = vi.hoisted(() => ({ userId: null as string | null }));
 const storage = vi.hoisted(() => ({
   files: new Set<string>(),
+  created: new Map<string, string>(),
   lastBody: null as Uint8Array | null,
 }));
 
@@ -22,6 +23,15 @@ vi.mock("@/lib/supabase/server", () => ({
           storage.lastBody = body;
           return { error: null };
         },
+        list: async (folder: string) => ({
+          data: [...storage.files]
+            .filter((path) => path.startsWith(`${folder}/`))
+            .map((path) => ({
+              name: path.slice(folder.length + 1),
+              created_at: storage.created.get(path) ?? new Date().toISOString(),
+            })),
+          error: null,
+        }),
         remove: async (paths: string[]) => {
           for (const path of paths) storage.files.delete(path);
           return { error: null };
@@ -52,6 +62,7 @@ const ownerOnly = { ok: false, error: "Only an owner can change the storefront."
 beforeEach(() => {
   session.userId = null;
   storage.files.clear();
+  storage.created.clear();
   storage.lastBody = null;
 });
 
@@ -104,6 +115,21 @@ describe("store banner actions", () => {
       error: "A store can have up to 3 banners.",
     });
     expect(storage.files.size).toBe(3);
+  });
+
+  it("clears old files no banner uses before uploading, and keeps recent ones", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const old = `${a.businessId}/${crypto.randomUUID()}.webp`;
+    const recent = `${a.businessId}/${crypto.randomUUID()}.webp`;
+    storage.files.add(old);
+    storage.created.set(old, new Date(Date.now() - 60 * 60 * 1000).toISOString());
+    storage.files.add(recent);
+    const added = await uploadStoreBannerAction(a.slug, bannerForm());
+    if (!added.ok) throw new Error(added.error);
+    expect(storage.files.has(old)).toBe(false);
+    expect(storage.files.has(recent)).toBe(true);
+    expect(storage.files.has(added.banners.slides[0]!.path)).toBe(true);
   });
 
   it("refuses staff, other businesses and suspended businesses", async () => {
