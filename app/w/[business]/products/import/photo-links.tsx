@@ -10,7 +10,7 @@ const shownFailures = 50;
 
 export function PhotoProgress({ done, total }: { done: number; total: number }) {
   const percent = total === 0 ? 0 : Math.round((done / total) * 100);
-  const text = `Added ${count.format(done)} of ${count.format(total)} photos`;
+  const text = `Checked ${count.format(done)} of ${count.format(total)} links`;
   return (
     <Card>
       <CardHeader
@@ -48,7 +48,8 @@ export function PhotoResults({ summary }: { summary: PhotoSummary }) {
         description={
           `${count.format(added)} ${added === 1 ? "photo" : "photos"} added.` +
           (failures.length > 0
-            ? ` ${count.format(failures.length)} ${failures.length === 1 ? "link was" : "links were"} not added. Products without photos get them when you import the file again.`
+            ? ` ${count.format(failures.length)} ${failures.length === 1 ? "link was" : "links were"} not added. Products without photos get them when you import the file again.` +
+              (failures.length > shownFailures ? ` Showing the first ${shownFailures}.` : "")
             : "")
         }
       />
