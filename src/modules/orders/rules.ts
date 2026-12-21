@@ -6,7 +6,14 @@ import { formatMoney } from "@/lib/money";
 import { normaliseWhatsapp } from "@/modules/accounts/rules";
 
 /** The order statuses (the migration's check constraint lists the same). */
-export type OrderStatus = "pending" | "confirmed" | "completed" | "declined" | "cancelled";
+export const orderStatuses = [
+  "pending",
+  "confirmed",
+  "completed",
+  "declined",
+  "cancelled",
+] as const;
+export type OrderStatus = (typeof orderStatuses)[number];
 
 // Status moves -----------------------------------------------------------------------
 

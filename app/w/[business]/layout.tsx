@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { logoUrl } from "@/lib/storage";
 import { businessTypeLabels } from "@/modules/accounts/business-types";
+import { countPendingOrders } from "@/modules/orders/orders-list";
 import { countOpenTradeRequests } from "@/modules/pricing/trade-requests";
 import { Skeleton } from "@/ui/skeleton";
 import { loadWorkspace } from "./workspace";
@@ -15,8 +16,10 @@ async function Frame({
 }) {
   const { business: slug } = await params;
   const { user, role, business, businesses } = await loadWorkspace(slug);
-  const openTradeRequests =
-    role === "owner" ? await countOpenTradeRequests(business.id, user.id) : 0;
+  const [openTradeRequests, pendingOrders] = await Promise.all([
+    role === "owner" ? countOpenTradeRequests(business.id, user.id) : 0,
+    countPendingOrders(business.id, user.id),
+  ]);
   const subtitle = [businessTypeLabels[business.businessType], business.city]
     .filter(Boolean)
     .join(" · ");
@@ -32,6 +35,7 @@ async function Frame({
       }}
       businesses={businesses}
       openTradeRequests={openTradeRequests}
+      pendingOrders={pendingOrders}
     >
       {children}
     </WorkspaceShell>
