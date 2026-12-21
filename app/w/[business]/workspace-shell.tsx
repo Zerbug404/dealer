@@ -13,6 +13,7 @@ import {
   Plus,
   Settings,
   ShoppingBag,
+  ShoppingCart,
   Store,
   Users,
 } from "lucide-react";
@@ -168,6 +169,17 @@ function SidebarContents({
                 icon={Building2}
                 label="Customers"
                 active={pathname.startsWith(`${base}/customers`)}
+                onNavigate={onNavigate}
+              />
+            </li>
+          ) : null}
+          {role === "owner" ? (
+            <li>
+              <SidebarNavLink
+                href={`${base}/checkout`}
+                icon={ShoppingCart}
+                label="Checkout"
+                active={pathname.startsWith(`${base}/checkout`)}
                 onNavigate={onNavigate}
               />
             </li>

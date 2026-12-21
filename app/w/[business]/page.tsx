@@ -14,6 +14,7 @@ import { buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { storeDomain } from "@/lib/site";
+import { getCheckoutSettings } from "@/modules/orders/checkout";
 import { loadWorkspace } from "./workspace";
 
 export const metadata: Metadata = { title: "Overview · DEALER" };
@@ -87,15 +88,16 @@ function SetupChecklist({ steps }: { steps: SetupStep[] }) {
 async function Overview({ params }: { params: PageProps<"/w/[business]">["params"] }) {
   const { business: slug } = await params;
   const { user, role, business } = await loadWorkspace(slug);
-  const [members, totals, storefront, tradeList] =
+  const [members, totals, storefront, tradeList, checkout] =
     role === "owner"
       ? await Promise.all([
           listMembers(business.id, user.id),
           productTotals(business.id, user.id),
           getStorefrontSettings(business.id, user.id),
           hasTradePriceList(business.id, user.id),
+          getCheckoutSettings(business.id, user.id),
         ])
-      : [[], null, null, false];
+      : [[], null, null, false, null];
   const firstName = user.name.includes("@") ? "" : user.name.split(/\s+/)[0];
   await io();
   const hello = greeting(new Date(), business.timeZone);
@@ -130,6 +132,12 @@ async function Overview({ params }: { params: PageProps<"/w/[business]">["params
               done: storefront?.saved ?? false,
               href: `/w/${business.slug}/storefront`,
               action: "Style store",
+            },
+            {
+              label: "Set up checkout",
+              done: checkout?.saved ?? false,
+              href: `/w/${business.slug}/checkout`,
+              action: "Set up checkout",
             },
             {
               label: "Create a price list",
