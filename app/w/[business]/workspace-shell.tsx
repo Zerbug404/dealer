@@ -119,15 +119,6 @@ function SidebarContents({
               onNavigate={onNavigate}
             />
           </li>
-          <li>
-            <SidebarNavLink
-              href={`${base}/team`}
-              icon={Users}
-              label="Team"
-              active={pathname.startsWith(`${base}/team`)}
-              onNavigate={onNavigate}
-            />
-          </li>
           {role === "owner" ? (
             <li>
               <SidebarNavLink
@@ -139,6 +130,15 @@ function SidebarContents({
               />
             </li>
           ) : null}
+          <li>
+            <SidebarNavLink
+              href={`${base}/team`}
+              icon={Users}
+              label="Team"
+              active={pathname.startsWith(`${base}/team`)}
+              onNavigate={onNavigate}
+            />
+          </li>
           {role === "owner" ? (
             <li>
               <SidebarNavLink

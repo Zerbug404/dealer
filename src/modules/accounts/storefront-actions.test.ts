@@ -75,12 +75,36 @@ describe("saveStorefrontSettingsAction", () => {
       { ...valid, announcement: "x".repeat(121) },
       { ...valid, sections: valid.sections.slice(1) },
       { ...valid, sections: [...valid.sections.slice(1), valid.sections[1]] },
+      { ...valid, announcement: "Sale\u202Eevil" },
+      { ...valid, announcement: "a\u0000b" },
       null,
       "settings",
     ]) {
       expect(await saveStorefrontSettingsAction(a.slug, input)).toMatchObject({ ok: false });
     }
     expect((await storedSettings(a.businessId)).storefront).toBeUndefined();
+  });
+
+  it("stores only the known settings, never extra keys", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const result = await saveStorefrontSettingsAction(a.slug, {
+      ...valid,
+      secret: "x",
+      sections: valid.sections.map((section) => ({ ...section, extra: 1 })),
+    });
+    expect(result).toEqual({ ok: true });
+    const stored = (await storedSettings(a.businessId)).storefront as Record<string, unknown>;
+    expect(Object.keys(stored).sort()).toEqual(["accent", "announcement", "sections"]);
+    for (const section of stored.sections as Record<string, unknown>[]) {
+      expect(Object.keys(section).sort()).toEqual(["enabled", "kind"]);
+    }
+  });
+
+  it("reads settings only for members of the business", async () => {
+    const a = await createBusiness({ name: "A" });
+    const b = await createBusiness({ name: "B" });
+    await expect(getStorefrontSettings(a.businessId, b.userId)).rejects.toThrow();
   });
 
   it("refuses staff, other businesses and suspended businesses", async () => {

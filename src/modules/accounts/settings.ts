@@ -54,18 +54,21 @@ export function readStorefrontSettings(stored: unknown): StorefrontSettings {
   return storefrontSettings.parse(object);
 }
 
-/** What an owner saves from the Storefront page. Strict: the whole set, each section once. */
+/** What an owner saves from the Storefront page: the whole set, each section once. Unknown keys are dropped. */
 export const storefrontSettingsInput = z.object({
   accent: z.enum(storeAccents, { error: "Choose a colour." }),
   announcement: z
     .string()
+    .max(1000, `Keep the announcement to ${maxAnnouncementLength} characters.`)
     .transform((text) => text.replace(/\s+/g, " ").trim())
     .pipe(
       z
         .string()
-        .max(
-          maxAnnouncementLength,
-          `Keep the announcement to ${maxAnnouncementLength} characters.`,
+        .max(maxAnnouncementLength, `Keep the announcement to ${maxAnnouncementLength} characters.`)
+        // Control and invisible formatting characters (NUL, bidi overrides) never belong in it.
+        .refine(
+          (text) => !/[\p{Cc}\p{Cf}]/u.test(text),
+          "Remove special characters from the announcement.",
         ),
     ),
   sections: z

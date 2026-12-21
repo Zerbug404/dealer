@@ -18,6 +18,7 @@ export type EditableProduct = {
   packSize: number;
   minOrderQty: number;
   status: ProductStatus;
+  featured: boolean;
   optionNames: string[];
   /** Storage paths of the product's photos; the first is the cover. */
   images: string[];
@@ -81,6 +82,7 @@ export function getProductForEdit(
       packSize: product.packSize,
       minOrderQty: product.minOrderQty,
       status: product.status,
+      featured: product.featured,
       optionNames: product.optionNames,
       images: product.images,
       variants: variants.map((variant) => ({
@@ -126,6 +128,7 @@ export function saveProduct(
       packSize: input.packSize,
       minOrderQty: input.minOrderQty,
       status: input.status,
+      ...(input.featured === undefined ? {} : { featured: input.featured }),
       optionNames: input.optionNames,
     };
 

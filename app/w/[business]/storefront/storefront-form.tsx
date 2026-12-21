@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Check } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
 import {
   homeSectionLabels,
@@ -29,15 +29,25 @@ export function StorefrontForm({ slug, initial }: Props) {
   const [sections, setSections] = useState<HomeSection[]>(initial.sections);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [moved, setMoved] = useState("");
   const toast = useToast();
+  const moveButtons = useRef(new Map<string, HTMLButtonElement | null>());
 
   function move(index: number, by: -1 | 1) {
-    setSections((current) => {
-      const next = [...current];
-      const [item] = next.splice(index, 1);
-      next.splice(index + by, 0, item!);
-      return next;
-    });
+    const item = sections[index]!;
+    const next = [...sections];
+    next.splice(index, 1);
+    next.splice(index + by, 0, item);
+    setSections(next);
+    const position = index + by;
+    setMoved(
+      `${homeSectionLabels[item.kind].title} moved to position ${position + 1} of ${next.length}.`,
+    );
+    // At the top or bottom the pressed button turns off; keep focus on the item.
+    const edge = position === 0 ? "down" : position === next.length - 1 ? "up" : null;
+    if (edge) {
+      requestAnimationFrame(() => moveButtons.current.get(`${item.kind}-${edge}`)?.focus());
+    }
   }
 
   function save() {
@@ -64,12 +74,6 @@ export function StorefrontForm({ slug, initial }: Props) {
         save();
       }}
     >
-      {error ? (
-        <p role="alert" className="rounded-md bg-danger-bg px-4 py-3 text-body text-danger">
-          {error}
-        </p>
-      ) : null}
-
       <Card>
         <CardHeader
           title="Accent colour"
@@ -127,12 +131,11 @@ export function StorefrontForm({ slug, initial }: Props) {
             id="storefront-announcement"
             label="Announcement text"
             hint={`${announcement.length} of ${maxAnnouncementLength} characters`}
-            live
           >
             <Input
               value={announcement}
               maxLength={maxAnnouncementLength}
-              placeholder="For example: Free delivery in Colombo on orders over Rs 50,000"
+              placeholder="For example Free delivery in Colombo"
               onChange={(event) => setAnnouncement(event.target.value)}
             />
           </Field>
@@ -149,7 +152,7 @@ export function StorefrontForm({ slug, initial }: Props) {
             {sections.map((section, index) => {
               const label = homeSectionLabels[section.kind];
               return (
-                <li key={section.kind} className="flex items-center gap-3 py-2">
+                <li key={section.kind} className="flex items-center gap-3">
                   <Checkbox
                     id={`section-${section.kind}`}
                     label={label.title}
@@ -169,6 +172,9 @@ export function StorefrontForm({ slug, initial }: Props) {
                     <Button
                       type="button"
                       variant="ghost"
+                      ref={(node) => {
+                        moveButtons.current.set(`${section.kind}-up`, node);
+                      }}
                       aria-label={`Move ${label.title} up`}
                       disabled={index === 0}
                       onClick={() => move(index, -1)}
@@ -179,6 +185,9 @@ export function StorefrontForm({ slug, initial }: Props) {
                     <Button
                       type="button"
                       variant="ghost"
+                      ref={(node) => {
+                        moveButtons.current.set(`${section.kind}-down`, node);
+                      }}
                       aria-label={`Move ${label.title} down`}
                       disabled={index === sections.length - 1}
                       onClick={() => move(index, 1)}
@@ -191,9 +200,17 @@ export function StorefrontForm({ slug, initial }: Props) {
               );
             })}
           </ol>
+          <p aria-live="polite" className="sr-only">
+            {moved}
+          </p>
         </CardBody>
       </Card>
 
+      {error ? (
+        <p role="alert" className="rounded-md bg-danger-bg px-4 py-3 text-body text-danger">
+          {error}
+        </p>
+      ) : null}
       <div className="flex">
         <Button type="submit" disabled={pending}>
           {pending ? "Saving" : "Save storefront"}

@@ -20,7 +20,7 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex max-w-3xl flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-title font-semibold text-text">Storefront</h1>
           <p className="text-body text-text-secondary">
@@ -42,6 +42,7 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
         >
           <ExternalLink aria-hidden strokeWidth={1.5} />
           Preview store
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>
       </div>
       <StorefrontForm slug={business.slug} initial={settings} />
@@ -52,7 +53,13 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
 function StorefrontSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading storefront">
-      <Skeleton className="h-9 w-48" />
+      <div className="flex max-w-3xl flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-9 w-48" />
+          <Skeleton className="h-5 w-80 max-w-full" />
+        </div>
+        <Skeleton className="h-10 w-36 rounded-md" />
+      </div>
       <Skeleton className="h-56 w-full max-w-3xl rounded-lg" />
       <Skeleton className="h-40 w-full max-w-3xl rounded-lg" />
       <Skeleton className="h-64 w-full max-w-3xl rounded-lg" />
