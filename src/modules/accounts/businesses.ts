@@ -7,7 +7,14 @@ import {
   type CreateBusinessInput,
 } from "./rules";
 import { businesses, users, type Role } from "./schema";
-import { readStorefrontSettings, type StorefrontSettingsInput } from "./settings";
+import {
+  isBannerPath,
+  maxStoreBanners,
+  mergeBanners,
+  readStorefrontSettings,
+  type StoreBanners,
+  type StorefrontSettingsInput,
+} from "./settings";
 
 /** Another business already uses the store address. */
 export class SlugTakenError extends Error {
@@ -182,19 +189,84 @@ export function updateStorefrontSettings(
   userId: string,
   input: StorefrontSettingsInput,
 ) {
+  return changeStorefront(businessId, userId, (current) => ({
+    accent: input.accent,
+    announcement: input.announcement,
+    sections: input.sections,
+    banners: mergeBanners(current.banners, input.banners),
+  }));
+}
+
+/** Thrown when a business already has the most banners allowed. */
+export class TooManyBannersError extends Error {
+  constructor() {
+    super(`A store can have up to ${maxStoreBanners} banners.`);
+    this.name = "TooManyBannersError";
+  }
+}
+
+/**
+ * Reads the stored storefront settings with the business row locked, applies
+ * `change` and stores the result. Owners of active businesses only.
+ */
+function changeStorefront(
+  businessId: string,
+  userId: string,
+  change: (current: ReturnType<typeof readStorefrontSettings>) => object,
+) {
   return withBusiness(
     businessId,
     userId,
     async ({ tx }) => {
-      const updated = await tx
+      const [row] = await tx.execute<{ storefront: unknown }>(
+        sql`select settings -> 'storefront' as storefront from businesses
+            where id = ${businessId} and status = 'active' for update`,
+      );
+      if (!row) throw new NotFoundError();
+      const next = change(readStorefrontSettings(row.storefront));
+      await tx
         .update(businesses)
         .set({
-          settings: sql`jsonb_set(${businesses.settings}, '{storefront}', ${JSON.stringify(input)}::jsonb, true)`,
+          settings: sql`jsonb_set(${businesses.settings}, '{storefront}', ${JSON.stringify(next)}::jsonb, true)`,
         })
-        .where(and(eq(businesses.id, businessId), eq(businesses.status, "active")))
-        .returning({ id: businesses.id });
-      if (updated.length === 0) throw new NotFoundError();
+        .where(eq(businesses.id, businessId));
+      return next;
     },
     { requireRole: "owner" },
   );
+}
+
+/** Adds an uploaded banner file as the last slide. */
+export async function addStoreBanner(
+  businessId: string,
+  userId: string,
+  path: string,
+): Promise<StoreBanners> {
+  if (!isBannerPath(businessId, path)) throw new NotFoundError();
+  let banners: StoreBanners = { enabled: false, slides: [] };
+  await changeStorefront(businessId, userId, (current) => {
+    if (current.banners.slides.length >= maxStoreBanners) throw new TooManyBannersError();
+    banners = { ...current.banners, slides: [...current.banners.slides, { path, alt: "" }] };
+    return { ...current, banners };
+  });
+  return banners;
+}
+
+/** Removes one slide. Returns the banners left; the caller deletes the file. */
+export async function removeStoreBanner(
+  businessId: string,
+  userId: string,
+  path: string,
+): Promise<StoreBanners> {
+  if (!isBannerPath(businessId, path)) throw new NotFoundError();
+  let banners: StoreBanners = { enabled: false, slides: [] };
+  await changeStorefront(businessId, userId, (current) => {
+    if (!current.banners.slides.some((slide) => slide.path === path)) throw new NotFoundError();
+    banners = {
+      ...current.banners,
+      slides: current.banners.slides.filter((slide) => slide.path !== path),
+    };
+    return { ...current, banners };
+  });
+  return banners;
 }

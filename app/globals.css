@@ -74,6 +74,9 @@
   --breakpoint-lg: 64rem;
   --breakpoint-xl: 80rem;
 
+  --aspect-banner: 3 / 1;
+  --aspect-banner-phone: 2 / 1;
+
   --container-content: 90rem;
   --spacing-sidebar: 16.5rem;
   --spacing-touch: 2.75rem;
@@ -170,5 +173,13 @@
       animation-duration: 0ms !important;
       animation-iteration-count: 1 !important;
     }
+  }
+}
+
+/* Scroll containers that offer their own controls (store banners) hide the native bar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }

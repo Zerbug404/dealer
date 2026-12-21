@@ -1,0 +1,105 @@
+"use client";
+
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
+import { bannerUrl } from "@/lib/storage";
+import type { StoreBanner } from "@/modules/accounts/settings";
+
+const arrow =
+  "absolute top-1/2 hidden size-touch -translate-y-1/2 items-center justify-center rounded-full bg-surface text-text shadow-overlay transition-opacity hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-0 sm:flex";
+
+/**
+ * Banner slides at the top of the store home, in the owner's order. On phones the
+ * next slide peeks in and slides swipe; from 640 px wide, arrows move between them.
+ * Nothing renders when there are none.
+ */
+export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
+  const list = useRef<HTMLUListElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: false });
+  const shown = slides.flatMap((slide) => {
+    const url = bannerUrl(slide.path);
+    return url ? [{ ...slide, url }] : [];
+  });
+  const several = shown.length > 1;
+
+  useEffect(() => {
+    const node = list.current;
+    if (!node || !several) return;
+    const update = () =>
+      setEdges({
+        start: node.scrollLeft <= 4,
+        end: node.scrollLeft + node.clientWidth >= node.scrollWidth - 4,
+      });
+    update();
+    node.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      node.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [several]);
+
+  if (shown.length === 0) return null;
+  const page = (by: -1 | 1) =>
+    list.current?.scrollBy({ left: by * list.current.clientWidth, behavior: "smooth" });
+
+  return (
+    <section aria-label="Store banners" className="relative">
+      <ul
+        ref={list}
+        // Several slides scroll sideways; the list takes focus so keyboards can scroll it.
+        tabIndex={several ? 0 : undefined}
+        aria-label={several ? `${shown.length} banners` : undefined}
+        className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        {shown.map((slide, index) => (
+          <li
+            key={slide.path}
+            className={cn(
+              "relative aspect-banner-phone shrink-0 snap-start overflow-hidden rounded-xl bg-muted sm:aspect-banner",
+              // On phones the next slide peeks in, so it is clear there are more.
+              several ? "w-11/12 sm:w-full" : "w-full",
+            )}
+          >
+            <Image
+              src={slide.url}
+              alt={slide.alt}
+              fill
+              priority={index === 0}
+              sizes={
+                several
+                  ? "(min-width: 1440px) 1392px, (min-width: 640px) calc(100vw - 3rem), 92vw"
+                  : "(min-width: 1440px) 1392px, 100vw"
+              }
+              className="object-cover"
+            />
+          </li>
+        ))}
+      </ul>
+      {several ? (
+        <>
+          <button
+            type="button"
+            aria-label="Previous banner"
+            disabled={edges.start}
+            onClick={() => page(-1)}
+            className={cn(arrow, "left-4")}
+          >
+            <ChevronLeft aria-hidden strokeWidth={1.5} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next banner"
+            disabled={edges.end}
+            onClick={() => page(1)}
+            className={cn(arrow, "right-4")}
+          >
+            <ChevronRight aria-hidden strokeWidth={1.5} />
+          </button>
+        </>
+      ) : null}
+    </section>
+  );
+}

@@ -3,6 +3,7 @@
 import { ImagePlus, LoaderCircle } from "lucide-react";
 import Image from "next/image";
 import { useId, useRef, useState, useTransition } from "react";
+import { shrinkImage } from "@/lib/shrink-image";
 import { productImageUrl } from "@/lib/storage";
 import {
   removeProductImageAction,
@@ -19,27 +20,6 @@ const acceptedTypes = ["image/png", "image/jpeg", "image/webp"];
 // before upload, so what reaches the server stays under its 2 MB limit.
 const maxChosenBytes = 20 * 1024 * 1024;
 const maxSide = 1600;
-
-/** Scales the photo so its longest side is at most 1,600 px and encodes it as WebP, or JPEG where WebP is unsupported. */
-async function shrink(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Canvas is not available");
-  context.imageSmoothingQuality = "high";
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const encode = (type: string) =>
-    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
-  const webp = await encode("image/webp");
-  if (webp?.type === "image/webp") return webp;
-  const jpeg = await encode("image/jpeg");
-  if (!jpeg) throw new Error("The image could not be encoded");
-  return jpeg;
-}
 
 const linkButton =
   "min-h-touch text-small font-medium hover:underline disabled:opacity-50 sm:min-h-6";
@@ -78,7 +58,7 @@ export function ProductImages({ slug, productId, productName, initial }: Props) 
       for (const file of chosen) {
         let blob: Blob;
         try {
-          blob = await shrink(file);
+          blob = await shrinkImage(file, maxSide);
         } catch {
           setMessage({ kind: "error", text: `${file.name} could not be read. Try another photo.` });
           break;

@@ -1,10 +1,13 @@
 import type { NextConfig } from "next";
 
-// Business logos and product images in Supabase Storage (see src/lib/storage.ts).
+// Business logos, product images and store banners in Supabase Storage (see src/lib/storage.ts).
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const logoPattern = supabaseUrl ? [new URL("/storage/v1/object/public/logos/**", supabaseUrl)] : [];
 const productImagePattern = supabaseUrl
   ? [new URL("/storage/v1/object/public/product-images/**", supabaseUrl)]
+  : [];
+const bannerPattern = supabaseUrl
+  ? [new URL("/storage/v1/object/public/store-banners/**", supabaseUrl)]
   : [];
 
 const nextConfig: NextConfig = {
@@ -19,6 +22,7 @@ const nextConfig: NextConfig = {
       new URL("https://lh3.googleusercontent.com/**"),
       ...logoPattern,
       ...productImagePattern,
+      ...bannerPattern,
     ],
   },
   turbopack: {

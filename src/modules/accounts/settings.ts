@@ -6,7 +6,7 @@ import { z } from "zod";
 export const storeAccents = ["green", "blue", "violet", "teal", "rose", "amber"] as const;
 export type StoreAccent = (typeof storeAccents)[number];
 
-/** Home page sections, in their default order. Banner slides join in M2 ticket 7. */
+/** Home page sections, in their default order. Banners sit above them (M2 ticket 7). */
 export const homeSectionKinds = ["categories", "featured", "new_arrivals"] as const;
 export type HomeSectionKind = (typeof homeSectionKinds)[number];
 export type HomeSection = { kind: HomeSectionKind; enabled: boolean };
@@ -37,6 +37,50 @@ function normaliseSections(value: unknown): HomeSection[] {
   return sections;
 }
 
+export const maxStoreBanners = 3;
+export const maxBannerAltLength = 120;
+/** A banner file in the store-banners bucket: {business_id}/{uuid}.webp (migration 0010). */
+const bannerPathPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/;
+
+export function isBannerPath(businessId: string, path: string): boolean {
+  return bannerPathPattern.test(path) && path.startsWith(`${businessId}/`);
+}
+
+const bannerAlt = z
+  .string()
+  .max(1000, `Keep the description to ${maxBannerAltLength} characters.`)
+  .transform((text) => text.replace(/\s+/g, " ").trim())
+  .pipe(
+    z
+      .string()
+      .max(maxBannerAltLength, `Keep the description to ${maxBannerAltLength} characters.`)
+      .refine((text) => !/[\p{Cc}\p{Cf}]/u.test(text), "Remove special characters."),
+  );
+
+export type StoreBanner = { path: string; alt: string };
+/** Banners are off until the owner turns them on; turning them off keeps the slides. */
+export type StoreBanners = { enabled: boolean; slides: StoreBanner[] };
+export const noBanners: StoreBanners = { enabled: false, slides: [] };
+
+function normaliseBanners(value: unknown): StoreBanners {
+  const parsed = z
+    .object({ enabled: z.boolean().catch(false), slides: z.array(z.unknown()).catch([]) })
+    .safeParse(value);
+  if (!parsed.success) return noBanners;
+  const seen = new Set<string>();
+  const slides: StoreBanner[] = [];
+  for (const entry of parsed.data.slides) {
+    const slide = z
+      .object({ path: z.string().regex(bannerPathPattern), alt: bannerAlt.catch("") })
+      .safeParse(entry);
+    if (!slide.success || seen.has(slide.data.path) || slides.length >= maxStoreBanners) continue;
+    seen.add(slide.data.path);
+    slides.push(slide.data);
+  }
+  return { enabled: parsed.data.enabled, slides };
+}
+
 export const storefrontSettings = z.object({
   accent: z.enum(storeAccents).catch("green"),
   announcement: z
@@ -45,6 +89,7 @@ export const storefrontSettings = z.object({
     .pipe(z.string().max(maxAnnouncementLength))
     .catch(""),
   sections: z.unknown().optional().transform(normaliseSections),
+  banners: z.unknown().optional().transform(normaliseBanners),
 });
 export type StorefrontSettings = z.infer<typeof storefrontSettings>;
 
@@ -79,6 +124,14 @@ export const storefrontSettingsInput = z.object({
         new Set(sections.map((section) => section.kind)).size === homeSectionKinds.length,
       "Every home section must be listed once.",
     ),
+  // Order, descriptions and on/off for banners already uploaded. Files are added and
+  // removed by their own actions; the server keeps only slides it already has.
+  banners: z
+    .object({
+      enabled: z.boolean(),
+      slides: z.array(z.object({ path: z.string().max(200), alt: bannerAlt })).max(maxStoreBanners),
+    })
+    .optional(),
 });
 export type StorefrontSettingsInput = z.infer<typeof storefrontSettingsInput>;
 
@@ -96,3 +149,32 @@ export const homeSectionLabels: Record<HomeSectionKind, { title: string; descrip
   featured: { title: "Featured", description: "Products you mark as featured." },
   new_arrivals: { title: "New arrivals", description: "Your newest active products." },
 };
+
+/**
+ * The banners to store when an owner saves the Storefront page: their order,
+ * descriptions and on/off, but only for slides already stored. A slide uploaded or
+ * removed in another tab since the page loaded is kept or stays removed.
+ */
+export function mergeBanners(
+  stored: StoreBanners,
+  input: StorefrontSettingsInput["banners"],
+): StoreBanners {
+  if (!input) return stored;
+  const storedPaths = new Set(stored.slides.map((slide) => slide.path));
+  const slides: StoreBanner[] = [];
+  for (const slide of input.slides) {
+    if (storedPaths.has(slide.path) && !slides.some((kept) => kept.path === slide.path)) {
+      slides.push(slide);
+    }
+  }
+  for (const slide of stored.slides) {
+    if (!slides.some((kept) => kept.path === slide.path)) slides.push(slide);
+  }
+  return { enabled: input.enabled, slides };
+}
+
+/** The banners a store shows: none while they are off, and only this business's files. */
+export function visibleBanners(businessId: string, banners: StoreBanners): StoreBanner[] {
+  if (!banners.enabled) return [];
+  return banners.slides.filter((slide) => isBannerPath(businessId, slide.path));
+}

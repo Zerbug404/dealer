@@ -11,3 +11,10 @@ export function productImageUrl(path: string | null | undefined): string | null 
   if (!path || !base) return null;
   return `${base.replace(/\/$/, "")}/storage/v1/object/public/product-images/${path}`;
 }
+
+/** Public address of a store banner in the Supabase `store-banners` bucket. */
+export function bannerUrl(path: string | null | undefined): string | null {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!path || !base) return null;
+  return `${base.replace(/\/$/, "")}/storage/v1/object/public/store-banners/${path}`;
+}
