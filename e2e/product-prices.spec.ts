@@ -154,7 +154,7 @@ test("an import sets and removes prices in a list by column", async ({
   await expect(create).toBeHidden();
 
   await page.goto(`/w/${slug}/products/import`);
-  await page.getByLabel("Choose file").setInputFiles({
+  const file = {
     name: "prices.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(
@@ -162,8 +162,15 @@ test("an import sets and removes prices in a list by column", async ({
         "\n",
       ),
     ),
-  });
-  await expect(page.getByRole("heading", { name: "Match your columns" })).toBeVisible();
+  };
+  // A file picked before the page hydrates is lost, so pick it again until it shows.
+  const mapping = page.getByRole("heading", { name: "Match your columns" });
+  await expect(async () => {
+    if (!(await mapping.isVisible())) {
+      await page.getByLabel("Choose file").setInputFiles(file, { timeout: 2_000 });
+    }
+    await expect(mapping).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByLabel("Price: Reseller")).toHaveValue("3");
   await expect(page.getByText("an empty cell keeps the current price")).toBeVisible();
   await expectAccessible(page);
