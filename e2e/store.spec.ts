@@ -65,7 +65,9 @@ test("a guest searches, filters and sorts the store's products", async ({
     { name: "Secret item", sku: "SEC-1", price: 1_000, hidden: true },
   ]);
 
-  const guest = await browser.newPage();
+  // axe needs a page from its own context, not browser.newPage().
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
   await guest.goto(`/s/${slug}`);
   await guest.getByRole("link", { name: "Products" }).click();
   await expect(guest.getByRole("heading", { name: "All products" })).toBeVisible();
@@ -87,5 +89,5 @@ test("a guest searches, filters and sorts the store's products", async ({
   await expect(guest.getByRole("heading", { name: "No products match" })).toBeVisible();
   await guest.getByRole("link", { name: "Clear filters" }).first().click();
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
-  await guest.close();
+  await guestContext.close();
 });
