@@ -268,3 +268,37 @@ describe("staff and large edits", () => {
     expect(new TextEncoder().encode(JSON.stringify(entry.details)).length).toBeLessThan(4096);
   });
 });
+
+describe("edit quantity rules", () => {
+  it("applies the product's current pack size to changed quantities only", async () => {
+    const s = await store();
+    const orderId = await place(s);
+    // After the order, the first product starts selling in packs of 4.
+    await admin().execute(sql`update products set pack_size = 4 where id =
+      (select product_id from product_variants where id = ${s.variants[0]!})`);
+    const { lines } = (await getOrderDetail(s.businessId, s.userId, orderId))!;
+    const [packed, other] = lines;
+    // The packed line keeps its old quantity of 2 while another line changes.
+    expect(
+      await editOrder(s.businessId, s.userId, orderId, {
+        quantities: { [other!.id]: 3 },
+        removed: [],
+        discount: 0,
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      await editOrder(s.businessId, s.userId, orderId, {
+        quantities: { [packed!.id]: 3 },
+        removed: [],
+        discount: 0,
+      }),
+    ).toEqual({ ok: false, reason: "quantity" });
+    expect(
+      await editOrder(s.businessId, s.userId, orderId, {
+        quantities: { [packed!.id]: 8 },
+        removed: [],
+        discount: 0,
+      }),
+    ).toEqual({ ok: true });
+  });
+});

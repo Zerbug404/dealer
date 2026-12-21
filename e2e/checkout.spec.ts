@@ -99,6 +99,15 @@ for (const [label, viewport] of [
     await expect(panel.getByText("Price list: Retail")).toBeVisible();
     await expect(panel.getByText("Approved buyer")).toHaveCount(0);
     await expectAccessible(page);
+    // Edit while pending: two lamps and a discount; the prices stay as ordered.
+    await panel.getByRole("button", { name: "Edit items" }).click();
+    await panel.getByLabel("Quantity").fill("2");
+    await panel.getByLabel("Discount (Rs)").fill("100");
+    await expect(panel.getByText("Rs 1,880", { exact: true })).toBeVisible();
+    await expectAccessible(page);
+    await panel.getByRole("button", { name: "Save changes" }).click();
+    await expect(panel.getByRole("button", { name: "Edit items" })).toBeVisible();
+    expect((await storeOrders(slug))[0]!.total).toBe(188_000);
     await panel.getByRole("button", { name: "Confirm order" }).click();
     await expect(panel.getByText("Confirmed", { exact: true })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Send on WhatsApp" })).toBeVisible();

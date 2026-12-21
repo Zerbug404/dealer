@@ -33,6 +33,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { useToast } from "@/ui/toast";
 import { OrderStatusBadge } from "../../../order-status-badge";
+import { OrderEditor } from "./order-editor";
 
 export type PanelLine = {
   id: string;
@@ -163,6 +164,7 @@ export function OrderPanel({
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
+  const [editing, setEditing] = useState(false);
   const [pending, startTransition] = useTransition();
   const tabIds = useId();
   const reasonRef = useRef<HTMLTextAreaElement>(null);
@@ -202,6 +204,7 @@ export function OrderPanel({
       setAsking(null);
       setReason("");
       setReasonError(null);
+      setEditing(false);
       router.refresh();
       return true;
     }
@@ -276,7 +279,8 @@ export function OrderPanel({
       router.refresh();
     });
 
-  const footer = asking ? (
+  const canEdit = order.status === "pending";
+  const footer = editing ? null : asking ? (
     <div className="flex w-full flex-col gap-3">
       <div className="flex flex-col gap-2">
         <label htmlFor="order-reason" className="text-body font-medium text-text">
@@ -481,39 +485,66 @@ export function OrderPanel({
             tabIndex={0}
             className="flex flex-col gap-4 outline-none"
           >
-            <>
-              <ul className="flex flex-col divide-y divide-border">
-                {order.lines.map((line) => (
-                  <li key={line.id} className="flex items-start justify-between gap-4 py-3">
-                    <div className="flex min-w-0 flex-col">
-                      <span className="text-body text-text">{line.productName}</span>
-                      <span className="text-small text-text-secondary">
-                        {[line.variantLabel, line.sku].filter(Boolean).join(" · ")}
-                      </span>
-                      <span className="text-small text-text-secondary tabular-nums">
-                        {line.quantity} × {formatMoney(line.unitPrice)}
-                      </span>
-                    </div>
-                    <span className="shrink-0 text-body font-medium text-text tabular-nums">
-                      {formatMoney(line.lineTotal)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <dl className="flex flex-col gap-2 text-body">
-                <Amount label="Subtotal" value={formatMoney(order.subtotal)} />
-                {order.method === "delivery" ? (
-                  <Amount
-                    label="Delivery"
-                    value={order.deliveryFee === 0 ? "Free" : formatMoney(order.deliveryFee)}
-                  />
+            {editing ? (
+              <OrderEditor
+                slug={slug}
+                orderId={order.id}
+                orderNumber={order.number}
+                lines={order.lines}
+                deliveryFee={order.method === "delivery" ? order.deliveryFee : 0}
+                discount={order.discount}
+                onClose={() => {
+                  setEditing(false);
+                  requestAnimationFrame(() => document.getElementById("order-edit")?.focus());
+                }}
+                onConflict={conflicted}
+              />
+            ) : (
+              <>
+                {canEdit ? (
+                  <Button
+                    id="order-edit"
+                    variant="secondary"
+                    className="self-start"
+                    aria-disabled={working || asking !== null || undefined}
+                    onClick={() => (working || asking ? null : setEditing(true))}
+                  >
+                    Edit items
+                  </Button>
                 ) : null}
-                {order.discount > 0 ? (
-                  <Amount label="Discount" value={`−${formatMoney(order.discount)}`} />
-                ) : null}
-                <Amount label="Total" value={formatMoney(order.total)} strong />
-              </dl>
-            </>
+                <ul className="flex flex-col divide-y divide-border">
+                  {order.lines.map((line) => (
+                    <li key={line.id} className="flex items-start justify-between gap-4 py-3">
+                      <div className="flex min-w-0 flex-col">
+                        <span className="text-body text-text">{line.productName}</span>
+                        <span className="text-small text-text-secondary">
+                          {[line.variantLabel, line.sku].filter(Boolean).join(" · ")}
+                        </span>
+                        <span className="text-small text-text-secondary tabular-nums">
+                          {line.quantity} × {formatMoney(line.unitPrice)}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-body font-medium text-text tabular-nums">
+                        {formatMoney(line.lineTotal)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <dl className="flex flex-col gap-2 text-body">
+                  <Amount label="Subtotal" value={formatMoney(order.subtotal)} />
+                  {order.method === "delivery" ? (
+                    <Amount
+                      label="Delivery"
+                      value={order.deliveryFee === 0 ? "Free" : formatMoney(order.deliveryFee)}
+                    />
+                  ) : null}
+                  {order.discount > 0 ? (
+                    <Amount label="Discount" value={`−${formatMoney(order.discount)}`} />
+                  ) : null}
+                  <Amount label="Total" value={formatMoney(order.total)} strong />
+                </dl>
+              </>
+            )}
           </div>
 
           <div

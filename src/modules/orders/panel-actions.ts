@@ -75,7 +75,7 @@ const editInput = z
 const editErrors: Record<string, string> = {
   "not-pending": "Only a pending order can be edited.",
   "no-lines": "An order needs at least one item. Decline it instead.",
-  quantity: "Enter whole quantities from 1.",
+  quantity: "A quantity is too large, below the product's minimum order, or not a whole pack.",
   discount: "The discount cannot be more than the subtotal.",
   "unknown-line": conflict.error,
 };

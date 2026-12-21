@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { withBusiness, type BusinessContext } from "@/lib/tenancy";
+import type { Transaction } from "@/lib/db";
 import { moneyForExport } from "@/lib/money";
 import {
   enteredPricesIn,
@@ -7,7 +8,7 @@ import {
   type EnteredPrices,
 } from "@/modules/pricing/price-entries";
 import { likePattern, type ProductListQuery, type StockState } from "./rules";
-import { categories, productVariants, type ProductStatus } from "./schema";
+import { categories, products, productVariants, type ProductStatus } from "./schema";
 
 // Read functions of the catalog module. Everything runs inside withBusiness, so
 // row-level security limits every query to the current business.
@@ -204,6 +205,34 @@ export async function variantRetailPrices(
         ),
       ),
   );
+}
+
+/**
+ * The current minimum order and pack size for these variants, read inside the
+ * caller's transaction (orders checks a seller's edit against them). Variants that
+ * no longer exist are left out.
+ */
+export async function variantQuantityRules(
+  tx: Transaction,
+  businessId: string,
+  variantIds: readonly string[],
+): Promise<Map<string, { minOrderQty: number; packSize: number }>> {
+  if (variantIds.length === 0) return new Map();
+  const rows = await tx
+    .select({
+      variantId: productVariants.id,
+      minOrderQty: products.minOrderQty,
+      packSize: products.packSize,
+    })
+    .from(productVariants)
+    .innerJoin(
+      products,
+      and(eq(products.businessId, businessId), eq(products.id, productVariants.productId)),
+    )
+    .where(
+      and(eq(productVariants.businessId, businessId), inArray(productVariants.id, [...variantIds])),
+    );
+  return new Map(rows.map(({ variantId, ...rule }) => [variantId, rule]));
 }
 
 /** Counts for the stat cards above the products list. */

@@ -4,6 +4,7 @@
 // The database checks transitions, totals and reasons again (0017_orders.sql).
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Transaction } from "@/lib/db";
+import { variantQuantityRules } from "@/modules/catalog/queries";
 import { withBusiness } from "@/lib/tenancy";
 import {
   applyEdit,
@@ -108,6 +109,7 @@ async function readLines(tx: Transaction, businessId: string, orderId: string) {
   return tx
     .select({
       id: orderItems.id,
+      variantId: orderItems.variantId,
       productName: orderItems.productName,
       variantLabel: orderItems.variantLabel,
       sku: orderItems.sku,
@@ -230,8 +232,20 @@ export async function editOrder(
     const order = await lockOrder(tx, businessId, orderId);
     if (order.status !== "pending") return { ok: false, reason: "not-pending" };
     const lines = await readLines(tx, businessId, orderId);
+    // The product's current minimum and pack size apply to quantities the seller
+    // changes; untouched lines, and lines whose product is gone, accept any quantity.
+    const rules = await variantQuantityRules(
+      tx,
+      businessId,
+      lines.flatMap((line) => (line.variantId ? [line.variantId] : [])),
+    );
     const result = applyEdit(
-      lines.map((line) => ({ ...line, minOrderQty: 1, packSize: 1 })),
+      lines.map((line) => ({
+        ...line,
+        ...((line.variantId &&
+          (input.quantities[line.id] ?? line.quantity) !== line.quantity &&
+          rules.get(line.variantId)) || { minOrderQty: 1, packSize: 1 }),
+      })),
       input,
       order.deliveryFee,
     );
