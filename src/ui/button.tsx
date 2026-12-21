@@ -8,7 +8,8 @@ const base =
   "inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-5 [&_svg]:shrink-0";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-brand-600 text-text-on-brand hover:bg-brand-700 active:bg-brand-700",
+  // accent is brand-600 everywhere except store pages, which may pick another accent.
+  primary: "bg-accent text-text-on-brand hover:bg-accent-strong active:bg-accent-strong",
   secondary: "border border-border-strong bg-surface text-text hover:bg-bg active:bg-muted",
   ghost: "text-text hover:bg-muted active:bg-muted",
   danger: "bg-danger text-text-on-brand hover:opacity-90 active:opacity-90",

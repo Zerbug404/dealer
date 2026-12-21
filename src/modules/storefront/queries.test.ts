@@ -1,0 +1,76 @@
+import { sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { products } from "@/modules/catalog/schema";
+import { admin, createBusiness } from "@/test/tenancy";
+import { loadStore } from "./queries";
+
+async function addProducts(businessId: string, active: number, hidden: number) {
+  const rows = [
+    ...Array.from({ length: active }, (_, index) => ({ businessId, name: `Active ${index}` })),
+    ...Array.from({ length: hidden }, (_, index) => ({
+      businessId,
+      name: `Hidden ${index}`,
+      status: "hidden" as const,
+    })),
+  ];
+  if (rows.length > 0) await admin().insert(products).values(rows);
+}
+
+describe("loadStore", () => {
+  it("returns the store's public profile and counts only its own active products", async () => {
+    const a = await createBusiness({ name: "Store A" });
+    const b = await createBusiness({ name: "Store B" });
+    await admin().execute(
+      sql`update businesses set city = 'Kandy', whatsapp = '+94771234567', legal_name = 'A (Pvt) Ltd',
+          description = 'Phone accessories', settings = '{"storefront":{"accent":"teal"},"private":1}'
+          where id = ${a.businessId}`,
+    );
+    await addProducts(a.businessId, 3, 2);
+    await addProducts(b.businessId, 5, 0);
+
+    const store = await loadStore(a.slug);
+    expect(store).toEqual({
+      id: a.businessId,
+      slug: a.slug,
+      name: "Store A",
+      businessType: "wholesaler",
+      city: "Kandy",
+      address: null,
+      whatsapp: "+94771234567",
+      description: "Phone accessories",
+      logoPath: null,
+      storefront: { accent: "teal" },
+      productCount: 3,
+    });
+    // Private fields never reach a store page.
+    expect(JSON.stringify(store)).not.toContain("Pvt");
+    expect(JSON.stringify(store)).not.toContain("private");
+    expect((await loadStore(b.slug))?.productCount).toBe(5);
+  });
+
+  it("falls back to default settings when stored settings are missing or invalid", async () => {
+    const a = await createBusiness();
+    expect((await loadStore(a.slug))?.storefront).toEqual({ accent: "green" });
+    await admin().execute(
+      sql`update businesses set settings = '{"storefront":{"accent":"neon"}}' where id = ${a.businessId}`,
+    );
+    expect((await loadStore(a.slug))?.storefront).toEqual({ accent: "green" });
+    await admin().execute(
+      sql`update businesses set settings = '{"storefront":"oops"}' where id = ${a.businessId}`,
+    );
+    expect((await loadStore(a.slug))?.storefront).toEqual({ accent: "green" });
+  });
+
+  it("returns null for unknown, malformed and suspended stores alike", async () => {
+    const a = await createBusiness();
+    await addProducts(a.businessId, 1, 0);
+    expect((await loadStore(a.slug.toUpperCase()))?.id).toBe(a.businessId);
+    expect(await loadStore("no-such-store")).toBeNull();
+    expect(await loadStore("Bad Slug!")).toBeNull();
+    expect(await loadStore("x".repeat(61))).toBeNull();
+    await admin().execute(
+      sql`update businesses set status = 'suspended' where id = ${a.businessId}`,
+    );
+    expect(await loadStore(a.slug)).toBeNull();
+  });
+});
