@@ -68,3 +68,37 @@ export async function seedProductWithOptions(
     await sql.end();
   }
 }
+
+/**
+ * Adds many active products in one statement, spread over a few categories, for the
+ * speed and quality checks. Returns the newest product's id.
+ */
+export async function seedLargeCatalog(slug: string, count: number, categoryCount = 12) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to seed products.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const [business] = await sql<{ id: string }[]>`select id from businesses where slug = ${slug}`;
+    if (!business) throw new Error(`No business ${slug}`);
+    await sql`
+      insert into categories (business_id, name, slug)
+      select ${business.id}, 'Range ' || g, 'range-' || g from generate_series(1, ${categoryCount}) g`;
+    await sql`
+      with made as (
+        insert into products (business_id, name, brand, category_id, created_at)
+        select ${business.id}, 'Sample item ' || g, 'Brand ' || (g % 30),
+          (select id from categories c
+            where c.business_id = ${business.id} and c.slug = 'range-' || (1 + g % ${categoryCount})),
+          now() - make_interval(secs => g)
+        from generate_series(1, ${count}) g
+        returning id, name)
+      insert into product_variants (business_id, product_id, sku, retail_price, stock_qty, low_stock_level)
+      select ${business.id}, id, 'SMP-' || substr(md5(name), 1, 12), 100000 + (abs(hashtext(name)) % 900000), 50, 5
+      from made`;
+    const [newest] = await sql<{ id: string }[]>`
+      select id from products where business_id = ${business.id} order by created_at desc limit 1`;
+    return newest!.id;
+  } finally {
+    await sql.end();
+  }
+}
