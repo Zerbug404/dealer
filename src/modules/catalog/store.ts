@@ -6,12 +6,19 @@ import type { StoreContext } from "@/lib/tenancy";
 import { likePattern } from "./rules";
 import { categories, products } from "./schema";
 
-/** How many active products the store shows. */
+/** How many products the store shows: active, with at least one variant. */
 export async function countStoreProducts({ tx, storeId }: StoreContext): Promise<number> {
   const [row] = await tx
     .select({ total: count() })
     .from(products)
-    .where(and(eq(products.businessId, storeId), eq(products.status, "active")));
+    .where(
+      and(
+        eq(products.businessId, storeId),
+        eq(products.status, "active"),
+        sql`exists (select 1 from product_variants v
+          where v.business_id = ${products.businessId} and v.product_id = ${products.id})`,
+      ),
+    );
   return row?.total ?? 0;
 }
 
@@ -104,11 +111,8 @@ export async function listStoreProducts(
     where ${sql.join(having, sql` and `)}
     order by ${storeOrder[filter.sort]}
     limit ${filter.limit} offset ${filter.offset}`);
-  let total = records.length > 0 ? Number(records[0]!.total) : 0;
-  if (records.length === 0 && filter.offset > 0) {
-    const again = await listStoreProducts({ tx, storeId }, { ...filter, offset: 0, limit: 1 });
-    total = again.total;
-  }
+  // A page past the end returns no rows, and so no total; it shows as empty.
+  const total = records.length > 0 ? Number(records[0]!.total) : 0;
   return {
     total,
     rows: records.map((record) => ({
@@ -135,7 +139,9 @@ export async function listStoreCategories({ tx, storeId }: StoreContext): Promis
       and(
         eq(categories.businessId, storeId),
         sql`exists (select 1 from products p where p.business_id = ${categories.businessId}
-          and p.category_id = ${categories.id} and p.status = 'active')`,
+          and p.category_id = ${categories.id} and p.status = 'active'
+          and exists (select 1 from product_variants v
+            where v.business_id = p.business_id and v.product_id = p.id))`,
       ),
     )
     .orderBy(asc(categories.position), asc(categories.name));
@@ -144,8 +150,10 @@ export async function listStoreCategories({ tx, storeId }: StoreContext): Promis
 /** Brands of the store's active products, alphabetical, at most 200. */
 export async function listStoreBrands({ tx, storeId }: StoreContext): Promise<string[]> {
   const rows = await tx.execute<{ brand: string }>(sql`
-    select min(brand) as brand from products
-    where business_id = ${storeId} and status = 'active' and brand <> ''
-    group by lower(brand) order by lower(brand) limit 200`);
+    select min(p.brand) as brand from products p
+    where p.business_id = ${storeId} and p.status = 'active' and p.brand <> ''
+      and exists (select 1 from product_variants v
+        where v.business_id = p.business_id and v.product_id = p.id)
+    group by lower(p.brand) order by lower(p.brand) limit 200`);
   return rows.map((row) => row.brand);
 }

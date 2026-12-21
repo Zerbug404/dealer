@@ -86,6 +86,13 @@ describe("parseStoreProductQuery", () => {
     expect(storeProductSearch(parseStoreProductQuery({}))).toBe("");
   });
 
+  it("drops control characters, which Postgres refuses in text", () => {
+    expect(parseStoreProductQuery({ q: "a\u0000b", brand: "\u0000" })).toMatchObject({
+      search: "ab",
+      brand: null,
+    });
+  });
+
   it("swaps a price range given the wrong way round", () => {
     expect(parseStoreProductQuery({ min: "500", max: "100" })).toMatchObject({
       minPrice: 10_000,

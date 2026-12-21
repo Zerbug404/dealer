@@ -41,16 +41,18 @@ function activeFilters(query: StoreProductQuery): number {
 function Filters({ query, page }: { query: StoreProductQuery; page: StoreProductsPage }) {
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
-      <Field id="store-category" label="Category">
-        <SubmitOnChangeSelect name="category" defaultValue={query.category ?? ""}>
-          <option value="">All categories</option>
-          {page.categories.map((category) => (
-            <option key={category.slug} value={category.slug}>
-              {category.name}
-            </option>
-          ))}
-        </SubmitOnChangeSelect>
-      </Field>
+      {page.categories.length > 0 ? (
+        <Field id="store-category" label="Category">
+          <SubmitOnChangeSelect name="category" defaultValue={query.category ?? ""}>
+            <option value="">All categories</option>
+            {page.categories.map((category) => (
+              <option key={category.slug} value={category.slug}>
+                {category.name}
+              </option>
+            ))}
+          </SubmitOnChangeSelect>
+        </Field>
+      ) : null}
       {page.brands.length > 0 ? (
         <Field id="store-brand" label="Brand">
           <SubmitOnChangeSelect name="brand" defaultValue={query.brand ?? ""}>
@@ -66,22 +68,26 @@ function Filters({ query, page }: { query: StoreProductQuery; page: StoreProduct
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-body font-medium text-text">Price (Rs)</legend>
         <div className="grid grid-cols-2 gap-3">
-          <Input
-            name="min"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            aria-label="Lowest price in rupees"
-            placeholder="Lowest"
-            defaultValue={query.minPrice === null ? "" : String(query.minPrice / 100)}
-          />
-          <Input
-            name="max"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            aria-label="Highest price in rupees"
-            placeholder="Highest"
-            defaultValue={query.maxPrice === null ? "" : String(query.maxPrice / 100)}
-          />
+          <label className="flex flex-col gap-1 text-small text-text-secondary">
+            Min
+            <Input
+              name="min"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              aria-label="Lowest price in rupees"
+              defaultValue={query.minPrice === null ? "" : String(query.minPrice / 100)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-small text-text-secondary">
+            Max
+            <Input
+              name="max"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              aria-label="Highest price in rupees"
+              defaultValue={query.maxPrice === null ? "" : String(query.maxPrice / 100)}
+            />
+          </label>
         </div>
       </fieldset>
       <Checkbox
@@ -148,6 +154,23 @@ async function StoreProducts({
   const base = `/s/${slug.toLowerCase()}/products`;
   const filtered = isFiltered(query);
   const first = (query.page - 1) * storePageSize + 1;
+
+  if (!filtered && query.page === 1 && page.total === 0) {
+    return (
+      <section className="flex flex-col gap-4" aria-labelledby="store-products-title">
+        <h2 id="store-products-title" className="text-title-sm font-semibold text-text">
+          All products
+        </h2>
+        <div className="rounded-lg border border-border bg-surface">
+          <EmptyState
+            icon={PackageSearch}
+            title="No products yet"
+            description="This store has not added products yet."
+          />
+        </div>
+      </section>
+    );
+  }
   const last = first + page.rows.length - 1;
 
   return (
@@ -174,8 +197,11 @@ async function StoreProducts({
           <FilterPanel activeCount={activeFilters(query)}>
             <Filters query={query} page={page} />
           </FilterPanel>
-          {filtered ? (
-            <Link href={base} className="text-body font-medium text-accent hover:underline">
+          {filtered && page.rows.length > 0 ? (
+            <Link
+              href={base}
+              className="inline-flex min-h-touch items-center self-start text-body font-medium text-accent hover:underline"
+            >
               Clear filters
             </Link>
           ) : null}
@@ -216,24 +242,16 @@ async function StoreProducts({
             </ul>
           ) : (
             <div className="rounded-lg border border-border bg-surface">
-              {filtered || query.page > 1 ? (
-                <EmptyState
-                  icon={PackageSearch}
-                  title="No products match"
-                  description="Try another search or fewer filters."
-                  action={
-                    <Link href={base} className={buttonClasses({ variant: "secondary" })}>
-                      Clear filters
-                    </Link>
-                  }
-                />
-              ) : (
-                <EmptyState
-                  icon={PackageSearch}
-                  title="No products yet"
-                  description="This store has not added products yet."
-                />
-              )}
+              <EmptyState
+                icon={PackageSearch}
+                title="No products match"
+                description="Try another search or fewer filters."
+                action={
+                  <Link href={base} className={buttonClasses({ variant: "secondary" })}>
+                    Clear filters
+                  </Link>
+                }
+              />
             </div>
           )}
           <Pagination base={base} query={query} total={page.total} />
@@ -245,15 +263,20 @@ async function StoreProducts({
 
 function ProductsSkeleton() {
   return (
-    <div className="flex flex-col gap-6 lg:flex-row" aria-busy="true" aria-label="Loading products">
-      <Skeleton className="h-touch w-full rounded-md lg:h-96 lg:w-sidebar lg:rounded-lg" />
-      <div className="flex flex-1 flex-col gap-4">
-        <Skeleton className="h-touch w-full rounded-md" />
-        <Skeleton className="h-6 w-40" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
-          {Array.from({ length: 8 }, (_, index) => (
-            <Skeleton key={index} className="aspect-square w-full rounded-lg" />
-          ))}
+    <div className="flex flex-col gap-4 lg:gap-6" aria-busy="true" aria-label="Loading products">
+      <div className="flex gap-2">
+        <Skeleton className="h-touch flex-1 rounded-md sm:h-10" />
+        <Skeleton className="size-touch rounded-md sm:size-10" />
+      </div>
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <Skeleton className="h-touch w-full rounded-md lg:h-96 lg:w-sidebar lg:rounded-lg" />
+        <div className="flex flex-1 flex-col gap-4">
+          <Skeleton className="h-6 w-40" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+            {Array.from({ length: 8 }, (_, index) => (
+              <Skeleton key={index} className="aspect-square w-full rounded-lg" />
+            ))}
+          </div>
         </div>
       </div>
     </div>

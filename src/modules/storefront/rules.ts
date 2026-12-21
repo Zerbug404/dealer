@@ -46,7 +46,11 @@ export type StoreProductQuery = {
 type Params = Record<string, string | string[] | undefined>;
 
 function first(value: string | string[] | undefined): string {
-  return (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+  // Control characters (a NUL byte above all) are never part of a search, and
+  // Postgres refuses NUL in text.
+  return ((Array.isArray(value) ? value[0] : value) ?? "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim();
 }
 
 // Lowercase letters and digits in groups joined by single hyphens.

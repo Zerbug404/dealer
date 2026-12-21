@@ -41,7 +41,7 @@ async function seed(businessId: string, items: Seed[]) {
           names.map((name, position) => ({
             businessId,
             name,
-            slug: name.toLowerCase(),
+            slug: name.toLowerCase().replace(/ /g, "-"),
             position,
           })),
         )
@@ -90,19 +90,41 @@ describe("store catalog reads", () => {
     const b = await createBusiness({ name: "B" });
     await seed(a.businessId, [
       { name: "Cable", category: "Cables", variants: [{ sku: "A1", price: 50_000 }] },
-      { name: "Hidden", category: "Secret", hidden: true, variants: [{ sku: "A2", price: 1 }] },
+      {
+        name: "Hidden",
+        brand: "Ghost",
+        category: "Secret",
+        hidden: true,
+        variants: [{ sku: "A2", price: 1 }],
+      },
+      { name: "Bare", brand: "Empty brand", category: "Bare shelf", variants: [] },
       { name: "No variants", variants: [] },
     ]);
     await seed(b.businessId, [
-      { name: "Other store", category: "Others", variants: [{ sku: "B1", price: 1 }] },
+      {
+        name: "Other store",
+        brand: "Rival",
+        category: "Others",
+        variants: [{ sku: "B1", price: 1 }],
+      },
     ]);
     expect(await names(a.slug)).toEqual({ names: ["Cable"], total: 1 });
     await withStore(a.slug, async (context) => {
       expect(await listStoreCategories(context)).toEqual([{ name: "Cables", slug: "cables" }]);
-      expect(await countStoreProducts(context)).toBe(2);
+      expect(await listStoreBrands(context)).toEqual([]);
+      expect(await countStoreProducts(context)).toBe(1);
     });
     // Another store's category slug or brand matches nothing here.
-    expect(await names(a.slug, { categorySlug: "others" })).toEqual({ names: [], total: 0 });
+    for (const filter of [
+      { categorySlug: "others" },
+      { brand: "Rival" },
+      { search: "B1" },
+      { search: "A2" },
+      { brand: "Ghost" },
+      { categorySlug: "secret" },
+    ]) {
+      expect(await names(a.slug, filter)).toEqual({ names: [], total: 0 });
+    }
   });
 
   it("searches, filters and sorts", async () => {
@@ -147,7 +169,7 @@ describe("store catalog reads", () => {
       "Wall charger",
     ]);
     const page = await names(a.slug, { limit: 1, offset: 5 });
-    expect(page).toEqual({ names: [], total: 3 });
+    expect(page).toEqual({ names: [], total: 0 });
     await withStore(a.slug, async (context) => {
       const [charger] = (await listStoreProducts(context, { ...all, search: "wall" })).rows;
       expect(charger).toMatchObject({ minPrice: 250_000, maxPrice: 300_000, outOfStock: false });
