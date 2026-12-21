@@ -15,7 +15,7 @@ import {
   maxPriceListNameLength,
   type PriceListForm,
 } from "@/modules/pricing/input";
-import type { PriceListRow } from "@/modules/pricing/price-lists";
+import type { PriceListRow as StoredList } from "@/modules/pricing/price-lists";
 import { formatPercentOff, parsePercentOff, priceListHue } from "@/modules/pricing/rules";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
@@ -33,6 +33,9 @@ import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { useToast } from "@/ui/toast";
 
+/** A list with how many approved buyers use it. */
+export type PriceListRow = StoredList & { buyers: number };
+
 const count = new Intl.NumberFormat("en-US");
 const example = 100_000; // Rs 1,000, for the percentage hint.
 
@@ -47,6 +50,9 @@ function ruleSummary(list: PriceListRow) {
     parts.push(`${count.format(n)} entered ${n === 1 ? "price" : "prices"}`);
   }
   if (list.showRetailStrike) parts.push("Retail crossed out");
+  if (list.buyers > 0) {
+    parts.push(`${count.format(list.buyers)} ${list.buyers === 1 ? "buyer" : "buyers"}`);
+  }
   return parts.join(" · ");
 }
 
