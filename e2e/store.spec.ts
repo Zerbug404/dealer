@@ -46,6 +46,8 @@ for (const [label, viewport] of [
       "aria-current",
       "page",
     );
+    // The title streams in after the page content on client navigation.
+    await expect(guest).toHaveTitle(/^About · /);
     await expectAccessible(guest);
     await guest.getByRole("link", { name: "Categories" }).click();
     await expect(guest.getByRole("heading", { name: "No categories yet" })).toBeVisible();
@@ -86,7 +88,10 @@ test("a guest searches, filters and sorts the store's products", async ({
   await expect(guest.getByRole("heading", { name: "All products" })).toBeVisible();
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
   await expect(guest.getByText("Secret item")).toHaveCount(0);
-  await expect(guest.getByText("Out of stock")).toBeVisible();
+  // The home page stays mounted (hidden) after navigating, so look in this page only.
+  await expect(
+    guest.getByRole("region", { name: "All products" }).getByText("Out of stock"),
+  ).toBeVisible();
   await expectAccessible(guest);
 
   await guest.getByLabel("Sort").selectOption("price_desc");
