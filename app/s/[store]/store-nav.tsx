@@ -35,7 +35,7 @@ export function StoreNav({ slug }: { slug: string }) {
               href={item.href}
               aria-current={item.active ? "page" : undefined}
               className={cn(
-                "inline-flex min-h-touch items-center border-b-2 text-body-lg font-medium transition-colors sm:text-body",
+                "inline-flex min-h-touch min-w-touch items-center justify-center border-b-2 text-body-lg font-medium transition-colors sm:text-body",
                 item.active
                   ? "border-accent text-accent"
                   : "border-transparent text-text-secondary hover:text-text",
