@@ -1,15 +1,160 @@
 // Catalog reads for store pages (M2). They run only inside withStore, where the store
 // policies already limit rows to the store's active products; the filters here repeat
 // that so the intent is plain and a policy mistake cannot widen a result.
-import { and, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, sql, type SQL } from "drizzle-orm";
 import type { StoreContext } from "@/lib/tenancy";
-import { products } from "./schema";
+import { likePattern } from "./rules";
+import { categories, products } from "./schema";
 
-/** How many active products the store shows. */
+/** How many products the store shows: active, with at least one variant. */
 export async function countStoreProducts({ tx, storeId }: StoreContext): Promise<number> {
   const [row] = await tx
     .select({ total: count() })
     .from(products)
-    .where(and(eq(products.businessId, storeId), eq(products.status, "active")));
+    .where(
+      and(
+        eq(products.businessId, storeId),
+        eq(products.status, "active"),
+        sql`exists (select 1 from product_variants v
+          where v.business_id = ${products.businessId} and v.product_id = ${products.id})`,
+      ),
+    );
   return row?.total ?? 0;
+}
+
+export type StoreProductFilter = {
+  search: string;
+  categorySlug: string | null;
+  brand: string | null;
+  minPrice: number | null;
+  maxPrice: number | null;
+  inStock: boolean;
+  sort: "featured" | "newest" | "price_asc" | "price_desc";
+  limit: number;
+  offset: number;
+};
+
+export type StoreProductCard = {
+  id: string;
+  name: string;
+  brand: string;
+  tag: string;
+  coverPath: string | null;
+  /** Lowest and highest Retail price of its variants, in cents. */
+  minPrice: number;
+  maxPrice: number;
+  /** Every variant tracks stock and is at zero; an untracked variant counts as available. */
+  outOfStock: boolean;
+};
+
+type CardRecord = {
+  id: string;
+  name: string;
+  brand: string;
+  tag: string;
+  cover_path: string | null;
+  min_price: string | number;
+  max_price: string | number;
+  out_of_stock: boolean;
+  total: string | number;
+};
+
+const storeOrder = {
+  featured: sql`featured desc, created_at desc, id`,
+  newest: sql`created_at desc, id`,
+  price_asc: sql`min_price asc, created_at desc, id`,
+  price_desc: sql`min_price desc, created_at desc, id`,
+} satisfies Record<StoreProductFilter["sort"], SQL>;
+
+/**
+ * One page of the store's active products with at least one variant, with the
+ * matching total. Search matches name, brand or SKU; price bounds apply to a
+ * product's lowest Retail price.
+ */
+export async function listStoreProducts(
+  { tx, storeId }: StoreContext,
+  filter: StoreProductFilter,
+): Promise<{ rows: StoreProductCard[]; total: number }> {
+  const where: SQL[] = [sql`p.business_id = ${storeId}`, sql`p.status = 'active'`];
+  if (filter.search) {
+    const pattern = likePattern(filter.search);
+    where.push(sql`(p.name ilike ${pattern} or p.brand ilike ${pattern} or exists (
+      select 1 from product_variants s
+      where s.business_id = p.business_id and s.product_id = p.id and s.sku ilike ${pattern}))`);
+  }
+  if (filter.categorySlug) {
+    where.push(sql`p.category_id = (
+      select c.id from categories c where c.business_id = p.business_id and c.slug = ${filter.categorySlug})`);
+  }
+  if (filter.brand) where.push(sql`lower(p.brand) = lower(${filter.brand})`);
+  const having: SQL[] = [sql`true`];
+  if (filter.minPrice !== null) having.push(sql`min_price >= ${filter.minPrice}`);
+  if (filter.maxPrice !== null) having.push(sql`min_price <= ${filter.maxPrice}`);
+  if (filter.inStock) having.push(sql`not out_of_stock`);
+  const records = await tx.execute<CardRecord>(sql`
+    with cards as (
+      select p.id, p.name, p.brand, p.tag, p.images[1] as cover_path, p.featured, p.created_at,
+        v.min_price, v.max_price, v.out_of_stock
+      from products p
+      cross join lateral (
+        select min(pv.retail_price) as min_price, max(pv.retail_price) as max_price,
+          -- Untracked stock (null) counts as available, so only every variant at zero is out.
+          coalesce(bool_and(pv.stock_qty is not null and pv.stock_qty <= 0), false)
+            as out_of_stock
+        from product_variants pv
+        where pv.business_id = p.business_id and pv.product_id = p.id
+      ) v
+      where ${sql.join(where, sql` and `)} and v.min_price is not null
+    )
+    select id, name, brand, tag, cover_path, min_price, max_price, out_of_stock,
+      count(*) over () as total
+    from cards
+    where ${sql.join(having, sql` and `)}
+    order by ${storeOrder[filter.sort]}
+    limit ${filter.limit} offset ${filter.offset}`);
+  // A page past the end returns no rows, and so no total; it shows as empty.
+  const total = records.length > 0 ? Number(records[0]!.total) : 0;
+  return {
+    total,
+    rows: records.map((record) => ({
+      id: record.id,
+      name: record.name,
+      brand: record.brand,
+      tag: record.tag,
+      coverPath: record.cover_path,
+      minPrice: Number(record.min_price),
+      maxPrice: Number(record.max_price),
+      outOfStock: record.out_of_stock,
+    })),
+  };
+}
+
+export type StoreCategory = { name: string; slug: string };
+
+/** The store's categories that have an active product, in the business's order. */
+export async function listStoreCategories({ tx, storeId }: StoreContext): Promise<StoreCategory[]> {
+  return tx
+    .select({ name: categories.name, slug: categories.slug })
+    .from(categories)
+    .where(
+      and(
+        eq(categories.businessId, storeId),
+        sql`exists (select 1 from products p where p.business_id = ${categories.businessId}
+          and p.category_id = ${categories.id} and p.status = 'active'
+          and exists (select 1 from product_variants v
+            where v.business_id = p.business_id and v.product_id = p.id))`,
+      ),
+    )
+    .orderBy(asc(categories.position), asc(categories.name));
+}
+
+/** Brands of the store's active products, alphabetical, at most 200. Spellings that differ only in case show once, capitalised first (byte order, so every database agrees). */
+export async function listStoreBrands({ tx, storeId }: StoreContext): Promise<string[]> {
+  const rows = await tx.execute<{ brand: string }>(sql`
+    select min(p.brand collate "C") as brand from products p
+    where p.business_id = ${storeId} and p.status = 'active' and p.brand <> ''
+      and exists (select 1 from product_variants v
+        where v.business_id = p.business_id and v.product_id = p.id)
+    group by lower(p.brand) order by lower(p.brand) limit 200`);
+  return rows.map((row) => row.brand);
 }

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { products } from "@/modules/catalog/schema";
+import { products, productVariants } from "@/modules/catalog/schema";
 import { admin, createBusiness } from "@/test/tenancy";
 import { loadStore } from "./queries";
 
@@ -13,7 +13,20 @@ async function addProducts(businessId: string, active: number, hidden: number) {
       status: "hidden" as const,
     })),
   ];
-  if (rows.length > 0) await admin().insert(products).values(rows);
+  if (rows.length === 0) return;
+  const made = await admin().insert(products).values(rows).returning({ id: products.id });
+  await admin()
+    .insert(productVariants)
+    .values(
+      made.map((row, index) => ({
+        businessId,
+        productId: row.id,
+        sku: `S${index}`,
+        retailPrice: 100,
+      })),
+    );
+  // A product without variants is not shown, so it is not counted.
+  await admin().insert(products).values({ businessId, name: "No variants" });
 }
 
 describe("loadStore", () => {
