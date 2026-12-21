@@ -56,7 +56,7 @@ export function StoreHeader({ store }: { store: StoreSummary }) {
         </div>
         <ContactOnWhatsApp store={store} className="w-full sm:w-auto" />
       </div>
-      <StoreNav slug={store.slug} />
+      <StoreNav slug={store.slug} offersTrade={store.offersTrade} />
     </header>
   );
 }

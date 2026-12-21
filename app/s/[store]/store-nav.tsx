@@ -2,12 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 
 /** Store tabs. Only pages that exist are listed. */
-export function StoreNav({ slug }: { slug: string }) {
+export function StoreNav({ slug, offersTrade }: { slug: string; offersTrade: boolean }) {
   const pathname = usePathname();
+  const list = useRef<HTMLUListElement>(null);
   const base = `/s/${slug}`;
+  // On narrow screens the tabs scroll sideways; keep the current one in view.
+  useEffect(() => {
+    list.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [pathname]);
   const items = [
     { href: base, label: "Home", active: pathname.toLowerCase() === base },
     {
@@ -25,17 +33,27 @@ export function StoreNav({ slug }: { slug: string }) {
       label: "About",
       active: pathname.toLowerCase().startsWith(`${base}/about`),
     },
+    // Only stores with a price list besides Retail offer trade prices.
+    ...(offersTrade
+      ? [
+          {
+            href: `${base}/trade`,
+            label: "Trade prices",
+            active: pathname.toLowerCase().startsWith(`${base}/trade`),
+          },
+        ]
+      : []),
   ];
   return (
     <nav aria-label="Store" className="mx-auto w-full max-w-content px-4 lg:px-6">
-      <ul className="-mb-px flex gap-6">
+      <ul ref={list} className="-mb-px no-scrollbar flex gap-6 overflow-x-auto">
         {items.map((item) => (
           <li key={item.href}>
             <Link
               href={item.href}
               aria-current={item.active ? "page" : undefined}
               className={cn(
-                "inline-flex min-h-touch min-w-touch items-center justify-center border-b-2 text-body-lg font-medium transition-colors sm:text-body",
+                "inline-flex min-h-touch min-w-touch items-center justify-center border-b-2 text-body-lg font-medium whitespace-nowrap transition-colors focus-visible:-outline-offset-2 sm:text-body",
                 item.active
                   ? "border-accent text-accent"
                   : "border-transparent text-text-secondary hover:text-text",

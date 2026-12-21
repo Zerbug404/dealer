@@ -11,13 +11,14 @@ import {
   storeProductSearch,
   whatsappShareLink,
 } from "@/modules/storefront/rules";
-import { loadStoreProduct, type StorefrontProduct } from "@/modules/storefront/queries";
+import { loadStore, loadStoreProduct, type StorefrontProduct } from "@/modules/storefront/queries";
 import { Badge } from "@/ui/badge";
 import { buttonClasses } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { ProductGallery } from "./product-gallery";
+import { TradePricesLink } from "../../trade-prices-link";
 import { VariantPicker } from "./variant-picker";
 
 type Params = PageProps<"/s/[store]/products/[product]">["params"];
@@ -68,7 +69,7 @@ function ProductNotFound({ slug }: { slug: string }) {
 
 async function StoreProduct({ params }: { params: Params }) {
   const { store: slug, product: id } = await params;
-  const product = await loadStoreProduct(slug, id);
+  const [product, store] = await Promise.all([loadStoreProduct(slug, id), loadStore(slug)]);
   if (!product) return <ProductNotFound slug={slug} />;
   const base = `/s/${slug.toLowerCase()}/products`;
   const link = `${await siteOrigin()}${base}/${product.id}`;
@@ -123,6 +124,7 @@ async function StoreProduct({ params }: { params: Params }) {
             ) : null}
           </div>
           <VariantPicker optionNames={product.optionNames} variants={product.variants} />
+          {store?.offersTrade ? <TradePricesLink slug={store.slug} /> : null}
           {facts.length > 0 ? (
             <ul className="flex flex-col gap-1 text-body-lg text-text sm:text-body">
               {facts.map((fact) => (
