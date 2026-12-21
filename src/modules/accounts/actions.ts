@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { logoUrl } from "@/lib/storage";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
@@ -58,6 +59,13 @@ export async function createBusinessAction(
 
   let slug: string;
   try {
+    const key = rateLimitKey("create-business", "user", user.id);
+    if (!(await hitRateLimit(key, rateLimits.createBusiness))) {
+      return {
+        formError: "Too many new businesses in a short time. Try again in an hour.",
+        values,
+      };
+    }
     ({ slug } = await createBusiness(user.id, parsed.data));
   } catch (error) {
     if (error instanceof SlugTakenError) {

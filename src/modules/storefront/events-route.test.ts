@@ -65,6 +65,20 @@ describe("POST /s/{slug}/events", () => {
     expect(await events(a.businessId)).toHaveLength(1);
   });
 
+  it("stops counting a session that sends too many beacons", async () => {
+    const a = await createBusiness();
+    const session = sessionFrom(await call(beacon(a.slug), a.slug))!;
+    // Fill this session's window to the limit, as 120 earlier beacons would.
+    await admin().execute(sql`
+      insert into rate_limits (key, window_start, window_seconds, count)
+      values (${`store-event:store:${a.slug}:session:${session}`},
+        to_timestamp(floor(extract(epoch from now()) / 600) * 600), 600, 120)`);
+    const over = await call(beacon(a.slug, { cookie: `dealer_store_session=${session}` }), a.slug);
+    expect(over.status).toBe(204);
+    expect(over.headers.get("set-cookie")).toBeNull();
+    expect(await events(a.businessId)).toHaveLength(1);
+  });
+
   it("replaces a cookie that is not a session id with a new visit", async () => {
     const a = await createBusiness();
     const response = await call(

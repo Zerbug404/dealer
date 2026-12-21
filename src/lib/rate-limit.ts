@@ -1,0 +1,35 @@
+import { sql } from "drizzle-orm";
+import { withGuest } from "./tenancy";
+
+// Request limits shared by every server instance (decision 0010): one counter per
+// key and fixed window in Postgres, counted by app.hit_rate_limit. Keys name an
+// action and an anonymous id, never personal data such as an IP address.
+
+/** Limits per action: at most `max` hits in a window of `seconds`. */
+export const rateLimits = {
+  createBusiness: { max: 5, seconds: 3_600 },
+  storeEvent: { max: 120, seconds: 600 },
+} as const;
+
+/** The key for an action, from fixed words and ids only. */
+export function rateLimitKey(...parts: string[]): string {
+  const key = parts.join(":");
+  if (!/^[a-z0-9:-]{1,200}$/i.test(key)) throw new RangeError("Not a rate limit key");
+  return key;
+}
+
+/**
+ * Counts one hit for `key` and returns true while the current window allows it.
+ * One database round trip.
+ */
+export async function hitRateLimit(
+  key: string,
+  limit: { max: number; seconds: number },
+): Promise<boolean> {
+  const rows = await withGuest(({ tx }) =>
+    tx.execute<{ allowed: boolean }>(
+      sql`select app.hit_rate_limit(${key}, ${limit.max}::int, ${limit.seconds}::int) as allowed`,
+    ),
+  );
+  return rows[0]?.allowed === true;
+}
