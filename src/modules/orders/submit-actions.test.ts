@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { priceLists } from "@/modules/pricing/schema";
-import { admin, createBusiness } from "@/test/tenancy";
+import { admin, createBusiness, createUser } from "@/test/tenancy";
 import { placeOrderAction, type PlaceOrderInput } from "./submit-actions";
 
 // Checkout's server action (docs/specs/M4-orders.md, ticket 5): the order is saved
@@ -104,6 +104,33 @@ async function saved(businessId: string) {
 }
 
 describe("placeOrderAction", () => {
+  it("lets a signed-in person without a business order for themselves", async () => {
+    const s = await store();
+    const person = await createUser();
+    session.userId = person.id;
+    expect((await order(s.slug, s.variantId)).ok).toBe(true);
+    const [row] = await admin().execute<{
+      buyer_business_id: string | null;
+      buyer_user_id: string;
+    }>(
+      sql`select buyer_business_id, buyer_user_id from orders where business_id = ${s.businessId}`,
+    );
+    expect(row).toEqual({ buyer_business_id: null, buyer_user_id: person.id });
+  });
+
+  it("stops a session after 10 submits an hour, and replaces a malformed session", async () => {
+    const s = await store();
+    session.storeSession = randomUUID();
+    for (let count = 0; count < 10; count += 1) {
+      expect((await order(s.slug, s.variantId, { expectedTotal: 1 })).ok).toBe(false);
+    }
+    expect(await order(s.slug, s.variantId)).toEqual({ ok: false, reason: "limited" });
+    session.storeSession = "not-a-session";
+    expect((await order(s.slug, s.variantId)).ok).toBe(true);
+    const [row] = await saved(s.businessId);
+    expect(row!.session_id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   it("saves a guest's order at Retail and returns the WhatsApp message with the link", async () => {
     const s = await store({ orderPrefix: "LL" });
     session.storeSession = randomUUID();
@@ -188,6 +215,22 @@ describe("placeOrderAction", () => {
         details: { ...details, method: "delivery", address: "12 Main Street" },
       }),
     ).toEqual({ ok: false, reason: "method" });
+    expect(
+      await order(s.slug, s.variantId, { details: { ...details, name: "Nimal\u202Eevil" } }),
+    ).toMatchObject({ ok: false, reason: "invalid", field: "name" });
+    expect(
+      await order(s.slug, s.variantId, {
+        details: { ...details, note: "Line one\nLine two\u0007" },
+      }),
+    ).toMatchObject({ ok: false, reason: "invalid", field: "note" });
+    expect(
+      await order(s.slug, s.variantId, {
+        lines: [
+          { variantId: s.variantId, quantity: 1 },
+          { variantId: s.variantId.toUpperCase(), quantity: 1 },
+        ],
+      }),
+    ).toMatchObject({ ok: false, reason: "invalid" });
     expect(await order("no-such-store", s.variantId)).toEqual({ ok: false, reason: "refused" });
     expect(await saved(s.businessId)).toHaveLength(0);
   });

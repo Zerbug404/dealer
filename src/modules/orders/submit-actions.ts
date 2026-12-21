@@ -18,7 +18,14 @@ import {
 } from "./rules";
 import { InvalidOrderError, submitOrder, type SubmitRefusal } from "./submit";
 
-const text = (max: number) => z.string().trim().max(max);
+/** As app.is_clean_text: no control characters (newlines when allowed), no direction overrides. */
+function isCleanText(value: string, allowNewlines: boolean): boolean {
+  const control = allowNewlines ? /[\x00-\x09\x0B-\x1F\x7F]/ : /[\x00-\x1F\x7F]/;
+  return !control.test(value) && !/[\u202A-\u202E\u2066-\u2069]/.test(value);
+}
+
+const text = (max: number, what: string) =>
+  z.string().trim().max(max, `${what} can be up to ${max} characters.`);
 
 const placeOrderInput = z.object({
   slug: z.string().max(60).regex(storeSlugPattern),
@@ -27,17 +34,30 @@ const placeOrderInput = z.object({
       z.object({ variantId: z.uuid(), quantity: z.number().int().min(1).max(maxLineQuantity) }),
     )
     .min(1)
-    .max(100),
+    .max(100)
+    .refine(
+      (lines) => new Set(lines.map((line) => line.variantId.toLowerCase())).size === lines.length,
+    ),
   details: z
     .object({
-      name: text(120).min(1, "Enter your name."),
+      name: text(120, "Your name").min(1, "Enter your name."),
       phone: z.string().max(30),
-      shopName: text(120),
+      shopName: text(120, "The shop name"),
       method: z.enum(["pickup", "delivery"]),
-      address: text(500),
-      note: text(500),
+      address: text(500, "The address"),
+      note: text(500, "The note"),
     })
     .superRefine((details, context) => {
+      for (const field of ["name", "shopName", "address", "note"] as const) {
+        // The characters app.is_clean_text refuses, checked here so the field can be named.
+        if (!isCleanText(details[field], field === "address" || field === "note")) {
+          context.addIssue({
+            code: "custom",
+            path: [field],
+            message: "Remove the special characters from this field.",
+          });
+        }
+      }
       if (!orderPhone(details.phone)) {
         context.addIssue({
           code: "custom",
@@ -99,6 +119,17 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
     if (ownStore) return { ok: false, reason: "own-store" };
     buyerBusinessId = pickBuyer(candidates, await rememberedBuyer())?.id ?? null;
   }
+  // Read before saving, so nothing after the save can fail and invite a second order.
+  const [origin, template] = await Promise.all([
+    siteOrigin(),
+    withStore(store.slug, getStoreCheckout)
+      .then((checkout) => checkout.messageTemplate)
+      .catch((error) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      }),
+  ]);
+  // Checkout lives under /s/{slug}, the cookie's path, so this is this store's session.
   // The store's visit session groups the order with the visit for analytics and limits
   // repeated submits. It never identifies the buyer.
   const sessionId =
@@ -121,14 +152,8 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   }
   if (result.outcome !== "created") return { ok: false, reason: result.outcome };
 
-  const template = await withStore(store.slug, getStoreCheckout)
-    .then((checkout) => checkout.messageTemplate)
-    .catch((error) => {
-      if (error instanceof NotFoundError) return null;
-      throw error;
-    });
   const number = formatOrderNumber(result.prefix, result.number);
-  const link = `${await siteOrigin()}/o/${result.token}`;
+  const link = `${origin}/o/${result.token}`;
   const message = checkoutMessage(template ?? defaultMessageTemplate, {
     store: store.name,
     number,
