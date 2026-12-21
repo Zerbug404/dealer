@@ -9,6 +9,7 @@ import { formatWhatsapp } from "@/modules/accounts/rules";
 import { getStorefrontSettings } from "@/modules/accounts/businesses";
 import { listMembers } from "@/modules/accounts/team";
 import { productTotals } from "@/modules/catalog/queries";
+import { hasTradePriceList } from "@/modules/pricing/price-lists";
 import { buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
@@ -86,14 +87,15 @@ function SetupChecklist({ steps }: { steps: SetupStep[] }) {
 async function Overview({ params }: { params: PageProps<"/w/[business]">["params"] }) {
   const { business: slug } = await params;
   const { user, role, business } = await loadWorkspace(slug);
-  const [members, totals, storefront] =
+  const [members, totals, storefront, tradeList] =
     role === "owner"
       ? await Promise.all([
           listMembers(business.id, user.id),
           productTotals(business.id, user.id),
           getStorefrontSettings(business.id, user.id),
+          hasTradePriceList(business.id, user.id),
         ])
-      : [[], null, null];
+      : [[], null, null, false];
   const firstName = user.name.includes("@") ? "" : user.name.split(/\s+/)[0];
   await io();
   const hello = greeting(new Date(), business.timeZone);
@@ -128,6 +130,12 @@ async function Overview({ params }: { params: PageProps<"/w/[business]">["params
               done: storefront?.saved ?? false,
               href: `/w/${business.slug}/storefront`,
               action: "Style store",
+            },
+            {
+              label: "Create a price list",
+              done: tradeList,
+              href: `/w/${business.slug}/price-lists`,
+              action: "Add price list",
             },
             {
               label: "Invite your team",

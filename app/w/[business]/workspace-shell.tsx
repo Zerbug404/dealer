@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BadgePercent,
   Check,
   ChevronDown,
   ChevronsUpDown,
@@ -119,6 +120,17 @@ function SidebarContents({
               onNavigate={onNavigate}
             />
           </li>
+          {role === "owner" ? (
+            <li>
+              <SidebarNavLink
+                href={`${base}/price-lists`}
+                icon={BadgePercent}
+                label="Price lists"
+                active={pathname.startsWith(`${base}/price-lists`)}
+                onNavigate={onNavigate}
+              />
+            </li>
+          ) : null}
           {role === "owner" ? (
             <li>
               <SidebarNavLink
