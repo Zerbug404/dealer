@@ -179,6 +179,28 @@ describe("store catalog reads", () => {
     });
   });
 
+  it("treats untracked stock as available", async () => {
+    const a = await createBusiness();
+    await seed(a.businessId, [
+      {
+        name: "Desk fan",
+        variants: [
+          { sku: "FAN-1", price: 700_000, stock: 0 },
+          { sku: "FAN-2", price: 700_000, stock: null },
+        ],
+      },
+      { name: "Sold out", variants: [{ sku: "OUT-1", price: 1_000, stock: 0 }] },
+    ]);
+    await withStore(a.slug, async (context) => {
+      const rows = (await listStoreProducts(context, all)).rows;
+      expect(rows.map((row) => [row.name, row.outOfStock])).toEqual([
+        ["Sold out", true],
+        ["Desk fan", false],
+      ]);
+    });
+    expect((await names(a.slug, { inStock: true })).names).toEqual(["Desk fan"]);
+  });
+
   it("never returns trade or private columns", async () => {
     const a = await createBusiness();
     await seed(a.businessId, [{ name: "Cable", variants: [{ sku: "A1", price: 1_000 }] }]);

@@ -43,7 +43,7 @@ export type StoreProductCard = {
   /** Lowest and highest Retail price of its variants, in cents. */
   minPrice: number;
   maxPrice: number;
-  /** Every variant with a stock number is at zero. */
+  /** Every variant tracks stock and is at zero; an untracked variant counts as available. */
   outOfStock: boolean;
 };
 
@@ -98,7 +98,8 @@ export async function listStoreProducts(
       from products p
       cross join lateral (
         select min(pv.retail_price) as min_price, max(pv.retail_price) as max_price,
-          coalesce(bool_and(pv.stock_qty = 0) filter (where pv.stock_qty is not null), false)
+          -- Untracked stock (null) counts as available, so only every variant at zero is out.
+          coalesce(bool_and(pv.stock_qty is not null and pv.stock_qty <= 0), false)
             as out_of_stock
         from product_variants pv
         where pv.business_id = p.business_id and pv.product_id = p.id
