@@ -36,14 +36,16 @@ test("an invite link adds staff once, and staff cannot manage the team", async (
 
   // Staff see the team but none of the owner's actions.
   await staff.goto(`/w/${slug}/team`);
-  await expect(staff.getByText("People who work in this business.")).toBeVisible();
+  await expect(
+    staff.getByText("People who work in this business.").filter({ visible: true }),
+  ).toBeVisible();
   await expect(staff.getByRole("button", { name: "Create invite link" })).toHaveCount(0);
   await expect(staff.getByRole("button", { name: /Remove/ })).toHaveCount(0);
   await staffContext.close();
 
   // The owner sees the new member, and the link no longer works.
   await owner.reload();
-  await expect(owner.getByText("Amaya Staff")).toBeVisible();
+  await expect(owner.getByText("Amaya Staff").filter({ visible: true })).toBeVisible();
   await owner.goto(invitePath);
   await expect(owner.getByRole("heading", { name: "This link has been used" })).toBeVisible();
   await ownerContext.close();
