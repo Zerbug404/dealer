@@ -147,10 +147,10 @@ export async function listStoreCategories({ tx, storeId }: StoreContext): Promis
     .orderBy(asc(categories.position), asc(categories.name));
 }
 
-/** Brands of the store's active products, alphabetical, at most 200. */
+/** Brands of the store's active products, alphabetical, at most 200. Spellings that differ only in case show once, capitalised first (byte order, so every database agrees). */
 export async function listStoreBrands({ tx, storeId }: StoreContext): Promise<string[]> {
   const rows = await tx.execute<{ brand: string }>(sql`
-    select min(p.brand) as brand from products p
+    select min(p.brand collate "C") as brand from products p
     where p.business_id = ${storeId} and p.status = 'active' and p.brand <> ''
       and exists (select 1 from product_variants v
         where v.business_id = p.business_id and v.product_id = p.id)
