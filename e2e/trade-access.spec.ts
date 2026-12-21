@@ -91,7 +91,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
 
   // The buyer now sees the approval.
   await page.reload();
-  await expect(page.getByRole("status").getByText("Approved")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Approved", { exact: true })).toBeVisible();
 
   // The seller finds them under Customers and revokes their access.
   await seller.goto(`/w/${store}/customers`);
@@ -108,7 +108,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   await expect(ended.getByText("Revoked", { exact: true })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole("status").getByText("Access ended")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Access ended", { exact: true })).toBeVisible();
   await buyerContext.close();
   await sellerContext.close();
 });
