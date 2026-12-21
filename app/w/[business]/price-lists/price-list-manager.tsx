@@ -80,6 +80,15 @@ function PriceListDialog({
   const [form, setForm] = useState<PriceListForm>(() => formOf(list));
   const [error, setError] = useState<{ message: string; field?: PriceListField } | null>(null);
   const [pending, startTransition] = useTransition();
+  // Start from the saved values each time the dialog opens.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setForm(formOf(list));
+      setError(null);
+    }
+  }
 
   function change(next: Partial<PriceListForm>) {
     setForm((current) => ({ ...current, ...next }));
@@ -112,12 +121,7 @@ function PriceListDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (pending) return;
-        if (next) {
-          setForm(formOf(list));
-          setError(null);
-        }
-        onOpenChange(next);
+        if (!pending) onOpenChange(next);
       }}
     >
       <DialogContent
@@ -179,11 +183,14 @@ function PriceListDialog({
                   value={rule}
                   checked={form.rule === rule}
                   onChange={() => change({ rule })}
+                  aria-labelledby={`${formId}-${rule}-label`}
                   aria-describedby={`${formId}-${rule}-description`}
                   className="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand-600"
                 />
                 <span className="flex flex-col">
-                  <span className="text-body text-text">{label}</span>
+                  <span id={`${formId}-${rule}-label`} className="text-body text-text">
+                    {label}
+                  </span>
                   <span
                     id={`${formId}-${rule}-description`}
                     className="text-small text-text-secondary"
@@ -250,6 +257,11 @@ function DeleteDialog({
   const keepButton = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setError(null);
+  }
 
   function remove() {
     setError(null);
@@ -270,9 +282,7 @@ function DeleteDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (pending) return;
-        if (next) setError(null);
-        onOpenChange(next);
+        if (!pending) onOpenChange(next);
       }}
     >
       <DialogContent

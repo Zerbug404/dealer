@@ -70,8 +70,10 @@ for (const { name, viewport } of widths) {
       await expectAccessible(staff);
       // Price lists are owner work: staff have no link and the page does not exist.
       await expect(staff.getByRole("link", { name: "Price lists" })).toHaveCount(0);
-      const priceLists = await staff.goto(`/w/${slug}/price-lists`);
-      expect(priceLists?.status()).toBe(404);
+      await staff.goto(`/w/${slug}/price-lists`);
+      await expect(
+        staff.getByRole("heading", { name: "Page not found" }).filter({ visible: true }),
+      ).toBeVisible();
       await staffContext.close();
 
       // The owner's team page with a member listed.

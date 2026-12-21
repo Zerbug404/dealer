@@ -37,6 +37,10 @@ test("an owner creates, edits and deletes price lists", async ({ page, context, 
 
   // An entered-prices list; Retail and duplicate names are refused.
   await page.getByRole("button", { name: "New price list" }).click();
+  // The dialog starts empty again.
+  await expect(dialog.getByLabel("Name")).toHaveValue("");
+  await expect(dialog.getByLabel("Label for buyers")).toHaveValue("");
+  await expect(dialog.getByRole("radio", { name: "Entered prices" })).toBeChecked();
   await dialog.getByLabel("Name").fill("retail");
   await dialog.getByRole("button", { name: "Add price list" }).click();
   await expect(
