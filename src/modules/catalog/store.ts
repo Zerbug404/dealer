@@ -4,7 +4,7 @@
 import { and, asc, count, eq, sql, type SQL } from "drizzle-orm";
 import type { StoreContext } from "@/lib/tenancy";
 import { likePattern } from "./rules";
-import { categories, products } from "./schema";
+import { categories, products, productVariants } from "./schema";
 
 /** How many products the store shows: active, with at least one variant. */
 export async function countStoreProducts({ tx, storeId }: StoreContext): Promise<number> {
@@ -157,4 +157,88 @@ export async function listStoreBrands({ tx, storeId }: StoreContext): Promise<st
         where v.business_id = p.business_id and v.product_id = p.id)
     group by lower(p.brand) order by lower(p.brand) limit 200`);
   return rows.map((row) => row.brand);
+}
+
+export type StoreProductVariant = {
+  id: string;
+  sku: string;
+  options: Record<string, string>;
+  /** Retail price in cents. */
+  retailPrice: number;
+  /** Null when the business does not track stock for this variant. */
+  stockQty: number | null;
+  lowStockLevel: number | null;
+};
+
+export type StoreProductDetail = {
+  id: string;
+  name: string;
+  description: string;
+  brand: string;
+  tag: string;
+  unit: string;
+  packSize: number;
+  minOrderQty: number;
+  images: string[];
+  optionNames: string[];
+  category: StoreCategory | null;
+  variants: StoreProductVariant[];
+};
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * One active product of the store with its variants in order, or null when the
+ * id is malformed, belongs to another store, is hidden or has no variants.
+ */
+export async function getStoreProduct(
+  { tx, storeId }: StoreContext,
+  productId: string,
+): Promise<StoreProductDetail | null> {
+  if (!uuidPattern.test(productId)) return null;
+  const [product] = await tx
+    .select({
+      id: products.id,
+      name: products.name,
+      description: products.description,
+      brand: products.brand,
+      tag: products.tag,
+      unit: products.unit,
+      packSize: products.packSize,
+      minOrderQty: products.minOrderQty,
+      images: products.images,
+      optionNames: products.optionNames,
+      categoryId: products.categoryId,
+    })
+    .from(products)
+    .where(
+      and(
+        eq(products.businessId, storeId),
+        eq(products.id, productId),
+        eq(products.status, "active"),
+      ),
+    );
+  if (!product) return null;
+  const variants = await tx
+    .select({
+      id: productVariants.id,
+      sku: productVariants.sku,
+      options: productVariants.options,
+      retailPrice: productVariants.retailPrice,
+      stockQty: productVariants.stockQty,
+      lowStockLevel: productVariants.lowStockLevel,
+    })
+    .from(productVariants)
+    .where(and(eq(productVariants.businessId, storeId), eq(productVariants.productId, product.id)))
+    .orderBy(asc(productVariants.position), asc(productVariants.createdAt));
+  if (variants.length === 0) return null;
+  const [category] = product.categoryId
+    ? await tx
+        .select({ name: categories.name, slug: categories.slug })
+        .from(categories)
+        .where(and(eq(categories.businessId, storeId), eq(categories.id, product.categoryId)))
+    : [];
+  const { categoryId, ...fields } = product;
+  void categoryId;
+  return { ...fields, category: category ?? null, variants };
 }

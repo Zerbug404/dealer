@@ -5,6 +5,7 @@ import { admin, createBusiness } from "@/test/tenancy";
 import { categories, products, productVariants } from "./schema";
 import {
   countStoreProducts,
+  getStoreProduct,
   listStoreBrands,
   listStoreCategories,
   listStoreProducts,
@@ -214,5 +215,96 @@ describe("store catalog reads", () => {
     expect(Object.keys(row!).sort()).toEqual(
       ["brand", "coverPath", "id", "maxPrice", "minPrice", "name", "outOfStock", "tag"].sort(),
     );
+  });
+});
+
+async function productId(businessId: string, name: string) {
+  const rows = await admin().execute<{ id: string }>(
+    sql`select id from products where business_id = ${businessId} and name = ${name}`,
+  );
+  return rows[0]!.id;
+}
+
+describe("getStoreProduct", () => {
+  it("returns an active product with its variants, category and buyer-safe fields only", async () => {
+    const a = await createBusiness();
+    await seed(a.businessId, [
+      {
+        name: "Polo shirt",
+        brand: "Weave",
+        category: "Shirts",
+        variants: [
+          { sku: "POLO-S", price: 150_000, stock: 3 },
+          { sku: "POLO-M", price: 160_000, stock: null },
+        ],
+      },
+    ]);
+    const id = await productId(a.businessId, "Polo shirt");
+    await admin().execute(sql`update products set option_names = array['Size'],
+      description = 'Cotton', min_order_qty = 6, pack_size = 3 where id = ${id}`);
+    await admin().execute(sql`update product_variants set options = jsonb_build_object('Size',
+      split_part(sku, '-', 2)), barcode = '4790000000000' where product_id = ${id}`);
+
+    const product = await withStore(a.slug, (context) =>
+      getStoreProduct(context, id.toUpperCase()),
+    );
+    expect(product).toMatchObject({
+      id,
+      name: "Polo shirt",
+      description: "Cotton",
+      brand: "Weave",
+      minOrderQty: 6,
+      packSize: 3,
+      optionNames: ["Size"],
+      category: { name: "Shirts", slug: "shirts" },
+    });
+    expect(
+      product!.variants.map((variant) => [variant.sku, variant.options, variant.stockQty]),
+    ).toEqual([
+      ["POLO-S", { Size: "S" }, 3],
+      ["POLO-M", { Size: "M" }, null],
+    ]);
+    // Barcodes, timestamps, status and featured stay out of store data.
+    expect(Object.keys(product!.variants[0]!).sort()).toEqual(
+      ["id", "lowStockLevel", "options", "retailPrice", "sku", "stockQty"].sort(),
+    );
+    expect(Object.keys(product!).sort()).toEqual(
+      [
+        "brand",
+        "category",
+        "description",
+        "id",
+        "images",
+        "minOrderQty",
+        "name",
+        "optionNames",
+        "packSize",
+        "tag",
+        "unit",
+        "variants",
+      ].sort(),
+    );
+  });
+
+  it("returns null for another store's, hidden, variant-less or malformed ids", async () => {
+    const a = await createBusiness({ name: "A" });
+    const b = await createBusiness({ name: "B" });
+    await seed(a.businessId, [
+      { name: "Hidden", hidden: true, variants: [{ sku: "A1", price: 1 }] },
+      { name: "Bare", variants: [] },
+    ]);
+    await seed(b.businessId, [{ name: "Theirs", variants: [{ sku: "B1", price: 1 }] }]);
+    const ids = [
+      await productId(a.businessId, "Hidden"),
+      await productId(a.businessId, "Bare"),
+      await productId(b.businessId, "Theirs"),
+      "not-a-uuid",
+      "00000000-0000-4000-8000-000000000000",
+    ];
+    for (const id of ids) {
+      expect(await withStore(a.slug, (context) => getStoreProduct(context, id))).toBeNull();
+    }
+    // B's own product is visible in B's store.
+    expect(await withStore(b.slug, (context) => getStoreProduct(context, ids[2]!))).not.toBeNull();
   });
 });

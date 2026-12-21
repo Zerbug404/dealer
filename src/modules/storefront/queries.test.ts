@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { products, productVariants } from "@/modules/catalog/schema";
 import { admin, createBusiness } from "@/test/tenancy";
-import { loadStore } from "./queries";
+import { loadStore, loadStoreProduct } from "./queries";
 
 async function addProducts(businessId: string, active: number, hidden: number) {
   const rows = [
@@ -85,5 +85,28 @@ describe("loadStore", () => {
       sql`update businesses set status = 'suspended' where id = ${a.businessId}`,
     );
     expect(await loadStore(a.slug)).toBeNull();
+  });
+});
+
+describe("loadStoreProduct", () => {
+  it("returns the product in its own store only, and nothing once the store is suspended", async () => {
+    const a = await createBusiness({ name: "A" });
+    const b = await createBusiness({ name: "B" });
+    await addProducts(a.businessId, 1, 0);
+    const [row] = await admin().execute<{ id: string }>(
+      sql`select id from products where business_id = ${a.businessId} and name = 'Active 0'`,
+    );
+    const product = await loadStoreProduct(a.slug, row!.id);
+    expect(product?.name).toBe("Active 0");
+    // Stock numbers become a status before they leave the server.
+    expect(Object.keys(product!.variants[0]!).sort()).toEqual(
+      ["id", "options", "retailPrice", "sku", "stock"].sort(),
+    );
+    expect(await loadStoreProduct(b.slug, row!.id)).toBeNull();
+    expect(await loadStoreProduct("Bad Slug!", row!.id)).toBeNull();
+    await admin().execute(
+      sql`update businesses set status = 'suspended' where id = ${a.businessId}`,
+    );
+    expect(await loadStoreProduct(a.slug, row!.id)).toBeNull();
   });
 });

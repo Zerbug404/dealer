@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  chooseOption,
+  findVariant,
   isFiltered,
+  isOptionAvailable,
+  minimumOrderLabel,
+  optionValues,
+  packSizeLabel,
+  stockStatus,
+  whatsappShareLink,
   parseStoreProductQuery,
   productCountLabel,
   storeGreeting,
@@ -98,5 +106,83 @@ describe("parseStoreProductQuery", () => {
       minPrice: 10_000,
       maxPrice: 50_000,
     });
+  });
+});
+
+describe("stockStatus", () => {
+  it("is null when stock is not tracked", () => {
+    expect(stockStatus({ stockQty: null, lowStockLevel: 5 })).toBeNull();
+  });
+  it("is out, low or in stock", () => {
+    expect(stockStatus({ stockQty: 0, lowStockLevel: null })).toBe("out_of_stock");
+    expect(stockStatus({ stockQty: 5, lowStockLevel: 5 })).toBe("low_stock");
+    expect(stockStatus({ stockQty: 6, lowStockLevel: 5 })).toBe("in_stock");
+    expect(stockStatus({ stockQty: 1, lowStockLevel: null })).toBe("in_stock");
+  });
+});
+
+describe("variant picking", () => {
+  const names = ["Size", "Colour"];
+  const variants = [
+    { id: "s-black", options: { Size: "S", Colour: "Black" } },
+    { id: "m-black", options: { Size: "M", Colour: "Black" } },
+    { id: "m-white", options: { Size: "M", Colour: "White" } },
+  ];
+
+  it("lists each option's values in order of appearance", () => {
+    expect(optionValues(names, variants)).toEqual([
+      ["S", "M"],
+      ["Black", "White"],
+    ]);
+  });
+
+  it("finds the variant for a full selection only", () => {
+    expect(findVariant(names, variants, { Size: "M", Colour: "White" })?.id).toBe("m-white");
+    expect(findVariant(names, variants, { Size: "S", Colour: "White" })).toBeNull();
+    expect(findVariant([], [{ id: "one", options: {} }], {})?.id).toBe("one");
+  });
+
+  it("disables values that lead to no variant", () => {
+    const small = { Size: "S", Colour: "Black" };
+    expect(isOptionAvailable(names, variants, small, "Colour", "White")).toBe(false);
+    expect(isOptionAvailable(names, variants, small, "Size", "M")).toBe(true);
+    expect(isOptionAvailable(names, variants, small, "Colour", "Black")).toBe(true);
+  });
+
+  it("moves other choices to a real variant when needed", () => {
+    expect(
+      chooseOption(names, variants, { Size: "M", Colour: "Black" }, "Colour", "White"),
+    ).toEqual({
+      Size: "M",
+      Colour: "White",
+    });
+    expect(
+      chooseOption(names, variants, { Size: "S", Colour: "Black" }, "Colour", "White"),
+    ).toEqual({
+      Size: "M",
+      Colour: "White",
+    });
+  });
+});
+
+describe("order labels", () => {
+  it("shows a minimum order only above one, with the unit", () => {
+    expect(minimumOrderLabel(1, "piece")).toBeNull();
+    expect(minimumOrderLabel(10, "piece")).toBe("Minimum order 10 pieces");
+    expect(minimumOrderLabel(1200, "box")).toBe("Minimum order 1,200 boxes");
+    expect(minimumOrderLabel(5, "kg")).toBe("Minimum order 5 kg");
+    expect(minimumOrderLabel(3, "")).toBe("Minimum order 3 pieces");
+  });
+  it("shows a pack size only above one", () => {
+    expect(packSizeLabel(1)).toBeNull();
+    expect(packSizeLabel(12)).toBe("Pack of 12");
+  });
+});
+
+describe("whatsappShareLink", () => {
+  it("shares the name and link with no number", () => {
+    expect(whatsappShareLink("Cable & charger", "https://dealer.lk/s/a/products/1")).toBe(
+      "https://wa.me/?text=Cable%20%26%20charger%0Ahttps%3A%2F%2Fdealer.lk%2Fs%2Fa%2Fproducts%2F1",
+    );
   });
 });

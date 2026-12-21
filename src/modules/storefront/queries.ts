@@ -4,13 +4,15 @@ import { NotFoundError, withStore } from "@/lib/tenancy";
 import { getStoreProfile, type StoreProfile } from "@/modules/accounts/store";
 import {
   countStoreProducts,
+  getStoreProduct,
   listStoreBrands,
   listStoreCategories,
   listStoreProducts,
   type StoreCategory,
   type StoreProductCard,
+  type StoreProductDetail,
 } from "@/modules/catalog/store";
-import { storePageSize, type StoreProductQuery } from "./rules";
+import { stockStatus, storePageSize, type StockStatus, type StoreProductQuery } from "./rules";
 
 export type StoreSummary = StoreProfile & { productCount: number };
 
@@ -68,3 +70,43 @@ export async function loadStoreProducts(
     throw error;
   }
 }
+
+/** A variant as a buyer sees it: a stock status, never the stock numbers. */
+export type StorefrontVariant = {
+  id: string;
+  sku: string;
+  options: Record<string, string>;
+  /** Retail price in cents. */
+  retailPrice: number;
+  /** Null when the business does not track stock for this variant. */
+  stock: StockStatus | null;
+};
+
+export type StorefrontProduct = Omit<StoreProductDetail, "variants"> & {
+  variants: StorefrontVariant[];
+};
+
+/**
+ * One product of the store, or null when the store or the product is not
+ * available there. Stock quantities and low-stock levels are reduced to a
+ * status here, so they never reach page data. Cached per request so the page
+ * and its metadata share one read.
+ */
+export const loadStoreProduct = cache(
+  async (slug: string, productId: string): Promise<StorefrontProduct | null> => {
+    try {
+      const product = await withStore(slug, (context) => getStoreProduct(context, productId));
+      if (!product) return null;
+      return {
+        ...product,
+        variants: product.variants.map(({ stockQty, lowStockLevel, ...variant }) => ({
+          ...variant,
+          stock: stockStatus({ stockQty, lowStockLevel }),
+        })),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    }
+  },
+);

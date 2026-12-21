@@ -110,3 +110,100 @@ export function isFiltered(query: StoreProductQuery): boolean {
     query.inStock,
   );
 }
+
+type StockFields = { stockQty: number | null; lowStockLevel: number | null };
+export type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
+export const stockStatusLabels: Record<StockStatus, string> = {
+  in_stock: "In stock",
+  low_stock: "Low stock",
+  out_of_stock: "Out of stock",
+};
+
+/** Stock status of one variant, or null when the business does not track its stock. */
+export function stockStatus({ stockQty, lowStockLevel }: StockFields): StockStatus | null {
+  if (stockQty === null) return null;
+  if (stockQty <= 0) return "out_of_stock";
+  if (lowStockLevel !== null && stockQty <= lowStockLevel) return "low_stock";
+  return "in_stock";
+}
+
+type PickableVariant = { options: Record<string, string> };
+
+/** Each option's values in the order they first appear across the variants. */
+export function optionValues(optionNames: string[], variants: PickableVariant[]): string[][] {
+  return optionNames.map((name) => [
+    ...new Set(variants.map((variant) => variant.options[name] ?? "").filter(Boolean)),
+  ]);
+}
+
+/** The variant whose options equal the selection, if any. */
+export function findVariant<T extends PickableVariant>(
+  optionNames: string[],
+  variants: T[],
+  selection: Record<string, string>,
+): T | null {
+  return (
+    variants.find((variant) =>
+      optionNames.every((name) => (variant.options[name] ?? "") === (selection[name] ?? "")),
+    ) ?? null
+  );
+}
+
+/**
+ * Whether choosing `value` for `option` keeps a real variant, given the other
+ * options already chosen. Values that lead nowhere are shown disabled.
+ */
+export function isOptionAvailable(
+  optionNames: string[],
+  variants: PickableVariant[],
+  selection: Record<string, string>,
+  option: string,
+  value: string,
+): boolean {
+  return variants.some((variant) =>
+    optionNames.every((name) =>
+      name === option
+        ? variant.options[name] === value
+        : !selection[name] || variant.options[name] === selection[name],
+    ),
+  );
+}
+
+/**
+ * The selection after choosing `value` for `option`. When the other choices no
+ * longer fit, they move to the first variant that has this value.
+ */
+export function chooseOption<T extends PickableVariant>(
+  optionNames: string[],
+  variants: T[],
+  selection: Record<string, string>,
+  option: string,
+  value: string,
+): Record<string, string> {
+  const next = { ...selection, [option]: value };
+  if (findVariant(optionNames, variants, next)) return next;
+  const fallback = variants.find((variant) => variant.options[option] === value);
+  return fallback ? { ...fallback.options } : next;
+}
+
+/** "Minimum order 10 pieces", or null when one is enough. */
+export function minimumOrderLabel(minOrderQty: number, unit: string): string | null {
+  if (minOrderQty <= 1) return null;
+  return `Minimum order ${minOrderQty.toLocaleString("en-US")} ${pluralUnit(unit, minOrderQty)}`;
+}
+
+/** "Pack of 12", or null for single items. */
+export function packSizeLabel(packSize: number): string | null {
+  return packSize > 1 ? `Pack of ${packSize.toLocaleString("en-US")}` : null;
+}
+
+function pluralUnit(unit: string, count: number): string {
+  const word = unit.trim() || "piece";
+  if (count === 1 || /s$/i.test(word) || /^(kg|g|l|ml|m|cm|mm)$/i.test(word)) return word;
+  return /(x|ch|sh)$/i.test(word) ? `${word}es` : `${word}s`;
+}
+
+/** A WhatsApp share link (no number) carrying the product name and its link. */
+export function whatsappShareLink(productName: string, url: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(`${productName}\n${url}`)}`;
+}
