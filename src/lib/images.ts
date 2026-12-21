@@ -1,0 +1,60 @@
+import sharp from "sharp";
+
+// Server-side image conversion with sharp. Every stored product image passes
+// through here: the bytes are decoded and re-encoded, so what reaches storage is
+// always a plain WebP with no metadata (camera EXIF and GPS are dropped).
+
+/** Longest side, in pixels, of a stored product image. */
+export const productImageMaxSide = 1600;
+// The browser shrinks photos to 1,600 px before upload, so 2,048 x 2,048 leaves
+// headroom while bounding the memory one decode can take.
+const maxInputPixels = 2048 * 2048;
+const acceptedFormats = new Set(["jpeg", "png", "webp"]);
+
+sharp.cache(false);
+sharp.concurrency(1);
+
+const startsWith = (bytes: Uint8Array, signature: number[], offset = 0) =>
+  bytes.length >= offset + signature.length &&
+  signature.every((byte, index) => bytes[offset + index] === byte);
+
+/** Whether the bytes start like a JPEG, PNG or WebP file. Checked before sharp sees them. */
+function looksLikeAcceptedImage(bytes: Uint8Array): boolean {
+  const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0));
+  return (
+    startsWith(bytes, [0xff, 0xd8, 0xff]) ||
+    startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) ||
+    (startsWith(bytes, ascii("RIFF")) && startsWith(bytes, ascii("WEBP"), 8))
+  );
+}
+
+/** The bytes are not a JPEG, PNG or WebP image sharp can decode. */
+export class UnreadableImageError extends Error {
+  constructor() {
+    super("Unreadable image");
+    this.name = "UnreadableImageError";
+  }
+}
+
+/**
+ * Decodes a JPEG, PNG or WebP image of at most 2,048 x 2,048 pixels, turns it upright, fits it within
+ * 1,600 x 1,600 px (never enlarging) and encodes it as WebP.
+ */
+export async function toProductWebp(bytes: Uint8Array): Promise<Buffer> {
+  if (!looksLikeAcceptedImage(bytes)) throw new UnreadableImageError();
+  try {
+    const image = sharp(bytes, { limitInputPixels: maxInputPixels, failOn: "error" });
+    const { format, pages } = await image.metadata();
+    if (!format || !acceptedFormats.has(format) || (pages ?? 1) > 1) {
+      throw new UnreadableImageError();
+    }
+    return await image
+      .rotate()
+      .resize(productImageMaxSide, productImageMaxSide, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer();
+  } catch (error) {
+    if (error instanceof UnreadableImageError) throw error;
+    throw new UnreadableImageError();
+  }
+}

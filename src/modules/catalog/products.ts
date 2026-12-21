@@ -19,6 +19,8 @@ export type EditableProduct = {
   minOrderQty: number;
   status: ProductStatus;
   optionNames: string[];
+  /** Storage paths of the product's photos; the first is the cover. */
+  images: string[];
   variants: {
     id: string;
     sku: string;
@@ -80,6 +82,7 @@ export function getProductForEdit(
       minOrderQty: product.minOrderQty,
       status: product.status,
       optionNames: product.optionNames,
+      images: product.images,
       variants: variants.map((variant) => ({
         id: variant.id,
         sku: variant.sku,
