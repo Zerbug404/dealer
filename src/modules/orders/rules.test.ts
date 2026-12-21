@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buyerMessage,
   applyEdit,
   canMove,
   checkoutMessage,
@@ -219,5 +220,17 @@ describe("WhatsApp messages", () => {
       "Hello from Haction Lanka. Your order HA-00042 is confirmed, total Rs 12,990.50. Order details: https://www.dealer.lk/o/abc",
     );
     expect(shareMessage({ ...values, status: "pending" })).toContain("is received");
+  });
+});
+
+describe("buyerMessage", () => {
+  it("names the store and the order and carries the link", () => {
+    expect(
+      buyerMessage({
+        store: "Lanka\nLighting",
+        number: "LL-00004",
+        link: "https://www.dealer.lk/o/abc",
+      }),
+    ).toBe("Hello Lanka Lighting, about my order LL-00004: https://www.dealer.lk/o/abc");
   });
 });

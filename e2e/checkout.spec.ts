@@ -64,6 +64,24 @@ for (const [label, viewport] of [
     // The cart is empty once the order is saved.
     await expect(guest.getByRole("link", { name: /^Cart, 0 items/ })).toBeVisible();
     await expectAccessible(guest);
+
+    // The link in the message opens the buyer's order page, never indexed or cached.
+    const orderLink = message.match(/\/o\/[A-Za-z0-9_-]{43}$/)![0];
+    const response = await guest.goto(orderLink);
+    expect(response!.headers()["cache-control"]).toMatch(/no-store/);
+    await expect(guest.getByRole("heading", { name: /^Order [A-Z]{2}-00001$/ })).toBeVisible();
+    await expect(guest.getByText("Pending", { exact: true })).toBeVisible();
+    await expect(guest.getByText("Desk lamp")).toBeVisible();
+    await expect(guest.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(
+      guest.getByRole("link", { name: "Message Checkout Traders on WhatsApp" }),
+    ).toHaveAttribute("href", /^https:\/\/wa\.me\/94771234567\?text=/);
+    await expectAccessible(guest);
+    // A changed link shows nothing about any order.
+    await guest.goto(`${orderLink.slice(0, -1)}${orderLink.endsWith("A") ? "B" : "A"}`);
+    await expect(
+      guest.getByRole("heading", { name: "This order link is not valid" }),
+    ).toBeVisible();
     await guestContext.close();
   });
 }

@@ -272,3 +272,18 @@ export function singleLine(text: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+// Order page ---------------------------------------------------------------------------
+
+export const orderStatusLabels: Record<OrderStatus, string> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  completed: "Completed",
+  declined: "Declined",
+  cancelled: "Cancelled",
+};
+
+/** The buyer's message to the store about an order they placed. */
+export function buyerMessage(values: { store: string; number: string; link: string }): string {
+  return `Hello ${singleLine(values.store)}, about my order ${values.number}: ${values.link}`;
+}
