@@ -207,3 +207,37 @@ function pluralUnit(unit: string, count: number): string {
 export function whatsappShareLink(productName: string, url: string): string {
   return `https://wa.me/?text=${encodeURIComponent(`${productName}\n${url}`)}`;
 }
+
+// Analytics recording (M2 ticket 8). No personal data: the user agent is only
+// tested here and never stored.
+const botPattern =
+  /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|headless|lighthouse|curl|wget|python|axios|node-fetch|go-http|java\/|okhttp|httpclient|scrapy/i;
+
+/** True for crawlers, link-preview fetchers, scripts and an empty user agent. */
+export function isBotUserAgent(userAgent: string | null): boolean {
+  if (!userAgent || userAgent.trim().length < 10) return true;
+  return botPattern.test(userAgent);
+}
+
+/** How long a visit lasts without activity: 30 minutes, sliding. */
+export const storeSessionSeconds = 30 * 60;
+export const storeSessionCookie = "dealer_store_session";
+
+export type StoreBeacon = { productId: string | null };
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Reads a beacon body: `{}` for a page, `{ "productId": "…" }` for a product page. */
+export function parseStoreBeacon(body: unknown): StoreBeacon | null {
+  if (body === null || typeof body !== "object" || Array.isArray(body)) return null;
+  const productId = (body as { productId?: unknown }).productId;
+  if (productId === undefined || productId === null) return { productId: null };
+  return typeof productId === "string" && uuid.test(productId)
+    ? { productId: productId.toLowerCase() }
+    : null;
+}
+
+/** A session id from the cookie when it is a valid uuid, else null. */
+export function readStoreSession(value: string | undefined): string | null {
+  return value && uuid.test(value) ? value.toLowerCase() : null;
+}
