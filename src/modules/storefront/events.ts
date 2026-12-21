@@ -1,7 +1,7 @@
 // Records storefront visits and product views (M2 ticket 8). Writes only through
 // recordStoreEvent, which runs app.record_store_event() in the store context.
 import { randomUUID } from "node:crypto";
-import { recordStoreEvent } from "@/lib/tenancy";
+import { recordStoreEvent, storeIsOpen } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 
 export type BeaconVisit = {
@@ -26,7 +26,11 @@ export async function recordStorePage(visit: BeaconVisit): Promise<string | null
     if (memberships.some((business) => business.slug === slug)) return null;
   }
   let sessionId = visit.sessionId;
-  if (!sessionId) {
+  if (sessionId) {
+    // An existing session is only refreshed for a store that is open now, so the
+    // route never sets a cookie for an unknown or suspended store.
+    if (!(await storeIsOpen(slug))) return null;
+  } else {
     sessionId = randomUUID();
     const recorded = await recordStoreEvent(slug, { sessionId, kind: "visit" });
     if (!recorded) return null;

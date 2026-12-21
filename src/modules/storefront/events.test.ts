@@ -100,6 +100,18 @@ describe("recordStorePage", () => {
     expect(
       await recordStorePage({ slug: a.slug, sessionId: null, productId: null, userId: null }),
     ).toBeNull();
+    // An existing session is not refreshed for a store that is no longer open.
+    expect(
+      await recordStorePage({ slug: a.slug, sessionId: session, productId: null, userId: null }),
+    ).toBeNull();
+    expect(
+      await recordStorePage({
+        slug: "no-such-store",
+        sessionId: session,
+        productId: null,
+        userId: null,
+      }),
+    ).toBeNull();
     expect(await events(a.businessId)).toHaveLength(1);
   });
 });

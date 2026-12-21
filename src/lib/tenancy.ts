@@ -75,7 +75,7 @@ export async function withGuest<T>(fn: (context: { tx: Transaction }) => Promise
 export type StoreContext = { tx: Transaction; storeId: string };
 
 // Lowercase letters and digits in groups joined by single hyphens.
-const storeSlugPattern = /^[a-z0-9]+(?:[-][a-z0-9]+)*$/;
+export const storeSlugPattern = /^[a-z0-9]+(?:[-][a-z0-9]+)*$/;
 
 async function enterStore(tx: Transaction, slug: string): Promise<string> {
   const normalized = slug.toLowerCase();
@@ -96,6 +96,21 @@ async function enterStore(tx: Transaction, slug: string): Promise<string> {
  * products, its active products and their variants. The business itself is read
  * through `app.store_profile()`, which returns public fields only.
  */
+/** True when the slug could name a store (lowercase, at most 60 characters). */
+export function isStoreSlug(slug: string) {
+  return slug.length <= 60 && storeSlugPattern.test(slug);
+}
+
+/** True when the slug names an active store. Reads nothing else. */
+export async function storeIsOpen(slug: string): Promise<boolean> {
+  try {
+    return await withStore(slug, async () => true);
+  } catch (error) {
+    if (error instanceof NotFoundError) return false;
+    throw error;
+  }
+}
+
 export async function withStore<T>(slug: string, fn: (context: StoreContext) => Promise<T>) {
   if (slug.length > 60) throw new NotFoundError();
   return appDatabase().transaction(async (tx) => {
