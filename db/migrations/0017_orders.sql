@@ -354,6 +354,15 @@ create or replace function app.record_store_event(
     ) then
       return false;
     end if;
+    -- Cart and checkout events count only inside a visit this store already counted,
+    -- so a made-up session id cannot add them.
+    if event_kind in ('add_to_cart', 'checkout_started') and not exists (
+      select 1 from public.analytics_events e
+      where e.business_id = store and e.session_id = event_session and e.kind = 'visit'
+        and e.occurred_at > now() - interval '1 day'
+    ) then
+      return false;
+    end if;
     insert into public.analytics_events (business_id, session_id, kind, product_id)
       values (store, event_session, event_kind, event_product);
     return true;

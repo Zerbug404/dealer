@@ -789,14 +789,19 @@ describe("app.record_store_event", () => {
   it("takes the new beacon kinds and never the order events", async () => {
     const s = await store();
     const hidden = await product(s.businessId, "Hidden", 100, { status: "hidden" });
-    const record = (kind: string, productId: string | null) =>
+    const session = randomUUID();
+    const record = (kind: string, productId: string | null, sessionId = session) =>
       // As recordStoreEvent in src/lib/tenancy.ts does: the store set, nothing else.
       withGuest(async ({ tx }) => {
         await tx.execute(sql`select set_config('app.store_id', ${s.businessId}, true)`);
         return tx.execute<{ ok: boolean }>(
-          sql`select app.record_store_event(${randomUUID()}::uuid, ${kind}, ${productId}::uuid) as ok`,
+          sql`select app.record_store_event(${sessionId}::uuid, ${kind}, ${productId}::uuid) as ok`,
         );
       }).then((rows) => rows[0]!.ok);
+    // Cart and checkout events need a counted visit in the same session.
+    expect(await record("add_to_cart", s.lamp.productId)).toBe(false);
+    expect(await record("checkout_started", null)).toBe(false);
+    expect(await record("visit", null)).toBe(true);
     expect(await record("add_to_cart", s.lamp.productId)).toBe(true);
     expect(await record("checkout_started", null)).toBe(true);
     expect(await record("add_to_cart", null)).toBe(false);
@@ -804,6 +809,8 @@ describe("app.record_store_event", () => {
     expect(await record("checkout_started", s.lamp.productId)).toBe(false);
     expect(await record("order_submitted", null)).toBe(false);
     expect(await record("order_confirmed", null)).toBe(false);
+    // Another session, or another store's visit, does not count.
+    expect(await record("add_to_cart", s.lamp.productId, randomUUID())).toBe(false);
   });
 });
 
