@@ -36,6 +36,8 @@ create table orders (
   -- The seller's own name for the list, and the label the buyer saw.
   price_list_name text not null,
   price_list_label text not null,
+  -- True when an approved trade list priced the order (the buyer's trade access).
+  trade boolean not null default false,
   subtotal bigint not null check (subtotal between 0 and 10000000000000),
   delivery_fee bigint not null default 0 check (delivery_fee between 0 and 100000000000),
   discount bigint not null default 0 check (discount >= 0 and discount <= subtotal),
@@ -289,7 +291,7 @@ create policy order_activity_member_insert on order_activity for insert to deale
 -- customer to their visits (docs/rules/money.md, personal data).
 grant select (id, business_id, buyer_business_id, buyer_user_id, number, number_prefix, token,
   status, source, customer_name, customer_phone, shop_name, delivery_method, delivery_address,
-  note, store_name, price_list_name, price_list_label, subtotal, delivery_fee, discount, total,
+  note, store_name, price_list_name, price_list_label, trade, subtotal, delivery_fee, discount, total,
   currency, decline_reason, cancel_reason, submitted_at, confirmed_at, completed_at,
   declined_at, cancelled_at, created_at, updated_at) on orders to dealer_app;
 grant select on order_items, order_activity to dealer_app;
@@ -626,7 +628,7 @@ begin
   insert into public.orders (
     business_id, buyer_business_id, buyer_user_id, number, number_prefix, token, source,
     customer_name, customer_phone, shop_name, delivery_method, delivery_address, note,
-    store_name, price_list_name, price_list_label, subtotal, delivery_fee, total, currency,
+    store_name, price_list_name, price_list_label, trade, subtotal, delivery_fee, total, currency,
     session_id
   ) values (
     seller.id, buyer_id, caller, next_number, prefix, new_token,
@@ -636,6 +638,7 @@ begin
     coalesce((select l.name from public.price_lists l
       where list.list_id is not null and l.id = list.list_id), retail.name, 'Retail'),
     coalesce(list.label, retail.label, 'Retail'),
+    list.list_id is not null,
     sum_subtotal, fee, sum_subtotal + fee, seller.currency, session
   ) returning id into new_id;
 
