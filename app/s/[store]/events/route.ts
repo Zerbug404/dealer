@@ -68,7 +68,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/s/[stor
       slug,
       sessionId: session,
       productId: beacon.productId,
-      addToCart: beacon.event === "add_to_cart",
+      action: beacon.event === "page" ? undefined : beacon.event,
       userId: user?.id ?? null,
     });
     const response = done();

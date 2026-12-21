@@ -219,6 +219,11 @@ describe("analytics rules", () => {
       productId: id,
     });
     expect(parseStoreBeacon({ event: "add_to_cart" })).toBeNull();
+    expect(parseStoreBeacon({ event: "checkout_started" })).toEqual({
+      event: "checkout_started",
+      productId: null,
+    });
+    expect(parseStoreBeacon({ event: "checkout_started", productId: id })).toBeNull();
     expect(parseStoreBeacon({ event: "order_submitted", productId: id })).toBeNull();
     expect(parseStoreBeacon({ productId: "x" })).toBeNull();
     expect(parseStoreBeacon([])).toBeNull();

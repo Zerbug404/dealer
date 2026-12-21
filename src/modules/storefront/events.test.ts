@@ -66,7 +66,7 @@ describe("recordStorePage", () => {
     const hidden = await activeProduct(a.businessId, "hidden");
     const other = await activeProduct(b.businessId);
     const add = (sessionId: string | null, productId: string) =>
-      recordStorePage({ slug: a.slug, sessionId, productId, addToCart: true, userId: null });
+      recordStorePage({ slug: a.slug, sessionId, productId, action: "add_to_cart", userId: null });
     // No visit yet: nothing is counted and no session is started.
     expect(await add(null, lamp)).toBeNull();
     const session = await recordStorePage({
@@ -84,6 +84,17 @@ describe("recordStorePage", () => {
       ["add_to_cart", lamp],
     ]);
     expect(await events(b.businessId)).toHaveLength(0);
+    // Checkout opening is counted the same way, without a product.
+    expect(
+      await recordStorePage({
+        slug: a.slug,
+        sessionId: session,
+        productId: null,
+        action: "checkout_started",
+        userId: null,
+      }),
+    ).toBe(session);
+    expect((await events(a.businessId)).map((row) => row.kind)).toContain("checkout_started");
   });
 
   it("counts nothing for the store's own members", async () => {

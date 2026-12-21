@@ -225,13 +225,16 @@ export const storeSessionCookie = "dealer_store_session";
 
 /** A page shown (with its product on a product page), or a product added to the cart. */
 export type StoreBeacon =
-  { event: "page"; productId: string | null } | { event: "add_to_cart"; productId: string };
+  | { event: "page"; productId: string | null }
+  | { event: "add_to_cart"; productId: string }
+  | { event: "checkout_started"; productId: null };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Reads a beacon body: `{}` for a page, `{ "productId": "…" }` for a product page,
- * `{ "event": "add_to_cart", "productId": "…" }` for an add to cart.
+ * `{ "event": "add_to_cart", "productId": "…" }` for an add to cart, and
+ * `{ "event": "checkout_started" }` when checkout opens.
  */
 export function parseStoreBeacon(body: unknown): StoreBeacon | null {
   if (body === null || typeof body !== "object" || Array.isArray(body)) return null;
@@ -245,6 +248,7 @@ export function parseStoreBeacon(body: unknown): StoreBeacon | null {
   if (id === undefined) return null;
   if (event === undefined) return { event: "page", productId: id };
   if (event === "add_to_cart" && id !== null) return { event: "add_to_cart", productId: id };
+  if (event === "checkout_started" && id === null) return { event, productId: null };
   return null;
 }
 

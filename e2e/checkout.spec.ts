@@ -1,0 +1,69 @@
+import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./support/axe";
+import { seedProducts, storeOrders } from "./support/catalog";
+import { createUser, signIn } from "./support/supabase";
+import { createBusiness, uniqueSlug } from "./support/workspace";
+
+// Checkout (docs/specs/M4-orders.md, ticket 5): the order is saved before WhatsApp
+// opens, with the number, total and link in the message.
+
+for (const [label, viewport] of [
+  ["phone", { width: 360, height: 780 }],
+  ["desktop", { width: 1440, height: 900 }],
+] as const) {
+  test(`a guest checks out and the order is saved before WhatsApp opens (${label})`, async ({
+    browser,
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signIn(context, await createUser("Checkout Owner"), baseURL!);
+    const slug = uniqueSlug("checkout");
+    await createBusiness(page, "Checkout Traders", slug);
+    await seedProducts(slug, [{ name: "Desk lamp", sku: "LAMP-1", price: 99_000 }]);
+
+    const guestContext = await browser.newContext({ viewport });
+    // WhatsApp itself is not opened in tests; the address it would open is checked.
+    await guestContext.route("https://wa.me/**", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<title>WhatsApp</title>" }),
+    );
+    const guest = await guestContext.newPage();
+    await guest.goto(`/s/${slug}/products`);
+    await guest.getByRole("button", { name: "Add Desk lamp to cart" }).click();
+    await guest.getByRole("link", { name: /^Cart, 1 item/ }).click();
+    await guest.getByRole("link", { name: "Checkout", exact: true }).click();
+
+    await expect(guest.getByRole("heading", { name: "Your details" })).toBeVisible();
+    await guest.getByRole("button", { name: "Review order" }).click();
+    await expect(guest.getByText("Enter your name.")).toBeVisible();
+    await expect(guest.getByLabel("Full name")).toBeFocused();
+    await guest.getByLabel("Full name").fill("Nimal Perera");
+    await guest.getByLabel("WhatsApp number").fill("077 123 4567");
+    await expectAccessible(guest);
+    await guest.getByRole("button", { name: "Review order" }).click();
+
+    await expect(guest.getByRole("heading", { name: "Review your order" })).toBeFocused();
+    await expect(guest.getByText("Rs 990", { exact: true }).first()).toBeVisible();
+    await expectAccessible(guest);
+    expect(await storeOrders(slug)).toHaveLength(0);
+
+    const whatsapp = guestContext.waitForEvent("page");
+    await guest.getByRole("button", { name: "Send order on WhatsApp" }).click();
+    const chat = await whatsapp;
+    await expect(
+      guest.getByRole("heading", { name: /^Order [A-Z]{2}-00001 is saved$/ }),
+    ).toBeVisible();
+    await expect.poll(() => chat.url()).toMatch(/^https:\/\/wa\.me\/94771234567\?text=/);
+    const message = decodeURIComponent(new URL(chat.url()).searchParams.get("text") ?? "");
+    expect(message).toMatch(
+      /^Hello Checkout Traders, I'd like to place order [A-Z]{2}-00001: 1 item, total Rs 990\. Order details: http.+\/o\/[A-Za-z0-9_-]{43}$/,
+    );
+    expect(await storeOrders(slug)).toEqual([
+      { number: 1, customer_name: "Nimal Perera", total: 99_000, status: "pending" },
+    ]);
+    // The cart is empty once the order is saved.
+    await expect(guest.getByRole("link", { name: /^Cart, 0 items/ })).toBeVisible();
+    await expectAccessible(guest);
+    await guestContext.close();
+  });
+}

@@ -121,7 +121,7 @@ export async function withStore<T>(slug: string, fn: (context: StoreContext) => 
 }
 
 export type StoreEvent =
-  | { sessionId: string; kind: "visit" }
+  | { sessionId: string; kind: "visit" | "checkout_started" }
   | { sessionId: string; kind: "product_view" | "add_to_cart"; productId: string };
 
 /**
@@ -130,7 +130,7 @@ export type StoreEvent =
  */
 export async function recordStoreEvent(slug: string, event: StoreEvent): Promise<boolean> {
   if (slug.length > 60 || !uuidPattern.test(event.sessionId)) return false;
-  const productId = event.kind === "visit" ? null : event.productId;
+  const productId = "productId" in event ? event.productId : null;
   if (productId !== null && !uuidPattern.test(productId)) return false;
   return appDatabase().transaction(async (tx) => {
     try {
