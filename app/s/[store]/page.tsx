@@ -161,7 +161,7 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
 
 function HomeSkeleton() {
   return (
-    <div className="flex flex-col gap-8" aria-busy="true" aria-label="Loading store">
+    <div className="flex flex-col gap-8" role="status" aria-busy="true" aria-label="Loading store">
       <div className="flex flex-col gap-4">
         <Skeleton className="h-7 w-40" />
         <CategoryTilesSkeleton />

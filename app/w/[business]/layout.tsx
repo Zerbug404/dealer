@@ -36,7 +36,7 @@ async function Frame({
 
 function FrameSkeleton() {
   return (
-    <div className="flex flex-1" aria-busy="true" aria-label="Loading workspace">
+    <div className="flex flex-1" role="status" aria-busy="true" aria-label="Loading workspace">
       <div className="hidden w-sidebar shrink-0 bg-brand-900 lg:block" />
       <div className="flex flex-1 flex-col">
         <div className="flex h-16 items-center gap-2 border-b border-border bg-surface px-4 lg:px-6">

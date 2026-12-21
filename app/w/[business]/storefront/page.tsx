@@ -52,7 +52,12 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
 
 function StorefrontSkeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading storefront">
+    <div
+      className="flex flex-col gap-6"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading storefront"
+    >
       <div className="flex max-w-3xl flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-9 w-48" />

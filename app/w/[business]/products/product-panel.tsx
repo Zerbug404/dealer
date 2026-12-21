@@ -633,7 +633,12 @@ export function ProductPanelLoading({ closeHref }: { closeHref: string }) {
       onOpenChange={(open) => (open ? null : router.replace(closeHref, { scroll: false }))}
     >
       <SidePanelContent title="Edit product">
-        <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading product">
+        <div
+          className="flex flex-col gap-6"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading product"
+        >
           {Array.from({ length: 5 }, (_, index) => (
             <div key={index} className="flex flex-col gap-2">
               <Skeleton className="h-5 w-28" />

@@ -51,7 +51,12 @@ export default function StoreCategoriesPage({ params }: PageProps<"/s/[store]/ca
   return (
     <Suspense
       fallback={
-        <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading categories">
+        <div
+          className="flex flex-col gap-4"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading categories"
+        >
           <Skeleton className="h-7 w-40" />
           <CategoryTilesSkeleton />
         </div>

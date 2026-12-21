@@ -17,7 +17,7 @@ test("an owner styles the store and buyers see it", async ({ page, context, brow
   await page.getByText("Blue", { exact: true }).click();
   await page.getByLabel("Announcement text").fill("Open on Sundays");
   await page.getByRole("button", { name: "Move New arrivals up" }).click();
-  await page.getByLabel("Categories").uncheck();
+  await page.getByRole("checkbox", { name: /^Categories/ }).uncheck();
   await page.getByRole("button", { name: "Save storefront" }).click();
   await expect(page.getByText("Storefront saved").first()).toBeVisible();
 
@@ -25,7 +25,7 @@ test("an owner styles the store and buyers see it", async ({ page, context, brow
   await page.reload();
   await expect(page.getByLabel("Announcement text")).toHaveValue("Open on Sundays");
   await expect(page.getByRole("radio", { name: "Blue" })).toBeChecked();
-  await expect(page.getByLabel("Categories")).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^Categories/ })).not.toBeChecked();
 
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();

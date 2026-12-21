@@ -68,7 +68,7 @@ async function StoreFrame({
 
 function StoreSkeleton() {
   return (
-    <div className="flex flex-1 flex-col" aria-busy="true" aria-label="Loading store">
+    <div className="flex flex-1 flex-col" role="status" aria-busy="true" aria-label="Loading store">
       <div className="border-b border-border bg-surface">
         <div className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center lg:px-6 lg:py-6">
           <div className="flex flex-1 items-center gap-4">
