@@ -1,4 +1,4 @@
-import { lookup } from "node:dns/promises";
+import { Resolver } from "node:dns/promises";
 import https from "node:https";
 import { BlockList, isIP } from "node:net";
 
@@ -8,7 +8,7 @@ import { BlockList, isIP } from "node:net";
 // - the host is resolved once, every address is checked, and the request connects
 //   to the checked address, so a second DNS answer cannot swap in a private one;
 // - redirects are followed by hand, at most 3, and each hop is checked the same way;
-// - 10 seconds in all, and at most 10 MB, counted while the body streams in.
+// - 10 seconds in all (DNS included), and at most 10 MB, counted while the body streams in.
 // The caller still decodes the bytes (sharp) before anything is stored.
 
 export const remoteImageMaxBytes = 10 * 1024 * 1024;
@@ -95,12 +95,24 @@ export type RemoteImageDeps = {
   timeoutMs: number;
 };
 
+// Resolves with c-ares (not getaddrinfo): it has its own 2 second timeout, never
+// reads /etc/hosts and does not tie up the thread pool that file reads and sharp use.
+async function resolvePublicDns(hostname: string): Promise<ResolvedAddress[]> {
+  const resolver = new Resolver({ timeout: 2000, tries: 1 });
+  const settle = <T>(promise: Promise<T[]>) => promise.catch(() => [] as T[]);
+  const [v4, v6] = await Promise.all([
+    settle(resolver.resolve4(hostname)),
+    settle(resolver.resolve6(hostname)),
+  ]);
+  // IPv4 first: many servers have no IPv6 route out.
+  return [
+    ...v4.map((address) => ({ address, family: 4 as const })),
+    ...v6.map((address) => ({ address, family: 6 as const })),
+  ];
+}
+
 const defaults: RemoteImageDeps = {
-  resolve: async (hostname) =>
-    (await lookup(hostname, { all: true, verbatim: true })).map((entry) => ({
-      address: entry.address,
-      family: entry.family === 6 ? 6 : 4,
-    })),
+  resolve: resolvePublicDns,
   allowAddress: isPublicAddress,
   port: 443,
   timeoutMs,
@@ -108,17 +120,49 @@ const defaults: RemoteImageDeps = {
 
 type Hop = { kind: "redirect"; location: string } | { kind: "image"; bytes: Buffer };
 
-async function checkedAddress(url: URL, deps: RemoteImageDeps): Promise<ResolvedAddress> {
+const unusableLinkMessage = "This link cannot be used. Check that it opens the image in a browser.";
+const slowMessage = "The link took longer than 10 seconds.";
+
+/** The host name without a trailing dot, as servers expect it in SNI and Host. */
+const hostnameOf = (url: URL) => url.hostname.replace(/\.$/, "");
+
+function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
+async function checkedAddress(
+  url: URL,
+  deps: RemoteImageDeps,
+  signal: AbortSignal,
+): Promise<ResolvedAddress> {
   if (!isFetchableUrl(url)) throw new RemoteImageError("Only https:// links can be used.");
+  // One message whether the name is unknown or private, so answers reveal nothing
+  // about which internal names exist.
+  const unusable = new RemoteImageError(unusableLinkMessage);
   let addresses: ResolvedAddress[];
   try {
-    addresses = await deps.resolve(url.hostname);
+    addresses = await abortable(deps.resolve(hostnameOf(url)), signal);
   } catch {
-    throw new RemoteImageError("This web address could not be found.");
+    if (signal.aborted) throw new RemoteImageError(slowMessage);
+    throw unusable;
   }
   // Every answer must be public: one private address is enough to refuse.
   if (addresses.length === 0 || !addresses.every((entry) => deps.allowAddress(entry.address))) {
-    throw new RemoteImageError("This link points to a private address.");
+    throw unusable;
   }
   return addresses[0]!;
 }
@@ -137,12 +181,12 @@ function requestOnce(
         // against the host name through SNI (servername).
         host: target.address,
         family: target.family,
-        servername: url.hostname,
+        servername: hostnameOf(url),
         port: deps.port,
         path: `${url.pathname}${url.search}`,
         method: "GET",
         headers: {
-          host: url.hostname,
+          host: hostnameOf(url),
           accept: "image/png,image/jpeg,image/webp,image/gif;q=0.9",
           "accept-encoding": "identity",
           "user-agent": "DEALER image import",
@@ -154,14 +198,18 @@ function requestOnce(
       (response) => {
         const status = response.statusCode ?? 0;
         if ([301, 302, 303, 307, 308].includes(status)) {
-          response.resume();
+          response.destroy();
           const location = response.headers.location;
           if (!location) return fail("The link redirected without an address.");
           return resolve({ kind: "redirect", location });
         }
         if (status !== 200) {
-          response.resume();
-          return fail(`The link answered with status ${status}.`);
+          response.destroy();
+          return fail(
+            status === 404
+              ? "No image was found at this link."
+              : "The site did not send the image.",
+          );
         }
         const encoding = response.headers["content-encoding"];
         if (encoding && encoding !== "identity") {
@@ -189,7 +237,7 @@ function requestOnce(
       },
     );
     request.on("error", (error) => {
-      if (signal.aborted) return fail("The link took longer than 10 seconds.");
+      if (signal.aborted) return fail(slowMessage);
       const code = (error as { code?: string }).code ?? "";
       if (/CERT|SSL|TLS|SELF_SIGNED|ALTNAME/i.test(code)) {
         return fail("The site's security certificate is not valid.");
@@ -214,8 +262,7 @@ export function createRemoteImageFetcher(deps: RemoteImageDeps = defaults) {
       throw new RemoteImageError("Only https:// links can be used.");
     }
     for (let hop = 0; hop <= maxRedirects; hop += 1) {
-      const target = await checkedAddress(url, deps);
-      if (signal.aborted) throw new RemoteImageError("The link took longer than 10 seconds.");
+      const target = await checkedAddress(url, deps, signal);
       const result = await requestOnce(url, target, deps, signal);
       if (result.kind === "image") return result.bytes;
       try {

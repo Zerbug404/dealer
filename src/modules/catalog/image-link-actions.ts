@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { toProductWebp, UnreadableImageError } from "@/lib/images";
 import { fetchRemoteImage, isFetchableUrl, RemoteImageError } from "@/lib/remote-image";
 import {
@@ -18,11 +19,35 @@ import { isAllowedImageUrl } from "./import-rules";
 // The server downloads the link with the guards in src/lib/remote-image.ts,
 // converts it with sharp and stores it like an upload. Owners and staff.
 
+const linkInput = z.url({ protocol: /^https$/ }).max(2048);
+
 function usableLink(link: unknown): string | null {
-  if (typeof link !== "string" || link.length > 2048 || !URL.canParse(link)) return null;
-  const url = new URL(link);
+  const parsed = linkInput.safeParse(link);
+  if (!parsed.success) return null;
+  const url = new URL(parsed.data);
   return isAllowedImageUrl(url) && isFetchableUrl(url) ? url.href : null;
 }
+
+// Each download can hold 10 MB and a decode of up to 4,096 x 4,096 pixels, so this
+// server instance runs at most 2 at once, and 1 per business. Shared limits per
+// person and business come with the rate limiter in M3 (decision 0006).
+const maxRunning = 2;
+const running = new Set<string>();
+let runningCount = 0;
+
+async function withDownloadSlot<T>(businessId: string, fn: () => Promise<T>): Promise<T | null> {
+  if (runningCount >= maxRunning || running.has(businessId)) return null;
+  runningCount += 1;
+  running.add(businessId);
+  try {
+    return await fn();
+  } finally {
+    runningCount -= 1;
+    running.delete(businessId);
+  }
+}
+
+const busyMessage = "Another image is downloading. Try again in a moment.";
 
 /** Downloads one image link and adds it at the end of the product's images. */
 export async function addProductImageFromLinkAction(
@@ -37,9 +62,11 @@ export async function addProductImageFromLinkAction(
   const full = await checkImageRoom(found);
   if (full) return full;
 
-  let webp: Buffer;
+  let webp: Buffer | null;
   try {
-    webp = await toProductWebp(new Uint8Array(await fetchRemoteImage(href)), "link");
+    webp = await withDownloadSlot(found.business.id, async () =>
+      toProductWebp(new Uint8Array(await fetchRemoteImage(href)), "link"),
+    );
   } catch (error) {
     if (error instanceof RemoteImageError) return { ok: false, error: error.message };
     if (error instanceof UnreadableImageError) {
@@ -48,6 +75,7 @@ export async function addProductImageFromLinkAction(
     logImageFailure("image link failed", error);
     return { ok: false, error: "The image could not be added. Try again." };
   }
+  if (!webp) return { ok: false, error: busyMessage };
   const result = await storeProductImage(found, webp);
   if (result.ok) revalidatePath(`/w/${found.business.slug}/products`);
   return result;

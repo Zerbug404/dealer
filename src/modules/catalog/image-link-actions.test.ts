@@ -153,6 +153,24 @@ describe("addProductImageFromLinkAction", () => {
     expect(remote.fetched).toHaveLength(8);
   });
 
+  it("downloads one image per business at a time", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const product = await productOf(a.businessId);
+    let release!: () => void;
+    remote.answer = () => new Promise((resolve) => (release = () => resolve(gif)));
+    const first = addProductImageFromLinkAction(a.slug, product, link);
+    await expect.poll(() => remote.fetched.length).toBe(1);
+    expect(await addProductImageFromLinkAction(a.slug, product, link)).toEqual({
+      ok: false,
+      error: "Another image is downloading. Try again in a moment.",
+    });
+    release();
+    expect((await first).ok).toBe(true);
+    remote.answer = async () => gif;
+    expect((await addProductImageFromLinkAction(a.slug, product, link)).ok).toBe(true);
+  });
+
   it("never fetches for or changes another business's product", async () => {
     const a = await createBusiness({ name: "A" });
     const b = await createBusiness({ name: "B" });

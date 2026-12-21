@@ -224,7 +224,7 @@ describe("fetchRemoteImage", () => {
   });
 
   it("checks every redirect hop's address and scheme", async () => {
-    expect(await refusal(fetcher()("https://images.test/to-private"))).toMatch(/private/);
+    expect(await refusal(fetcher()("https://images.test/to-private"))).toMatch(/cannot be used/);
     expect(await refusal(fetcher()("https://images.test/to-http"))).toMatch(/https/);
   });
 
@@ -235,18 +235,18 @@ describe("fetchRemoteImage", () => {
         { address: "10.0.0.1", family: 4 },
       ],
     });
-    expect(await refusal(mixed("https://images.test/photo.png"))).toMatch(/private/);
+    expect(await refusal(mixed("https://images.test/photo.png"))).toMatch(/cannot be used/);
   });
 
   it("refuses loopback with the real address check", async () => {
     expect(
       await refusal(fetcher({ allowAddress: isPublicAddress })("https://images.test/photo.png")),
-    ).toMatch(/private/);
+    ).toMatch(/cannot be used/);
   });
 
   it("refuses unknown hosts, error statuses and links that are not https", async () => {
-    expect(await refusal(fetcher()("https://nowhere.example/photo.png"))).toMatch(/found/);
-    expect(await refusal(fetcher()("https://images.test/missing"))).toMatch(/404/);
+    expect(await refusal(fetcher()("https://nowhere.example/photo.png"))).toMatch(/cannot be used/);
+    expect(await refusal(fetcher()("https://images.test/missing"))).toMatch(/No image/);
     expect(await refusal(fetcher()("ftp://images.test/photo.png"))).toMatch(/https/);
     expect(await refusal(fetcher()("not a link"))).toMatch(/https/);
   });
@@ -261,6 +261,15 @@ describe("fetchRemoteImage", () => {
     expect(await refusal(fetcher({ timeoutMs: 300 })("https://images.test/slow"))).toMatch(
       /10 seconds|stopped/,
     );
+  });
+
+  it("counts DNS inside the time limit", async () => {
+    const hanging = fetcher({ timeoutMs: 200, resolve: () => new Promise(() => {}) });
+    expect(await refusal(hanging("https://images.test/photo.png"))).toMatch(/10 seconds/);
+  });
+
+  it("strips a trailing dot from the host name it sends", async () => {
+    expect(await fetcher()("https://images.test./photo.png")).toEqual(png);
   });
 
   it("verifies the certificate against the host name", async () => {
