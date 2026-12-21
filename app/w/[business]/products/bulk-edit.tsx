@@ -138,11 +138,12 @@ export function SelectPage({ label, showLabel = false }: { label: string; showLa
   );
 }
 
-type Change = "category" | "status" | "price" | "percent" | "delete";
+type Change = "category" | "status" | "featured" | "price" | "percent" | "delete";
 
 const titles: Record<Change, string> = {
   category: "Set category",
   status: "Set status",
+  featured: "Set featured",
   price: "Set Retail price",
   percent: "Change Retail price by percentage",
   delete: "Delete",
@@ -195,6 +196,8 @@ export function BulkBar({
       body = { kind: "category", categoryId: value === "none" ? null : value };
     } else if (change === "status") {
       body = { kind: "status", status: String(data.get("status")) };
+    } else if (change === "featured") {
+      body = { kind: "featured", featured: data.get("featured") === "yes" };
     } else if (change === "price") {
       const cents = parseMoney(String(data.get("price") ?? ""));
       if (cents === null) {
@@ -274,6 +277,7 @@ export function BulkBar({
           <DropdownMenuContent>
             <DropdownMenuItem onSelect={() => open("category")}>Set category</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => open("status")}>Set status</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => open("featured")}>{titles.featured}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => open("price")}>Set Retail price</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => open("percent")}>{titles.percent}</DropdownMenuItem>
           </DropdownMenuContent>
@@ -357,6 +361,18 @@ export function BulkBar({
                   <Select name="status" defaultValue="active">
                     <option value="active">Active</option>
                     <option value="hidden">Hidden</option>
+                  </Select>
+                </Field>
+              ) : null}
+              {change === "featured" ? (
+                <Field
+                  id="bulk-featured"
+                  label="Featured"
+                  hint="Shown in the Featured section of your store home."
+                >
+                  <Select name="featured" defaultValue="yes">
+                    <option value="yes">Featured</option>
+                    <option value="no">Not featured</option>
                   </Select>
                 </Field>
               ) : null}

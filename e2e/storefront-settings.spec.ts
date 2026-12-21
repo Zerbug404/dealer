@@ -10,7 +10,10 @@ test("an owner styles the store and buyers see it", async ({ page, context, brow
   await createBusiness(page, "Styled Traders", slug);
   await seedProducts(slug, [{ name: "Desk lamp", sku: "LMP-1", price: 450_000 }]);
 
-  await page.getByRole("link", { name: "Storefront" }).click();
+  // The Overview asks the owner to style the store until they save once.
+  const styleStep = page.getByRole("link", { name: "Style store" });
+  await expect(styleStep).toBeVisible();
+  await styleStep.click();
   await expect(page.getByRole("heading", { level: 1, name: "Storefront" })).toBeVisible();
   await expectAccessible(page);
 
@@ -31,6 +34,10 @@ test("an owner styles the store and buyers see it", async ({ page, context, brow
   await expect(page.getByRole("radio", { name: "Blue" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /^Categories/ })).not.toBeChecked();
   await expect(page.getByLabel("Show banners on the store home")).toBeChecked();
+
+  await page.goto(`/w/${slug}`);
+  await expect(page.getByText("Style your store, done", { exact: false })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Style store" })).toHaveCount(0);
 
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
