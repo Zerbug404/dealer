@@ -79,6 +79,28 @@ describe("POST /s/{slug}/events", () => {
     expect(await events(a.businessId)).toHaveLength(1);
   });
 
+  it("adds no counters for an unknown store, and caps every beacon of a store", async () => {
+    const missing = `gone-${Date.now()}`;
+    await call(beacon(missing), missing);
+    const counters = await admin().execute(
+      sql`select 1 from rate_limits where key like ${`store-event:store:${missing}%`}`,
+    );
+    expect(counters).toHaveLength(0);
+
+    const a = await createBusiness();
+    await admin().execute(sql`
+      insert into rate_limits (key, window_start, window_seconds, count)
+      values (${`store-event:store:${a.slug}`},
+        to_timestamp(floor(extract(epoch from now()) / 600) * 600), 600, 3000)`);
+    // A made-up session per request is still stopped by the store's own limit.
+    const response = await call(
+      beacon(a.slug, { cookie: `dealer_store_session=${crypto.randomUUID()}` }),
+      a.slug,
+    );
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(await events(a.businessId)).toHaveLength(0);
+  });
+
   it("replaces a cookie that is not a session id with a new visit", async () => {
     const a = await createBusiness();
     const response = await call(

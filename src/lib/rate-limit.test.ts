@@ -18,6 +18,12 @@ describe("rate limits", () => {
     expect(await hitRateLimit(other, limit)).toBe(true);
   });
 
+  it("allows exactly the limit when hits arrive at the same time", async () => {
+    const key = rateLimitKey("test", "burst", randomUUID());
+    const results = await Promise.all(Array.from({ length: 10 }, () => hitRateLimit(key, limit)));
+    expect(results.filter(Boolean)).toHaveLength(3);
+  });
+
   it("starts a new count in the next window", async () => {
     const key = rateLimitKey("test", "window", randomUUID());
     // A window that ended an hour ago, full, does not count against this one.
@@ -29,12 +35,19 @@ describe("rate limits", () => {
 
   it("removes windows that ended more than a day ago, of any key", async () => {
     const old = rateLimitKey("test", "old", randomUUID());
+    const recent = rateLimitKey("test", "recent", randomUUID());
+    const longWindow = rateLimitKey("test", "long", randomUUID());
     await admin().execute(sql`
-      insert into rate_limits (key, window_start, window_seconds, count)
-      values (${old}, now() - interval '3 days', 60, 1)`);
+      insert into rate_limits (key, window_start, window_seconds, count) values
+        (${old}, now() - interval '3 days', 60, 1),
+        (${recent}, now() - interval '2 hours', 60, 1),
+        -- A day-long window that ended less than a day ago stays.
+        (${longWindow}, now() - interval '36 hours', 86400, 1)`);
     await hitRateLimit(rateLimitKey("test", "cleanup", randomUUID()), limit);
-    const left = await admin().execute(sql`select 1 from rate_limits where key = ${old}`);
-    expect(left).toHaveLength(0);
+    const left = await admin().execute<{ key: string }>(
+      sql`select key from rate_limits where key in (${old}, ${recent}, ${longWindow})`,
+    );
+    expect(left.map((row) => row.key).sort()).toEqual([longWindow, recent].sort());
   });
 
   it("keeps the table out of reach of the app role", async () => {
@@ -65,6 +78,8 @@ describe("rate limits", () => {
       );
     }
     expect(() => rateLimitKey("store-event", "a b")).toThrow(RangeError);
+    expect(() => rateLimitKey("a:b", "c")).toThrow(RangeError);
+    expect(() => rateLimitKey("a", "")).toThrow(RangeError);
     expect(() => rateLimitKey("x".repeat(201))).toThrow(RangeError);
   });
 });

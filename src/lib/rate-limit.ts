@@ -7,14 +7,21 @@ import { withGuest } from "./tenancy";
 
 /** Limits per action: at most `max` hits in a window of `seconds`. */
 export const rateLimits = {
-  createBusiness: { max: 5, seconds: 3_600 },
-  storeEvent: { max: 120, seconds: 600 },
+  // Room for a few taken addresses: every attempt that reaches the database counts.
+  createBusiness: { max: 10, seconds: 3_600 },
+  // Every beacon of one open store, so sessions minted per request stop somewhere.
+  storeEvents: { max: 3_000, seconds: 600 },
+  storeSessionEvents: { max: 120, seconds: 600 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */
 export function rateLimitKey(...parts: string[]): string {
+  // Parts never hold ":", so two different keys can never read the same.
+  if (parts.length === 0 || !parts.every((part) => /^[a-z0-9-]+$/i.test(part))) {
+    throw new RangeError("Not a rate limit key");
+  }
   const key = parts.join(":");
-  if (!/^[a-z0-9:-]{1,200}$/i.test(key)) throw new RangeError("Not a rate limit key");
+  if (key.length > 200) throw new RangeError("Not a rate limit key");
   return key;
 }
 

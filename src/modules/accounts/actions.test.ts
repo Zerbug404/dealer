@@ -122,7 +122,7 @@ describe("createBusinessAction", () => {
 
   it("limits how many businesses one person creates in an hour", async () => {
     session.userId = (await createUser()).id;
-    for (let made = 0; made < 5; made += 1) {
+    for (let made = 0; made < 10; made += 1) {
       const slug = `burst-${randomUUID().slice(0, 8)}`;
       expect(await redirectOf(createBusinessAction({}, valid(slug)))).toContain(`/w/${slug}`);
     }
