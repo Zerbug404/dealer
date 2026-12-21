@@ -166,3 +166,6 @@ export function parsePercent(input: string): number | null {
   if (!match) return null;
   return Number(`${match[1]}.${match[2] ?? "0"}`);
 }
+
+/** Largest product image file the server accepts (the bucket's limit too). */
+export const maxImageBytes = 2 * 1024 * 1024;

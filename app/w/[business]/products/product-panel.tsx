@@ -17,6 +17,7 @@ import { Input, Textarea } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { Select } from "@/ui/select";
 import { useToast } from "@/ui/toast";
+import { ProductImages } from "./product-images";
 
 type VariantDraft = {
   key: string;
@@ -592,6 +593,23 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
             ) : null}
           </section>
         </form>
+        <div className="mt-8 border-t border-border pt-8">
+          {product ? (
+            <ProductImages
+              slug={slug}
+              productId={product.id}
+              productName={product.name}
+              initial={product.images}
+            />
+          ) : (
+            <section className="flex flex-col gap-1">
+              <h3 className="text-body font-semibold text-text">Photos</h3>
+              <p className="text-small text-text-secondary">
+                Add photos after you save the product.
+              </p>
+            </section>
+          )}
+        </div>
       </SidePanelContent>
     </Dialog>
   );
@@ -613,6 +631,13 @@ export function ProductPanelLoading({ closeHref }: { closeHref: string }) {
               <Skeleton className="h-10 w-full" />
             </div>
           ))}
+          <div className="flex flex-col gap-4 border-t border-border pt-8">
+            <Skeleton className="h-5 w-20" />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Skeleton className="aspect-square rounded-md" />
+              <Skeleton className="aspect-square rounded-md" />
+            </div>
+          </div>
         </div>
       </SidePanelContent>
     </Dialog>
