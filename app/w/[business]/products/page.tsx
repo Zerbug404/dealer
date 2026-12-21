@@ -480,7 +480,12 @@ async function Products({
                         <PriceColumnsMenu />
                       </div>
                     </div>
-                    <BulkBar slug={business.slug} filters={exportFilters} categories={categories} />
+                    <BulkBar
+                      slug={business.slug}
+                      filters={exportFilters}
+                      categories={categories}
+                      priceLists={priceLists.map((item) => ({ id: item.id, name: item.name }))}
+                    />
                     <PriceColumnsArea>
                       <ProductTable rows={list.rows} links={links} ranges={ranges} />
                     </PriceColumnsArea>

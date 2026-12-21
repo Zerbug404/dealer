@@ -1,9 +1,11 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
-import { changeByPercent, maxCents } from "@/lib/money";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import type { Transaction } from "@/lib/db";
+import { changePriceByPercent } from "@/lib/money";
 import { withBusiness } from "@/lib/tenancy";
+import { planListPrices, writeListPrices } from "@/modules/pricing/bulk-prices";
 import { UnknownCategoryError } from "./products";
 import { matchingProductIds } from "./queries";
-import type { ProductListQuery } from "./rules";
+import { variantLabel, type ProductListQuery } from "./rules";
 import { categories, products, productVariants, type ProductStatus } from "./schema";
 
 // Changing many products at once: the rows a person selected, or every product
@@ -21,7 +23,22 @@ export type BulkChange =
   | { kind: "featured"; featured: boolean }
   | { kind: "price"; cents: number }
   | { kind: "percent"; percent: number }
+  | { kind: "listPrice"; listId: string; cents: number }
+  | { kind: "listPercent"; listId: string; percent: number }
   | { kind: "delete" };
+
+/** A change to one price list's prices, which is previewed before it is applied. */
+export type ListBulkChange = Extract<BulkChange, { kind: "listPrice" | "listPercent" }>;
+
+/** How many prices a list change touches, and the first few changes. */
+export type ListChangePreview = {
+  products: number;
+  prices: number;
+  sample: { product: string; variant: string; from: number; to: number }[];
+};
+
+/** Changes shown in a preview. */
+export const previewSize = 5;
 
 /** More products match than one bulk change may touch. */
 export class TooManyProductsError extends Error {
@@ -31,22 +48,106 @@ export class TooManyProductsError extends Error {
   }
 }
 
-/** A percentage raise would take a price past the largest allowed amount. */
-export class PriceTooHighError extends Error {
-  constructor() {
-    super("Price too high");
-    this.name = "PriceTooHighError";
-  }
+/**
+ * The selected products of this business, in id order. Ids from other businesses
+ * are dropped. With `lock`, the rows stay locked until the transaction ends.
+ */
+async function selectedProducts(
+  tx: Transaction,
+  businessId: string,
+  selection: BulkSelection,
+  limit: number,
+  lock: boolean,
+): Promise<string[]> {
+  const candidates =
+    selection.kind === "ids"
+      ? selection.ids
+      : await matchingProductIds(tx, businessId, selection.query, limit + 1);
+  if (candidates.length > limit) throw new TooManyProductsError(limit);
+  if (candidates.length === 0) return [];
+  const query = tx
+    .select({ id: products.id })
+    .from(products)
+    .where(and(eq(products.businessId, businessId), inArray(products.id, candidates)))
+    .orderBy(products.id); // one lock order for every bulk change, so two never deadlock
+  const rows = lock ? await query.for("update") : await query;
+  return rows.map((row) => row.id);
+}
+
+/** The variants of these products, ordered as a person reads the list. */
+function variantsOf(tx: Transaction, businessId: string, productIds: string[]) {
+  return tx
+    .select({
+      id: productVariants.id,
+      retailPrice: productVariants.retailPrice,
+      options: productVariants.options,
+      product: products.name,
+      optionNames: products.optionNames,
+    })
+    .from(productVariants)
+    .innerJoin(
+      products,
+      and(
+        eq(products.businessId, productVariants.businessId),
+        eq(products.id, productVariants.productId),
+      ),
+    )
+    .where(
+      and(
+        eq(productVariants.businessId, businessId),
+        inArray(productVariants.productId, productIds),
+      ),
+    )
+    .orderBy(
+      asc(sql`lower(${products.name})`),
+      asc(products.id),
+      asc(productVariants.position),
+      asc(productVariants.id),
+    );
+}
+
+function listChange(change: ListBulkChange) {
+  return change.kind === "listPrice"
+    ? { kind: "set" as const, cents: change.cents }
+    : { kind: "percent" as const, percent: change.percent };
 }
 
 /**
- * The new price for a percentage change. A priced variant never drops to free: a cut
- * stops at 1 cent.
+ * Shows what a list price change would do to the selected products, without
+ * saving anything.
  */
-function percentPrice(cents: number, percent: number): number {
-  const result = changeByPercent(cents, percent);
-  if (result >= maxCents && cents < maxCents) throw new PriceTooHighError();
-  return cents > 0 ? Math.max(result, 1) : result;
+export function previewListChange(
+  businessId: string,
+  userId: string,
+  selection: BulkSelection,
+  change: ListBulkChange,
+  limit = maxBulkProducts,
+): Promise<ListChangePreview> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const ids = await selectedProducts(tx, businessId, selection, limit, false);
+    const variants = ids.length > 0 ? await variantsOf(tx, businessId, ids) : [];
+    const planned = await planListPrices(
+      tx,
+      businessId,
+      change.listId,
+      variants,
+      listChange(change),
+    );
+    const byId = new Map(variants.map((variant) => [variant.id, variant]));
+    return {
+      products: ids.length,
+      prices: planned.length,
+      sample: planned.slice(0, previewSize).map((item) => {
+        const variant = byId.get(item.variantId)!;
+        return {
+          product: variant.product,
+          variant: variantLabel(variant.optionNames, variant.options),
+          from: item.from,
+          to: item.to,
+        };
+      }),
+    };
+  });
 }
 
 /**
@@ -59,24 +160,16 @@ export function applyBulkChange(
   selection: BulkSelection,
   change: BulkChange,
   limit = maxBulkProducts,
-): Promise<{ products: number }> {
+): Promise<{ products: number; prices?: number }> {
   return withBusiness(businessId, userId, async ({ tx }) => {
-    const candidates =
-      selection.kind === "ids"
-        ? selection.ids
-        : await matchingProductIds(tx, businessId, selection.query, limit + 1);
-    if (candidates.length > limit) throw new TooManyProductsError(limit);
-    if (candidates.length === 0) return { products: 0 };
-
-    // Lock the rows, which also keeps only this business's products.
-    const locked = await tx
-      .select({ id: products.id })
-      .from(products)
-      .where(and(eq(products.businessId, businessId), inArray(products.id, candidates)))
-      .orderBy(products.id) // one lock order for every bulk change, so two never deadlock
-      .for("update");
-    const ids = locked.map((row) => row.id);
-    if (ids.length === 0) return { products: 0 };
+    const ids = await selectedProducts(tx, businessId, selection, limit, true);
+    if (ids.length === 0) {
+      // Still refuse a list that is not this business's, as the preview does.
+      if (change.kind === "listPrice" || change.kind === "listPercent") {
+        await planListPrices(tx, businessId, change.listId, [], listChange(change));
+      }
+      return { products: 0 };
+    }
     const mine = and(eq(products.businessId, businessId), inArray(products.id, ids));
 
     switch (change.kind) {
@@ -125,7 +218,7 @@ export function applyBulkChange(
         const changed = variants
           .map((variant) => ({
             id: variant.id,
-            price: percentPrice(variant.price, change.percent),
+            price: changePriceByPercent(variant.price, change.percent),
           }))
           .filter((variant, index) => variant.price !== variants[index]!.price);
         for (let start = 0; start < changed.length; start += 1_000) {
@@ -141,6 +234,19 @@ export function applyBulkChange(
             where v.business_id = ${businessId}::uuid and v.id = x.id`);
         }
         break;
+      }
+      case "listPrice":
+      case "listPercent": {
+        const variants = await variantsOf(tx, businessId, ids);
+        const planned = await planListPrices(
+          tx,
+          businessId,
+          change.listId,
+          variants,
+          listChange(change),
+        );
+        await writeListPrices(tx, businessId, change.listId, planned);
+        return { products: ids.length, prices: planned.length };
       }
       case "delete":
         await tx.delete(products).where(mine);

@@ -82,3 +82,58 @@ test("a product gets an entered price in one list and the rule in another", asyn
     "Entered prices · 1 entered price",
   );
 });
+
+test("a list's prices change in bulk after a preview", async ({ page, context, baseURL }) => {
+  await signIn(context, await createUser("Bulk Lists Owner"), baseURL!);
+  const slug = uniqueSlug("bulkprice");
+  await createBusiness(page, "Bulk Listed Traders", slug);
+  await seedProducts(slug, [
+    { name: "Desk lamp", sku: "LMP-1", price: 450_000 },
+    { name: "Floor fan", sku: "FAN-1", price: 800_000 },
+  ]);
+  await page.goto(`/w/${slug}/price-lists`);
+  await page.getByRole("button", { name: "New price list" }).click();
+  const create = page.getByRole("dialog", { name: "New price list" });
+  await create.getByLabel("Name").fill("Reseller");
+  await create.getByRole("button", { name: "Add price list" }).click();
+  await expect(create).toBeHidden();
+
+  await page.goto(`/w/${slug}/products`);
+  const bar = page.getByRole("region", { name: "Selected products" });
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("checkbox", { name: "Select all products on this page" }).first().check();
+  await bar.getByRole("button", { name: "Edit selected" }).click();
+  await page.getByRole("menuitem", { name: "Set list price" }).click();
+  await dialog.getByRole("combobox", { name: "Price list" }).selectOption({ label: "Reseller" });
+  await dialog.getByRole("textbox", { name: "Price (Rs)" }).fill("3000");
+  await dialog.getByRole("button", { name: "Preview changes" }).click();
+  await expect(dialog.getByRole("status")).toContainText("2 prices will change");
+  await expect(dialog.getByRole("row", { name: /Floor fan/ })).toContainText("Rs 8,000");
+  await expect(dialog.getByRole("row", { name: /Floor fan/ })).toContainText("Rs 3,000");
+  await expectAccessible(page);
+
+  // Editing a value asks for a new preview before anything is saved.
+  await dialog.getByRole("textbox", { name: "Price (Rs)" }).fill("3500");
+  await expect(dialog.getByRole("button", { name: "Preview changes" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Preview changes" }).click();
+  await dialog.getByRole("button", { name: "Apply to 2 prices" }).click();
+  await expect(page.getByText("Updated 2 prices").first()).toBeVisible();
+
+  // Lower only the entered prices by 10 %.
+  await page.getByRole("checkbox", { name: "Select Desk lamp" }).first().check();
+  await bar.getByRole("button", { name: "Edit selected" }).click();
+  await page.getByRole("menuitem", { name: "Change list prices by percentage" }).click();
+  await dialog.getByRole("combobox", { name: "Change" }).selectOption("lower");
+  await dialog.getByRole("textbox", { name: "Percentage" }).fill("10");
+  await dialog.getByRole("button", { name: "Preview changes" }).click();
+  await expect(dialog.getByRole("status")).toContainText("1 price will change");
+  await dialog.getByRole("button", { name: "Apply to 1 price" }).click();
+  await expect(page.getByText("Updated 1 price").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Show prices" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Reseller" }).click();
+  await page.keyboard.press("Escape");
+  const table = page.getByRole("table");
+  await expect(table.getByRole("row", { name: /Desk lamp/ })).toContainText("Rs 3,150");
+  await expect(table.getByRole("row", { name: /Floor fan/ })).toContainText("Rs 3,500");
+});

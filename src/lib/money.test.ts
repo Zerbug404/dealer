@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { changeByPercent, formatMoney, maxCents, moneyForExport, parseMoney } from "./money";
+import {
+  changeByPercent,
+  changePriceByPercent,
+  formatMoney,
+  maxCents,
+  moneyForExport,
+  parseMoney,
+  PriceTooHighError,
+} from "./money";
 
 describe("parseMoney", () => {
   it("reads common ways of writing a price", () => {
@@ -57,5 +65,18 @@ describe("invalid amounts", () => {
   it("refuses a percentage that is not a finite number", () => {
     expect(() => changeByPercent(1000, Number.NaN)).toThrow(RangeError);
     expect(() => changeByPercent(1000, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+});
+
+describe("changePriceByPercent", () => {
+  it("never takes a priced item down to free", () => {
+    expect(changePriceByPercent(1, -99.99)).toBe(1);
+    expect(changePriceByPercent(0, -50)).toBe(0);
+    expect(changePriceByPercent(10_000, -12.5)).toBe(8_750);
+  });
+
+  it("refuses a raise past the largest amount", () => {
+    expect(() => changePriceByPercent(maxCents - 1, 10)).toThrow(PriceTooHighError);
+    expect(changePriceByPercent(maxCents, 10)).toBe(maxCents);
   });
 });

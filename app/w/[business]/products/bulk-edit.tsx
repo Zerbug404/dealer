@@ -12,8 +12,12 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { parseMoney } from "@/lib/money";
-import { bulkProductsAction } from "@/modules/catalog/actions";
+import { formatMoney, parseMoney } from "@/lib/money";
+import {
+  bulkProductsAction,
+  previewBulkPricesAction,
+  type BulkPreviewResult,
+} from "@/modules/catalog/actions";
 import type { CategoryOption } from "@/modules/catalog/queries";
 import { parsePercent } from "@/modules/catalog/rules";
 import { Button } from "@/ui/button";
@@ -138,7 +142,13 @@ export function SelectPage({ label, showLabel = false }: { label: string; showLa
   );
 }
 
-type Change = "category" | "status" | "featured" | "price" | "percent" | "delete";
+type Change =
+  "category" | "status" | "featured" | "price" | "percent" | "listPrice" | "listPercent" | "delete";
+
+/** A price list other than Retail, for the list price changes. */
+export type BulkPriceList = { id: string; name: string };
+
+type Preview = Extract<BulkPreviewResult, { ok: true }>;
 
 const titles: Record<Change, string> = {
   category: "Set category",
@@ -146,6 +156,8 @@ const titles: Record<Change, string> = {
   featured: "Set featured",
   price: "Set Retail price",
   percent: "Change Retail price by percentage",
+  listPrice: "Set list price",
+  listPercent: "Change list prices by percentage",
   delete: "Delete",
 };
 
@@ -154,10 +166,12 @@ export function BulkBar({
   slug,
   filters,
   categories,
+  priceLists,
 }: {
   slug: string;
   filters: Record<string, string>;
   categories: CategoryOption[];
+  priceLists: BulkPriceList[];
 }) {
   const selection = useSelection();
   const router = useRouter();
@@ -166,6 +180,8 @@ export function BulkBar({
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // The preview of a list price change, for the exact request it was made for.
+  const [preview, setPreview] = useState<{ key: string; result: Preview } | null>(null);
   const keepButton = useRef<HTMLButtonElement>(null);
   const size = selection.all ? selection.total : selection.selected.size;
   if (size === 0) return null;
@@ -174,6 +190,7 @@ export function BulkBar({
   function open(next: Change) {
     setError(null);
     setFieldError(null);
+    setPreview(null);
     setChange(next);
   }
 
@@ -206,18 +223,29 @@ export function BulkBar({
       }
       body = { kind: "price", cents };
     } else if (change === "percent") {
-      const percent = parsePercent(String(data.get("percent") ?? ""));
-      const lower = data.get("direction") === "lower";
-      if (percent === null || percent === 0 || (lower && percent >= 100) || percent > 1000) {
-        invalid(
-          "percent",
-          lower
-            ? "Enter a percentage above 0 and below 100, such as 10 or 12.5."
-            : "Enter a percentage from 0.01 to 1,000, such as 10 or 12.5.",
-        );
+      const percent = readPercent(data);
+      if (typeof percent === "string") {
+        invalid("percent", percent);
         return;
       }
-      body = { kind: "percent", percent: lower ? -percent : percent };
+      body = { kind: "percent", percent };
+    } else if (change === "listPrice" || change === "listPercent") {
+      const listId = String(data.get("list") ?? "");
+      if (change === "listPrice") {
+        const cents = parseMoney(String(data.get("price") ?? ""));
+        if (cents === null) {
+          invalid("price", "Enter a price such as 1250 or 1250.50.");
+          return;
+        }
+        body = { kind: "listPrice", listId, cents };
+      } else {
+        const percent = readPercent(data);
+        if (typeof percent === "string") {
+          invalid("percent", percent);
+          return;
+        }
+        body = { kind: "listPercent", listId, percent };
+      }
     } else {
       body = { kind: "delete" };
     }
@@ -226,6 +254,23 @@ export function BulkBar({
       : { kind: "ids", ids: [...selection.selected] };
     setError(null);
     setFieldError(null);
+    const listChange = change === "listPrice" || change === "listPercent";
+    const key = JSON.stringify([target, body]);
+    if (listChange && preview?.key !== key) {
+      // A list price change is shown first; the second press applies it.
+      setPreview(null);
+      startTransition(async () => {
+        const result = await previewBulkPricesAction(slug, target, body).catch(() => null);
+        if (!result || !result.ok) {
+          setError(result?.error ?? "The preview did not load. Try again.");
+          return;
+        }
+        setPreview({ key, result });
+        // With nothing to apply the button goes away, so keep focus in the dialog.
+        if (result.prices === 0) requestAnimationFrame(() => keepButton.current?.focus());
+      });
+      return;
+    }
     startTransition(async () => {
       const result = await bulkProductsAction(slug, target, body).catch(() => null);
       if (!result || !result.ok) {
@@ -233,16 +278,22 @@ export function BulkBar({
         return;
       }
       setChange(null);
+      setPreview(null);
       selection.clear();
       toast({
         tone: "success",
-        title: `${change === "delete" ? "Deleted" : "Updated"} ${products(result.products)}`,
+        title:
+          result.prices !== undefined
+            ? `Updated ${pricesText(result.prices)}`
+            : `${change === "delete" ? "Deleted" : "Updated"} ${products(result.products)}`,
       });
       router.refresh();
     });
   }
 
   const deleting = change === "delete";
+  const listChange = change === "listPrice" || change === "listPercent";
+  const nothingToApply = listChange && preview !== null && preview.result.prices === 0;
   return (
     <div
       role="region"
@@ -278,8 +329,18 @@ export function BulkBar({
             <DropdownMenuItem onSelect={() => open("category")}>Set category</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => open("status")}>Set status</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => open("featured")}>{titles.featured}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => open("price")}>Set Retail price</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => open("price")}>{titles.price}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => open("percent")}>{titles.percent}</DropdownMenuItem>
+            {priceLists.length > 0 ? (
+              <>
+                <DropdownMenuItem onSelect={() => open("listPrice")}>
+                  {titles.listPrice}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => open("listPercent")}>
+                  {titles.listPercent}
+                </DropdownMenuItem>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
         <Button variant="secondary" onClick={() => open("delete")}>
@@ -300,7 +361,9 @@ export function BulkBar({
           description={
             deleting
               ? "The products and all their variants are removed. This cannot be undone."
-              : `Applies to ${products(size)}${change === "price" || change === "percent" ? ", every variant" : ""}.`
+              : change === "listPercent"
+                ? `Applies to the entered prices of ${products(size)}.`
+                : `Applies to ${products(size)}${change === "price" || change === "percent" || change === "listPrice" ? ", every variant" : ""}.`
           }
           onOpenAutoFocus={
             deleting
@@ -318,24 +381,38 @@ export function BulkBar({
                   {deleting ? "Keep products" : "Cancel"}
                 </Button>
               </DialogClose>
-              <Button
-                type="submit"
-                form="bulk-change"
-                variant={deleting ? "danger" : "primary"}
-                disabled={pending}
-              >
-                {pending
-                  ? deleting
-                    ? "Deleting"
-                    : "Saving"
-                  : deleting
-                    ? `Delete ${products(size)}`
-                    : `Apply to ${products(size)}`}
-              </Button>
+              {nothingToApply ? null : (
+                <Button
+                  type="submit"
+                  form="bulk-change"
+                  variant={deleting ? "danger" : "primary"}
+                  disabled={pending}
+                >
+                  {pending
+                    ? deleting
+                      ? "Deleting"
+                      : listChange && !preview
+                        ? "Loading preview"
+                        : "Saving"
+                    : deleting
+                      ? `Delete ${products(size)}`
+                      : listChange
+                        ? preview
+                          ? `Apply to ${pricesText(preview.result.prices)}`
+                          : "Preview changes"
+                        : `Apply to ${products(size)}`}
+                </Button>
+              )}
             </>
           }
         >
-          <form id="bulk-change" onSubmit={apply} noValidate>
+          <form
+            id="bulk-change"
+            onSubmit={apply}
+            // A changed value needs a new preview before it is applied.
+            onChange={() => setPreview(null)}
+            noValidate
+          >
             <fieldset disabled={pending} className="flex flex-col gap-4">
               {change === "category" ? (
                 <Field id="bulk-category" label="Category" error={fieldError ?? undefined}>
@@ -381,23 +458,51 @@ export function BulkBar({
                   <Input name="price" inputMode="decimal" autoComplete="off" required />
                 </Field>
               ) : null}
-              {change === "percent" ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <Field id="bulk-direction" label="Change">
-                    <Select name="direction" defaultValue="raise">
-                      <option value="raise">Raise by</option>
-                      <option value="lower">Lower by</option>
-                    </Select>
-                  </Field>
-                  <Field id="bulk-percent" label="Percentage" error={fieldError ?? undefined}>
-                    <Input name="percent" inputMode="decimal" autoComplete="off" required />
-                  </Field>
-                </div>
+              {listChange ? (
+                <Field id="bulk-list" label="Price list">
+                  <Select name="list" defaultValue={priceLists[0]?.id}>
+                    {priceLists.map((list) => (
+                      <option key={list.id} value={list.id}>
+                        {list.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
               ) : null}
-              {change === "percent" ? (
-                <p className="text-small text-text-secondary">
-                  Each price is rounded to the cent. A priced variant never drops below Rs 0.01.
+              {change === "listPrice" ? (
+                <Field id="bulk-list-price" label="Price (Rs)" error={fieldError ?? undefined}>
+                  <Input name="price" inputMode="decimal" autoComplete="off" required />
+                </Field>
+              ) : null}
+              {change === "percent" || change === "listPercent" ? (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field id="bulk-direction" label="Change">
+                      <Select name="direction" defaultValue="raise">
+                        <option value="raise">Raise by</option>
+                        <option value="lower">Lower by</option>
+                      </Select>
+                    </Field>
+                    <Field id="bulk-percent" label="Percentage" error={fieldError ?? undefined}>
+                      <Input name="percent" inputMode="decimal" autoComplete="off" required />
+                    </Field>
+                  </div>
+                  <p className="text-small text-text-secondary">
+                    {change === "listPercent"
+                      ? "Only entered prices change. Variants without one keep following the list's rule. "
+                      : ""}
+                    Each price is rounded to the cent. A priced variant never drops below{" "}
+                    {"Rs\u00a00.01"}.
+                  </p>
+                </>
+              ) : null}
+              {listChange ? (
+                <p role="status" className="sr-only">
+                  {preview ? previewSummary(preview.result) : ""}
                 </p>
+              ) : null}
+              {listChange && preview ? (
+                <PricePreview result={preview.result} percent={change === "listPercent"} />
               ) : null}
               {error ? (
                 <p role="alert" className="text-body text-danger">
@@ -408,6 +513,81 @@ export function BulkBar({
           </form>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+const pricesText = (value: number) => `${count.format(value)} ${value === 1 ? "price" : "prices"}`;
+
+/** Reads the direction and percentage fields, or returns the message for a wrong value. */
+function readPercent(data: FormData): number | string {
+  const percent = parsePercent(String(data.get("percent") ?? ""));
+  const lower = data.get("direction") === "lower";
+  if (percent === null || percent === 0 || (lower && percent >= 100) || percent > 1000) {
+    return lower
+      ? "Enter a percentage above 0 and below 100, such as 10 or 12.5."
+      : "Enter a percentage from 0.01 to 1,000, such as 10 or 12.5.";
+  }
+  return lower ? -percent : percent;
+}
+
+/** The one line announced when a preview arrives. */
+function previewSummary(result: Preview): string {
+  return result.prices === 0 ? "No prices change." : `${pricesText(result.prices)} will change.`;
+}
+
+/** What a list price change will do: how many prices, and the first few. */
+function PricePreview({ result, percent }: { result: Preview; percent: boolean }) {
+  if (result.prices === 0) {
+    return (
+      <p className="rounded-lg bg-muted px-4 py-3 text-body text-text">
+        {percent
+          ? "No prices change. None of these products has an entered price in this list."
+          : "No prices change. Every variant already has this price."}
+      </p>
+    );
+  }
+  const more = result.prices > result.sample.length;
+  return (
+    <div className="flex flex-col gap-2">
+      <p id="bulk-preview-summary" className="text-body text-text">
+        {pricesText(result.prices)} will change
+        {more ? `. The first ${count.format(result.sample.length)}:` : ":"}
+      </p>
+      <table className="w-full text-small" aria-describedby="bulk-preview-summary">
+        <caption className="sr-only">Price changes</caption>
+        <thead className="text-left text-text-secondary">
+          <tr>
+            <th scope="col" className="py-1 pr-3 font-medium">
+              Product
+            </th>
+            <th scope="col" className="py-1 pr-3 text-right font-medium">
+              Now
+            </th>
+            <th scope="col" className="py-1 text-right font-medium">
+              New
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {result.sample.map((item, index) => (
+            <tr key={index} className="border-t border-border">
+              <td className="py-2 pr-3 text-text">
+                {item.product}
+                {item.variant ? (
+                  <span className="block text-text-secondary">{item.variant}</span>
+                ) : null}
+              </td>
+              <td className="py-2 pr-3 text-right whitespace-nowrap text-text-secondary tabular-nums">
+                {formatMoney(item.from)}
+              </td>
+              <td className="py-2 text-right font-medium whitespace-nowrap text-text tabular-nums">
+                {formatMoney(item.to)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

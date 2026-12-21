@@ -4,10 +4,17 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/tenancy";
-import { maxCents } from "@/lib/money";
+import { maxCents, PriceTooHighError } from "@/lib/money";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { UnknownPriceListError } from "@/modules/pricing/price-entries";
-import { applyBulkChange, maxBulkProducts, PriceTooHighError, TooManyProductsError } from "./bulk";
+import {
+  applyBulkChange,
+  maxBulkProducts,
+  previewListChange,
+  TooManyProductsError,
+  type BulkSelection,
+  type ListChangePreview,
+} from "./bulk";
 import { deleteProduct, saveProduct, SkuTakenError, UnknownCategoryError } from "./products";
 import { parseProductListQuery, productPageSizes, productStockFilters } from "./rules";
 import { fieldErrors, productInput } from "./validation";
@@ -106,7 +113,8 @@ export async function deleteProductAction(slug: string, productId: string): Prom
   return { ok: true };
 }
 
-export type BulkResult = { ok: true; products: number } | { ok: false; error: string };
+export type BulkResult =
+  { ok: true; products: number; prices?: number } | { ok: false; error: string };
 
 // Strict, so a mistyped or stale filter is refused instead of widening to every product.
 const listFilterInput = z
@@ -131,21 +139,82 @@ const bulkSelectionInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("filter"), filters: listFilterInput }),
 ]);
 
+const centsInput = z.number().int().min(0).max(maxCents);
+const percentInput = z
+  .number()
+  .min(-99.99)
+  .max(1000)
+  .refine((value) => value !== 0 && Math.abs(value * 100 - Math.round(value * 100)) < 1e-6);
+
+const listChangeInput = [
+  z.object({ kind: z.literal("listPrice"), listId: z.uuid(), cents: centsInput }),
+  z.object({ kind: z.literal("listPercent"), listId: z.uuid(), percent: percentInput }),
+] as const;
+
 const bulkChangeInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("category"), categoryId: z.uuid().nullable() }),
   z.object({ kind: z.literal("status"), status: z.enum(["active", "hidden"]) }),
   z.object({ kind: z.literal("featured"), featured: z.boolean() }),
-  z.object({ kind: z.literal("price"), cents: z.number().int().min(0).max(maxCents) }),
-  z.object({
-    kind: z.literal("percent"),
-    percent: z
-      .number()
-      .min(-99.99)
-      .max(1000)
-      .refine((value) => value !== 0 && Math.abs(value * 100 - Math.round(value * 100)) < 1e-6),
-  }),
+  z.object({ kind: z.literal("price"), cents: centsInput }),
+  z.object({ kind: z.literal("percent"), percent: percentInput }),
+  ...listChangeInput,
   z.object({ kind: z.literal("delete") }),
 ]);
+
+const listBulkChangeInput = z.discriminatedUnion("kind", [...listChangeInput]);
+
+function bulkSelection(chosen: z.infer<typeof bulkSelectionInput>): BulkSelection {
+  return chosen.kind === "ids"
+    ? { kind: "ids", ids: chosen.ids.map((id) => id.toLowerCase()) }
+    : { kind: "filter", query: parseProductListQuery(chosen.filters) };
+}
+
+/** The message for a bulk change that failed in a way the person can fix, or null. */
+function bulkError(error: unknown): string | null {
+  if (error instanceof TooManyProductsError) {
+    return `Change up to ${maxBulkProducts.toLocaleString("en-US")} products at a time. Filter the list first.`;
+  }
+  if (error instanceof UnknownCategoryError) return "This category was not found. Reload the page.";
+  if (error instanceof UnknownPriceListError) {
+    return "This price list was changed or deleted. Reload the page.";
+  }
+  if (error instanceof PriceTooHighError) {
+    return "This raise makes a price too large. Use a smaller percentage.";
+  }
+  return null;
+}
+
+export type BulkPreviewResult = ({ ok: true } & ListChangePreview) | { ok: false; error: string };
+
+/** Shows what a change to one price list's prices would do, without saving it. */
+export async function previewBulkPricesAction(
+  slug: string,
+  selection: unknown,
+  change: unknown,
+): Promise<BulkPreviewResult> {
+  const user = await requireUser(`/w/${encodeURIComponent(String(slug))}/products`);
+  const business = await myBusiness(user.id, slug);
+  const parsedSelection = bulkSelectionInput.safeParse(selection);
+  const parsedChange = listBulkChangeInput.safeParse(change);
+  if (!business) return { ok: false, error: "This business was not found. Reload the page." };
+  if (!parsedSelection.success || !parsedChange.success) {
+    return { ok: false, error: "This change could not be read. Reload the page and try again." };
+  }
+  try {
+    const preview = await previewListChange(
+      business.id,
+      user.id,
+      bulkSelection(parsedSelection.data),
+      parsedChange.data,
+    );
+    return { ok: true, ...preview };
+  } catch (error) {
+    const message = bulkError(error);
+    if (message) return { ok: false, error: message };
+    logFailure("previewBulkPricesAction failed", error);
+    return { ok: false, error: "The preview did not load. Try again." };
+  }
+}
 
 /** Applies one change to the selected products, or to every product matching the filters. */
 export async function bulkProductsAction(
@@ -161,31 +230,18 @@ export async function bulkProductsAction(
   if (!parsedSelection.success || !parsedChange.success) {
     return { ok: false, error: "This change could not be read. Reload the page and try again." };
   }
-  const chosen = parsedSelection.data;
   try {
     const result = await applyBulkChange(
       business.id,
       user.id,
-      chosen.kind === "ids"
-        ? { kind: "ids", ids: chosen.ids.map((id) => id.toLowerCase()) }
-        : { kind: "filter", query: parseProductListQuery(chosen.filters) },
+      bulkSelection(parsedSelection.data),
       parsedChange.data,
     );
     revalidatePath(`/w/${business.slug}/products`);
-    return { ok: true, products: result.products };
+    return { ok: true, products: result.products, prices: result.prices };
   } catch (error) {
-    if (error instanceof TooManyProductsError) {
-      return {
-        ok: false,
-        error: `Change up to ${maxBulkProducts.toLocaleString("en-US")} products at a time. Filter the list first.`,
-      };
-    }
-    if (error instanceof UnknownCategoryError) {
-      return { ok: false, error: "This category was not found. Reload the page." };
-    }
-    if (error instanceof PriceTooHighError) {
-      return { ok: false, error: "This raise makes a price too large. Use a smaller percentage." };
-    }
+    const message = bulkError(error);
+    if (message) return { ok: false, error: message };
     logFailure("bulkProductsAction failed", error);
     return { ok: false, error: "The change was not saved. Try again." };
   }
