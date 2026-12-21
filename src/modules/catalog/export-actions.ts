@@ -26,6 +26,7 @@ const filterInput = z
     category: z.string().max(60),
     status: z.string().max(20),
     stock: z.string().max(20),
+    list: z.uuid(),
   })
   .partial()
   .strict()

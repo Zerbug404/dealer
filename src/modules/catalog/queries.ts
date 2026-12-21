@@ -1,8 +1,9 @@
-import { asc, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { withBusiness, type BusinessContext } from "@/lib/tenancy";
 import { moneyForExport } from "@/lib/money";
+import { hasEnteredPrice } from "@/modules/pricing/price-entries";
 import { likePattern, type ProductListQuery, type StockState } from "./rules";
-import { categories, type ProductStatus } from "./schema";
+import { categories, productVariants, type ProductStatus } from "./schema";
 
 // Read functions of the catalog module. Everything runs inside withBusiness, so
 // row-level security limits every query to the current business.
@@ -84,6 +85,14 @@ function listFilters(query: ProductListQuery): SQL {
   if (query.category === "none") parts.push(sql`p.category_id is null`);
   else if (query.category) parts.push(sql`p.category_id = ${query.category}::uuid`);
   if (query.status) parts.push(sql`p.status = ${query.status}`);
+  if (query.priceList) {
+    // Pricing owns the prices table; it supplies the condition (docs/rules/modules.md).
+    parts.push(sql`exists (
+      select 1 from product_variants pv
+      where pv.business_id = p.business_id and pv.product_id = p.id
+        and ${hasEnteredPrice(sql`pv.business_id`, sql`pv.id`, query.priceList)}
+    )`);
+  }
   return sql.join(parts, sql` and `);
 }
 
@@ -167,6 +176,30 @@ export function listProducts(
       })),
     };
   });
+}
+
+/** The variants of these products with their Retail prices, for price list columns. */
+export async function variantRetailPrices(
+  businessId: string,
+  userId: string,
+  productIds: readonly string[],
+): Promise<{ productId: string; variantId: string; retailPrice: number }[]> {
+  if (productIds.length === 0) return [];
+  return withBusiness(businessId, userId, ({ tx }) =>
+    tx
+      .select({
+        productId: productVariants.productId,
+        variantId: productVariants.id,
+        retailPrice: productVariants.retailPrice,
+      })
+      .from(productVariants)
+      .where(
+        and(
+          eq(productVariants.businessId, businessId),
+          inArray(productVariants.productId, [...productIds]),
+        ),
+      ),
+  );
 }
 
 /** Counts for the stat cards above the products list. */

@@ -25,7 +25,12 @@ import { buttonClasses } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Select } from "@/ui/select";
 
-type FilterProps = { query: ProductListQuery; categories: CategoryOption[] };
+type FilterProps = {
+  query: ProductListQuery;
+  categories: CategoryOption[];
+  /** Price lists besides Retail, for the "entered prices" filter. */
+  priceLists: { id: string; name: string }[];
+};
 
 type ListTransition = { pending: boolean; start: TransitionStartFunction };
 const ListTransitionContext = createContext<ListTransition | null>(null);
@@ -101,7 +106,7 @@ export function PageLink({
 }
 
 /** Search and filters for the products list. Every change updates the URL. */
-export function ProductFilters({ query, categories }: FilterProps) {
+export function ProductFilters({ query, categories, priceLists }: FilterProps) {
   const { go } = useListNavigation(query);
   const [search, setSearch] = useState(query.search);
   const latest = useRef(query.search);
@@ -126,7 +131,12 @@ export function ProductFilters({ query, categories }: FilterProps) {
   });
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div
+      className={cn(
+        "grid gap-3 sm:grid-cols-2",
+        priceLists.length > 0 ? "lg:grid-cols-6" : "lg:grid-cols-5",
+      )}
+    >
       <form
         role="search"
         className="relative sm:col-span-2"
@@ -187,6 +197,20 @@ export function ProductFilters({ query, categories }: FilterProps) {
         <option value="out">Out of stock</option>
         <option value="untracked">Stock not tracked</option>
       </Select>
+      {priceLists.length > 0 ? (
+        <Select
+          aria-label="Price list"
+          value={query.priceList ?? ""}
+          onChange={(event) => go({ priceList: event.target.value || null })}
+        >
+          <option value="">Any prices</option>
+          {priceLists.map((list) => (
+            <option key={list.id} value={list.id}>
+              Entered in {list.name}
+            </option>
+          ))}
+        </Select>
+      ) : null}
     </div>
   );
 }

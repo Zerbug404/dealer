@@ -12,7 +12,10 @@ test("a product gets an entered price in one list and the rule in another", asyn
   await signIn(context, await createUser("Lists Owner"), baseURL!);
   const slug = uniqueSlug("listprice");
   await createBusiness(page, "Listed Traders", slug);
-  await seedProducts(slug, [{ name: "Desk lamp", sku: "LMP-1", price: 450_000 }]);
+  await seedProducts(slug, [
+    { name: "Desk lamp", sku: "LMP-1", price: 450_000 },
+    { name: "Floor fan", sku: "FAN-1", price: 800_000 },
+  ]);
 
   // Two lists: entered prices, and 20 % off.
   await page.goto(`/w/${slug}/price-lists`);
@@ -48,6 +51,30 @@ test("a product gets an entered price in one list and the rule in another", asyn
   await page.getByRole("link", { name: "Desk lamp" }).first().click();
   await expect(edit.getByLabel("Reseller (Rs)")).toHaveValue("4100");
   await expect(edit.getByText("Leave empty to use 20 % off Retail, Rs 3,600.")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(edit).toBeHidden();
+
+  // Price list columns, kept after a reload.
+  await page.getByRole("button", { name: "Show prices" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Reseller" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Wholesale" }).click();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  const table = page.getByRole("table");
+  await expect(table.getByRole("columnheader", { name: "Reseller" })).toBeVisible();
+  const lamp = table.getByRole("row", { name: /Desk lamp/ });
+  await expect(lamp).toContainText("Rs 4,100");
+  await expect(lamp).toContainText("Rs 3,600");
+  const fan = table.getByRole("row", { name: /Floor fan/ });
+  await expect(fan).toContainText("Rs 8,000");
+  await expect(fan).toContainText("Rs 6,400");
+  await expectAccessible(page);
+
+  // Only products with an entered Reseller price.
+  await page.getByLabel("Price list").selectOption({ label: "Entered in Reseller" });
+  await expect(page.getByText("Showing 1–1 of 1 product")).toBeVisible();
+  await expect(table.getByRole("row", { name: /Floor fan/ })).toHaveCount(0);
 
   // The Price Lists page counts it.
   await page.goto(`/w/${slug}/price-lists`);
