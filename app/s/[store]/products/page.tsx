@@ -236,7 +236,7 @@ async function StoreProducts({
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
               {page.rows.map((product) => (
                 <li key={product.id} className="flex">
-                  <ProductCard product={product} />
+                  <ProductCard product={product} href={`${base}/${product.id}`} />
                 </li>
               ))}
             </ul>

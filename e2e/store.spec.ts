@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
-import { seedProducts } from "./support/catalog";
+import { seedProductWithOptions, seedProducts } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
 import { createBusiness, uniqueSlug } from "./support/workspace";
 
@@ -91,3 +91,71 @@ test("a guest searches, filters and sorts the store's products", async ({
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
   await guestContext.close();
 });
+
+for (const [label, viewport] of [
+  ["phone", { width: 360, height: 780 }],
+  ["desktop", { width: 1440, height: 900 }],
+] as const) {
+  test(`a guest opens a product, picks options and shares it (${label})`, async ({
+    browser,
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signIn(context, await createUser("Product Page Owner"), baseURL!);
+    const slug = uniqueSlug("item");
+    await createBusiness(page, "Item Traders", slug);
+    const id = await seedProductWithOptions(slug, {
+      name: "Polo shirt",
+      optionNames: ["Size", "Colour"],
+      minOrderQty: 6,
+      description: "Cotton pique.",
+      variants: [
+        { sku: "POLO-S-BLK", price: 150_000, options: { Size: "S", Colour: "Black" }, stock: 0 },
+        { sku: "POLO-M-BLK", price: 160_000, options: { Size: "M", Colour: "Black" }, stock: 3 },
+        { sku: "POLO-M-WHT", price: 170_000, options: { Size: "M", Colour: "White" }, stock: 40 },
+      ],
+    });
+
+    const guestContext = await browser.newContext({ viewport });
+    const guest = await guestContext.newPage();
+    await guest.goto(`/s/${slug}/products`);
+    await guest.getByRole("link", { name: "Polo shirt" }).click();
+    await expect(guest).toHaveURL(new RegExp(`/s/${slug}/products/${id}$`));
+    await expect(guest.getByRole("heading", { level: 2, name: "Polo shirt" })).toBeVisible();
+    // Page data carries a stock status, never stock numbers.
+    expect(await guest.content()).not.toMatch(/stockQty|lowStockLevel/);
+    // The first variant in stock is chosen: M, Black, low stock.
+    await expect(guest.getByText("Rs 1,600", { exact: true })).toBeVisible();
+    await expect(guest.getByText("Low stock")).toBeVisible();
+    await expect(guest.getByText("Minimum order 6 pieces")).toBeVisible();
+    await expect(guest.getByText("Cotton pique.")).toBeVisible();
+    await expectAccessible(guest);
+
+    await guest.getByRole("button", { name: "White" }).click();
+    await expect(guest.getByText("Rs 1,700", { exact: true })).toBeVisible();
+    await expect(guest.getByText("In stock", { exact: true })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "S", exact: true })).toBeDisabled();
+    await guest.getByRole("button", { name: "Black" }).click();
+    await guest.getByRole("button", { name: "S", exact: true }).click();
+    await expect(guest.getByText("Rs 1,500", { exact: true })).toBeVisible();
+    await expect(guest.getByText("Out of stock")).toBeVisible();
+
+    const share = guest.getByRole("link", { name: "Share on WhatsApp" });
+    const href = (await share.getAttribute("href")) ?? "";
+    expect(decodeURIComponent(href)).toBe(
+      `https://wa.me/?text=Polo shirt\n${baseURL}/s/${slug}/products/${id}`,
+    );
+    const ogTitle = guest.locator('meta[property="og:title"]');
+    await expect(ogTitle).toHaveAttribute("content", "Polo shirt");
+    await expect(guest.locator('meta[property="og:description"]')).toHaveAttribute(
+      "content",
+      "From Rs 1,500",
+    );
+
+    // A made-up id shows the store's own not-found page (other stores' ids: unit tests).
+    await guest.goto(`/s/${slug}/products/00000000-0000-4000-8000-000000000000`);
+    await expect(guest.getByRole("heading", { name: "Product not found" })).toBeVisible();
+    await guestContext.close();
+  });
+}

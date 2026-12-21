@@ -1,5 +1,6 @@
 import { Package } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { formatMoney } from "@/lib/money";
 import { productImageUrl } from "@/lib/storage";
 import type { StoreProductCard } from "@/modules/catalog/store";
@@ -11,10 +12,11 @@ export function cardPrice(product: Pick<StoreProductCard, "minPrice" | "maxPrice
   return product.maxPrice > product.minPrice ? `From ${price}` : price;
 }
 
-export function ProductCard({ product }: { product: StoreProductCard }) {
+/** A product tile; the whole card links to the product page. */
+export function ProductCard({ product, href }: { product: StoreProductCard; href: string }) {
   const image = productImageUrl(product.coverPath);
   return (
-    <article className="flex w-full flex-col overflow-hidden rounded-lg border border-border bg-surface">
+    <article className="relative flex w-full flex-col overflow-hidden rounded-lg border border-border bg-surface hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
       <div className="relative aspect-square bg-muted">
         {image ? (
           <Image
@@ -37,7 +39,9 @@ export function ProductCard({ product }: { product: StoreProductCard }) {
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3 sm:p-4">
         <h3 className="line-clamp-2 text-body-lg font-medium text-text sm:text-body">
-          {product.name}
+          <Link href={href} className="outline-none after:absolute after:inset-0">
+            {product.name}
+          </Link>
         </h3>
         {product.brand ? <p className="text-small text-text-secondary">{product.brand}</p> : null}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">

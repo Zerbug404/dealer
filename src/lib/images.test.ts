@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { toProductWebp, UnreadableImageError } from "./images";
+import { toLinkPreviewJpeg, toProductWebp, UnreadableImageError } from "./images";
 
 function photo(width: number, height: number, format: "jpeg" | "png" | "gif") {
   return sharp({
@@ -45,6 +45,20 @@ describe("toProductWebp", () => {
       UnreadableImageError,
     );
     await expect(toProductWebp(new Uint8Array([0xff, 0xd8, 0xff, 0x00]))).rejects.toThrow(
+      UnreadableImageError,
+    );
+  });
+});
+
+describe("toLinkPreviewJpeg", () => {
+  it("makes a 1,200 x 630 JPEG from a stored WebP", async () => {
+    const stored = await toProductWebp(await photo(800, 800, "png"));
+    const meta = await sharp(await toLinkPreviewJpeg(stored)).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 1200, 630]);
+  });
+
+  it("refuses bytes that are not an image", async () => {
+    await expect(toLinkPreviewJpeg(new TextEncoder().encode("nope"))).rejects.toThrow(
       UnreadableImageError,
     );
   });
