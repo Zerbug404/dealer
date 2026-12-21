@@ -134,7 +134,7 @@ for (const [label, viewport] of [
 
     await guest.getByRole("button", { name: "White" }).click();
     await expect(guest.getByText("Rs 1,700", { exact: true })).toBeVisible();
-    await expect(guest.getByText("In stock")).toBeVisible();
+    await expect(guest.getByText("In stock", { exact: true })).toBeVisible();
     await expect(guest.getByRole("button", { name: "S", exact: true })).toBeDisabled();
     await guest.getByRole("button", { name: "Black" }).click();
     await guest.getByRole("button", { name: "S", exact: true }).click();
