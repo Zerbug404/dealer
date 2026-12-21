@@ -118,3 +118,61 @@ export async function countStoreEvents(slug: string): Promise<Record<string, num
     await sql.end();
   }
 }
+
+/**
+ * Gives a store a Wholesale list (20 % off Retail, Retail crossed out) and a Reseller
+ * list with one entered price, and approves the buyer business on the list named.
+ */
+export async function seedTradeAccess(
+  storeSlug: string,
+  buyerSlug: string,
+  list: "Wholesale" | "Reseller",
+  entered: { sku: string; price: number }[] = [],
+) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to seed trade access.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const [seller] = await sql<
+      { id: string }[]
+    >`select id from businesses where slug = ${storeSlug}`;
+    const [buyer] = await sql<
+      { id: string }[]
+    >`select id from businesses where slug = ${buyerSlug}`;
+    if (!seller || !buyer) throw new Error("No such businesses");
+    const [wholesale] = await sql<{ id: string }[]>`
+      insert into price_lists (business_id, name, label, percent_off_bp, show_retail_strike)
+      values (${seller.id}, 'Wholesale', 'Wholesale price', 2000, true) returning id`;
+    const [reseller] = await sql<{ id: string }[]>`
+      insert into price_lists (business_id, name, label) values (${seller.id}, 'Reseller', 'Reseller price')
+      returning id`;
+    for (const price of entered) {
+      await sql`insert into prices (business_id, price_list_id, variant_id, price)
+        select ${seller.id}, ${reseller!.id}, v.id, ${price.price} from product_variants v
+        where v.business_id = ${seller.id} and v.sku = ${price.sku}`;
+    }
+    await sql`insert into trade_access (business_id, buyer_business_id, status, price_list_id, decided_at)
+      values (${seller.id}, ${buyer.id}, 'approved',
+        ${list === "Wholesale" ? wholesale!.id : reseller!.id}, now())`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Revokes a buyer's approved trade access, as the seller's Customers page does. */
+export async function revokeTradeAccess(storeSlug: string, buyerSlug: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change trade access.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const rows =
+      await sql`update trade_access t set status = 'revoked', price_list_id = null, decided_at = now()
+      from businesses s, businesses b
+      where t.business_id = s.id and s.slug = ${storeSlug}
+        and t.buyer_business_id = b.id and b.slug = ${buyerSlug} and t.status = 'approved'
+      returning t.business_id`;
+    if (rows.length !== 1) throw new Error("No approved trade access to revoke");
+  } finally {
+    await sql.end();
+  }
+}

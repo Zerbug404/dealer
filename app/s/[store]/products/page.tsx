@@ -11,6 +11,7 @@ import {
   storeSorts,
   type StoreProductQuery,
 } from "@/modules/storefront/rules";
+import { loadStoreBuyer } from "@/modules/storefront/buyer";
 import { loadStore, loadStoreProducts, type StoreProductsPage } from "@/modules/storefront/queries";
 import { TradePricesLink } from "../trade-prices-link";
 import { Button, buttonClasses } from "@/ui/button";
@@ -150,7 +151,10 @@ async function StoreProducts({
 }) {
   const { store: slug } = await params;
   const query = parseStoreProductQuery(await searchParams);
-  const [page, store] = await Promise.all([loadStoreProducts(slug, query), loadStore(slug)]);
+  const store = await loadStore(slug);
+  if (!store) return null;
+  const buyer = await loadStoreBuyer(store.slug, store.id);
+  const page = await loadStoreProducts(slug, query, buyer);
   if (!page) return null;
   const base = `/s/${slug.toLowerCase()}/products`;
   const filtered = isFiltered(query);
@@ -221,7 +225,7 @@ async function StoreProducts({
                   ? "No products"
                   : `Showing ${first.toLocaleString("en-US")}–${last.toLocaleString("en-US")} of ${page.total.toLocaleString("en-US")}`}
               </p>
-              {store?.offersTrade ? <TradePricesLink slug={store.slug} /> : null}
+              {store.offersTrade && !buyer ? <TradePricesLink slug={store.slug} /> : null}
             </div>
             <label className="flex items-center gap-2 text-body text-text-secondary">
               Sort

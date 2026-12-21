@@ -4,6 +4,7 @@ import Link from "next/link";
 import { formatMoney } from "@/lib/money";
 import { productImageUrl } from "@/lib/storage";
 import type { StoreProductCard } from "@/modules/catalog/store";
+import type { StoreCard } from "@/modules/storefront/queries";
 import { Badge } from "@/ui/badge";
 
 /** Retail price only: "Rs 12,990", or "From Rs 12,990" when variants differ. */
@@ -12,8 +13,42 @@ export function cardPrice(product: Pick<StoreProductCard, "minPrice" | "maxPrice
   return product.maxPrice > product.minPrice ? `From ${price}` : price;
 }
 
+/** "Rs 10,392", or "From Rs 10,392" when the buyer's variant prices differ. */
+function tradeCardPrice(trade: NonNullable<StoreCard["trade"]>): string {
+  const price = formatMoney(trade.low);
+  return trade.high > trade.low ? `From ${price}` : price;
+}
+
+/** The card's price: Retail, or an approved buyer's price with their list label. */
+function CardPrice({ product }: { product: StoreCard }) {
+  if (!product.trade) {
+    return (
+      <p className="text-body-lg font-semibold text-text tabular-nums">{cardPrice(product)}</p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="flex flex-col tabular-nums sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
+        <span className="sr-only">Your price </span>
+        <span className="text-body-lg font-semibold text-text">
+          {tradeCardPrice(product.trade)}
+        </span>
+        {product.trade.strikeRetail ? (
+          <s className="text-small text-text-secondary">
+            <span className="sr-only">Retail </span>
+            {formatMoney(product.minPrice)}
+          </s>
+        ) : null}
+      </p>
+      <Badge tone="neutral" className="self-start">
+        {product.trade.label}
+      </Badge>
+    </div>
+  );
+}
+
 /** A product tile; the whole card links to the product page. */
-export function ProductCard({ product, href }: { product: StoreProductCard; href: string }) {
+export function ProductCard({ product, href }: { product: StoreCard; href: string }) {
   const image = productImageUrl(product.coverPath);
   return (
     <article className="relative flex w-full flex-col overflow-hidden rounded-lg border border-border bg-surface hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
@@ -44,8 +79,14 @@ export function ProductCard({ product, href }: { product: StoreProductCard; href
           </Link>
         </h3>
         {product.brand ? <p className="text-small text-text-secondary">{product.brand}</p> : null}
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
-          <p className="text-body-lg font-semibold text-text tabular-nums">{cardPrice(product)}</p>
+        <div
+          className={
+            product.trade
+              ? "mt-auto flex flex-col items-start gap-2 pt-2"
+              : "mt-auto flex flex-wrap items-center gap-2 pt-2"
+          }
+        >
+          <CardPrice product={product} />
           {product.outOfStock ? <Badge tone="danger">Out of stock</Badge> : null}
         </div>
       </div>

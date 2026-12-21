@@ -71,6 +71,8 @@ export async function storePrices(
 }
 
 const cents = z.number().int().min(0).max(100_000_000_000).nullable();
+/** The furthest a trade catalog page can start (app.trade_catalog_page refuses more). */
+export const tradeCatalogMaxOffset = 100_000;
 const tradeCatalogFilter = z.object({
   /** Words to find in name, brand or SKU, as the Retail search takes them; empty for all. */
   search: z.string().max(100),
@@ -82,7 +84,7 @@ const tradeCatalogFilter = z.object({
   featuredOnly: z.boolean(),
   sort: z.enum(["featured", "newest", "price_asc", "price_desc"]),
   limit: z.number().int().min(1).max(100),
-  offset: z.number().int().min(0).max(100_000),
+  offset: z.number().int().min(0).max(tradeCatalogMaxOffset),
 });
 
 export type TradeCatalogFilter = z.infer<typeof tradeCatalogFilter>;
