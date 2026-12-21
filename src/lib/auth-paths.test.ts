@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isWorkspacePath, safeNextPath, signInPath } from "./auth-paths";
+import { isWorkspacePath, safeNextPath, signInPath, storeReturnPath } from "./auth-paths";
 
 describe("safeNextPath", () => {
   it.each([
@@ -47,5 +47,16 @@ describe("isWorkspacePath", () => {
     expect(isWorkspacePath("/website")).toBe(false);
     expect(isWorkspacePath("/")).toBe(false);
     expect(isWorkspacePath("/s/w")).toBe(false);
+  });
+});
+
+describe("storeReturnPath", () => {
+  it("keeps store paths only", () => {
+    expect(storeReturnPath("/s/haction/trade")).toBe("/s/haction/trade");
+    expect(storeReturnPath("/w/haction")).toBeNull();
+    expect(storeReturnPath("//evil.example/s/x")).toBeNull();
+    expect(storeReturnPath("https://evil.example/s/x")).toBeNull();
+    expect(storeReturnPath("")).toBeNull();
+    expect(storeReturnPath(null)).toBeNull();
   });
 });

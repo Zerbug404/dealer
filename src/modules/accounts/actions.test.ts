@@ -98,6 +98,17 @@ describe("createBusinessAction", () => {
     expect(rows).toHaveLength(1);
   });
 
+  it("returns to a store page it came from, and nowhere else", async () => {
+    session.userId = (await createUser()).id;
+    const back = valid(`back-${randomUUID().slice(0, 8)}`);
+    back.set("next", "/s/haction/trade");
+    expect(await redirectOf(createBusinessAction({}, back))).toContain("/s/haction/trade");
+    const slug = `away-${randomUUID().slice(0, 8)}`;
+    const away = valid(slug);
+    away.set("next", "https://evil.example/s/x");
+    expect(await redirectOf(createBusinessAction({}, away))).toContain(`/w/${slug}`);
+  });
+
   it("returns field errors and keeps the values", async () => {
     session.userId = (await createUser()).id;
     const state = await createBusinessAction(

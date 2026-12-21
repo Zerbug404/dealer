@@ -23,3 +23,12 @@ export function signInPath(next?: string): string {
 export function isWorkspacePath(pathname: string): boolean {
   return pathname === "/w" || pathname.startsWith("/w/");
 }
+
+/**
+ * A store page to return to after creating a business (for example a store's
+ * trade prices page), or null. Only same-site paths under /s/ are kept.
+ */
+export function storeReturnPath(next: string | null | undefined): string | null {
+  const path = safeNextPath(next, "");
+  return path.startsWith("/s/") ? path : null;
+}

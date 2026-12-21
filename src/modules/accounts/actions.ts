@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { storeReturnPath } from "@/lib/auth-paths";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { logoUrl } from "@/lib/storage";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -82,7 +83,7 @@ export async function createBusinessAction(
     });
     return { formError: "The business was not created. Try again.", values };
   }
-  redirect(`/w/${slug}`);
+  redirect(storeReturnPath(String(formData.get("next") ?? "")) ?? `/w/${slug}`);
 }
 
 export type SlugCheck = { slug: string; available: boolean; message?: string };

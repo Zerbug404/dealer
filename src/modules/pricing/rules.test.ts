@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { maxCents, takePercentOff } from "@/lib/money";
 import {
+  nextTradeRequestAt,
   formatPercentOff,
   parsePercentOff,
   priceListHue,
@@ -152,5 +153,17 @@ describe("priceListHue", () => {
       "rose",
       "green",
     ]);
+  });
+});
+
+describe("nextTradeRequestAt", () => {
+  const decided = new Date("2026-12-01T10:00:00Z");
+  it("waits 7 days from the decision", () => {
+    expect(nextTradeRequestAt(decided, new Date("2026-12-08T09:59:59Z"))).toEqual(
+      new Date("2026-12-08T10:00:00Z"),
+    );
+  });
+  it("allows a new request once 7 days have passed", () => {
+    expect(nextTradeRequestAt(decided, new Date("2026-12-08T10:00:00Z"))).toBeNull();
   });
 });
