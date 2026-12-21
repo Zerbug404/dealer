@@ -112,7 +112,10 @@ const maxBannerInputPixels = 4096 * 4096;
  * Decodes a JPEG, PNG or WebP banner of at most 4,096 x 4,096 pixels, turns it
  * upright, fits it within 2,400 px wide (never enlarging) and encodes it as WebP.
  */
-export async function toBannerWebp(bytes: Uint8Array): Promise<Buffer> {
+export async function toBannerWebp(
+  bytes: Uint8Array,
+  maxWidth: number = bannerMaxWidth,
+): Promise<Buffer> {
   if (!looksLikeAcceptedImage(bytes)) throw new UnreadableImageError();
   try {
     const image = sharp(bytes, { limitInputPixels: maxBannerInputPixels, failOn: "error" });
@@ -122,7 +125,7 @@ export async function toBannerWebp(bytes: Uint8Array): Promise<Buffer> {
     }
     return await image
       .rotate()
-      .resize(bannerMaxWidth, bannerMaxWidth, { fit: "inside", withoutEnlargement: true })
+      .resize(maxWidth, maxWidth, { fit: "inside", withoutEnlargement: true })
       .webp({ quality: 80 })
       .toBuffer();
   } catch (error) {

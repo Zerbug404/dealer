@@ -12,9 +12,12 @@ import {
   getStorefrontSettings,
   listMyBusinesses,
   removeStoreBanner,
+  setStoreBannerPhone,
   TooManyBannersError,
 } from "./businesses";
-import { maxStoreBanners, type StoreBanners } from "./settings";
+import { bannerFiles, isBannerPath, maxStoreBanners, type StoreBanners } from "./settings";
+
+const bannerPathInput = z.string().min(1).max(200);
 
 // Store banner files (M2 ticket 7). Owners only. Order, descriptions and on/off are
 // saved with the rest of the Storefront page (saveStorefrontSettingsAction).
@@ -49,10 +52,13 @@ async function ownedBusiness(slug: unknown) {
   return business ? { user, business } : null;
 }
 
-async function removeFile(path: string) {
+/** Deletes files, only ever from this business's own folder. */
+async function removeFile(businessId: string, ...paths: string[]) {
+  const files = paths.filter((path) => path && isBannerPath(businessId, path));
+  if (files.length === 0) return;
   try {
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.storage.from(bucket).remove([path]);
+    const { error } = await supabase.storage.from(bucket).remove(files);
     if (error) throw error;
   } catch (error) {
     logFailure("removing a store banner failed", error);
@@ -60,7 +66,7 @@ async function removeFile(path: string) {
 }
 
 // Files no slide points to (a failed delete, or a crash between upload and save)
-// count against the bucket's 6-file limit per business, so each upload first
+// count against the bucket's 14-file limit per business (migration 0011), so each upload first
 // removes them. Files under 10 minutes old are left alone: another upload may be
 // about to record them.
 const orphanAgeMs = 10 * 60 * 1000;
@@ -70,7 +76,7 @@ async function removeOrphanFiles(businessId: string, stored: StoreBanners) {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.storage.from(bucket).list(businessId, { limit: 100 });
     if (error) throw error;
-    const kept = new Set(stored.slides.map((slide) => slide.path));
+    const kept = new Set(bannerFiles(stored));
     const cutoff = Date.now() - orphanAgeMs;
     const orphans = (data ?? [])
       .map((file) => ({
@@ -95,27 +101,19 @@ function revalidate(slug: string) {
   revalidatePath(`/s/${slug}`, "layout");
 }
 
-/** Adds a banner as the last slide. The server converts it to a WebP at most 2,400 px wide. */
-export async function uploadStoreBannerAction(
-  slug: string,
+/** Reads an uploaded picture and converts it to WebP, or says what is wrong with it. */
+async function readBannerFile(
   formData: FormData,
-): Promise<BannersResult> {
-  const found = await ownedBusiness(slug);
-  if (!found) return ownerOnly;
+  maxWidth: number,
+): Promise<{ ok: true; webp: Buffer } | { ok: false; error: string }> {
   const file = formData.get("banner");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an image." };
   if (file.size > maxBannerUploadBytes) {
     return { ok: false, error: "This image is too large. Try another." };
   }
-  const { user, business } = found;
-  // Checked again under lock when the slide is recorded; this only saves the work.
-  const stored = (await getStorefrontSettings(business.id, user.id)).settings.banners;
-  if (stored.slides.length >= maxStoreBanners) {
-    return { ok: false, error: `A store can have up to ${maxStoreBanners} banners.` };
-  }
   let webp: Buffer;
   try {
-    webp = await toBannerWebp(new Uint8Array(await file.arrayBuffer()));
+    webp = await toBannerWebp(new Uint8Array(await file.arrayBuffer()), maxWidth);
   } catch (error) {
     if (!(error instanceof UnreadableImageError)) logFailure("banner conversion failed", error);
     return { ok: false, error: "This image could not be read. Use a PNG, JPG or WebP image." };
@@ -123,9 +121,13 @@ export async function uploadStoreBannerAction(
   if (webp.length > maxStoredBannerBytes) {
     return { ok: false, error: "This image is too large. Try another." };
   }
+  return { ok: true, webp };
+}
 
-  await removeOrphanFiles(business.id, stored);
-  const path = `${business.id}/${randomUUID()}.webp`;
+/** Stores a converted picture under a new name in the business's folder, or returns null. */
+async function storeBannerFile(businessId: string, stored: StoreBanners, webp: Buffer) {
+  await removeOrphanFiles(businessId, stored);
+  const path = `${businessId}/${randomUUID()}.webp`;
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.storage.from(bucket).upload(path, webp, {
     contentType: "image/webp",
@@ -134,14 +136,36 @@ export async function uploadStoreBannerAction(
   });
   if (error) {
     logFailure("store banner upload failed", error);
-    return { ok: false, error: "The banner was not uploaded. Try again." };
+    return null;
   }
+  return path;
+}
+
+const phoneMaxWidth = 1600;
+
+/** Adds a banner as the last slide. The server converts it to a WebP at most 2,400 px wide. */
+export async function uploadStoreBannerAction(
+  slug: string,
+  formData: FormData,
+): Promise<BannersResult> {
+  const found = await ownedBusiness(slug);
+  if (!found) return ownerOnly;
+  const { user, business } = found;
+  // Checked again under lock when the slide is recorded; this only saves the work.
+  const stored = (await getStorefrontSettings(business.id, user.id)).settings.banners;
+  if (stored.slides.length >= maxStoreBanners) {
+    return { ok: false, error: `A store can have up to ${maxStoreBanners} banners.` };
+  }
+  const read = await readBannerFile(formData, 2400);
+  if (!read.ok) return read;
+  const path = await storeBannerFile(business.id, stored, read.webp);
+  if (!path) return { ok: false, error: "The banner was not uploaded. Try again." };
   try {
     const banners = await addStoreBanner(business.id, user.id, path);
     revalidate(business.slug);
     return { ok: true, banners };
   } catch (failure) {
-    await removeFile(path);
+    await removeFile(business.id, path);
     if (failure instanceof TooManyBannersError) return { ok: false, error: failure.message };
     if (failure instanceof NotFoundError) return ownerOnly;
     logFailure("addStoreBanner failed", failure);
@@ -157,8 +181,8 @@ export async function removeStoreBannerAction(slug: string, path: string): Promi
     return { ok: false, error: "This banner was not found. Reload the page." };
   }
   try {
-    const banners = await removeStoreBanner(found.business.id, found.user.id, path);
-    await removeFile(path);
+    const { banners, removed } = await removeStoreBanner(found.business.id, found.user.id, path);
+    await removeFile(found.business.id, removed.path, removed.phonePath);
     revalidate(found.business.slug);
     return { ok: true, banners };
   } catch (error) {
@@ -167,5 +191,72 @@ export async function removeStoreBannerAction(slug: string, path: string): Promi
     }
     logFailure("removeStoreBanner failed", error);
     return { ok: false, error: "The banner was not removed. Try again." };
+  }
+}
+
+/**
+ * Sets the phone picture of the banner whose wide picture is `bannerPath`, replacing
+ * any earlier one. The server converts it to a WebP at most 1,600 px wide.
+ */
+export async function uploadStoreBannerPhoneAction(
+  slug: string,
+  bannerPath: string,
+  formData: FormData,
+): Promise<BannersResult> {
+  const found = await ownedBusiness(slug);
+  if (!found) return ownerOnly;
+  const { user, business } = found;
+  const notFound = { ok: false as const, error: "This banner was not found. Reload the page." };
+  if (!bannerPathInput.safeParse(bannerPath).success) return notFound;
+  const stored = (await getStorefrontSettings(business.id, user.id)).settings.banners;
+  if (!stored.slides.some((slide) => slide.path === bannerPath)) return notFound;
+  const read = await readBannerFile(formData, phoneMaxWidth);
+  if (!read.ok) return read;
+  const phonePath = await storeBannerFile(business.id, stored, read.webp);
+  if (!phonePath) return { ok: false, error: "The phone image was not uploaded. Try again." };
+  try {
+    const { banners, replaced } = await setStoreBannerPhone(
+      business.id,
+      user.id,
+      bannerPath,
+      phonePath,
+    );
+    await removeFile(business.id, replaced);
+    revalidate(business.slug);
+    return { ok: true, banners };
+  } catch (failure) {
+    await removeFile(business.id, phonePath);
+    if (failure instanceof NotFoundError) return notFound;
+    logFailure("setStoreBannerPhone failed", failure);
+    return { ok: false, error: "The phone image was not added. Try again." };
+  }
+}
+
+/** Removes a banner's phone picture; phones then show the middle of the wide one. */
+export async function removeStoreBannerPhoneAction(
+  slug: string,
+  bannerPath: string,
+): Promise<BannersResult> {
+  const found = await ownedBusiness(slug);
+  if (!found) return ownerOnly;
+  if (!bannerPathInput.safeParse(bannerPath).success) {
+    return { ok: false, error: "This banner was not found. Reload the page." };
+  }
+  try {
+    const { banners, replaced } = await setStoreBannerPhone(
+      found.business.id,
+      found.user.id,
+      bannerPath,
+      "",
+    );
+    await removeFile(found.business.id, replaced);
+    revalidate(found.business.slug);
+    return { ok: true, banners };
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      return { ok: false, error: "This banner was not found. Reload the page." };
+    }
+    logFailure("removing a banner phone image failed", error);
+    return { ok: false, error: "The phone image was not removed. Try again." };
   }
 }

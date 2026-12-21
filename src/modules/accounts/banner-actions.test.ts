@@ -2,7 +2,12 @@ import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
-import { removeStoreBannerAction, uploadStoreBannerAction } from "./banner-actions";
+import {
+  removeStoreBannerAction,
+  removeStoreBannerPhoneAction,
+  uploadStoreBannerAction,
+  uploadStoreBannerPhoneAction,
+} from "./banner-actions";
 import { getStorefrontSettings } from "./businesses";
 import { businesses } from "./schema";
 
@@ -160,6 +165,65 @@ describe("store banner actions", () => {
       .where(eq(businesses.id, a.businessId));
     expect(await uploadStoreBannerAction(a.slug, bannerForm())).toEqual(ownerOnly);
     expect(storage.files).toEqual(new Set([path]));
+  });
+
+  it("adds, replaces and removes a phone image, deleting files no banner uses", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const added = await uploadStoreBannerAction(a.slug, bannerForm());
+    if (!added.ok) throw new Error(added.error);
+    const path = added.banners.slides[0]!.path;
+
+    const first = await uploadStoreBannerPhoneAction(a.slug, path, bannerForm());
+    if (!first.ok) throw new Error(first.error);
+    const phone = first.banners.slides[0]!.phonePath;
+    expect(phone).toMatch(new RegExp(`^${a.businessId}/[0-9a-f-]{36}\\.webp$`));
+    expect(phone).not.toBe(path);
+    const meta = await sharp(storage.lastBody!).metadata();
+    expect([meta.format, meta.width]).toEqual(["webp", 1600]);
+
+    const second = await uploadStoreBannerPhoneAction(a.slug, path, bannerForm());
+    if (!second.ok) throw new Error(second.error);
+    const replacement = second.banners.slides[0]!.phonePath;
+    expect(storage.files).toEqual(new Set([path, replacement]));
+
+    const cleared = await removeStoreBannerPhoneAction(a.slug, path);
+    expect(cleared.ok && cleared.banners.slides[0]!.phonePath).toBe("");
+    expect(storage.files).toEqual(new Set([path]));
+
+    // Removing a banner deletes its phone image too.
+    await uploadStoreBannerPhoneAction(a.slug, path, bannerForm());
+    expect(storage.files.size).toBe(2);
+    await removeStoreBannerAction(a.slug, path);
+    expect(storage.files.size).toBe(0);
+  });
+
+  it("sets phone images only on the business's own banners, for its owner", async () => {
+    const a = await createBusiness({ name: "A" });
+    const b = await createBusiness({ name: "B" });
+    session.userId = a.userId;
+    const added = await uploadStoreBannerAction(a.slug, bannerForm());
+    if (!added.ok) throw new Error(added.error);
+    const path = added.banners.slides[0]!.path;
+    const notFound = { ok: false, error: "This banner was not found. Reload the page." };
+
+    expect(
+      await uploadStoreBannerPhoneAction(
+        a.slug,
+        `${a.businessId}/${crypto.randomUUID()}.webp`,
+        bannerForm(),
+      ),
+    ).toEqual(notFound);
+    session.userId = await addMember(a.businessId, "staff");
+    expect(await uploadStoreBannerPhoneAction(a.slug, path, bannerForm())).toEqual(ownerOnly);
+    expect(await removeStoreBannerPhoneAction(a.slug, path)).toEqual(ownerOnly);
+    session.userId = b.userId;
+    expect(await uploadStoreBannerPhoneAction(a.slug, path, bannerForm())).toEqual(ownerOnly);
+    expect(await uploadStoreBannerPhoneAction(b.slug, path, bannerForm())).toEqual(notFound);
+    expect(await removeStoreBannerPhoneAction(b.slug, path)).toEqual(notFound);
+    expect(storage.files).toEqual(new Set([path]));
+    const stored = (await getStorefrontSettings(a.businessId, a.userId)).settings.banners;
+    expect(stored.slides[0]!.phonePath).toBe("");
   });
 
   it("requires a signed-in user", async () => {
