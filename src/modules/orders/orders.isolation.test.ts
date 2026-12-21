@@ -774,6 +774,14 @@ describe("app.store_checkout", () => {
       tx.execute(sql`select * from app.store_checkout()`),
     );
     expect(rows).toHaveLength(0);
+    const asUser = await withUser(s.userId, ({ tx }) =>
+      tx.execute(sql`select * from app.store_checkout()`),
+    );
+    expect(asUser).toHaveLength(0);
+    const asGuest = await withGuest(({ tx }) =>
+      tx.execute(sql`select * from app.store_checkout()`),
+    );
+    expect(asGuest).toHaveLength(0);
   });
 });
 

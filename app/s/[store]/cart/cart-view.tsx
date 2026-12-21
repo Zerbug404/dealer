@@ -1,0 +1,402 @@
+"use client";
+
+import { Minus, Package, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { formatMoney } from "@/lib/money";
+import { productImageUrl } from "@/lib/storage";
+import {
+  freeDeliveryShortfall,
+  stepQuantity,
+  largestQuantity,
+  smallestQuantity,
+} from "@/modules/orders/rules";
+import type { CartView as Cart, CartViewLine } from "@/modules/storefront/cart";
+import { loadCartAction } from "@/modules/storefront/cart-actions";
+import { cartSubtotal, setLine } from "@/modules/storefront/cart-store";
+import { minimumOrderLabel, packSizeLabel, stockStatusLabels } from "@/modules/storefront/rules";
+import { useCart } from "@/modules/storefront/use-cart";
+import { Badge } from "@/ui/badge";
+import { Button, buttonClasses } from "@/ui/button";
+import { Card, CardBody } from "@/ui/card";
+import { EmptyState } from "@/ui/empty-state";
+import { Skeleton } from "@/ui/skeleton";
+
+type Load = { status: "loading" } | { status: "error" } | { status: "ready"; cart: Cart };
+
+export function CartSkeleton() {
+  return (
+    <div role="status" aria-label="Loading cart" className="grid gap-6 lg:grid-cols-3">
+      <div className="flex flex-col gap-3 lg:col-span-2">
+        {[0, 1, 2].map((row) => (
+          <Skeleton key={row} className="h-28 w-full rounded-lg" />
+        ))}
+      </div>
+      <Skeleton className="h-48 w-full rounded-lg" />
+    </div>
+  );
+}
+
+/** The cart page: lines priced by the server for whoever is looking, and a summary. */
+export function CartView({
+  slug,
+  storeId,
+  storeName,
+}: {
+  slug: string;
+  storeId: string;
+  storeName: string;
+}) {
+  const { lines, ready, update } = useCart(storeId);
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [removed, setRemoved] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [announcement, setAnnouncement] = useState("");
+  const [focusAfterRemove, setFocusAfterRemove] = useState<string | null>(null);
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const browseLink = useRef<HTMLAnchorElement>(null);
+  const request = useRef(0);
+  const key = JSON.stringify(lines);
+
+  useEffect(() => {
+    if (!ready || lines.length === 0) return;
+    const id = ++request.current;
+    // A short pause so a run of stepper taps asks the server once.
+    const timer = window.setTimeout(() => {
+      loadCartAction(slug, lines).then(
+        (result) => {
+          if (id !== request.current) return;
+          if (!result.ok) {
+            setLoad({ status: "error" });
+            return;
+          }
+          setLoad({ status: "ready", cart: result.cart });
+          const { unavailable } = result.cart;
+          const adjusted = result.cart.lines.filter((line) => line.adjusted);
+          if (unavailable.length > 0 || adjusted.length > 0) {
+            // Keep the browser's cart in step with what the store can sell now.
+            setRemoved((count) => count + unavailable.length);
+            update((current) => {
+              let next = current;
+              for (const variantId of unavailable) next = setLine(next, variantId, 0);
+              for (const line of adjusted) next = setLine(next, line.variantId, line.quantity);
+              return next;
+            });
+          }
+        },
+        () => {
+          if (id === request.current) setLoad({ status: "error" });
+        },
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
+    // `key` stands for the lines; `attempt` retries after an error.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, ready, slug, attempt]);
+
+  // After a remove, keep keyboard focus in the list: the next line, else the previous
+  // one, else the empty cart's link.
+  useEffect(() => {
+    if (focusAfterRemove === null) return;
+    const target =
+      focusAfterRemove === "" ? browseLink.current : removeButtons.current.get(focusAfterRemove);
+    if (!target) return;
+    target.focus();
+    setFocusAfterRemove(null);
+  }, [focusAfterRemove, key]);
+
+  const removeLine = (line: CartViewLine, order: string[]) => {
+    const index = order.indexOf(line.variantId);
+    setFocusAfterRemove(order[index + 1] ?? order[index - 1] ?? "");
+    setAnnouncement(`${lineName(line)} removed.`);
+    update((current) => setLine(current, line.variantId, 0));
+  };
+
+  return (
+    <>
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+      <div role="status" className="empty:hidden">
+        {removed > 0 ? <RemovedNote count={removed} /> : null}
+      </div>
+      {body()}
+    </>
+  );
+
+  function body() {
+    if (!ready) return <CartSkeleton />;
+    if (lines.length === 0) {
+      return (
+        <Card>
+          <CardBody>
+            <EmptyState
+              icon={ShoppingCart}
+              title="Your cart is empty"
+              description={`Add products from ${storeName} to order them here.`}
+              action={
+                <Link
+                  ref={browseLink}
+                  href={`/s/${slug}/products`}
+                  className={buttonClasses({ size: "lg" })}
+                >
+                  Browse products
+                </Link>
+              }
+            />
+          </CardBody>
+        </Card>
+      );
+    }
+    if (load.status === "error") {
+      return (
+        <Card>
+          <CardBody className="flex flex-col items-start gap-3">
+            <p role="alert" className="text-body-lg text-text">
+              The cart could not be loaded.
+            </p>
+            <Button variant="secondary" size="lg" onClick={() => setAttempt((count) => count + 1)}>
+              Try again
+            </Button>
+          </CardBody>
+        </Card>
+      );
+    }
+    if (load.status === "loading") return <CartSkeleton />;
+
+    const { cart } = load;
+    const shown = cart.lines.filter((line) =>
+      lines.some((item) => item.variantId === line.variantId),
+    );
+    const quantities = new Map(lines.map((item) => [item.variantId, item.quantity]));
+    // The browser's quantities, which may be a tap ahead of the last server read.
+    const view = shown.map((line) => {
+      const quantity = quantities.get(line.variantId) ?? line.quantity;
+      return { ...line, quantity, lineTotal: line.unitPrice * quantity };
+    });
+    const subtotal = cartSubtotal(view);
+    const order = view.map((line) => line.variantId);
+    return (
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <section aria-labelledby="cart-lines" className="flex flex-col gap-3 lg:col-span-2">
+          <h3 id="cart-lines" className="sr-only">
+            Items
+          </h3>
+          {cart.label ? (
+            <p className="flex flex-wrap items-center gap-2 text-body text-text-secondary">
+              Your prices
+              <Badge tone="neutral">{cart.label}</Badge>
+            </p>
+          ) : null}
+          <ul className="flex flex-col gap-3">
+            {view.map((line) => (
+              <li key={line.variantId}>
+                <CartLineRow
+                  slug={slug}
+                  line={line}
+                  removeRef={(element) => {
+                    if (element) removeButtons.current.set(line.variantId, element);
+                    else removeButtons.current.delete(line.variantId);
+                  }}
+                  onRemove={() => removeLine(line, order)}
+                  onQuantity={(quantity) =>
+                    update((current) => setLine(current, line.variantId, quantity))
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+        <Summary cart={cart} subtotal={subtotal} storeName={storeName} />
+      </div>
+    );
+  }
+}
+
+/** The line's name with its variant, so two variants of one product read apart. */
+function lineName(line: CartViewLine): string {
+  return line.variantLabel ? `${line.productName}, ${line.variantLabel}` : line.productName;
+}
+
+function RemovedNote({ count }: { count: number }) {
+  return (
+    <p className="rounded-md bg-muted px-4 py-3 text-body text-text">
+      {count === 1
+        ? "1 item was removed because it is no longer available."
+        : `${count} items were removed because they are no longer available.`}
+    </p>
+  );
+}
+
+function CartLineRow({
+  slug,
+  line,
+  onQuantity,
+  onRemove,
+  removeRef,
+}: {
+  slug: string;
+  line: CartViewLine;
+  onQuantity: (quantity: number) => void;
+  onRemove: () => void;
+  removeRef: (element: HTMLButtonElement | null) => void;
+}) {
+  const name = lineName(line);
+  const image = productImageUrl(line.image);
+  const rules = [minimumOrderLabel(line.minOrderQty, line.unit), packSizeLabel(line.packSize)]
+    .filter(Boolean)
+    .join(" · ");
+  const atSmallest = line.quantity <= smallestQuantity(line);
+  const atLargest = line.quantity >= largestQuantity(line);
+  const quantityId = `cart-quantity-${line.variantId}`;
+  return (
+    <article className="flex gap-3 rounded-lg border border-border bg-surface p-3 sm:gap-4 sm:p-4">
+      <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted sm:size-20">
+        {image ? (
+          <Image src={image} alt="" fill sizes="80px" className="object-cover" />
+        ) : (
+          <div className="flex size-full items-center justify-center text-text-secondary">
+            <Package aria-hidden className="size-6" strokeWidth={1.5} />
+          </div>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h4 className="text-body-lg font-medium text-text">
+              <Link
+                href={`/s/${slug}/products/${line.productId}`}
+                className="underline-offset-4 hover:underline"
+              >
+                {line.productName}
+              </Link>
+            </h4>
+            {line.variantLabel ? (
+              <p className="text-small text-text-secondary">{line.variantLabel}</p>
+            ) : null}
+            {rules ? <p className="text-small text-text-secondary">{rules}</p> : null}
+            {line.stock === "low_stock" ? (
+              <Badge tone="warning" className="self-start">
+                {stockStatusLabels.low_stock}
+              </Badge>
+            ) : null}
+          </div>
+          <Button
+            ref={removeRef}
+            variant="ghost"
+            size="lg"
+            className="-mt-2 -mr-2 px-3"
+            aria-label={`Remove ${name}`}
+            onClick={onRemove}
+          >
+            <Trash2 aria-hidden strokeWidth={1.5} />
+          </Button>
+        </div>
+        <div className="flex flex-col-reverse items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center rounded-md border border-border-strong">
+            <Button
+              variant="ghost"
+              size="lg"
+              className="rounded-r-none px-3 aria-disabled:opacity-50"
+              aria-label={`Fewer ${name}`}
+              aria-describedby={quantityId}
+              // aria-disabled, not disabled, so focus stays here at the limit.
+              aria-disabled={atSmallest}
+              onClick={() => {
+                if (!atSmallest) onQuantity(stepQuantity(line.quantity, line, -1));
+              }}
+            >
+              <Minus aria-hidden strokeWidth={1.5} />
+            </Button>
+            <output
+              id={quantityId}
+              aria-live="polite"
+              className="min-w-12 px-2 text-center text-body-lg font-medium text-text tabular-nums"
+            >
+              <span className="sr-only">Quantity </span>
+              {line.quantity.toLocaleString("en-US")}
+            </output>
+            <Button
+              variant="ghost"
+              size="lg"
+              className="rounded-l-none px-3 aria-disabled:opacity-50"
+              aria-label={`More ${name}`}
+              aria-describedby={quantityId}
+              aria-disabled={atLargest}
+              onClick={() => {
+                if (!atLargest) onQuantity(stepQuantity(line.quantity, line, 1));
+              }}
+            >
+              <Plus aria-hidden strokeWidth={1.5} />
+            </Button>
+          </div>
+          <div className="flex flex-col tabular-nums sm:items-end">
+            <p className="text-body-lg font-semibold text-text">{formatMoney(line.lineTotal)}</p>
+            <p className="text-small text-text-secondary">
+              {formatMoney(line.unitPrice)} each
+              {line.strikeRetail ? (
+                <>
+                  {" "}
+                  <s>
+                    <span className="sr-only">Retail </span>
+                    {formatMoney(line.retailPrice)}
+                  </s>
+                </>
+              ) : null}
+            </p>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function Summary({
+  cart,
+  subtotal,
+  storeName,
+}: {
+  cart: Cart;
+  subtotal: number;
+  storeName: string;
+}) {
+  const { checkout } = cart;
+  const rule = { fee: checkout.deliveryFee, freeOver: checkout.freeDeliveryOver };
+  const shortfall = checkout.delivery ? freeDeliveryShortfall(subtotal, rule) : null;
+  return (
+    <section
+      aria-labelledby="cart-summary"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-accent-tint p-4 sm:p-5 lg:sticky lg:top-6"
+    >
+      <h3 id="cart-summary" className="text-title-sm font-semibold text-text">
+        Summary
+      </h3>
+      <dl className="flex flex-col gap-2 text-body">
+        <div className="flex justify-between gap-4">
+          <dt className="text-text-secondary">Subtotal</dt>
+          <dd aria-live="polite" className="font-semibold text-text tabular-nums">
+            {formatMoney(subtotal)}
+          </dd>
+        </div>
+      </dl>
+      <div className="flex flex-col gap-1 text-body text-text-secondary">
+        {checkout.pickup ? <p>Pickup from {storeName} is free.</p> : null}
+        {checkout.delivery ? (
+          <p>
+            {checkout.deliveryFee === 0
+              ? "Delivery is free."
+              : checkout.freeDeliveryOver === null
+                ? `Delivery costs ${formatMoney(checkout.deliveryFee)}.`
+                : `Delivery costs ${formatMoney(checkout.deliveryFee)}, free from ${formatMoney(checkout.freeDeliveryOver)}.`}
+          </p>
+        ) : null}
+        {shortfall !== null && checkout.deliveryFee > 0 ? (
+          <p className="font-medium text-accent-strong">
+            Add {formatMoney(shortfall)} more for free delivery.
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}

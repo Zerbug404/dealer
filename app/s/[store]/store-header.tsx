@@ -6,6 +6,7 @@ import type { StoreSummary } from "@/modules/storefront/queries";
 import { Avatar } from "@/ui/avatar";
 import { buttonClasses } from "@/ui/button";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
+import { CartButton } from "./cart-button";
 import { StoreNav } from "./store-nav";
 
 /** Opens a chat with the store in WhatsApp, with a short greeting filled in. */
@@ -54,7 +55,10 @@ export function StoreHeader({ store }: { store: StoreSummary }) {
             </ul>
           </div>
         </div>
-        <ContactOnWhatsApp store={store} className="w-full sm:w-auto" />
+        <div className="flex gap-2">
+          <ContactOnWhatsApp store={store} className="min-w-0 flex-1 sm:flex-none" />
+          <CartButton slug={store.slug} storeId={store.id} />
+        </div>
       </div>
       <StoreNav slug={store.slug} offersTrade={store.offersTrade} />
     </header>
