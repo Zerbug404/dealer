@@ -42,6 +42,10 @@ import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Select } from "@/ui/select";
 import { StatCard } from "@/ui/stat-card";
+import type { SavedImages } from "@/modules/catalog/import-save";
+import { addProductImageFromLinkAction } from "@/modules/catalog/image-link-actions";
+import { addLinkedPhotos, type PhotoSummary } from "@/modules/catalog/linked-photos";
+import { PhotoProgress, PhotoResults } from "./photo-links";
 
 type Loaded = { fileName: string; sheet: Sheet };
 type Preview = {
@@ -69,7 +73,8 @@ type Step =
       error?: string;
     }
   | { name: "importing"; file: Loaded; done: number; total: number }
-  | { name: "done"; file: Loaded; preview: Preview };
+  | { name: "photos"; file: Loaded; done: number; total: number }
+  | { name: "done"; file: Loaded; preview: Preview; photos?: PhotoSummary };
 
 const count = new Intl.NumberFormat("en-US");
 const shownErrors = 50;
@@ -495,6 +500,8 @@ function PreviewStep({
         ) : null}
       </Card>
 
+      {step.name === "done" && step.photos ? <PhotoResults summary={step.photos} /> : null}
+
       {step.name === "preview" && step.error ? (
         <p role="alert" className="text-body text-danger">
           {step.error}
@@ -637,6 +644,7 @@ export function ImportWizard({ slug }: { slug: string }) {
     const errors = [...checked.errors];
     let done = 0;
     let unsent = 0;
+    const linked: SavedImages[] = [];
     setStep({ name: "importing", file, done, total });
     for (const products of batches) {
       const rows = products.reduce((sum, product) => sum + product.variants.length, 0);
@@ -648,6 +656,7 @@ export function ImportWizard({ slug }: { slug: string }) {
       }
       if (run.current !== id) return;
       if (result.ok) {
+        linked.push(...result.images);
         for (const row of result.rows) {
           counts[row.outcome] += 1;
           if (row.outcome === "error") errors.push({ line: row.line, message: row.message ?? "" });
@@ -670,6 +679,20 @@ export function ImportWizard({ slug }: { slug: string }) {
     }
     await finishImportAction(slug, started.jobId, checked.errors.length + unsent).catch(() => null);
     if (run.current !== id) return;
+    let photos: PhotoSummary | undefined;
+    if (linked.length > 0) {
+      photos = await addLinkedPhotos(
+        (productId, link) => addProductImageFromLinkAction(slug, productId, link),
+        linked,
+        (photoDone, photoTotal) => {
+          if (run.current === id) {
+            setStep({ name: "photos", file, done: photoDone, total: photoTotal });
+          }
+        },
+        () => run.current !== id,
+      );
+      if (run.current !== id) return;
+    }
     counts.error += checked.errors.length;
     errors.sort((a, b) => a.line - b.line);
     router.refresh();
@@ -677,6 +700,7 @@ export function ImportWizard({ slug }: { slug: string }) {
       name: "done",
       file,
       preview: { counts, errors, report: errorReportCsv(file.sheet, errors) },
+      photos,
     });
   }
 
@@ -699,7 +723,7 @@ export function ImportWizard({ slug }: { slug: string }) {
           const current =
             step.name === name ||
             (name === "preview" && step.name === "checking") ||
-            (name === "done" && step.name === "importing");
+            (name === "done" && (step.name === "importing" || step.name === "photos"));
           return (
             <li
               key={name}
@@ -721,6 +745,7 @@ export function ImportWizard({ slug }: { slug: string }) {
         />
       ) : null}
       {step.name === "checking" || step.name === "importing" ? <CheckingStep step={step} /> : null}
+      {step.name === "photos" ? <PhotoProgress done={step.done} total={step.total} /> : null}
       {step.name === "preview" || step.name === "done" ? (
         <PreviewStep
           step={step}
