@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { NotFoundError, withBusiness } from "@/lib/tenancy";
+import { replaceVariantPrices, type EnteredPrices } from "@/modules/pricing/price-entries";
 import { skuKey } from "./rules";
 import { products, productVariants, type ProductStatus } from "./schema";
 import type { ProductInput } from "./validation";
@@ -182,6 +183,7 @@ export function saveProduct(
         id = created!.id;
       }
 
+      const priced: { variantId: string; prices: EnteredPrices }[] = [];
       for (const [position, variant] of input.variants.entries()) {
         const values = {
           sku: variant.sku,
@@ -199,10 +201,16 @@ export function saveProduct(
             .where(and(eq(productVariants.id, variant.id), eq(productVariants.productId, id)))
             .returning({ id: productVariants.id });
           if (!updated) throw new NotFoundError();
+          if (variant.prices) priced.push({ variantId: updated.id, prices: variant.prices });
         } else {
-          await tx.insert(productVariants).values({ businessId, productId: id, ...values });
+          const [created] = await tx
+            .insert(productVariants)
+            .values({ businessId, productId: id, ...values })
+            .returning({ id: productVariants.id });
+          if (variant.prices) priced.push({ variantId: created!.id, prices: variant.prices });
         }
       }
+      await replaceVariantPrices(tx, businessId, priced);
       return id;
     } catch (error) {
       const { code, constraint } = databaseError(error);

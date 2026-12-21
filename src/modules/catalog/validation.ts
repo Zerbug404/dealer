@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { maxCents } from "@/lib/money";
+import { maxPriceLists } from "@/modules/pricing/input";
 import { maxOptionsPerProduct, maxSkuLength, normalizeSku, skuKey } from "./rules";
 
 // Validation for products, shared by the product form, the server actions and
@@ -41,6 +42,25 @@ export const variantInput = z.object({
     .max(maxCents, "This price is too large."),
   stockQty: stock,
   lowStockLevel: stock,
+  /**
+   * Entered prices by price list id, in cents. When present, these are all of the
+   * variant's entered prices: lists left out show their rule. Absent leaves them as
+   * they are.
+   */
+  prices: z
+    .record(
+      z.uuid(),
+      z
+        .number({ error: "Enter a price." })
+        .int("Enter a price.")
+        .min(0, "The price cannot be negative.")
+        .max(maxCents, "This price is too large."),
+    )
+    .refine(
+      (entries) => Object.keys(entries).length <= maxPriceLists,
+      "Too many price lists. Reload the page.",
+    )
+    .optional(),
 });
 
 export const productInput = z

@@ -7,6 +7,9 @@ import { formatMoney, parseMoney } from "@/lib/money";
 import { saveProductAction } from "@/modules/catalog/actions";
 import type { EditableProduct } from "@/modules/catalog/products";
 import type { CategoryOption } from "@/modules/catalog/queries";
+import type { EnteredPrices } from "@/modules/pricing/price-entries";
+import type { PriceListRow } from "@/modules/pricing/price-lists";
+import { formatPercentOff, resolvePrices } from "@/modules/pricing/rules";
 import { generateSku, maxOptionsPerProduct, parseWholeNumber } from "@/modules/catalog/rules";
 import { fieldErrors, maxVariantsPerProduct, productInput } from "@/modules/catalog/validation";
 import { Button } from "@/ui/button";
@@ -27,6 +30,8 @@ type VariantDraft = {
   /** Option values, in the order of the option names. */
   values: string[];
   price: string;
+  /** Entered prices as typed, by price list id. Empty means the list's rule. */
+  prices: Record<string, string>;
   stock: string;
   low: string;
 };
@@ -45,12 +50,16 @@ function emptyVariant(optionCount = 0): VariantDraft {
     barcode: "",
     values: Array.from({ length: optionCount }, () => ""),
     price: "",
+    prices: {},
     stock: "",
     low: "",
   };
 }
 
-function draftsFrom(product: EditableProduct | null): VariantDraft[] {
+function draftsFrom(
+  product: EditableProduct | null,
+  entered: Record<string, EnteredPrices>,
+): VariantDraft[] {
   if (!product) return [emptyVariant()];
   return product.variants.map((variant) => ({
     key: newKey(),
@@ -59,6 +68,12 @@ function draftsFrom(product: EditableProduct | null): VariantDraft[] {
     barcode: variant.barcode,
     values: product.optionNames.map((option) => variant.options[option] ?? ""),
     price: moneyText(variant.retailPrice),
+    prices: Object.fromEntries(
+      Object.entries(entered[variant.id] ?? {}).map(([listId, cents]) => [
+        listId,
+        moneyText(cents),
+      ]),
+    ),
     stock: variant.stockQty === null ? "" : String(variant.stockQty),
     low: variant.lowStockLevel === null ? "" : String(variant.lowStockLevel),
   }));
@@ -73,13 +88,24 @@ function wholeNumber(text: string) {
 type PanelProps = {
   slug: string;
   product: EditableProduct | null;
+  /** Entered prices of the product's variants, by variant id. */
+  enteredPrices: Record<string, EnteredPrices>;
   categories: CategoryOption[];
+  /** The business's price lists besides Retail. */
+  priceLists: PriceListRow[];
   /** Where to go when the panel closes: the list with its filters. */
   closeHref: string;
 };
 
 /** Side panel to add a product or edit one, with its variants. */
-export function ProductPanel({ slug, product, categories, closeHref }: PanelProps) {
+export function ProductPanel({
+  slug,
+  product,
+  enteredPrices,
+  categories,
+  priceLists,
+  closeHref,
+}: PanelProps) {
   const router = useRouter();
   const toast = useToast();
   const formId = useId();
@@ -109,7 +135,9 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
   const [status, setStatus] = useState(product?.status ?? "active");
   const [featured, setFeatured] = useState(product?.featured ?? false);
   const [optionNames, setOptionNames] = useState<string[]>(product?.optionNames ?? []);
-  const [variants, setVariants] = useState<VariantDraft[]>(() => draftsFrom(product));
+  const [variants, setVariants] = useState<VariantDraft[]>(() =>
+    draftsFrom(product, enteredPrices),
+  );
   const hasOptions = optionNames.length > 0;
 
   const clearError = (path: string) =>
@@ -196,6 +224,12 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
           variant.price.trim() === "" ? Number.NaN : (parseMoney(variant.price) ?? Number.NaN),
         stockQty: wholeNumber(variant.stock),
         lowStockLevel: wholeNumber(variant.low),
+        prices: Object.fromEntries(
+          priceLists.flatMap((list) => {
+            const text = (variant.prices[list.id] ?? "").trim();
+            return text === "" ? [] : [[list.id, parseMoney(text) ?? Number.NaN]];
+          }),
+        ),
       })),
     };
     const parsed = productInput.safeParse(values);
@@ -583,6 +617,20 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
                         />
                       </Field>
                     </div>
+                    {priceLists.length > 0 ? (
+                      <ListPrices
+                        lists={priceLists}
+                        draft={variant}
+                        fieldId={(listId) => fieldId(`variants.${index}.prices.${listId}`)}
+                        error={(listId) => variantError(index, `prices.${listId}`)}
+                        onChange={(listId, text) => {
+                          clearError(`variants.${index}.prices.${listId}`);
+                          updateVariant(variant.key, {
+                            prices: { ...variant.prices, [listId]: text },
+                          });
+                        }}
+                      />
+                    ) : null}
                   </li>
                 );
               })}
@@ -621,6 +669,64 @@ export function ProductPanel({ slug, product, categories, closeHref }: PanelProp
         </div>
       </SidePanelContent>
     </Dialog>
+  );
+}
+
+/** The hint under an empty price list field: what the buyer sees without an entered price. */
+function ruleHint(list: PriceListRow, retailText: string) {
+  const rule =
+    list.percentOffBp === null ? "Retail" : `${formatPercentOff(list.percentOffBp)} off Retail`;
+  const retail = retailText.trim() === "" ? null : parseMoney(retailText);
+  const resolved =
+    retail === null
+      ? undefined
+      : resolvePrices(list, [{ id: "draft", retailPrice: retail }], new Map()).get("draft");
+  return resolved
+    ? `Leave empty to use ${rule}, ${formatMoney(resolved.price)}.`
+    : `Leave empty to use ${rule}.`;
+}
+
+/** One price field per price list for a variant. Empty fields use the list's rule. */
+function ListPrices({
+  lists,
+  draft,
+  fieldId,
+  error,
+  onChange,
+}: {
+  lists: PriceListRow[];
+  draft: VariantDraft;
+  fieldId: (listId: string) => string;
+  error: (listId: string) => string | undefined;
+  onChange: (listId: string, text: string) => void;
+}) {
+  return (
+    <fieldset className="border-t border-border pt-4">
+      <legend className="float-left mb-3 w-full text-body font-semibold text-text">
+        Price lists
+      </legend>
+      <div className="clear-left grid gap-4 sm:grid-cols-2">
+        {lists.map((list) => {
+          const text = draft.prices[list.id] ?? "";
+          return (
+            <Field
+              key={list.id}
+              id={fieldId(list.id)}
+              label={`${list.name} (Rs)`}
+              hint={text.trim() === "" ? ruleHint(list, draft.price) : undefined}
+              error={error(list.id)}
+            >
+              <Input
+                inputMode="decimal"
+                className="tabular-nums"
+                value={text}
+                onChange={(event) => onChange(list.id, event.target.value)}
+              />
+            </Field>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 
