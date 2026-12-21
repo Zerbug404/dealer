@@ -11,7 +11,8 @@ import {
   storeSorts,
   type StoreProductQuery,
 } from "@/modules/storefront/rules";
-import { loadStoreProducts, type StoreProductsPage } from "@/modules/storefront/queries";
+import { loadStore, loadStoreProducts, type StoreProductsPage } from "@/modules/storefront/queries";
+import { TradePricesLink } from "../trade-prices-link";
 import { Button, buttonClasses } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { EmptyState } from "@/ui/empty-state";
@@ -149,7 +150,7 @@ async function StoreProducts({
 }) {
   const { store: slug } = await params;
   const query = parseStoreProductQuery(await searchParams);
-  const page = await loadStoreProducts(slug, query);
+  const [page, store] = await Promise.all([loadStoreProducts(slug, query), loadStore(slug)]);
   if (!page) return null;
   const base = `/s/${slug.toLowerCase()}/products`;
   const filtered = isFiltered(query);
@@ -220,6 +221,7 @@ async function StoreProducts({
                   ? "No products"
                   : `Showing ${first.toLocaleString("en-US")}–${last.toLocaleString("en-US")} of ${page.total.toLocaleString("en-US")}`}
               </p>
+              {store?.offersTrade ? <TradePricesLink slug={store.slug} /> : null}
             </div>
             <label className="flex items-center gap-2 text-body text-text-secondary">
               Sort

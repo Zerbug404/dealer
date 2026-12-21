@@ -13,12 +13,28 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   await signIn(sellerContext, await createUser("Trade Seller"), baseURL!);
   const store = uniqueSlug("seller");
   await createBusiness(seller, "Seller Traders", store);
+  // Without a list besides Retail the store offers no trade prices.
+  await seller.goto(`/s/${store}`);
+  await expect(seller.getByRole("navigation", { name: "Store" })).toBeVisible();
+  await expect(seller.getByRole("link", { name: "Trade prices" })).toHaveCount(0);
+  await seller.goto(`/w/${store}/price-lists`);
+  await seller.getByRole("button", { name: "New price list" }).click();
+  const dialog = seller.getByRole("dialog", { name: "New price list" });
+  await dialog.getByLabel("Name").fill("Reseller");
+  await dialog.getByLabel("Label for buyers").fill("Reseller price");
+  await dialog.getByRole("button", { name: "Add price list" }).click();
+  await expect(seller.getByText("Price list added").first()).toBeVisible();
   await sellerContext.close();
 
   // A guest is asked to sign in, and comes back here afterwards.
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();
-  await guestPage.goto(`/s/${store}/trade`);
+  await guestPage.goto(`/s/${store}`);
+  await guestPage
+    .getByRole("navigation", { name: "Store" })
+    .getByRole("link", { name: "Trade prices" })
+    .click();
+  await expect(guestPage).toHaveURL(new RegExp(`/s/${store}/trade$`));
   await expect(guestPage.getByRole("heading", { name: "Trade prices" })).toBeVisible();
   const signInLink = guestPage.getByRole("link", { name: "Sign in to ask for trade prices" });
   await expect(signInLink).toHaveAttribute(

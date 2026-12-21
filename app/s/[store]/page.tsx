@@ -9,6 +9,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { CategoryTiles, CategoryTilesSkeleton } from "./category-tiles";
 import { ProductCard } from "./product-card";
+import { TradePricesLink } from "./trade-prices-link";
 import { StoreBanners } from "./store-banners";
 
 function Section({
@@ -135,6 +136,7 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
           {store.storefront.announcement}
         </p>
       ) : null}
+      {store.offersTrade ? <TradePricesLink slug={slug} /> : null}
       {banners.length > 0 ? <StoreBanners slides={banners} /> : null}
       {shown.length > 0 ? (
         shown.map((section) => (
