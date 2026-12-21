@@ -116,7 +116,7 @@ describe("saveStorefrontSettingsAction", () => {
     expect(await saveStorefrontSettingsAction(a.slug, valid)).toEqual({ ok: true });
     expect((await getStorefrontSettings(a.businessId, a.userId)).settings.banners).toEqual({
       enabled: false,
-      slides: [{ path: mine, alt: "" }],
+      slides: [{ path: mine, alt: "", link: "", label: "" }],
     });
     expect(
       await saveStorefrontSettingsAction(a.slug, {
@@ -124,14 +124,17 @@ describe("saveStorefrontSettingsAction", () => {
         banners: {
           enabled: true,
           slides: [
-            { path: injected, alt: "Injected" },
-            { path: mine, alt: "  Summer sale " },
+            { path: injected, alt: "Injected", link: "", label: "" },
+            { path: mine, alt: "  Summer sale ", link: "/s/x/products", label: "Shop now" },
           ],
         },
       }),
     ).toEqual({ ok: true });
     const { banners } = (await getStorefrontSettings(a.businessId, a.userId)).settings;
-    expect(banners).toEqual({ enabled: true, slides: [{ path: mine, alt: "Summer sale" }] });
+    expect(banners).toEqual({
+      enabled: true,
+      slides: [{ path: mine, alt: "Summer sale", link: "/s/x/products", label: "Shop now" }],
+    });
     // Turning banners off keeps them.
     await saveStorefrontSettingsAction(a.slug, {
       ...valid,
@@ -142,15 +145,16 @@ describe("saveStorefrontSettingsAction", () => {
     ).toHaveLength(1);
   });
 
-  it("adds at most 3 banners, removes them, and only for the business's own owner", async () => {
+  it("adds at most 6 banners, removes them, and only for the business's own owner", async () => {
     const a = await createBusiness({ name: "A" });
     const b = await createBusiness({ name: "B" });
     const staff = await addMember(a.businessId, "staff");
     const path = () => `${a.businessId}/${crypto.randomUUID()}.webp`;
     const first = path();
     await addStoreBanner(a.businessId, a.userId, first);
-    await addStoreBanner(a.businessId, a.userId, path());
-    await addStoreBanner(a.businessId, a.userId, path());
+    for (let index = 0; index < 5; index += 1) {
+      await addStoreBanner(a.businessId, a.userId, path());
+    }
     await expect(addStoreBanner(a.businessId, a.userId, path())).rejects.toThrow(
       TooManyBannersError,
     );
@@ -160,7 +164,7 @@ describe("saveStorefrontSettingsAction", () => {
     await expect(removeStoreBanner(a.businessId, staff, first)).rejects.toThrow(ForbiddenError);
     await expect(removeStoreBanner(b.businessId, b.userId, first)).rejects.toThrow(NotFoundError);
     const left = await removeStoreBanner(a.businessId, a.userId, first);
-    expect(left.slides).toHaveLength(2);
+    expect(left.slides).toHaveLength(5);
     await expect(removeStoreBanner(a.businessId, a.userId, first)).rejects.toThrow(NotFoundError);
   });
 

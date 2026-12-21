@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { bannerUrl } from "@/lib/storage";
+import { buttonClasses } from "@/ui/button";
 import type { StoreBanner } from "@/modules/accounts/settings";
 
 const arrow =
@@ -13,6 +14,7 @@ const arrow =
 /**
  * Banner slides at the top of the store home, in the owner's order. On phones the
  * next slide peeks in and slides swipe; from 640 px wide, arrows move between them.
+ * A slide with a link is one link, with its button text shown on the picture.
  * Nothing renders when there are none.
  */
 export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
@@ -54,15 +56,8 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
         aria-label={several ? `${shown.length} banners` : undefined}
         className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        {shown.map((slide, index) => (
-          <li
-            key={slide.path}
-            className={cn(
-              "relative aspect-banner-phone shrink-0 snap-start overflow-hidden rounded-xl bg-muted sm:aspect-banner",
-              // On phones the next slide peeks in, so it is clear there are more.
-              several ? "w-11/12 sm:w-full" : "w-full",
-            )}
-          >
+        {shown.map((slide, index) => {
+          const image = (
             <Image
               src={slide.url}
               alt={slide.alt}
@@ -75,8 +70,40 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
               }
               className="object-cover"
             />
-          </li>
-        ))}
+          );
+          return (
+            <li
+              key={slide.path}
+              className={cn(
+                "relative aspect-banner-phone shrink-0 snap-start overflow-hidden rounded-xl bg-muted sm:aspect-banner",
+                // On phones the next slide peeks in, so it is clear there are more.
+                several ? "w-11/12 sm:w-full" : "w-full",
+              )}
+            >
+              {slide.link ? (
+                <a
+                  href={slide.link}
+                  // Links to other sites are the owner's, not DEALER's endorsement.
+                  rel={slide.link.startsWith("/") ? undefined : "nofollow noopener noreferrer"}
+                  className="group absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent"
+                >
+                  {image}
+                  <span
+                    className={buttonClasses({
+                      variant: "secondary",
+                      className:
+                        "absolute bottom-3 left-3 min-h-touch shadow-overlay group-hover:bg-muted sm:bottom-6 sm:left-6",
+                    })}
+                  >
+                    {slide.label}
+                  </span>
+                </a>
+              ) : (
+                image
+              )}
+            </li>
+          );
+        })}
       </ul>
       {several ? (
         <>

@@ -11,8 +11,12 @@ import {
   uploadStoreBannerAction,
 } from "@/modules/accounts/banner-actions";
 import {
+  isBannerLink,
   maxBannerAltLength,
+  maxBannerLabelLength,
+  maxBannerLinkLength,
   maxStoreBanners,
+  type StoreBanner,
   type StoreBanners,
 } from "@/modules/accounts/settings";
 import { Button, buttonClasses } from "@/ui/button";
@@ -22,15 +26,29 @@ import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 
 const acceptedTypes = ["image/png", "image/jpeg", "image/webp"];
-const maxChosenBytes = 20 * 1024 * 1024;
+const maxChosenBytes = 5 * 1024 * 1024;
 const bannerMaxSide = 2400;
 const linkButton =
   "min-h-touch text-small font-medium hover:underline disabled:opacity-50 sm:min-h-6";
+
+/** The problem with a slide's link and button text, shown under the field, or null. */
+export function bannerLinkErrors(slide: StoreBanner): { link?: string; label?: string } {
+  const link = slide.link.trim();
+  const label = slide.label.trim();
+  if (link && !isBannerLink(link)) {
+    return { link: "Use a web address that starts with https://, or a page of your store." };
+  }
+  if (link && !label) return { label: "Add button text for the link." };
+  if (label && !link) return { link: "Add a link for the button, or clear the button text." };
+  return {};
+}
 
 type Props = {
   slug: string;
   banners: StoreBanners;
   onChange: (banners: StoreBanners) => void;
+  /** Show every link problem, after a save was refused for one. */
+  showErrors?: boolean;
 };
 
 /**
@@ -38,10 +56,13 @@ type Props = {
  * them off keeps the slides. Adding and removing a picture saves at once; order,
  * descriptions and on/off save with the rest of the page.
  */
-export function BannersCard({ slug, banners, onChange }: Props) {
+export function BannersCard({ slug, banners, onChange, showErrors = false }: Props) {
   const [message, setMessage] = useState<{ kind: "error" | "status"; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [moved, setMoved] = useState("");
+  // Link problems show once the person leaves a link field, not while they type.
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const check = (path: string) => setChecked((before) => new Set(before).add(path));
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLInputElement>(null);
   const moveButtons = useRef(new Map<string, HTMLButtonElement | null>());
@@ -52,6 +73,11 @@ export function BannersCard({ slug, banners, onChange }: Props) {
   const focusLater = (target: () => HTMLElement | null | undefined) =>
     requestAnimationFrame(() => target()?.focus());
   const { slides } = banners;
+  const update = (path: string, change: Partial<StoreBanner>) =>
+    onChange({
+      ...banners,
+      slides: slides.map((item) => (item.path === path ? { ...item, ...change } : item)),
+    });
 
   function onFile(file: File | undefined) {
     if (input.current) input.current.value = "";
@@ -61,7 +87,7 @@ export function BannersCard({ slug, banners, onChange }: Props) {
       return;
     }
     if (file.size > maxChosenBytes) {
-      setMessage({ kind: "error", text: "The image must be 20 MB or smaller." });
+      setMessage({ kind: "error", text: "The image must be 5 MB or smaller." });
       return;
     }
     setMessage(null);
@@ -135,7 +161,7 @@ export function BannersCard({ slug, banners, onChange }: Props) {
     <Card>
       <CardHeader
         title="Banners"
-        description={`Up to ${maxStoreBanners} wide pictures above your store home. Optional.`}
+        description={`Up to ${maxStoreBanners} wide pictures above your store home, each with an optional link. Optional.`}
       />
       <CardBody>
         <div className="flex flex-col gap-4">
@@ -151,9 +177,10 @@ export function BannersCard({ slug, banners, onChange }: Props) {
               {slides.map((slide, index) => {
                 const url = bannerUrl(slide.path);
                 const number = index + 1;
+                const errors = showErrors || checked.has(slide.path) ? bannerLinkErrors(slide) : {};
                 return (
                   <li key={slide.path} className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row">
-                    <div className="relative aspect-banner w-full shrink-0 overflow-hidden rounded-md border border-border bg-muted sm:w-48">
+                    <div className="relative aspect-banner w-full shrink-0 self-start overflow-hidden rounded-md border border-border bg-muted sm:w-48">
                       {url ? (
                         <Image
                           src={url}
@@ -176,18 +203,42 @@ export function BannersCard({ slug, banners, onChange }: Props) {
                           }}
                           value={slide.alt}
                           maxLength={maxBannerAltLength}
-                          onChange={(event) =>
-                            onChange({
-                              ...banners,
-                              slides: slides.map((item) =>
-                                item.path === slide.path
-                                  ? { ...item, alt: event.target.value }
-                                  : item,
-                              ),
-                            })
-                          }
+                          onChange={(event) => update(slide.path, { alt: event.target.value })}
                         />
                       </Field>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <Field
+                          id={`banner-link-${index}`}
+                          label={`Banner ${number} link`}
+                          hint="Optional. Where the banner goes when tapped."
+                          error={errors.link}
+                          className="sm:col-span-2"
+                        >
+                          <Input
+                            // Text, not type="url": a store path like /s/acme/products is allowed.
+                            inputMode="url"
+                            autoComplete="off"
+                            placeholder="https://"
+                            value={slide.link}
+                            maxLength={maxBannerLinkLength}
+                            onChange={(event) => update(slide.path, { link: event.target.value })}
+                            onBlur={() => check(slide.path)}
+                          />
+                        </Field>
+                        <Field
+                          id={`banner-label-${index}`}
+                          label={`Banner ${number} button text`}
+                          hint="Shown on the banner, such as Shop now."
+                          error={errors.label}
+                        >
+                          <Input
+                            value={slide.label}
+                            maxLength={maxBannerLabelLength}
+                            onChange={(event) => update(slide.path, { label: event.target.value })}
+                            onBlur={() => check(slide.path)}
+                          />
+                        </Field>
+                      </div>
                       {confirming === slide.path ? (
                         <div className="flex flex-wrap items-center gap-x-3">
                           <span className="text-small text-text">Remove this banner?</span>
@@ -294,9 +345,10 @@ export function BannersCard({ slug, banners, onChange }: Props) {
             </p>
           )}
           <p className="text-small text-text-secondary">
-            Wide pictures work best, about 3 times as wide as tall. Phones show the middle part, so
-            keep text and products near the centre. Adding or removing a banner saves at once;
-            order, descriptions and showing them save with Save storefront.
+            PNG, JPG or WebP up to 5 MB, optimised for you. Wide pictures work best, about 3 times
+            as wide as tall. Phones show the middle part, so keep text and products near the centre.
+            Adding or removing a banner saves at once; order, descriptions, links and showing them
+            save with Save storefront.
           </p>
           {message ? (
             <p

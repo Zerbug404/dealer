@@ -22,7 +22,10 @@ import { maxStoreBanners, type StoreBanners } from "./settings";
 export type BannersResult = { ok: true; banners: StoreBanners } | { ok: false; error: string };
 
 const bucket = "store-banners";
-const maxBannerUploadBytes = 2 * 1024 * 1024;
+// Uploads up to 5 MB are accepted (the browser usually shrinks them first); what is
+// stored is the server's WebP re-encode, which the bucket caps at 2 MB.
+const maxBannerUploadBytes = 5 * 1024 * 1024;
+const maxStoredBannerBytes = 2 * 1024 * 1024;
 const ownerOnly = { ok: false as const, error: "Only an owner can change the storefront." };
 
 function logFailure(where: string, error: unknown) {
@@ -100,7 +103,7 @@ export async function uploadStoreBannerAction(
   const file = formData.get("banner");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an image." };
   if (file.size > maxBannerUploadBytes) {
-    return { ok: false, error: "The image must be 2 MB or smaller." };
+    return { ok: false, error: "The image must be 5 MB or smaller." };
   }
   const { user, business } = found;
   // Checked again under lock when the slide is recorded; this only saves the work.
@@ -115,7 +118,7 @@ export async function uploadStoreBannerAction(
     if (!(error instanceof UnreadableImageError)) logFailure("banner conversion failed", error);
     return { ok: false, error: "This image could not be read. Use a PNG, JPG or WebP image." };
   }
-  if (webp.length > maxBannerUploadBytes) {
+  if (webp.length > maxStoredBannerBytes) {
     return { ok: false, error: "This image is too large. Try another." };
   }
 
