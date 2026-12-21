@@ -207,7 +207,7 @@ export function orderPhone(input: string): string | null {
 export const messageParts = ["{number}", "{items}", "{total}", "{link}"] as const;
 
 export const defaultMessageTemplate =
-  "Hello {store}, I'd like to place order {number}: {items} items, total {total}. Order details: {link}";
+  "Hello {store}, I'd like to place order {number}: {items}, total {total}. Order details: {link}";
 
 export const maxTemplateLength = 500;
 
@@ -236,7 +236,8 @@ export function checkoutMessage(template: string, values: CheckoutMessage): stri
   const filled: Record<string, string> = {
     "{store}": singleLine(values.store),
     "{number}": values.number,
-    "{items}": String(values.items),
+    // "1 item", "3 items": the count of lines, with its word.
+    "{items}": values.items === 1 ? "1 item" : `${values.items.toLocaleString("en-US")} items`,
     "{total}": formatMoney(values.total),
     "{link}": values.link,
   };

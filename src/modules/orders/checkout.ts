@@ -29,6 +29,8 @@ export type StoreCheckout = {
   deliveryFee: number;
   /** Orders of this subtotal or more are delivered free; null when never. */
   freeDeliveryOver: number | null;
+  /** The WhatsApp message buyers send; null for the default. */
+  messageTemplate: string | null;
 };
 
 /** The current store's pickup and delivery options. Runs inside withStore. */
@@ -38,12 +40,23 @@ export async function getStoreCheckout({ tx }: StoreContext): Promise<StoreCheck
     delivery: boolean;
     delivery_fee: string | number;
     free_delivery_over: string | number | null;
-  }>(sql`select pickup, delivery, delivery_fee, free_delivery_over from app.store_checkout()`);
-  if (!row) return { pickup: true, delivery: false, deliveryFee: 0, freeDeliveryOver: null };
+    message_template: string | null;
+  }>(sql`select pickup, delivery, delivery_fee, free_delivery_over, message_template
+         from app.store_checkout()`);
+  if (!row) {
+    return {
+      pickup: true,
+      delivery: false,
+      deliveryFee: 0,
+      freeDeliveryOver: null,
+      messageTemplate: null,
+    };
+  }
   return {
     pickup: row.pickup,
     delivery: row.delivery,
     deliveryFee: Number(row.delivery_fee),
     freeDeliveryOver: row.free_delivery_over === null ? null : Number(row.free_delivery_over),
+    messageTemplate: row.message_template,
   };
 }
