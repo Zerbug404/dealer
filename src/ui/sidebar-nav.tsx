@@ -7,6 +7,10 @@ type SidebarNavLinkProps = {
   icon: LucideIcon;
   label: string;
   active?: boolean;
+  /** A count in a pill after the label, hidden when 0. */
+  count?: number;
+  /** What the count means, for screen readers ("3 open requests"). */
+  countLabel?: string;
   onNavigate?: () => void;
 };
 
@@ -16,6 +20,8 @@ export function SidebarNavLink({
   icon: Icon,
   label,
   active,
+  count = 0,
+  countLabel,
   onNavigate,
 }: SidebarNavLinkProps) {
   return (
@@ -29,7 +35,18 @@ export function SidebarNavLink({
       )}
     >
       <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.5} />
-      {label}
+      <span className="flex-1">{label}</span>
+      {count > 0 ? (
+        <span
+          className={cn(
+            "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-caption font-semibold tabular-nums",
+            active ? "bg-surface text-brand-700" : "bg-brand-600 text-text-on-brand",
+          )}
+        >
+          <span aria-hidden>{count > 99 ? "99+" : count}</span>
+          <span className="sr-only">{`, ${countLabel ?? count}`}</span>
+        </span>
+      ) : null}
     </Link>
   );
 }

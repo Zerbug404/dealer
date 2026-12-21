@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { formatDateTime } from "@/lib/time";
+import { businessTypeLabels, type BusinessType } from "@/modules/accounts/business-types";
+import { listPriceLists } from "@/modules/pricing/price-lists";
+import { listTradeRequests } from "@/modules/pricing/trade-requests";
+import { Skeleton } from "@/ui/skeleton";
+import { loadWorkspace } from "../workspace";
+import { TradeRequestList } from "./trade-request-list";
+
+export const metadata: Metadata = { title: "Trade requests · DEALER" };
+
+async function TradeRequests({
+  params,
+}: {
+  params: PageProps<"/w/[business]/trade-requests">["params"];
+}) {
+  const { business: slug } = await params;
+  const { role, business, user } = await loadWorkspace(slug);
+  // Trade access is owner work (docs/glossary.md); the page does not exist for staff.
+  if (role !== "owner") notFound();
+  const [requests, lists] = await Promise.all([
+    listTradeRequests(business.id, user.id),
+    listPriceLists(business.id, user.id),
+  ]);
+  return (
+    <TradeRequestList
+      slug={business.slug}
+      lists={lists
+        .filter((list) => !list.isRetail)
+        .map((list) => ({ id: list.id, name: list.name, label: list.label }))}
+      requests={requests.map((request) => ({
+        id: request.id,
+        buyerName: request.buyerName,
+        buyerDetails: [
+          businessTypeLabels[request.buyerType as BusinessType] ?? null,
+          request.buyerCity || null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        message: request.message,
+        requestedAt: formatDateTime(request.requestedAt, business.timeZone),
+      }))}
+    />
+  );
+}
+
+function TradeRequestsSkeleton() {
+  return (
+    <div
+      className="flex flex-col gap-6"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading trade requests"
+    >
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-9 w-52" />
+        <Skeleton className="h-5 w-96 max-w-full" />
+      </div>
+      <Skeleton className="h-72 w-full max-w-3xl rounded-lg" />
+    </div>
+  );
+}
+
+export default function TradeRequestsPage(props: PageProps<"/w/[business]/trade-requests">) {
+  return (
+    <Suspense fallback={<TradeRequestsSkeleton />}>
+      <TradeRequests params={props.params} />
+    </Suspense>
+  );
+}

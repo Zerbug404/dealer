@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { NotFoundError, withBusiness } from "@/lib/tenancy";
 import { maxPriceLists, type PriceListValues } from "./input";
-import { priceLists } from "./schema";
+import { priceLists, tradeAccess } from "./schema";
 
 // Price lists (M3 ticket 3): Retail first, then the owner's own lists. Anyone in the
 // business can read them (staff enter prices in the product form); only owners
@@ -25,6 +25,14 @@ export class PriceListNameTakenError extends Error {
   constructor() {
     super("Price list name taken");
     this.name = "PriceListNameTakenError";
+  }
+}
+
+/** Approved buyers still use the list, so it cannot be deleted yet. */
+export class PriceListInUseError extends Error {
+  constructor(readonly buyers: number) {
+    super("Price list in use");
+    this.name = "PriceListInUseError";
   }
 }
 
@@ -165,6 +173,27 @@ export function deletePriceList(
     businessId,
     userId,
     async ({ tx }) => {
+      // Lock the list first: approving a request locks it for share, so no buyer can
+      // be moved onto it between the count and the delete.
+      const [list] = await tx
+        .select({ id: priceLists.id })
+        .from(priceLists)
+        .where(
+          and(
+            eq(priceLists.businessId, businessId),
+            eq(priceLists.id, priceListId),
+            eq(priceLists.isRetail, false),
+          ),
+        )
+        .for("update");
+      if (!list) throw new NotFoundError();
+      const [use] = await tx
+        .select({ buyers: sql<number>`count(*)::int` })
+        .from(tradeAccess)
+        .where(
+          and(eq(tradeAccess.businessId, businessId), eq(tradeAccess.priceListId, priceListId)),
+        );
+      if (use && use.buyers > 0) throw new PriceListInUseError(use.buyers);
       const rows = await tx
         .delete(priceLists)
         .where(

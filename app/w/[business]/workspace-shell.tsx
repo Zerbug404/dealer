@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronsUpDown,
+  Handshake,
   House,
   Menu,
   Package,
@@ -36,6 +37,8 @@ export type ShellProps = {
   role: Role;
   business: { slug: string; name: string; subtitle: string; logoUrl: string | null };
   businesses: { slug: string; name: string }[];
+  /** Open trade requests, for owners (shown as a count in the sidebar). */
+  openTradeRequests?: number;
   children: ReactNode;
 };
 
@@ -90,6 +93,7 @@ function SidebarContents({
   business,
   businesses,
   role,
+  openTradeRequests = 0,
   onNavigate,
 }: Omit<ShellProps, "user" | "children"> & { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -127,6 +131,21 @@ function SidebarContents({
                 icon={BadgePercent}
                 label="Price lists"
                 active={pathname.startsWith(`${base}/price-lists`)}
+                onNavigate={onNavigate}
+              />
+            </li>
+          ) : null}
+          {role === "owner" ? (
+            <li>
+              <SidebarNavLink
+                href={`${base}/trade-requests`}
+                icon={Handshake}
+                label="Trade requests"
+                count={openTradeRequests}
+                countLabel={
+                  openTradeRequests === 1 ? "1 open request" : `${openTradeRequests} open requests`
+                }
+                active={pathname.startsWith(`${base}/trade-requests`)}
                 onNavigate={onNavigate}
               />
             </li>
@@ -199,14 +218,26 @@ function UserMenu({ user, role }: Pick<ShellProps, "user" | "role">) {
 }
 
 /** Workspace frame: dark sidebar on desktop, a slide-over menu on phones, and a top bar. */
-export function WorkspaceShell({ user, role, business, businesses, children }: ShellProps) {
+export function WorkspaceShell({
+  user,
+  role,
+  business,
+  businesses,
+  openTradeRequests,
+  children,
+}: ShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const close = () => setMenuOpen(false);
   return (
     <div className="flex flex-1">
       <aside className="hidden w-sidebar shrink-0 lg:block">
         <div className="fixed inset-y-0 left-0 w-sidebar overflow-y-auto bg-brand-900">
-          <SidebarContents business={business} businesses={businesses} role={role} />
+          <SidebarContents
+            business={business}
+            businesses={businesses}
+            role={role}
+            openTradeRequests={openTradeRequests}
+          />
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -223,6 +254,7 @@ export function WorkspaceShell({ user, role, business, businesses, children }: S
                 business={business}
                 businesses={businesses}
                 role={role}
+                openTradeRequests={openTradeRequests}
                 onNavigate={close}
               />
             </NavPanelContent>
