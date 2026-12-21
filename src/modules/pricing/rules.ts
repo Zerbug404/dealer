@@ -97,3 +97,18 @@ export type PriceListHue = (typeof priceListHues)[number];
 export function priceListHue(position: number): PriceListHue {
   return priceListHues[((position % 6) + 6) % 6]!;
 }
+
+/** Days a declined or revoked buyer waits before asking again (app.request_trade_access). */
+export const tradeRequestWaitDays = 7;
+
+/**
+ * When a buyer whose request was declined or revoked at `decidedAt` may ask again.
+ * Null when they may ask now.
+ */
+export function nextTradeRequestAt(decidedAt: Date, now: Date): Date | null {
+  const next = new Date(decidedAt.getTime() + tradeRequestWaitDays * 86_400_000);
+  return next.getTime() > now.getTime() ? next : null;
+}
+
+/** The longest message a buyer can send with a trade access request. */
+export const maxTradeRequestMessage = 500;

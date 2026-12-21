@@ -17,7 +17,7 @@ import { Select } from "@/ui/select";
 
 const fieldOrder = ["name", "slug", "whatsapp", "businessType", "city"] as const;
 
-export function CreateBusinessForm() {
+export function CreateBusinessForm({ next }: { next?: string | null }) {
   const [state, formAction, submitting] = useActionState<CreateBusinessState, FormData>(
     createBusinessAction,
     {},
@@ -98,6 +98,7 @@ export function CreateBusinessForm() {
         }));
       }}
     >
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       {state.formError ? (
         <p role="alert" className="rounded-sm bg-danger-bg px-3 py-2 text-small text-danger">
           {state.formError}

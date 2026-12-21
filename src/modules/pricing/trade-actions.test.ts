@@ -1,0 +1,181 @@
+import { sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { addMember, admin, createBusiness, createUser } from "@/test/tenancy";
+import { buyingAsCookie, pickBuyer } from "./buying-as";
+import { chooseBuyingAsAction, requestTradeAccessAction } from "./trade-actions";
+import { myTradeAccess } from "./trade-access";
+
+// The signed-in user for each test (null when signed out) and the cookie jar.
+const session = vi.hoisted(() => ({
+  userId: null as string | null,
+  cookies: new Map<string, string>(),
+}));
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      session.cookies.has(name) ? { name, value: session.cookies.get(name)! } : undefined,
+    set: (name: string, value: string) => session.cookies.set(name, value),
+  }),
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (path: string) => {
+    throw new Error(`redirect:${path}`);
+  },
+}));
+vi.mock("@/lib/auth", () => ({
+  requireUser: async (next?: string) => {
+    if (!session.userId) throw new Error(`redirect:/sign-in?next=${next ?? ""}`);
+    return { id: session.userId, email: "person@example.test" };
+  },
+}));
+
+function form(values: Record<string, string>) {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+async function errorOf(promise: Promise<unknown>) {
+  return promise.then(
+    () => undefined,
+    (reason: unknown) => (reason instanceof Error ? reason.message : String(reason)),
+  );
+}
+
+beforeEach(() => {
+  session.userId = null;
+  session.cookies.clear();
+});
+
+describe("requestTradeAccessAction", () => {
+  it("sends a signed-out person to sign in, back to the trade page", async () => {
+    const store = await createBusiness();
+    const buyer = await createBusiness();
+    const message = await errorOf(
+      requestTradeAccessAction({}, form({ store: store.slug, buyer: buyer.businessId })),
+    );
+    expect(message).toBe(`redirect:/sign-in?next=/s/${store.slug}/trade`);
+  });
+
+  it("sends the request and remembers the business it was sent as", async () => {
+    const store = await createBusiness();
+    const buyer = await createBusiness();
+    session.userId = buyer.userId;
+    const state = await requestTradeAccessAction(
+      {},
+      form({ store: store.slug, buyer: buyer.businessId, message: "We sell in Kandy" }),
+    );
+    expect(state).toEqual({});
+    expect(session.cookies.get(buyingAsCookie)).toBe(buyer.businessId);
+    const access = await myTradeAccess(buyer.userId, store.slug, buyer.businessId);
+    expect(access).toMatchObject({ status: "requested", listLabel: null, decidedAt: null });
+  });
+
+  it("refuses a business the person is not a member of, and sets no cookie", async () => {
+    const store = await createBusiness();
+    const buyer = await createBusiness();
+    const other = await createBusiness();
+    session.userId = other.userId;
+    const state = await requestTradeAccessAction(
+      {},
+      form({ store: store.slug, buyer: buyer.businessId }),
+    );
+    expect(state.error).toBe("This business cannot ask this store for trade prices.");
+    expect(session.cookies.has(buyingAsCookie)).toBe(false);
+    const [row] = await admin().execute(
+      sql`select count(*)::int as n from trade_access where buyer_business_id = ${buyer.businessId}`,
+    );
+    expect(row).toEqual({ n: 0 });
+  });
+
+  it("refuses a request to the person's own store", async () => {
+    const store = await createBusiness();
+    session.userId = store.userId;
+    const state = await requestTradeAccessAction(
+      {},
+      form({ store: store.slug, buyer: store.businessId }),
+    );
+    expect(state.error).toBeDefined();
+  });
+
+  it("explains a message that is too long and keeps it", async () => {
+    const store = await createBusiness();
+    const buyer = await createBusiness();
+    session.userId = buyer.userId;
+    const long = "x".repeat(501);
+    const state = await requestTradeAccessAction(
+      {},
+      form({ store: store.slug, buyer: buyer.businessId, message: long }),
+    );
+    expect(state).toEqual({ error: "Keep the message to 500 characters.", message: long });
+  });
+
+  it("refuses malformed input without touching the database", async () => {
+    const buyer = await createBusiness();
+    session.userId = buyer.userId;
+    const state = await requestTradeAccessAction(
+      {},
+      form({ store: "Not a slug!", buyer: "not-a-uuid" }),
+    );
+    expect(state.error).toBe("This request could not be sent. Reload the page.");
+  });
+});
+
+describe("chooseBuyingAsAction", () => {
+  it("remembers one of the person's own businesses", async () => {
+    const store = await createBusiness();
+    const first = await createBusiness();
+    const second = await createBusiness();
+    await admin().execute(
+      sql`insert into memberships (business_id, user_id, role) values (${second.businessId}, ${first.userId}, 'staff')`,
+    );
+    session.userId = first.userId;
+    const result = await errorOf(
+      chooseBuyingAsAction(form({ store: store.slug, buyer: second.businessId })),
+    );
+    expect(result).toBe(`redirect:/s/${store.slug}/trade`);
+    expect(session.cookies.get(buyingAsCookie)).toBe(second.businessId);
+  });
+
+  it("ignores a business the person does not belong to", async () => {
+    const store = await createBusiness();
+    const mine = await createBusiness();
+    const theirs = await createBusiness();
+    session.userId = mine.userId;
+    await errorOf(chooseBuyingAsAction(form({ store: store.slug, buyer: theirs.businessId })));
+    expect(session.cookies.has(buyingAsCookie)).toBe(false);
+  });
+
+  it("ignores a staff member's guess at a business id after leaving it", async () => {
+    const store = await createBusiness();
+    const owner = await createBusiness();
+    const staffId = await addMember(owner.businessId, "staff");
+    await admin().execute(sql`delete from memberships where user_id = ${staffId}`);
+    session.userId = staffId;
+    await errorOf(chooseBuyingAsAction(form({ store: store.slug, buyer: owner.businessId })));
+    expect(session.cookies.has(buyingAsCookie)).toBe(false);
+  });
+});
+
+describe("pickBuyer", () => {
+  it("uses the remembered business only while it is still a candidate", () => {
+    const list = [{ id: "a" }, { id: "b" }];
+    expect(pickBuyer(list, "b")).toEqual({ id: "b" });
+    expect(pickBuyer(list, "z")).toEqual({ id: "a" });
+    expect(pickBuyer(list, undefined)).toEqual({ id: "a" });
+    expect(pickBuyer([], "a")).toBeNull();
+  });
+});
+
+describe("myTradeAccess", () => {
+  it("returns nothing to someone outside the buyer business", async () => {
+    const store = await createBusiness();
+    const buyer = await createBusiness();
+    session.userId = buyer.userId;
+    await requestTradeAccessAction({}, form({ store: store.slug, buyer: buyer.businessId }));
+    const stranger = await createUser();
+    expect(await myTradeAccess(stranger.id, store.slug, buyer.businessId)).toBeNull();
+  });
+});

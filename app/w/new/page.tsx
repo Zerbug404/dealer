@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
+import { storeReturnPath } from "@/lib/auth-paths";
 import { signOut } from "@/modules/accounts/auth-actions";
 import { Button } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
@@ -38,7 +39,7 @@ function FormSkeleton() {
   );
 }
 
-export default function CreateBusinessPage() {
+export default function CreateBusinessPage({ searchParams }: PageProps<"/w/new">) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-12">
       <Card className="w-full max-w-lg">
@@ -50,9 +51,7 @@ export default function CreateBusinessPage() {
             </p>
           </div>
           <Suspense fallback={<FormSkeleton />}>
-            <SignedInGate>
-              <CreateBusinessForm />
-            </SignedInGate>
+            <SignedInGate searchParams={searchParams} />
           </Suspense>
         </CardBody>
       </Card>
@@ -64,7 +63,13 @@ export default function CreateBusinessPage() {
 }
 
 /** Renders the form only for a signed-in user; anyone else goes to sign in. */
-async function SignedInGate({ children }: { children: React.ReactNode }) {
-  await requireUser("/w/new");
-  return children;
+async function SignedInGate({
+  searchParams,
+}: {
+  searchParams: PageProps<"/w/new">["searchParams"];
+}) {
+  const { next } = await searchParams;
+  const back = storeReturnPath(typeof next === "string" ? next : undefined);
+  await requireUser(back ? `/w/new?next=${encodeURIComponent(back)}` : "/w/new");
+  return <CreateBusinessForm next={back} />;
 }
