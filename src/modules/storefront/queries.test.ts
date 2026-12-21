@@ -64,6 +64,7 @@ describe("loadStore", () => {
   it("returns null for unknown, malformed and suspended stores alike", async () => {
     const a = await createBusiness();
     await addProducts(a.businessId, 1, 0);
+    expect((await loadStore(a.slug.toUpperCase()))?.id).toBe(a.businessId);
     expect(await loadStore("no-such-store")).toBeNull();
     expect(await loadStore("Bad Slug!")).toBeNull();
     expect(await loadStore("x".repeat(61))).toBeNull();

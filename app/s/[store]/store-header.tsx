@@ -43,11 +43,11 @@ export function StoreHeader({ store }: { store: StoreSummary }) {
             </p>
             <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-text-secondary">
               <li className="flex items-center gap-1">
-                <MapPin aria-hidden className="size-4" strokeWidth={1.5} />
+                <MapPin aria-hidden className="size-5" strokeWidth={1.5} />
                 {store.city}
               </li>
               <li className="flex items-center gap-1 tabular-nums">
-                <Package aria-hidden className="size-4" strokeWidth={1.5} />
+                <Package aria-hidden className="size-5" strokeWidth={1.5} />
                 {productCountLabel(store.productCount)}
               </li>
             </ul>

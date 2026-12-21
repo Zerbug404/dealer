@@ -30,10 +30,13 @@ function StoreUnavailable() {
 function StoreFooter() {
   return (
     <footer className="border-t border-border bg-surface">
-      <div className="mx-auto flex w-full max-w-content px-4 py-6 text-small text-text-secondary lg:px-6">
+      <div className="mx-auto flex w-full max-w-content px-4 py-2 text-small text-text-secondary lg:px-6">
         <p>
           Store on{" "}
-          <Link href="/" className="font-medium text-accent underline-offset-4 hover:underline">
+          <Link
+            href="/"
+            className="inline-flex min-h-touch items-center font-medium text-accent underline-offset-4 hover:underline"
+          >
             DEALER
           </Link>
         </p>
@@ -67,12 +70,15 @@ function StoreSkeleton() {
   return (
     <div className="flex flex-1 flex-col" aria-busy="true" aria-label="Loading store">
       <div className="border-b border-border bg-surface">
-        <div className="mx-auto flex w-full max-w-content items-center gap-4 px-4 py-5 lg:px-6 lg:py-6">
-          <Skeleton className="size-16 rounded-md" />
-          <div className="flex flex-1 flex-col gap-2">
-            <Skeleton className="h-6 w-56 max-w-full" />
-            <Skeleton className="h-4 w-32" />
+        <div className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center lg:px-6 lg:py-6">
+          <div className="flex flex-1 items-center gap-4">
+            <Skeleton className="size-16 rounded-md" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-6 w-56 max-w-full" />
+              <Skeleton className="h-4 w-32" />
+            </div>
           </div>
+          <Skeleton className="h-touch w-full rounded-md sm:w-48" />
         </div>
       </div>
       <div className="mx-auto flex w-full max-w-content flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8">
