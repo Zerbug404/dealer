@@ -38,7 +38,7 @@ Staff can see and edit prices (product work) but cannot create price lists, deci
 
 ## Technical scope
 
-1. **Migration 0011, pricing (needs approval for dealer-dev):**
+1. **Migration 0012, pricing (needs approval for dealer-dev):**
    - `price_lists`: add `show_retail_strike boolean not null default false`, `percent_off_bp integer` (basis points, 1 to 9,999, null for "enter prices"). Owner-only insert, update and delete policies for non-Retail lists; Retail stays insert-only by `app.create_business`. `trade_access.price_list_id` references it `on delete restrict`, and only approved records hold a list, so a list can be deleted once no approved buyer uses it.
    - `prices` (business_id, price_list_id, variant_id, price bigint ≥ 0), unique (price_list_id, variant_id), foreign keys that keep list and variant in the same business, index (business_id, variant_id). Members read and write; RLS by `business_id`.
    - `trade_access` (business_id = seller, buyer_business_id, price_list_id, status, message, requested_by, requested_at, decided_by, decided_at), unique (business_id, buyer_business_id), checks that seller and buyer differ and that `price_list_id is not null` exactly when `status = 'approved'`, index (buyer_business_id). Only the seller's owners read and update their rows; buyers never touch the table directly.
@@ -56,12 +56,12 @@ Staff can see and edit prices (product work) but cannot create price lists, deci
 
 ## Tickets (one pull request each)
 
-1. Migration 0011 (pricing tables, policies, definer functions) and Drizzle schema, with isolation tests for every table and function.
+1. Migration 0012 (pricing tables, policies, definer functions) and Drizzle schema, with isolation tests for every table and function.
 2. Pricing rules: `resolvePrices` and percentage maths, unit tested (rounding, entered price wins, zero and maximum prices).
 3. Price Lists page: list, create, edit, delete with the in-use check; Overview step "Create a price list".
 4. Prices in the product form and the products table columns and filter.
 5. Bulk price changes per list with preview; export and import columns per list.
-6. Rate limiter (migration 0012 or inside 0011, decision 0010) with tests, and its use on business creation and the event route.
+6. Rate limiter (migration 0013 or inside 0012, decision 0010) with tests, and its use on business creation and the event route.
 7. Buyer flow: "Trade prices available" link, `/s/{slug}/trade` page, sign-in return, "buying as", request and status.
 8. Trade Access requests page and sidebar count; approve with a list, decline.
 9. Customers page: change list, revoke, declined and revoked filter.
@@ -78,5 +78,5 @@ Staff can see and edit prices (product work) but cannot create price lists, deci
 
 ## Needed from the founder for M3
 
-- Approval before migration 0011 (and the rate limiter migration if separate) is applied to `dealer-dev`.
+- Approval before migration 0012 (and the rate limiter migration if separate) is applied to `dealer-dev`.
 - For M4, not M3: a Cloudflare account for Turnstile keys.
