@@ -2,6 +2,7 @@
 
 import {
   BadgePercent,
+  Building2,
   Check,
   ChevronDown,
   ChevronsUpDown,
@@ -146,6 +147,17 @@ function SidebarContents({
                   openTradeRequests === 1 ? "1 open request" : `${openTradeRequests} open requests`
                 }
                 active={pathname.startsWith(`${base}/trade-requests`)}
+                onNavigate={onNavigate}
+              />
+            </li>
+          ) : null}
+          {role === "owner" ? (
+            <li>
+              <SidebarNavLink
+                href={`${base}/customers`}
+                icon={Building2}
+                label="Customers"
+                active={pathname.startsWith(`${base}/customers`)}
                 onNavigate={onNavigate}
               />
             </li>

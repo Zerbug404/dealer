@@ -92,6 +92,23 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   // The buyer now sees the approval.
   await page.reload();
   await expect(page.getByRole("status").getByText("Approved", { exact: true })).toBeVisible();
+
+  // The seller finds them under Customers and revokes their access.
+  await seller.goto(`/w/${store}/customers`);
+  const customers = seller.getByRole("list", { name: "Approved customers" });
+  await expect(customers.getByRole("heading", { name: "Kandy Resellers" })).toBeVisible();
+  await expect(customers.getByLabel("Price list")).toHaveValue(/.+/);
+  await expectAccessible(seller);
+  await customers.getByRole("button", { name: "Revoke Kandy Resellers" }).click();
+  await customers.getByRole("button", { name: "Revoke access" }).click();
+  await expect(seller.getByText("Kandy Resellers revoked").first()).toBeVisible();
+  await seller.getByRole("link", { name: /^Declined and revoked/ }).click();
+  const ended = seller.getByRole("list", { name: "Declined and revoked" });
+  await expect(ended.getByRole("heading", { name: "Kandy Resellers" })).toBeVisible();
+  await expect(ended.getByText("Revoked", { exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("status").getByText("Access ended", { exact: true })).toBeVisible();
   await buyerContext.close();
   await sellerContext.close();
 });
