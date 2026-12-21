@@ -48,3 +48,44 @@ test("an unknown store shows the same neutral page as a malformed link", async (
   }
   await expectAccessible(page);
 });
+
+test("a guest searches, filters and sorts the store's products", async ({
+  browser,
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Store Products Owner"), baseURL!);
+  const slug = uniqueSlug("shop");
+  await createBusiness(page, "Shop Products", slug);
+  await seedProducts(slug, [
+    { name: "USB-C cable", sku: "CBL-1", price: 99_000, stock: 0 },
+    { name: "Wall charger", sku: "CHR-1", price: 250_000 },
+    { name: "Earbuds", sku: "AUD-1", price: 500_000 },
+    { name: "Secret item", sku: "SEC-1", price: 1_000, hidden: true },
+  ]);
+
+  const guest = await browser.newPage();
+  await guest.goto(`/s/${slug}`);
+  await guest.getByRole("link", { name: "Products" }).click();
+  await expect(guest.getByRole("heading", { name: "All products" })).toBeVisible();
+  await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
+  await expect(guest.getByText("Secret item")).toHaveCount(0);
+  await expect(guest.getByText("Out of stock")).toBeVisible();
+  await expectAccessible(guest);
+
+  await guest.getByLabel("Sort").selectOption("price_desc");
+  await expect(guest).toHaveURL(new RegExp(`/s/${slug}/products\\?sort=price_desc$`));
+  await expect(guest.getByRole("heading", { level: 3 }).first()).toHaveText("Earbuds");
+
+  await guest.getByLabel("Search products").fill("chr-1");
+  await guest.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(guest.getByRole("heading", { name: "Results for “chr-1”" })).toBeVisible();
+  await expect(guest.getByRole("heading", { level: 3 })).toHaveText(["Wall charger"]);
+
+  await guest.goto(`/s/${slug}/products?q=nothing-like-this`);
+  await expect(guest.getByRole("heading", { name: "No products match" })).toBeVisible();
+  await guest.getByRole("link", { name: "Clear filters" }).first().click();
+  await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
+  await guest.close();
+});

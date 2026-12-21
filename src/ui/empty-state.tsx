@@ -14,7 +14,7 @@ type EmptyStateProps = {
 export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
   return (
     <div className={cn("flex flex-col items-center gap-4 px-6 py-12 text-center", className)}>
-      <div className="flex size-12 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+      <div className="flex size-12 items-center justify-center rounded-lg bg-accent-tint text-accent">
         <Icon aria-hidden className="size-6" strokeWidth={1.5} />
       </div>
       <div className="flex max-w-sm flex-col gap-1">

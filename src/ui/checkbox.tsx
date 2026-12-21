@@ -17,7 +17,7 @@ export function Checkbox({ id, label, description, className, ...props }: Checkb
       <input
         id={id}
         type="checkbox"
-        className="mt-0.5 size-5 shrink-0 cursor-pointer accent-brand-600"
+        className="mt-0.5 size-5 shrink-0 cursor-pointer accent-accent"
         aria-describedby={description ? `${id}-description` : undefined}
         {...props}
       />
