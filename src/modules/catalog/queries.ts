@@ -1,7 +1,11 @@
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { withBusiness, type BusinessContext } from "@/lib/tenancy";
 import { moneyForExport } from "@/lib/money";
-import { hasEnteredPrice } from "@/modules/pricing/price-entries";
+import {
+  enteredPricesIn,
+  hasEnteredPrice,
+  type EnteredPrices,
+} from "@/modules/pricing/price-entries";
 import { likePattern, type ProductListQuery, type StockState } from "./rules";
 import { categories, productVariants, type ProductStatus } from "./schema";
 
@@ -263,8 +267,12 @@ export const exportFields = [
   "imageUrls",
 ] as const;
 
+/** A price list other than Retail, exported as a "Price: {name}" column. */
+export type ExportPriceList = { id: string; name: string };
+
 type ExportRecord = {
   product_id: string;
+  variant_id: string;
   name: string;
   description: string;
   brand: string;
@@ -299,13 +307,16 @@ export type ExportPage =
  * One page of the export: a row of text per variant for the products matching the list
  * filters, newest product first, in `exportFields` order, from `offset`. A page ends at
  * `pageRows` rows or `pageBytes` of text. Image cells hold public links built with
- * `imageUrl`. The first page refuses when more than `maxRows` rows match.
+ * `imageUrl`. After them comes one column per list in `lists`, holding the
+ * variant's entered price in that list, or nothing when the list's rule applies.
+ * The first page refuses when more than `maxRows` rows match.
  */
 export function exportProductRows(
   businessId: string,
   userId: string,
   query: ProductListQuery,
   imageUrl: (path: string) => string,
+  lists: readonly ExportPriceList[] = [],
   offset = 0,
   limits: ExportLimits = exportLimits,
 ): Promise<ExportPage> {
@@ -329,14 +340,29 @@ export function exportProductRows(
       with summary as (${productSummary(filters)})
       select p.id as product_id, p.name, p.description, p.brand, p.tag, p.unit, p.pack_size,
         p.min_order_qty, p.status, p.option_names, p.images, s.category_name,
-        v.sku, v.barcode, v.options, v.retail_price, v.stock_qty, v.low_stock_level
+        v.id as variant_id, v.sku, v.barcode, v.options, v.retail_price, v.stock_qty, v.low_stock_level
       ${from}
       order by s.created_at desc, s.id, v.position, v.id
       limit ${limits.pageRows + 1} offset ${offset}`);
+    const page = records.slice(0, limits.pageRows);
+    const entered =
+      lists.length > 0
+        ? await enteredPricesIn(
+            tx,
+            businessId,
+            page.map((record) => record.variant_id),
+          )
+        : new Map<string, EnteredPrices>();
     const rows: string[][] = [];
     let bytes = 0;
-    for (const record of records.slice(0, limits.pageRows)) {
-      const row = exportRow(record, imageUrl);
+    for (const record of page) {
+      const own = entered.get(record.variant_id) ?? {};
+      const row = [
+        ...exportRow(record, imageUrl),
+        ...lists.map((list) =>
+          own[list.id] === undefined ? "" : moneyForExport(Number(own[list.id])),
+        ),
+      ];
       const size = row.reduce((sum, cell) => sum + Buffer.byteLength(cell) + 4, 0);
       if (rows.length > 0 && bytes + size > limits.pageBytes) break;
       rows.push(row);

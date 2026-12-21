@@ -181,13 +181,29 @@ describe("export", () => {
     const query = parseProductListQuery({});
     const url = (path: string) => path;
     const limits = { maxRows: 10, pageRows: 3, pageBytes: 1_000_000 };
-    const first = await exportProductRows(seller.businessId, seller.userId, query, url, 0, limits);
+    const first = await exportProductRows(
+      seller.businessId,
+      seller.userId,
+      query,
+      url,
+      [],
+      0,
+      limits,
+    );
     expect(first).toMatchObject({
       tooMany: false,
       nextOffset: 3,
       totals: { rows: 4, products: 3 },
     });
-    const second = await exportProductRows(seller.businessId, seller.userId, query, url, 3, limits);
+    const second = await exportProductRows(
+      seller.businessId,
+      seller.userId,
+      query,
+      url,
+      [],
+      3,
+      limits,
+    );
     expect(second).toMatchObject({ tooMany: false, nextOffset: null, totals: null });
     const all = await exportAs(seller);
     if (first.tooMany || second.tooMany) throw new Error("unexpected");
@@ -195,12 +211,22 @@ describe("export", () => {
     expect(all.totals).toEqual({ rows: 4, products: 3 });
 
     const tight = { maxRows: 10, pageRows: 10, pageBytes: 1 };
-    const small = await exportProductRows(seller.businessId, seller.userId, query, url, 0, tight);
+    const small = await exportProductRows(
+      seller.businessId,
+      seller.userId,
+      query,
+      url,
+      [],
+      0,
+      tight,
+    );
     expect(small).toMatchObject({ tooMany: false, nextOffset: 1 });
     if (!small.tooMany) expect(small.rows).toHaveLength(1);
 
     const over = { maxRows: 3, pageRows: 10, pageBytes: 1_000_000 };
-    expect(await exportProductRows(seller.businessId, seller.userId, query, url, 0, over)).toEqual({
+    expect(
+      await exportProductRows(seller.businessId, seller.userId, query, url, [], 0, over),
+    ).toEqual({
       tooMany: true,
     });
   });
