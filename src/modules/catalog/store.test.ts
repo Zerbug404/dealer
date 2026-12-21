@@ -8,6 +8,7 @@ import {
   getStoreProduct,
   listStoreBrands,
   listStoreCategories,
+  listStoreCategoryTiles,
   listStoreProducts,
   type StoreProductFilter,
 } from "./store";
@@ -112,6 +113,9 @@ describe("store catalog reads", () => {
     expect(await names(a.slug)).toEqual({ names: ["Cable"], total: 1 });
     await withStore(a.slug, async (context) => {
       expect(await listStoreCategories(context)).toEqual([{ name: "Cables", slug: "cables" }]);
+      expect(await listStoreCategoryTiles(context)).toEqual([
+        { name: "Cables", slug: "cables", imagePath: null, productCount: 1 },
+      ]);
       expect(await listStoreBrands(context)).toEqual([]);
       expect(await countStoreProducts(context)).toBe(1);
     });
@@ -165,6 +169,7 @@ describe("store catalog reads", () => {
     expect((await names(a.slug, { search: "%" })).names).toEqual(["Earbuds"]);
     expect((await names(a.slug, { brand: "ANKER" })).total).toBe(2);
     expect((await names(a.slug, { categorySlug: "chargers" })).names).toEqual(["Wall charger"]);
+    expect((await names(a.slug, { featuredOnly: true })).names).toEqual(["Wall charger"]);
     expect((await names(a.slug, { inStock: true })).names).toEqual(["Earbuds", "Wall charger"]);
     expect((await names(a.slug, { minPrice: 100_000, maxPrice: 400_000 })).names).toEqual([
       "Wall charger",

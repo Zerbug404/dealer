@@ -18,7 +18,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
-import { ProductCard } from "./product-card";
+import { ProductCard } from "../product-card";
 import { FilterPanel, ProductsForm, SubmitOnChangeSelect } from "./product-filters";
 
 export const metadata: Metadata = { title: "Products" };

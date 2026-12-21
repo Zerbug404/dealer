@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { products, productVariants } from "@/modules/catalog/schema";
 import { admin, createBusiness } from "@/test/tenancy";
+import { readStorefrontSettings } from "@/modules/accounts/settings";
 import { loadStore, loadStoreProduct } from "./queries";
 
 async function addProducts(businessId: string, active: number, hidden: number) {
@@ -52,7 +53,7 @@ describe("loadStore", () => {
       whatsapp: "+94771234567",
       description: "Phone accessories",
       logoPath: null,
-      storefront: { accent: "teal" },
+      storefront: readStorefrontSettings({ accent: "teal" }),
       productCount: 3,
     });
     // Private fields never reach a store page.
@@ -63,15 +64,15 @@ describe("loadStore", () => {
 
   it("falls back to default settings when stored settings are missing or invalid", async () => {
     const a = await createBusiness();
-    expect((await loadStore(a.slug))?.storefront).toEqual({ accent: "green" });
+    expect((await loadStore(a.slug))?.storefront).toEqual(readStorefrontSettings({}));
     await admin().execute(
       sql`update businesses set settings = '{"storefront":{"accent":"neon"}}' where id = ${a.businessId}`,
     );
-    expect((await loadStore(a.slug))?.storefront).toEqual({ accent: "green" });
+    expect((await loadStore(a.slug))?.storefront).toEqual(readStorefrontSettings({}));
     await admin().execute(
       sql`update businesses set settings = '{"storefront":"oops"}' where id = ${a.businessId}`,
     );
-    expect((await loadStore(a.slug))?.storefront).toEqual({ accent: "green" });
+    expect((await loadStore(a.slug))?.storefront).toEqual(readStorefrontSettings({}));
   });
 
   it("returns null for unknown, malformed and suspended stores alike", async () => {

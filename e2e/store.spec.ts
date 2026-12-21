@@ -33,9 +33,22 @@ for (const [label, viewport] of [
       "href",
       `https://wa.me/94771234567?text=${encodeURIComponent("Hello Harbour Traders, I found your store on DEALER.")}`,
     );
-    await expect(guest.getByRole("heading", { name: "About Harbour Traders" })).toBeVisible();
+    // Home: new arrivals show; Featured is left out while nothing is featured.
+    await expect(guest.getByRole("heading", { name: "New arrivals" })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Shown cable" })).toBeVisible();
+    await expect(guest.getByRole("heading", { name: "Featured" })).toHaveCount(0);
     await expect(guest.getByText("Hidden cable")).toHaveCount(0);
     await expectAccessible(guest);
+
+    await guest.getByRole("link", { name: "About" }).click();
+    await expect(guest.getByRole("heading", { name: "About Harbour Traders" })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "About" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expectAccessible(guest);
+    await guest.getByRole("link", { name: "Categories" }).click();
+    await expect(guest.getByRole("heading", { name: "No categories yet" })).toBeVisible();
     await guestContext.close();
   });
 }

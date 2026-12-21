@@ -1,14 +1,17 @@
 // What every store page needs: the store's public profile and its product count.
 import { cache } from "react";
 import { NotFoundError, withStore } from "@/lib/tenancy";
+import type { HomeSectionKind } from "@/modules/accounts/settings";
 import { getStoreProfile, type StoreProfile } from "@/modules/accounts/store";
 import {
   countStoreProducts,
   getStoreProduct,
   listStoreBrands,
   listStoreCategories,
+  listStoreCategoryTiles,
   listStoreProducts,
   type StoreCategory,
+  type StoreCategoryTile,
   type StoreProductCard,
   type StoreProductDetail,
 } from "@/modules/catalog/store";
@@ -110,3 +113,56 @@ export const loadStoreProduct = cache(
     }
   },
 );
+
+export type StoreHome = {
+  categories: StoreCategoryTile[];
+  featured: StoreProductCard[];
+  newArrivals: StoreProductCard[];
+};
+
+/** How many products the Featured and New arrivals sections show. */
+export const homeSectionSize = 8;
+
+const homeList = {
+  search: "",
+  categorySlug: null,
+  brand: null,
+  minPrice: null,
+  maxPrice: null,
+  inStock: false,
+  limit: homeSectionSize,
+  offset: 0,
+};
+
+/** What the store home's turned-on sections show. Null when the store is not available. */
+export async function loadStoreHome(
+  slug: string,
+  sections: HomeSectionKind[],
+): Promise<StoreHome | null> {
+  const wants = new Set(sections);
+  try {
+    return await withStore(slug, async (context) => ({
+      categories: wants.has("categories") ? await listStoreCategoryTiles(context) : [],
+      featured: wants.has("featured")
+        ? (await listStoreProducts(context, { ...homeList, sort: "newest", featuredOnly: true }))
+            .rows
+        : [],
+      newArrivals: wants.has("new_arrivals")
+        ? (await listStoreProducts(context, { ...homeList, sort: "newest" })).rows
+        : [],
+    }));
+  } catch (error) {
+    if (error instanceof NotFoundError) return null;
+    throw error;
+  }
+}
+
+/** All category tiles of the store. Null when the store is not available. */
+export async function loadStoreCategories(slug: string): Promise<StoreCategoryTile[] | null> {
+  try {
+    return await withStore(slug, listStoreCategoryTiles);
+  } catch (error) {
+    if (error instanceof NotFoundError) return null;
+    throw error;
+  }
+}

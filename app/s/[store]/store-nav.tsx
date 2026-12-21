@@ -15,6 +15,16 @@ export function StoreNav({ slug }: { slug: string }) {
       label: "Products",
       active: pathname.toLowerCase().startsWith(`${base}/products`),
     },
+    {
+      href: `${base}/categories`,
+      label: "Categories",
+      active: pathname.toLowerCase().startsWith(`${base}/categories`),
+    },
+    {
+      href: `${base}/about`,
+      label: "About",
+      active: pathname.toLowerCase().startsWith(`${base}/about`),
+    },
   ];
   return (
     <nav aria-label="Store" className="mx-auto w-full max-w-content px-4 lg:px-6">
