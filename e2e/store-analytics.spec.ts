@@ -39,8 +39,11 @@ test("a guest visit counts once with each product view; bots and the owner do no
   await expect.poll(() => countStoreEvents(slug)).toEqual({ visit: 1, product_view: 2 });
   await guestContext.close();
 
-  // Headless browsers announce themselves and are treated as bots.
-  const botContext = await browser.newContext();
+  // Crawlers are not counted. (The desktop project sends a normal Chrome user
+  // agent, so the bot names itself here.)
+  const botContext = await browser.newContext({
+    userAgent: "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+  });
   const bot = await botContext.newPage();
   await bot.goto(`/s/${slug}`);
   await expect(bot.getByRole("heading", { name: "New arrivals" })).toBeVisible();
