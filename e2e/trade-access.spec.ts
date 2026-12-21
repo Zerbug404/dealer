@@ -24,7 +24,6 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   await dialog.getByLabel("Label for buyers").fill("Reseller price");
   await dialog.getByRole("button", { name: "Add price list" }).click();
   await expect(seller.getByText("Price list added").first()).toBeVisible();
-  await sellerContext.close();
 
   // A guest is asked to sign in, and comes back here afterwards.
   const guest = await browser.newContext();
@@ -73,7 +72,28 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   const html = await response!.text();
   expect(html).not.toContain("Retail");
   await expect(page.getByRole("status").getByText("Requested")).toBeVisible();
+
+  // The seller sees the open request in the sidebar count and approves it with a list.
+  await seller.goto(`/w/${store}/trade-requests`);
+  await expect(seller.getByRole("heading", { name: "Trade requests" })).toBeVisible();
+  await expect(
+    seller.getByRole("link", { name: "Trade requests, 1 open request" }).first(),
+  ).toBeAttached();
+  const requests = seller.getByRole("list", { name: "Open requests" });
+  await expect(requests.getByRole("heading", { name: "Kandy Resellers" })).toBeVisible();
+  await expect(requests.getByText("We sell hardware in Kandy.")).toBeVisible();
+  await expect(requests.getByText("Wholesaler · Kandy")).toBeVisible();
+  await expectAccessible(seller);
+  await requests.getByLabel("Price list").selectOption({ label: "Reseller" });
+  await requests.getByRole("button", { name: "Approve Kandy Resellers" }).click();
+  await expect(seller.getByText("Kandy Resellers approved").first()).toBeVisible();
+  await expect(seller.getByText("No open requests")).toBeVisible();
+
+  // The buyer now sees the approval.
+  await page.reload();
+  await expect(page.getByRole("status").getByText("Approved")).toBeVisible();
   await buyerContext.close();
+  await sellerContext.close();
 });
 
 test("the store's own owner is told it is their store", async ({ page, context, baseURL }) => {

@@ -9,6 +9,7 @@ import { maxPriceLists, priceListInput } from "./input";
 import {
   createPriceList,
   deletePriceList,
+  PriceListInUseError,
   PriceListLimitError,
   PriceListNameTakenError,
   updatePriceList,
@@ -52,6 +53,13 @@ function invalid(input: unknown): PriceListResult | null {
 function failed(error: unknown, where: string, message: string): PriceListResult {
   if (error instanceof PriceListNameTakenError) {
     return { ok: false, error: "A price list with this name already exists.", field: "name" };
+  }
+  if (error instanceof PriceListInUseError) {
+    const buyers = error.buyers === 1 ? "1 buyer uses" : `${error.buyers} buyers use`;
+    return {
+      ok: false,
+      error: `${buyers} this list. Move them to another list before deleting it.`,
+    };
   }
   if (error instanceof PriceListLimitError) {
     return { ok: false, error: `You can have up to ${maxPriceLists} price lists besides Retail.` };
