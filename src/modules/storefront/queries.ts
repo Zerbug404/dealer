@@ -15,9 +15,14 @@ import {
   type StoreProductCard,
   type StoreProductDetail,
 } from "@/modules/catalog/store";
+import { storeOffersTrade } from "@/modules/pricing/store";
 import { stockStatus, storePageSize, type StockStatus, type StoreProductQuery } from "./rules";
 
-export type StoreSummary = StoreProfile & { productCount: number };
+export type StoreSummary = StoreProfile & {
+  productCount: number;
+  /** The store has a price list besides Retail, so buyers can ask for trade prices. */
+  offersTrade: boolean;
+};
 
 /**
  * The store at `slug`, or null when there is no active store there (unknown,
@@ -29,7 +34,11 @@ export const loadStore = cache(async (slug: string): Promise<StoreSummary | null
     return await withStore(slug, async (context) => {
       const profile = await getStoreProfile(context);
       if (!profile) return null;
-      return { ...profile, productCount: await countStoreProducts(context) };
+      return {
+        ...profile,
+        productCount: await countStoreProducts(context),
+        offersTrade: await storeOffersTrade(context),
+      };
     });
   } catch (error) {
     if (error instanceof NotFoundError) return null;
