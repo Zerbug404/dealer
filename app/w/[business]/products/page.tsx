@@ -33,6 +33,7 @@ import {
   ProductListState,
 } from "./product-filters";
 import { ProductPanel, ProductPanelLoading, ProductPanelMissing } from "./product-panel";
+import { BulkBar, BulkSelection, SelectPage, SelectProduct } from "./bulk-edit";
 import { ExportMenu } from "./export-menu";
 import { RowActions } from "./row-actions";
 
@@ -105,7 +106,10 @@ function ProductTable({ rows, links }: { rows: ProductListRow[]; links: RowLinks
       <table className="hidden w-full text-left lg:table">
         <thead className="border-y border-border bg-bg text-small font-medium text-text-secondary">
           <tr>
-            <th scope="col" className="px-5 py-3 font-medium">
+            <th scope="col" className="w-16 py-1 pl-3">
+              <SelectPage label="Select all products on this page" />
+            </th>
+            <th scope="col" className="py-3 pr-5 pl-1 font-medium">
               Product
             </th>
             <th scope="col" className="px-3 py-3 font-medium">
@@ -130,8 +134,11 @@ function ProductTable({ rows, links }: { rows: ProductListRow[]; links: RowLinks
         </thead>
         <tbody className="divide-y divide-border">
           {rows.map((row) => (
-            <tr key={row.id} className="h-16">
-              <td className="px-5 py-2">
+            <tr key={row.id} className="h-16 has-checked:bg-brand-50">
+              <td className="py-2 pl-3">
+                <SelectProduct id={row.id} name={row.name} />
+              </td>
+              <td className="py-2 pr-5 pl-1">
                 <div className="flex items-center gap-3">
                   <Thumb />
                   <div className="flex min-w-0 flex-col">
@@ -183,7 +190,8 @@ function ProductTable({ rows, links }: { rows: ProductListRow[]; links: RowLinks
 
       <ul className="divide-y divide-border border-t border-border lg:hidden">
         {rows.map((row) => (
-          <li key={row.id} className="flex gap-3 py-4 pr-2 pl-4">
+          <li key={row.id} className="flex gap-3 py-4 pr-2 pl-1 has-checked:bg-brand-50">
+            <SelectProduct id={row.id} name={row.name} />
             <Thumb />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
@@ -403,14 +411,24 @@ async function Products({
                   }
                 />
               ) : (
-                <>
-                  <p className="px-4 py-4 text-body text-text-secondary tabular-nums sm:px-5">
-                    Showing {count.format(first)}–{count.format(last)} of {count.format(list.total)}{" "}
-                    {list.total === 1 ? "product" : "products"}
-                  </p>
+                <BulkSelection
+                  key={listHref}
+                  pageIds={list.rows.map((row) => row.id)}
+                  total={list.total}
+                >
+                  <div className="flex items-center gap-1 px-1 py-2 sm:px-5 sm:py-4">
+                    <div className="lg:hidden">
+                      <SelectPage label="Select all products on this page" />
+                    </div>
+                    <p className="text-body text-text-secondary tabular-nums">
+                      Showing {count.format(first)}–{count.format(last)} of{" "}
+                      {count.format(list.total)} {list.total === 1 ? "product" : "products"}
+                    </p>
+                  </div>
+                  <BulkBar slug={business.slug} filters={exportFilters} categories={categories} />
                   <ProductTable rows={list.rows} links={links} />
                   <Pagination query={query} total={list.total} />
-                </>
+                </BulkSelection>
               )}
             </Card>
           </ProductListBody>

@@ -159,3 +159,10 @@ export function productPanelParam(params: Record<string, string | string[] | und
     edit: uuidPattern.test(edit) ? edit.toLowerCase() : null,
   };
 }
+
+/** A percentage typed by a person ("10", "12.5", "12.5%"), with up to 2 decimals, or null. */
+export function parsePercent(input: string): number | null {
+  const match = /^(\d{1,4})(?:\.(\d{1,2}))?$/.exec(input.trim().replace(/\s*%$/, ""));
+  if (!match) return null;
+  return Number(`${match[1]}.${match[2] ?? "0"}`);
+}

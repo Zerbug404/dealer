@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  parsePercent,
   generateSku,
   likePattern,
   parseProductListQuery,
@@ -124,5 +125,20 @@ describe("parseProductListQuery", () => {
 describe("likePattern", () => {
   it("escapes wildcards", () => {
     expect(likePattern("50%_off\\")).toBe("%50\\%\\_off\\\\%");
+  });
+});
+
+describe("parsePercent", () => {
+  it("reads whole and decimal percentages", () => {
+    expect(parsePercent("10")).toBe(10);
+    expect(parsePercent(" 12.5 % ")).toBe(12.5);
+    expect(parsePercent("0.01")).toBe(0.01);
+    expect(parsePercent("1000")).toBe(1000);
+  });
+
+  it("refuses anything else", () => {
+    for (const text of ["", "-5", "1.234", "abc", "10000", "1e2", "5,5"]) {
+      expect(parsePercent(text)).toBeNull();
+    }
   });
 });
