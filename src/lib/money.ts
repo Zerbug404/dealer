@@ -45,6 +45,24 @@ export function changeByPercent(cents: number, percent: number): number {
   return Math.min(Math.max(result, 0), maxCents);
 }
 
+/** A percentage raise would take a price past the largest allowed amount. */
+export class PriceTooHighError extends Error {
+  constructor() {
+    super("Price too high");
+    this.name = "PriceTooHighError";
+  }
+}
+
+/**
+ * The new price for a bulk percentage change. A priced item never drops to free (a
+ * cut stops at 1 cent), and a raise past the largest amount throws PriceTooHighError.
+ */
+export function changePriceByPercent(cents: number, percent: number): number {
+  const result = changeByPercent(cents, percent);
+  if (result >= maxCents && cents < maxCents) throw new PriceTooHighError();
+  return cents > 0 ? Math.max(result, 1) : result;
+}
+
 /**
  * Takes a percentage given in basis points (1 to 9,999, so 2,000 is 20 %) off an
  * amount, rounding half up to the cent once. Integers only.
