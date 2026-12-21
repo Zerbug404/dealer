@@ -29,6 +29,8 @@ export type StoreProductFilter = {
   minPrice: number | null;
   maxPrice: number | null;
   inStock: boolean;
+  /** Only products the business marks as featured (home page section). */
+  featuredOnly?: boolean;
   sort: "featured" | "newest" | "price_asc" | "price_desc";
   limit: number;
   offset: number;
@@ -87,6 +89,7 @@ export async function listStoreProducts(
       select c.id from categories c where c.business_id = p.business_id and c.slug = ${filter.categorySlug})`);
   }
   if (filter.brand) where.push(sql`lower(p.brand) = lower(${filter.brand})`);
+  if (filter.featuredOnly) where.push(sql`p.featured`);
   const having: SQL[] = [sql`true`];
   if (filter.minPrice !== null) having.push(sql`min_price >= ${filter.minPrice}`);
   if (filter.maxPrice !== null) having.push(sql`min_price <= ${filter.maxPrice}`);
@@ -146,6 +149,36 @@ export async function listStoreCategories({ tx, storeId }: StoreContext): Promis
       ),
     )
     .orderBy(asc(categories.position), asc(categories.name));
+}
+
+export type StoreCategoryTile = StoreCategory & { imagePath: string | null; productCount: number };
+
+/** Category tiles for the store home: categories with active products, with their counts. */
+export async function listStoreCategoryTiles({
+  tx,
+  storeId,
+}: StoreContext): Promise<StoreCategoryTile[]> {
+  const rows = await tx.execute<{
+    name: string;
+    slug: string;
+    image_path: string | null;
+    product_count: string | number;
+  }>(sql`
+    select c.name, c.slug, c.image_path, count(p.id) as product_count
+    from categories c
+    join products p on p.business_id = c.business_id and p.category_id = c.id
+      and p.status = 'active'
+      and exists (select 1 from product_variants v
+        where v.business_id = p.business_id and v.product_id = p.id)
+    where c.business_id = ${storeId}
+    group by c.id
+    order by c.position, c.name`);
+  return rows.map((row) => ({
+    name: row.name,
+    slug: row.slug,
+    imagePath: row.image_path,
+    productCount: Number(row.product_count),
+  }));
 }
 
 /** Brands of the store's active products, alphabetical, at most 200. Spellings that differ only in case show once, capitalised first (byte order, so every database agrees). */

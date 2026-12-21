@@ -33,9 +33,24 @@ for (const [label, viewport] of [
       "href",
       `https://wa.me/94771234567?text=${encodeURIComponent("Hello Harbour Traders, I found your store on DEALER.")}`,
     );
-    await expect(guest.getByRole("heading", { name: "About Harbour Traders" })).toBeVisible();
+    // Home: new arrivals show; Featured is left out while nothing is featured.
+    await expect(guest.getByRole("heading", { name: "New arrivals" })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Shown cable" })).toBeVisible();
+    await expect(guest.getByRole("heading", { name: "Featured" })).toHaveCount(0);
     await expect(guest.getByText("Hidden cable")).toHaveCount(0);
     await expectAccessible(guest);
+
+    await guest.getByRole("link", { name: "About" }).click();
+    await expect(guest.getByRole("heading", { name: "About Harbour Traders" })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "About" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // The title streams in after the page content on client navigation.
+    await expect(guest).toHaveTitle(/^About · /);
+    await expectAccessible(guest);
+    await guest.getByRole("link", { name: "Categories" }).click();
+    await expect(guest.getByRole("heading", { name: "No categories yet" })).toBeVisible();
     await guestContext.close();
   });
 }
@@ -73,7 +88,10 @@ test("a guest searches, filters and sorts the store's products", async ({
   await expect(guest.getByRole("heading", { name: "All products" })).toBeVisible();
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
   await expect(guest.getByText("Secret item")).toHaveCount(0);
-  await expect(guest.getByText("Out of stock")).toBeVisible();
+  // The home page stays mounted (hidden) after navigating, so look in this page only.
+  await expect(
+    guest.getByRole("region", { name: "All products" }).getByText("Out of stock"),
+  ).toBeVisible();
   await expectAccessible(guest);
 
   await guest.getByLabel("Sort").selectOption("price_desc");

@@ -1,46 +1,186 @@
+import { PackageSearch } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
-import { formatWhatsapp } from "@/modules/accounts/rules";
-import { loadStore } from "@/modules/storefront/queries";
-import { Card, CardBody } from "@/ui/card";
+import type { HomeSectionKind } from "@/modules/accounts/settings";
+import type { StoreCategoryTile, StoreProductCard } from "@/modules/catalog/store";
+import { storeProductSearch } from "@/modules/storefront/rules";
+import { loadStore, loadStoreHome } from "@/modules/storefront/queries";
+import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
+import { CategoryTiles, CategoryTilesSkeleton } from "./category-tiles";
+import { ProductCard } from "./product-card";
 
-// Until the home sections arrive (M2 ticket 5), the store home shows what the
-// business has told buyers about itself.
-async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"] }) {
-  const { store: slug } = await params;
-  const store = await loadStore(slug);
-  if (!store) return null;
-  const details: { label: string; value: string }[] = [
-    ...(store.address ? [{ label: "Address", value: store.address }] : []),
-    ...(store.whatsapp ? [{ label: "WhatsApp", value: formatWhatsapp(store.whatsapp) }] : []),
-  ];
+function Section({
+  id,
+  title,
+  more,
+  children,
+}: {
+  id: string;
+  title: string;
+  more?: { href: string; label: string };
+  children: React.ReactNode;
+}) {
   return (
-    <Card>
-      <CardBody className="flex flex-col gap-5">
-        <h2 className="text-title-sm font-semibold text-text">About {store.name}</h2>
-        {store.description ? (
-          <p className="max-w-prose text-body-lg whitespace-pre-line text-text">
-            {store.description}
+    <section className="flex flex-col gap-4" aria-labelledby={id}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={id} className="text-title-sm font-semibold text-text">
+          {title}
+        </h2>
+        {more ? (
+          <Link
+            href={more.href}
+            className="inline-flex min-h-touch items-center text-body-lg font-medium text-accent hover:underline sm:text-body"
+          >
+            {more.label}
+          </Link>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function ProductGrid({ slug, products }: { slug: string; products: StoreProductCard[] }) {
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
+      {products.map((product) => (
+        <li key={product.id} className="flex">
+          <ProductCard product={product} href={`/s/${slug}/products/${product.id}`} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Home tiles: up to 12, with a link to all when there are more. */
+const homeTileLimit = 12;
+
+function HomeSection({
+  kind,
+  slug,
+  categories,
+  featured,
+  newArrivals,
+}: {
+  kind: HomeSectionKind;
+  slug: string;
+  categories: StoreCategoryTile[];
+  featured: StoreProductCard[];
+  newArrivals: StoreProductCard[];
+}) {
+  switch (kind) {
+    case "categories":
+      return categories.length > 0 ? (
+        <Section
+          id="home-categories"
+          title="Categories"
+          more={
+            categories.length > homeTileLimit
+              ? { href: `/s/${slug}/categories`, label: "All categories" }
+              : undefined
+          }
+        >
+          <CategoryTiles slug={slug} tiles={categories.slice(0, homeTileLimit)} />
+        </Section>
+      ) : null;
+    case "featured":
+      return featured.length > 0 ? (
+        <Section id="home-featured" title="Featured">
+          <ProductGrid slug={slug} products={featured} />
+        </Section>
+      ) : null;
+    case "new_arrivals":
+      return newArrivals.length > 0 ? (
+        <Section
+          id="home-new"
+          title="New arrivals"
+          more={{
+            href: `/s/${slug}/products${storeProductSearch({ sort: "newest" })}`,
+            label: "See all",
+          }}
+        >
+          <ProductGrid slug={slug} products={newArrivals} />
+        </Section>
+      ) : null;
+  }
+}
+
+async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"] }) {
+  const { store: rawSlug } = await params;
+  const store = await loadStore(rawSlug);
+  if (!store) return null;
+  const slug = store.slug;
+  const sections = store.storefront.sections.filter((section) => section.enabled);
+  const home = await loadStoreHome(
+    slug,
+    sections.map((section) => section.kind),
+  );
+  if (!home) return null;
+  const shown = sections.filter((section) =>
+    section.kind === "categories"
+      ? home.categories.length > 0
+      : section.kind === "featured"
+        ? home.featured.length > 0
+        : home.newArrivals.length > 0,
+  );
+
+  return (
+    <div className="flex flex-col gap-8 lg:gap-10">
+      {store.storefront.announcement ? (
+        <p className="rounded-lg bg-accent-tint px-4 py-3 text-body-lg font-medium text-accent-strong sm:text-body">
+          {store.storefront.announcement}
+        </p>
+      ) : null}
+      {shown.length > 0 ? (
+        shown.map((section) => (
+          <HomeSection key={section.kind} kind={section.kind} slug={slug} {...home} />
+        ))
+      ) : store.productCount > 0 ? (
+        <Section
+          id="home-products"
+          title="Products"
+          more={{ href: `/s/${slug}/products`, label: "See all" }}
+        >
+          <p className="text-body-lg text-text-secondary sm:text-body">
+            Browse everything this store sells.
           </p>
-        ) : null}
-        {details.length > 0 ? (
-          <dl className="grid gap-4 sm:grid-cols-2">
-            {details.map((detail) => (
-              <div key={detail.label} className="flex flex-col gap-1">
-                <dt className="text-small text-text-secondary">{detail.label}</dt>
-                <dd className="text-body-lg text-text">{detail.value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
-      </CardBody>
-    </Card>
+        </Section>
+      ) : (
+        <div className="rounded-lg border border-border bg-surface">
+          <EmptyState
+            icon={PackageSearch}
+            title="No products yet"
+            description="This store has not added products yet."
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="flex flex-col gap-8" aria-busy="true" aria-label="Loading store">
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-7 w-40" />
+        <CategoryTilesSkeleton />
+      </div>
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-7 w-40" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
+          {Array.from({ length: 6 }, (_, index) => (
+            <Skeleton key={index} className="aspect-square w-full rounded-lg" />
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
 export default function StorePage({ params }: PageProps<"/s/[store]">) {
   return (
-    <Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}>
+    <Suspense fallback={<HomeSkeleton />}>
       <StoreHome params={params} />
     </Suspense>
   );
