@@ -3,9 +3,10 @@ import postgres from "postgres";
 import * as accounts from "@/modules/accounts/schema";
 import * as analytics from "@/modules/analytics/schema";
 import * as catalog from "@/modules/catalog/schema";
+import * as orders from "@/modules/orders/schema";
 import * as pricing from "@/modules/pricing/schema";
 
-const schema = { ...accounts, ...analytics, ...catalog, ...pricing };
+const schema = { ...accounts, ...analytics, ...catalog, ...orders, ...pricing };
 export type Database = PostgresJsDatabase<typeof schema>;
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 

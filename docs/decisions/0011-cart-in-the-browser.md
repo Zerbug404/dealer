@@ -9,7 +9,7 @@ Buyers fill a cart before they decide to order, most of them as guests. The buil
 ## Decision
 
 - The cart is kept in `localStorage` per store (`dealer:cart:{storeId}`) and holds only variant ids and quantities. No prices, names or personal data.
-- Cart and checkout pages read availability and prices on the server for the current viewer (`app.cart_prices`), following the M3 rule that trade prices reach only the approved buyer.
+- Cart and checkout pages read availability and prices on the server for the current viewer (the store read path plus `storePrices`), following the M3 rule that trade prices reach only the approved buyer.
 - `app.submit_order` prices every line again inside the submit transaction, checks minimum order, pack size and availability, and compares its total with the total the buyer reviewed. A difference saves nothing and sends the buyer back to the review.
 
 ## Consequences
