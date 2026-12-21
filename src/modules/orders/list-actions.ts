@@ -7,7 +7,7 @@ import { formatDateTime } from "@/lib/time";
 import { getBusinessDetails, listMyBusinesses } from "@/modules/accounts/businesses";
 import { parseOrderListQuery } from "./list-query";
 import { exportOrders, maxExportOrders } from "./orders-list";
-import { orderStatusLabels } from "./rules";
+import { orderStatuses, orderStatusLabels } from "./rules";
 
 // Exporting the filtered orders list as CSV rows. Owners and staff may both export
 // (staff work orders, docs/glossary.md).
@@ -16,12 +16,13 @@ export type OrderExportResult =
   { ok: true; headers: string[]; rows: string[][] } | { ok: false; error: string };
 
 const slugInput = z.string().min(1).max(60);
+const day = /^\d{4}-\d{2}-\d{2}$/;
 const filterInput = z
   .object({
-    status: z.string().max(20),
+    status: z.enum([...orderStatuses, "all"]),
     q: z.string().max(200),
-    from: z.string().max(10),
-    to: z.string().max(10),
+    from: z.string().regex(day),
+    to: z.string().regex(day),
   })
   .partial()
   .strict();
@@ -54,8 +55,9 @@ export async function exportOrdersAction(
         (item) => item.slug === parsedSlug.data && item.status === "active",
       )
     : undefined;
-  if (!business || !parsedFilters.success) {
-    return { ok: false, error: "This business was not found. Reload the page." };
+  if (!business) return { ok: false, error: "This business was not found. Reload the page." };
+  if (!parsedFilters.success) {
+    return { ok: false, error: "The filters could not be read. Reload the page and try again." };
   }
   const query = { ...parseOrderListQuery(parsedFilters.data), page: 1 };
   const details = await getBusinessDetails(business.id, user.id);

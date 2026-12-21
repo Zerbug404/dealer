@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ClipboardList, Search } from "lucide-react";
+import { Building2, ChevronLeft, ChevronRight, ClipboardList, Search, User } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -14,7 +14,6 @@ import {
 } from "@/modules/orders/list-query";
 import { listOrders, type OrderListRow } from "@/modules/orders/orders-list";
 import { orderStatusLabels } from "@/modules/orders/rules";
-import { Badge } from "@/ui/badge";
 import { buttonClasses } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
@@ -54,10 +53,15 @@ function Customer({ row }: { row: OrderListRow }) {
     <span className="flex min-w-0 flex-col">
       <span className="truncate text-text">{row.customerName}</span>
       <span className="flex items-center gap-2 text-small text-text-secondary">
-        {row.shopName ? <span className="truncate">{row.shopName}</span> : null}
-        <Badge tone={row.source === "business" ? "info" : "outline"}>
+        {row.shopName ? <span className="truncate">{row.shopName} ·</span> : null}
+        <span className="flex shrink-0 items-center gap-1">
+          {row.source === "business" ? (
+            <Building2 aria-hidden className="size-4" strokeWidth={1.5} />
+          ) : (
+            <User aria-hidden className="size-4" strokeWidth={1.5} />
+          )}
           {row.source === "business" ? "Business" : "Guest"}
-        </Badge>
+        </span>
       </span>
     </span>
   );
@@ -68,7 +72,7 @@ function OrderTable({ rows, timeZone }: { rows: OrderListRow[]; timeZone: string
     <>
       <table className="hidden w-full text-left lg:table">
         <caption className="sr-only">Orders</caption>
-        <thead className="border-b border-border bg-bg text-small font-medium text-text-secondary">
+        <thead className="border-b border-border bg-surface text-small font-medium text-text-secondary">
           <tr>
             <th scope="col" className="py-3 pr-3 pl-5 font-medium">
               Order
@@ -116,10 +120,10 @@ function OrderTable({ rows, timeZone }: { rows: OrderListRow[]; timeZone: string
           <li key={row.id} className="flex items-start justify-between gap-4 px-4 py-3">
             <span className="flex min-w-0 flex-col gap-1">
               <Customer row={row} />
-              <span className="text-small text-text-secondary">
-                <span className="font-mono">{row.number}</span> ·{" "}
+              <span className="flex flex-wrap gap-x-1 text-small text-text-secondary">
+                <span className="font-mono">{row.number}</span>
                 <span className="whitespace-nowrap">
-                  {formatDateTime(row.submittedAt, timeZone)}
+                  · {formatDateTime(row.submittedAt, timeZone)}
                 </span>
               </span>
             </span>
@@ -136,8 +140,16 @@ function OrderTable({ rows, timeZone }: { rows: OrderListRow[]; timeZone: string
   );
 }
 
-function Filters({ query, base }: { query: OrderListQuery; base: string }) {
-  const filtered = Boolean(query.search || query.from || query.to);
+function Filters({
+  query,
+  base,
+  showClear,
+}: {
+  query: OrderListQuery;
+  base: string;
+  showClear: boolean;
+}) {
+  const filtered = showClear && Boolean(query.search || query.from || query.to);
   return (
     <form
       action={base}
@@ -232,14 +244,14 @@ async function Orders({
   const tabLabel = tabs.find((tab) => tab.key === query.tab)!.label.toLowerCase();
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-2">
           <h1 className="text-title font-semibold text-text">Orders</h1>
           <p className="max-w-prose text-body text-text-secondary">
             Orders from your store, newest first.
           </p>
         </div>
-        {counts.all > 0 ? (
+        {counts[query.tab] > 0 ? (
           <ExportOrdersButton
             slug={business.slug}
             filters={{
@@ -252,7 +264,7 @@ async function Orders({
         ) : null}
       </div>
       <nav aria-label="Order status">
-        <ul className="flex gap-2 overflow-x-auto pb-1">
+        <ul className="-m-1 flex gap-2 overflow-x-auto p-1">
           {tabs.map((tab) => {
             const active = tab.key === query.tab;
             return (
@@ -282,7 +294,7 @@ async function Orders({
           })}
         </ul>
       </nav>
-      <Filters query={query} base={base} />
+      <Filters query={query} base={base} showClear={rows.length > 0} />
       <Card className="overflow-hidden">
         {rows.length === 0 ? (
           filtered ? (
@@ -322,24 +334,15 @@ async function Orders({
           )
         ) : (
           <>
-            <p className="px-4 py-3 text-body text-text-secondary tabular-nums sm:px-5">
-              Showing {count.format(first)}–{count.format(first + rows.length - 1)} of{" "}
-              {count.format(total)} {total === 1 ? "order" : "orders"}
-            </p>
             <OrderTable rows={rows} timeZone={business.timeZone} />
-            {pages > 1 ? (
-              <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-3 sm:px-5">
-                <span className="mr-auto text-body text-text-secondary tabular-nums">
-                  Page {count.format(query.page)} of {count.format(pages)}
-                </span>
-                {query.page > 1 ? (
-                  <PageLink base={base} query={query} direction="previous" />
-                ) : null}
-                {query.page < pages ? (
-                  <PageLink base={base} query={query} direction="next" />
-                ) : null}
-              </div>
-            ) : null}
+            <div className="flex min-h-touch items-center justify-end gap-2 border-t border-border px-4 py-3 sm:px-5">
+              <span className="mr-auto text-body text-text-secondary tabular-nums">
+                Showing {count.format(first)}–{count.format(first + rows.length - 1)} of{" "}
+                {count.format(total)} {total === 1 ? "order" : "orders"}
+              </span>
+              {query.page > 1 ? <PageLink base={base} query={query} direction="previous" /> : null}
+              {query.page < pages ? <PageLink base={base} query={query} direction="next" /> : null}
+            </div>
           </>
         )}
       </Card>
@@ -354,7 +357,7 @@ function OrdersSkeleton() {
         <Skeleton className="h-9 w-40" />
         <Skeleton className="h-5 w-96 max-w-full" />
       </div>
-      <div className="flex gap-2">
+      <div className="-m-1 flex gap-2 overflow-hidden p-1">
         {tabs.map((tab) => (
           <Skeleton key={tab.key} className="h-touch w-24 rounded-md" />
         ))}

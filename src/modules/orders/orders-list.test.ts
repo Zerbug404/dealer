@@ -138,5 +138,7 @@ describe("exportOrdersAction", () => {
     // Another business's slug, or a malformed filter, gives nothing.
     expect((await exportOrdersAction(b.slug, {})).ok).toBe(false);
     expect((await exportOrdersAction(a.slug, { status: "all", extra: 1 })).ok).toBe(false);
+    expect((await exportOrdersAction(a.slug, { status: "deleted" })).ok).toBe(false);
+    expect((await exportOrdersAction(a.slug, { from: "yesterday" })).ok).toBe(false);
   });
 });

@@ -129,7 +129,9 @@ function SidebarContents({
               label="Orders"
               count={pendingOrders}
               countLabel={
-                pendingOrders === 1 ? "1 pending order" : `${pendingOrders} pending orders`
+                pendingOrders === 1
+                  ? "1 pending order"
+                  : `${pendingOrders.toLocaleString("en-US")} pending orders`
               }
               active={pathname.startsWith(`${base}/orders`)}
               onNavigate={onNavigate}

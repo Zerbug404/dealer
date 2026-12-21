@@ -26,8 +26,10 @@ export type OrderListRow = {
 type Filters = Omit<OrderListQuery, "tab" | "page">;
 
 /** Search and date conditions, shared by the list, the counts and the export. */
-function filterConditions(filters: Filters, timeZone: string): SQL[] {
-  const conditions: SQL[] = [];
+function filterConditions(businessId: string, filters: Filters, timeZone: string): SQL[] {
+  // Row-level security already limits rows to the business; this says so in the
+  // query too, and lets the planner use the (business_id, status, submitted_at) index.
+  const conditions: SQL[] = [eq(orders.businessId, businessId)];
   if (filters.search) {
     const search = readOrderSearch(filters.search);
     const pattern = likePattern(search.text);
@@ -98,7 +100,7 @@ export async function listOrders(
   timeZone: string,
 ): Promise<{ rows: OrderListRow[]; total: number; counts: Record<OrderStatus | "all", number> }> {
   return withBusiness(businessId, userId, async ({ tx }) => {
-    const filters = filterConditions(query, timeZone);
+    const filters = filterConditions(businessId, query, timeZone);
     const inTab = query.tab === "all" ? filters : [...filters, eq(orders.status, query.tab)];
     const [rows, countRows] = await Promise.all([
       tx
@@ -132,7 +134,7 @@ export async function countPendingOrders(businessId: string, userId: string): Pr
     const [row] = await tx
       .select({ count: sql<number>`count(*)::int` })
       .from(orders)
-      .where(eq(orders.status, "pending"));
+      .where(and(eq(orders.businessId, businessId), eq(orders.status, "pending")));
     return Number(row?.count ?? 0);
   });
 }
@@ -147,7 +149,7 @@ export async function exportOrders(
   timeZone: string,
 ): Promise<{ rows: OrderListRow[]; truncated: boolean }> {
   return withBusiness(businessId, userId, async ({ tx }) => {
-    const filters = filterConditions(query, timeZone);
+    const filters = filterConditions(businessId, query, timeZone);
     const inTab = query.tab === "all" ? filters : [...filters, eq(orders.status, query.tab)];
     const rows = await tx
       .select(columns)
