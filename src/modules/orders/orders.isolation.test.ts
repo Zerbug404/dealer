@@ -141,6 +141,7 @@ describe("app.submit_order", () => {
       store_name: "Lanka Lighting",
       price_list_name: "Retail",
       price_list_label: "Retail",
+      trade: false,
       delivery_fee: "0",
       total: String(2 * 1_000_00 + 12 * 333),
     });
@@ -192,13 +193,14 @@ describe("app.submit_order", () => {
     });
     expect(result.outcome).toBe("created");
     const [order] = await admin().execute(sql`select source, buyer_business_id, buyer_user_id,
-      price_list_name, price_list_label from orders where id = ${result.order_id}`);
+      price_list_name, price_list_label, trade from orders where id = ${result.order_id}`);
     expect(order).toEqual({
       source: "business",
       buyer_business_id: wholesaler.businessId,
       buyer_user_id: wholesaler.userId,
       price_list_name: "Wholesale",
       price_list_label: "Wholesale price",
+      trade: true,
     });
 
     // An entered price wins; a product without one falls back to Retail.
