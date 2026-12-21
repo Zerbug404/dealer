@@ -104,10 +104,17 @@ const bannerLabel = z
   );
 
 /**
- * One slide. `link` and `label` are empty when the banner links nowhere. A link
- * always has button text, shown on the banner.
+ * One slide. `phonePath` is an optional separate picture for phones (empty when
+ * phones show the middle of the wide one). `link` and `label` are empty when the
+ * banner links nowhere. A link always has button text, shown on the banner.
  */
-export type StoreBanner = { path: string; alt: string; link: string; label: string };
+export type StoreBanner = {
+  path: string;
+  phonePath: string;
+  alt: string;
+  link: string;
+  label: string;
+};
 /** Banners are off until the owner turns them on; turning them off keeps the slides. */
 export type StoreBanners = { enabled: boolean; slides: StoreBanner[] };
 export const noBanners: StoreBanners = { enabled: false, slides: [] };
@@ -123,6 +130,7 @@ function normaliseBanners(value: unknown): StoreBanners {
     const slide = z
       .object({
         path: z.string().regex(bannerPathPattern),
+        phonePath: z.string().regex(bannerPathPattern).catch(""),
         alt: bannerAlt.catch(""),
         link: bannerLink.catch(""),
         label: bannerLabel.catch(""),
@@ -131,8 +139,19 @@ function normaliseBanners(value: unknown): StoreBanners {
     if (!slide.success || seen.has(slide.data.path) || slides.length >= maxStoreBanners) continue;
     seen.add(slide.data.path);
     const { link, label } = slide.data;
+    // A phone picture that repeats a slide's file is dropped.
+    const phonePath =
+      seen.has(slide.data.phonePath) ||
+      slides.some((kept) => kept.phonePath === slide.data.phonePath)
+        ? ""
+        : slide.data.phonePath;
+    if (phonePath) seen.add(phonePath);
     // A link without button text (or text without a link) is dropped as a pair.
-    slides.push(link && label ? slide.data : { ...slide.data, link: "", label: "" });
+    slides.push({
+      ...slide.data,
+      phonePath,
+      ...(link && label ? {} : { link: "", label: "" }),
+    });
   }
   return { enabled: parsed.data.enabled, slides };
 }
@@ -242,11 +261,12 @@ export function mergeBanners(
   input: StorefrontSettingsInput["banners"],
 ): StoreBanners {
   if (!input) return stored;
-  const storedPaths = new Set(stored.slides.map((slide) => slide.path));
   const slides: StoreBanner[] = [];
   for (const slide of input.slides) {
-    if (storedPaths.has(slide.path) && !slides.some((kept) => kept.path === slide.path)) {
-      slides.push(slide);
+    const kept = stored.slides.find((item) => item.path === slide.path);
+    if (kept && !slides.some((item) => item.path === slide.path)) {
+      // Phone pictures change only through their own actions, never from the form.
+      slides.push({ ...slide, phonePath: kept.phonePath });
     }
   }
   for (const slide of stored.slides) {
@@ -258,5 +278,18 @@ export function mergeBanners(
 /** The banners a store shows: none while they are off, and only this business's files. */
 export function visibleBanners(businessId: string, banners: StoreBanners): StoreBanner[] {
   if (!banners.enabled) return [];
-  return banners.slides.filter((slide) => isBannerPath(businessId, slide.path));
+  return banners.slides
+    .filter((slide) => isBannerPath(businessId, slide.path))
+    .map((slide) =>
+      slide.phonePath && !isBannerPath(businessId, slide.phonePath)
+        ? { ...slide, phonePath: "" }
+        : slide,
+    );
+}
+
+/** Every file the banners use: the wide pictures and their phone pictures. */
+export function bannerFiles(banners: StoreBanners): string[] {
+  return banners.slides.flatMap((slide) =>
+    slide.phonePath ? [slide.path, slide.phonePath] : [slide.path],
+  );
 }

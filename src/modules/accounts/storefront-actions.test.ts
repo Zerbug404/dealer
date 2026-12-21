@@ -116,7 +116,7 @@ describe("saveStorefrontSettingsAction", () => {
     expect(await saveStorefrontSettingsAction(a.slug, valid)).toEqual({ ok: true });
     expect((await getStorefrontSettings(a.businessId, a.userId)).settings.banners).toEqual({
       enabled: false,
-      slides: [{ path: mine, alt: "", link: "", label: "" }],
+      slides: [{ path: mine, phonePath: "", alt: "", link: "", label: "" }],
     });
     expect(
       await saveStorefrontSettingsAction(a.slug, {
@@ -133,7 +133,9 @@ describe("saveStorefrontSettingsAction", () => {
     const { banners } = (await getStorefrontSettings(a.businessId, a.userId)).settings;
     expect(banners).toEqual({
       enabled: true,
-      slides: [{ path: mine, alt: "Summer sale", link: "/s/x/products", label: "Shop now" }],
+      slides: [
+        { path: mine, phonePath: "", alt: "Summer sale", link: "/s/x/products", label: "Shop now" },
+      ],
     });
     // Turning banners off keeps them.
     await saveStorefrontSettingsAction(a.slug, {
@@ -164,7 +166,8 @@ describe("saveStorefrontSettingsAction", () => {
     await expect(removeStoreBanner(a.businessId, staff, first)).rejects.toThrow(ForbiddenError);
     await expect(removeStoreBanner(b.businessId, b.userId, first)).rejects.toThrow(NotFoundError);
     const left = await removeStoreBanner(a.businessId, a.userId, first);
-    expect(left.slides).toHaveLength(5);
+    expect(left.banners.slides).toHaveLength(5);
+    expect(left.removed.path).toBe(first);
     await expect(removeStoreBanner(a.businessId, a.userId, first)).rejects.toThrow(NotFoundError);
   });
 

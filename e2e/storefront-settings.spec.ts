@@ -85,12 +85,22 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await page.getByRole("button", { name: "Save storefront" }).click();
   await expect(page.getByText("Storefront saved").first()).toBeVisible();
 
+  // An optional separate picture for phones.
+  await page.getByLabel("Add phone image for banner 1").setInputFiles({
+    name: "sale-phone.png",
+    mimeType: "image/png",
+    buffer: wide,
+  });
+  await expect(page.getByText("Phone image added to banner 1.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Phone image for banner 1" })).toBeVisible();
+
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
   await guest.goto(`/s/${slug}`);
   const banners = guest.getByRole("region", { name: "Store banners" });
   const link = banners.getByRole("link", { name: /Shop lamps/ });
   await expect(link).toHaveAttribute("href", `/s/${slug}/products`);
+  await expect(banners.locator('source[media="(max-width: 639px)"]')).toHaveCount(1);
 
   // Turning banners off keeps the banner but shows nothing on the store.
   await page.getByLabel("Show banners on the store home").uncheck();

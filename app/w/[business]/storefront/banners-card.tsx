@@ -8,7 +8,9 @@ import { shrinkImage } from "@/lib/shrink-image";
 import { bannerUrl } from "@/lib/storage";
 import {
   removeStoreBannerAction,
+  removeStoreBannerPhoneAction,
   uploadStoreBannerAction,
+  uploadStoreBannerPhoneAction,
 } from "@/modules/accounts/banner-actions";
 import {
   isBannerLink,
@@ -28,6 +30,7 @@ import { Input } from "@/ui/input";
 const acceptedTypes = ["image/png", "image/jpeg", "image/webp"];
 const maxChosenBytes = 5 * 1024 * 1024;
 const bannerMaxSide = 2400;
+const phoneMaxSide = 1600;
 const linkButton =
   "min-h-touch text-small font-medium hover:underline disabled:opacity-50 sm:min-h-6";
 
@@ -70,6 +73,7 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
   const removeButtons = useRef(new Map<string, HTMLButtonElement | null>());
   const keepButtons = useRef(new Map<string, HTMLButtonElement | null>());
   const altInputs = useRef(new Map<string, HTMLInputElement | null>());
+  const phoneInputs = useRef(new Map<string, HTMLInputElement | null>());
   const focusLater = (target: () => HTMLElement | null | undefined) =>
     requestAnimationFrame(() => target()?.focus());
   const { slides } = banners;
@@ -144,6 +148,73 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
     });
   }
 
+  /** Reads, shrinks and checks a picked picture, or shows why it can't be used. */
+  async function prepare(file: File | undefined, maxSide: number): Promise<Blob | null> {
+    if (!file) return null;
+    if (!acceptedTypes.includes(file.type)) {
+      setMessage({ kind: "error", text: "Use a PNG, JPG or WebP image." });
+      return null;
+    }
+    if (file.size > maxChosenBytes) {
+      setMessage({ kind: "error", text: "The image must be 5 MB or smaller." });
+      return null;
+    }
+    try {
+      return await shrinkImage(file, maxSide);
+    } catch {
+      setMessage({ kind: "error", text: "This image could not be read. Try another." });
+      return null;
+    }
+  }
+
+  /** Keeps unsaved descriptions, links and order; takes phone pictures from the server. */
+  function takePhones(saved: StoreBanners) {
+    onChange({
+      ...banners,
+      slides: slides.map((slide) => ({
+        ...slide,
+        phonePath: saved.slides.find((item) => item.path === slide.path)?.phonePath ?? "",
+      })),
+    });
+  }
+
+  function onPhoneFile(path: string, number: number, file: File | undefined) {
+    setMessage(null);
+    startTransition(async () => {
+      const blob = await prepare(file, phoneMaxSide);
+      if (!blob) return;
+      const data = new FormData();
+      data.set("banner", blob, "banner");
+      const result = await uploadStoreBannerPhoneAction(slug, path, data).catch(() => null);
+      if (!result?.ok) {
+        setMessage({
+          kind: "error",
+          text: result?.error ?? "The phone image was not added. Try again.",
+        });
+        return;
+      }
+      takePhones(result.banners);
+      setMessage({ kind: "status", text: `Phone image added to banner ${number}.` });
+    });
+  }
+
+  function removePhone(path: string, number: number) {
+    setMessage(null);
+    startTransition(async () => {
+      const result = await removeStoreBannerPhoneAction(slug, path).catch(() => null);
+      if (!result?.ok) {
+        setMessage({
+          kind: "error",
+          text: result?.error ?? "The phone image was not removed. Try again.",
+        });
+        return;
+      }
+      takePhones(result.banners);
+      setMessage({ kind: "status", text: `Phone image removed from banner ${number}.` });
+      focusLater(() => phoneInputs.current.get(path));
+    });
+  }
+
   function move(index: number, by: -1 | 1) {
     const next = [...slides];
     const [item] = next.splice(index, 1);
@@ -176,6 +247,7 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
             <ol className="flex flex-col divide-y divide-border">
               {slides.map((slide, index) => {
                 const url = bannerUrl(slide.path);
+                const phoneUrl = bannerUrl(slide.phonePath);
                 const number = index + 1;
                 const errors = showErrors || checked.has(slide.path) ? bannerLinkErrors(slide) : {};
                 return (
@@ -237,6 +309,68 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
                             onBlur={() => check(slide.path)}
                           />
                         </Field>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <span className="text-body font-medium text-text">
+                          Banner {number} phone image
+                        </span>
+                        <div className="flex flex-wrap items-center gap-3">
+                          {phoneUrl ? (
+                            <div className="relative aspect-banner-phone w-24 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
+                              <Image
+                                src={phoneUrl}
+                                alt={`Phone image for banner ${number}`}
+                                fill
+                                sizes="96px"
+                                className="object-cover"
+                              />
+                            </div>
+                          ) : null}
+                          <label
+                            className={cn(
+                              buttonClasses({ variant: "secondary" }),
+                              pending ? "pointer-events-none opacity-50" : "cursor-pointer",
+                              "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600",
+                            )}
+                          >
+                            <ImagePlus aria-hidden strokeWidth={1.5} />
+                            {phoneUrl ? "Replace" : "Add phone image"}
+                            <input
+                              ref={(node) => {
+                                phoneInputs.current.set(slide.path, node);
+                              }}
+                              type="file"
+                              accept={acceptedTypes.join(",")}
+                              disabled={pending}
+                              aria-label={
+                                phoneUrl
+                                  ? `Replace phone image for banner ${number}`
+                                  : `Add phone image for banner ${number}`
+                              }
+                              className="sr-only"
+                              onChange={(event) => {
+                                const picked = event.target.files?.[0];
+                                event.target.value = "";
+                                onPhoneFile(slide.path, number, picked);
+                              }}
+                            />
+                          </label>
+                          {phoneUrl ? (
+                            <button
+                              type="button"
+                              disabled={pending}
+                              aria-label={`Remove phone image for banner ${number}`}
+                              onClick={() => removePhone(slide.path, number)}
+                              className={cn(linkButton, "text-danger")}
+                            >
+                              Remove
+                            </button>
+                          ) : null}
+                        </div>
+                        <p className="text-small text-text-secondary">
+                          Optional. Shown on phones instead of the wide picture. Best about 2 times
+                          as wide as tall.
+                        </p>
                       </div>
                       {confirming === slide.path ? (
                         <div className="flex flex-wrap items-center gap-x-3">

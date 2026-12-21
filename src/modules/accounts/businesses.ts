@@ -12,6 +12,7 @@ import {
   maxStoreBanners,
   mergeBanners,
   readStorefrontSettings,
+  type StoreBanner,
   type StoreBanners,
   type StorefrontSettingsInput,
 } from "./settings";
@@ -248,28 +249,61 @@ export async function addStoreBanner(
     if (current.banners.slides.length >= maxStoreBanners) throw new TooManyBannersError();
     banners = {
       ...current.banners,
-      slides: [...current.banners.slides, { path, alt: "", link: "", label: "" }],
+      slides: [...current.banners.slides, { path, phonePath: "", alt: "", link: "", label: "" }],
     };
     return { ...current, banners };
   });
   return banners;
 }
 
-/** Removes one slide. Returns the banners left; the caller deletes the file. */
+/** Removes one slide. Returns the banners left and the removed slide; the caller deletes its files. */
 export async function removeStoreBanner(
   businessId: string,
   userId: string,
   path: string,
-): Promise<StoreBanners> {
+): Promise<{ banners: StoreBanners; removed: StoreBanner }> {
   if (!isBannerPath(businessId, path)) throw new NotFoundError();
   let banners: StoreBanners = { enabled: false, slides: [] };
+  let removed: StoreBanner | undefined;
   await changeStorefront(businessId, userId, (current) => {
-    if (!current.banners.slides.some((slide) => slide.path === path)) throw new NotFoundError();
+    removed = current.banners.slides.find((slide) => slide.path === path);
+    if (!removed) throw new NotFoundError();
     banners = {
       ...current.banners,
       slides: current.banners.slides.filter((slide) => slide.path !== path),
     };
     return { ...current, banners };
   });
-  return banners;
+  return { banners, removed: removed! };
+}
+
+/**
+ * Sets or clears (`phonePath` empty) the phone picture of one slide. Returns the
+ * banners and the phone picture it replaced, if any; the caller deletes that file.
+ */
+export async function setStoreBannerPhone(
+  businessId: string,
+  userId: string,
+  path: string,
+  phonePath: string,
+): Promise<{ banners: StoreBanners; replaced: string }> {
+  if (!isBannerPath(businessId, path)) throw new NotFoundError();
+  if (phonePath && (!isBannerPath(businessId, phonePath) || phonePath === path)) {
+    throw new NotFoundError();
+  }
+  let banners: StoreBanners = { enabled: false, slides: [] };
+  let replaced = "";
+  await changeStorefront(businessId, userId, (current) => {
+    const slide = current.banners.slides.find((item) => item.path === path);
+    if (!slide) throw new NotFoundError();
+    replaced = slide.phonePath;
+    banners = {
+      ...current.banners,
+      slides: current.banners.slides.map((item) =>
+        item.path === path ? { ...item, phonePath } : item,
+      ),
+    };
+    return { ...current, banners };
+  });
+  return { banners, replaced };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Image from "next/image";
+import { getImageProps } from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { bannerUrl } from "@/lib/storage";
@@ -22,7 +22,7 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
   const [edges, setEdges] = useState({ start: true, end: false });
   const shown = slides.flatMap((slide) => {
     const url = bannerUrl(slide.path);
-    return url ? [{ ...slide, url }] : [];
+    return url ? [{ ...slide, url, phoneUrl: bannerUrl(slide.phonePath) }] : [];
   });
   const several = shown.length > 1;
 
@@ -57,19 +57,33 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
         className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {shown.map((slide, index) => {
+          const sizes = several
+            ? "(min-width: 1440px) 1392px, (min-width: 640px) calc(100vw - 3rem), 92vw"
+            : "(min-width: 1440px) 1392px, 100vw";
+          const { props: wide } = getImageProps({
+            src: slide.url,
+            alt: slide.alt,
+            fill: true,
+            priority: index === 0,
+            sizes,
+            className: "object-cover",
+          });
+          // A separate phone picture, when the owner added one, replaces the wide
+          // one below 640 px; otherwise phones show the middle of the wide one.
+          const phone = slide.phoneUrl
+            ? getImageProps({
+                src: slide.phoneUrl,
+                alt: slide.alt,
+                fill: true,
+                sizes: several ? "92vw" : "100vw",
+              }).props.srcSet
+            : undefined;
           const image = (
-            <Image
-              src={slide.url}
-              alt={slide.alt}
-              fill
-              priority={index === 0}
-              sizes={
-                several
-                  ? "(min-width: 1440px) 1392px, (min-width: 640px) calc(100vw - 3rem), 92vw"
-                  : "(min-width: 1440px) 1392px, 100vw"
-              }
-              className="object-cover"
-            />
+            <picture>
+              {phone ? <source media="(max-width: 639px)" srcSet={phone} /> : null}
+              {/* eslint-disable-next-line jsx-a11y/alt-text -- getImageProps supplies alt */}
+              <img {...wide} />
+            </picture>
           );
           return (
             <li
