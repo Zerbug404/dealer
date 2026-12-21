@@ -9,22 +9,32 @@ import { listMyBusinesses } from "@/modules/accounts/businesses";
 import {
   addOrderNote,
   editOrder,
-  maxNoteLength,
   moveOrder,
   OrderNotFoundError,
+  OrderNotShareableError,
   recordOrderShared,
 } from "./order-detail";
-import { maxLineQuantity, maxReasonLength, shareMessage } from "./rules";
+import { maxLineQuantity, maxNoteLength, maxReasonLength, shareMessage } from "./rules";
 
 // Server actions for the order panel. Owners and staff both work orders
 // (docs/glossary.md). Every id is looked up inside the current business.
 
-export type PanelResult = { ok: true } | { ok: false; error: string };
-export type ShareResult = { ok: true; url: string } | { ok: false; error: string };
+/**
+ * `conflict`: the order changed meanwhile (the panel reloads it); `field`: the
+ * reason or note needs fixing (shown under it); otherwise a general failure.
+ */
+export type PanelResult = { ok: true } | { ok: false; error: string; code?: "conflict" | "field" };
+export type ShareResult =
+  { ok: true; url: string } | { ok: false; error: string; code?: "conflict" | "field" };
 
 const slugInput = z.string().min(1).max(60);
 const idInput = z.uuid();
 const notFound = { ok: false as const, error: "This order was not found. Reload the page." };
+const conflict = {
+  ok: false as const,
+  code: "conflict" as const,
+  error: "This order changed. It now shows the latest version.",
+};
 
 async function start(slug: unknown) {
   const parsed = slugInput.safeParse(slug);
@@ -48,9 +58,7 @@ function failed(error: unknown, where: string): PanelResult {
   if (error instanceof OrderNotFoundError || error instanceof NotFoundError) return notFound;
   const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
   const code = (cause as { code?: string } | undefined)?.code;
-  if (code === "23514") {
-    return { ok: false, error: "The order changed meanwhile. Reload it and try again." };
-  }
+  if (code === "23514") return conflict;
   console.error(where, { name: error instanceof Error ? error.name : typeof error, code });
   return { ok: false, error: "The order could not be saved. Try again." };
 }
@@ -69,7 +77,7 @@ const editErrors: Record<string, string> = {
   "no-lines": "An order needs at least one item. Decline it instead.",
   quantity: "Enter whole quantities from 1.",
   discount: "The discount cannot be more than the subtotal.",
-  "unknown-line": "This order changed meanwhile. Reload it and try again.",
+  "unknown-line": conflict.error,
 };
 
 /** Saves quantities, removed lines and the discount of a pending order. */
@@ -85,7 +93,10 @@ export async function editOrderAction(
   if (!edit.success) return { ok: false, error: "Check the quantities and the discount." };
   try {
     const result = await editOrder(business.id, user.id, id.data, edit.data);
-    if (!result.ok) return { ok: false, error: editErrors[result.reason]! };
+    if (!result.ok) {
+      if (result.reason === "not-pending" || result.reason === "unknown-line") return conflict;
+      return { ok: false, error: editErrors[result.reason]! };
+    }
   } catch (error) {
     return failed(error, "editOrderAction");
   }
@@ -109,17 +120,20 @@ export async function moveOrderAction(
   const text = reasonInput.safeParse(reason);
   if (!business || !id.success || !target.success) return notFound;
   if (!text.success) {
-    return { ok: false, error: `Keep the reason to ${maxReasonLength} characters.` };
+    return {
+      ok: false,
+      code: "field",
+      error: `Keep the reason to ${maxReasonLength} characters.`,
+    };
   }
   try {
     const result = await moveOrder(business.id, user.id, id.data, target.data, text.data);
     if (!result.ok) {
+      if (result.reason !== "reason") return conflict;
       return {
         ok: false,
-        error:
-          result.reason === "reason"
-            ? `Enter a reason the buyer will see, up to ${maxReasonLength} characters.`
-            : "The order changed meanwhile. Reload it and try again.",
+        code: "field",
+        error: `Enter a reason the buyer will see, up to ${maxReasonLength} characters.`,
       };
     }
   } catch (error) {
@@ -142,11 +156,17 @@ export async function addOrderNoteAction(
     .max(maxNoteLength * 2)
     .safeParse(text);
   if (!business || !id.success) return notFound;
-  if (!note.success) return { ok: false, error: `Keep the note to ${maxNoteLength} characters.` };
+  if (!note.success) {
+    return { ok: false, code: "field", error: `Keep the note to ${maxNoteLength} characters.` };
+  }
   try {
     const saved = await addOrderNote(business.id, user.id, id.data, note.data);
     if (!saved) {
-      return { ok: false, error: `Write a note of up to ${maxNoteLength} characters.` };
+      return {
+        ok: false,
+        code: "field",
+        error: `Write a note of up to ${maxNoteLength} characters.`,
+      };
     }
   } catch (error) {
     return failed(error, "addOrderNoteAction");
@@ -173,6 +193,7 @@ export async function shareOrderAction(slug: unknown, orderId: unknown): Promise
     refresh(business.slug);
     return { ok: true, url: `https://wa.me/${order.phone}?text=${encodeURIComponent(text)}` };
   } catch (error) {
+    if (error instanceof OrderNotShareableError) return conflict;
     const result = failed(error, "shareOrderAction");
     return result.ok ? notFound : result;
   }

@@ -16,6 +16,8 @@ type ContentProps = {
   footer?: ReactNode;
   children?: ReactNode;
   className?: string;
+  /** Controls beside the title, outside the heading (a copy button, a status). */
+  titleAction?: ReactNode;
   /** Called as the dialog opens; prevent the default to focus something else. */
   onOpenAutoFocus?: (event: Event) => void;
 };
@@ -31,12 +33,30 @@ function CloseButton() {
   );
 }
 
-function Header({ title, description }: { title: ReactNode; description?: string }) {
+function Header({
+  title,
+  description,
+  titleAction,
+}: {
+  title: ReactNode;
+  description?: string;
+  titleAction?: ReactNode;
+}) {
+  const heading = (
+    <DialogPrimitive.Title className="text-title-sm font-semibold text-text">
+      {title}
+    </DialogPrimitive.Title>
+  );
   return (
     <div className="flex min-w-0 flex-col gap-1 pt-2">
-      <DialogPrimitive.Title className="text-title-sm font-semibold text-text">
-        {title}
-      </DialogPrimitive.Title>
+      {titleAction ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {heading}
+          {titleAction}
+        </div>
+      ) : (
+        heading
+      )}
       {description ? (
         <DialogPrimitive.Description className="text-body text-text-secondary">
           {description}
@@ -93,11 +113,14 @@ export function SidePanelContent({
   footer,
   children,
   className,
+  titleAction,
+  onOpenAutoFocus,
 }: ContentProps) {
   return (
     <DialogPrimitive.Portal>
       <Overlay />
       <DialogPrimitive.Content
+        onOpenAutoFocus={onOpenAutoFocus}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
           "fixed inset-y-0 right-0 z-50 flex w-full animate-slide-in-right flex-col bg-surface pb-safe-bottom shadow-overlay sm:max-w-xl sm:border-l sm:border-border",
@@ -105,7 +128,7 @@ export function SidePanelContent({
         )}
       >
         <div className="flex items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
-          <Header title={title} description={description} />
+          <Header title={title} description={description} titleAction={titleAction} />
           <CloseButton />
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">{children}</div>

@@ -55,10 +55,23 @@ export function orderActions(status: OrderStatus): OrderAction[] {
 }
 
 export const maxReasonLength = 500;
+export const maxNoteLength = 1000;
 
-/** A reason trimmed and checked: null when empty or too long. */
+/**
+ * Text a member writes on an order (a reason the buyer sees, an internal note):
+ * control and direction-changing characters removed, line breaks kept, trimmed.
+ */
+export function cleanOrderText(input: string): string {
+  return input
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
+    .trim();
+}
+
+/** A reason cleaned and checked: null when empty or too long. */
 export function cleanReason(input: string): string | null {
-  const reason = input.trim();
+  const reason = cleanOrderText(input);
   return reason.length >= 1 && reason.length <= maxReasonLength ? reason : null;
 }
 
@@ -150,6 +163,9 @@ export type OrderEdit = {
   discount: number;
 };
 
+/** The largest order subtotal, in cents (the migration's check). */
+export const maxSubtotal = 10_000_000_000_000;
+
 export type EditProblem = "no-lines" | "quantity" | "discount" | "unknown-line";
 
 /**
@@ -174,6 +190,10 @@ export function applyEdit(
     return { ok: false, problem: "quantity" };
   }
   const subtotal = kept.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  // The database caps a subtotal at 10^13 cents; beyond it, a quantity is too large.
+  if (!Number.isSafeInteger(subtotal) || subtotal > maxSubtotal) {
+    return { ok: false, problem: "quantity" };
+  }
   if (!Number.isSafeInteger(edit.discount) || edit.discount < 0 || edit.discount > subtotal) {
     return { ok: false, problem: "discount" };
   }

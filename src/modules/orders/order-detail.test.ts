@@ -9,6 +9,7 @@ import {
   getOrderDetail,
   moveOrder,
   OrderNotFoundError,
+  OrderNotShareableError,
   recordOrderShared,
 } from "./order-detail";
 import { submitOrder } from "./submit";
@@ -198,13 +199,72 @@ describe("notes and sharing", () => {
     const orderId = await place(s);
     expect(await addOrderNote(s.businessId, s.userId, orderId, "  Called the buyer  ")).toBe(true);
     expect(await addOrderNote(s.businessId, s.userId, orderId, "   ")).toBe(false);
+    // Only a confirmed order is sent to the buyer.
+    await expect(recordOrderShared(s.businessId, s.userId, orderId)).rejects.toThrow(
+      OrderNotShareableError,
+    );
+    await moveOrder(s.businessId, s.userId, orderId, "confirmed");
     const shared = await recordOrderShared(s.businessId, s.userId, orderId);
-    expect(shared).toMatchObject({ number: "LL-00001", phone: "94771234567", status: "pending" });
+    expect(shared).toMatchObject({ number: "LL-00001", phone: "94771234567", status: "confirmed" });
     expect(shared.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const { activity } = (await getOrderDetail(s.businessId, s.userId, orderId))!;
     expect(activity.slice(1)).toMatchObject([
       { kind: "note", details: { text: "Called the buyer" } },
-      { kind: "shared", details: { status: "pending" } },
+      { kind: "confirmed" },
+      { kind: "shared", details: { status: "confirmed" } },
     ]);
+  });
+});
+
+describe("staff and large edits", () => {
+  it("lets staff edit and add notes", async () => {
+    const s = await store();
+    const staffId = await addMember(s.businessId, "staff");
+    const orderId = await place(s);
+    const { lines } = (await getOrderDetail(s.businessId, staffId, orderId))!;
+    expect(
+      await editOrder(s.businessId, staffId, orderId, {
+        quantities: { [lines[0]!.id]: 3 },
+        removed: [],
+        discount: 0,
+      }),
+    ).toEqual({ ok: true });
+    expect(await addOrderNote(s.businessId, staffId, orderId, "Packed")).toBe(true);
+    const { activity } = (await getOrderDetail(s.businessId, s.userId, orderId))!;
+    expect(activity.slice(1).map((entry) => [entry.kind, entry.actorUserId])).toEqual([
+      ["edited", staffId],
+      ["note", staffId],
+    ]);
+  });
+
+  it("keeps an edit of many long-named lines within the activity size limit", async () => {
+    const s = await store();
+    const orderId = await place(s);
+    // Twenty-five lines with long Sinhala names (three bytes a character).
+    const name = "ශ්‍රී ලංකා විදුලි පහන් ".repeat(6);
+    // The subtotal check runs at commit, so both writes share one transaction.
+    await admin().transaction(async (tx) => {
+      await tx.execute(sql`insert into order_items
+          (business_id, order_id, product_name, sku, unit_price, quantity, line_total, position)
+        select ${s.businessId}, ${orderId}, ${name} || n, 'X-' || n, 100, 1, 100, 10 + n
+        from generate_series(1, 25) n`);
+      await tx.execute(sql`update orders set subtotal = subtotal + 2500, total = total + 2500
+        where id = ${orderId}`);
+    });
+    const { lines } = (await getOrderDetail(s.businessId, s.userId, orderId))!;
+    const extra = lines.filter((line) => line.sku.startsWith("X-"));
+    expect(
+      await editOrder(s.businessId, s.userId, orderId, {
+        quantities: Object.fromEntries(extra.slice(0, 12).map((line) => [line.id, 2])),
+        removed: extra.slice(12).map((line) => line.id),
+        discount: 0,
+      }),
+    ).toEqual({ ok: true });
+    const entry = (await getOrderDetail(s.businessId, s.userId, orderId))!.activity.at(-1)!;
+    expect(entry).toMatchObject({
+      kind: "edited",
+      details: { changedCount: 12, removedCount: 13 },
+    });
+    expect(new TextEncoder().encode(JSON.stringify(entry.details)).length).toBeLessThan(4096);
   });
 });

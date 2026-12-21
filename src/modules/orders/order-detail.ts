@@ -8,9 +8,12 @@ import { withBusiness } from "@/lib/tenancy";
 import {
   applyEdit,
   canMove,
+  cleanOrderText,
   cleanReason,
   formatOrderNumber,
   maxLineQuantity,
+  maxNoteLength,
+  orderActions,
   type OrderStatus,
 } from "./rules";
 import { orderActivity, orderItems, orders, type OrderActivityKind } from "./schema";
@@ -47,6 +50,8 @@ export type OrderDetail = {
   note: string | null;
   storeName: string;
   priceListName: string;
+  /** An approved trade list priced the order. */
+  trade: boolean;
   subtotal: number;
   deliveryFee: number;
   discount: number;
@@ -57,6 +62,13 @@ export type OrderDetail = {
   lines: OrderLine[];
   activity: OrderActivityEntry[];
 };
+
+export class OrderNotShareableError extends Error {
+  constructor() {
+    super("Only a confirmed order is sent on WhatsApp");
+    this.name = "OrderNotShareableError";
+  }
+}
 
 export class OrderNotFoundError extends Error {
   constructor() {
@@ -82,6 +94,7 @@ const orderColumns = {
   note: orders.note,
   storeName: orders.storeName,
   priceListName: orders.priceListName,
+  trade: orders.trade,
   subtotal: orders.subtotal,
   deliveryFee: orders.deliveryFee,
   discount: orders.discount,
@@ -172,8 +185,25 @@ async function lockOrder(tx: Transaction, businessId: string, orderId: string) {
   return row;
 }
 
-/** Lines named in an edit's activity entry; the rest are counted. */
-const shownChanges = 10;
+/** Activity details stay well under the 4 KB the database allows (0017_orders.sql). */
+const detailsBudget = 3000;
+
+/** Up to `max` whole characters, so a name is never cut inside an emoji. */
+function shortName(name: string, max = 40): string {
+  const characters = Array.from(name);
+  return characters.length > max ? `${characters.slice(0, max).join("")}…` : name;
+}
+
+/** Adds items to `list` while the details stay within the byte budget. */
+function fitWithin<T>(details: Record<string, unknown>, key: string, items: T[]): void {
+  const kept: T[] = [];
+  for (const item of items) {
+    const next = { ...details, [key]: [...kept, item] };
+    if (new TextEncoder().encode(JSON.stringify(next)).length > detailsBudget) break;
+    kept.push(item);
+  }
+  if (kept.length > 0) details[key] = kept;
+}
 
 export type EditInput = {
   quantities: Record<string, number>;
@@ -215,14 +245,20 @@ export async function editOrder(
       const old = before.get(line.id)!;
       if (old.quantity === line.quantity) continue;
       changes.push({
-        product: old.productName.slice(0, 80),
+        product: shortName(old.productName),
         from: old.quantity,
         to: line.quantity,
       });
       await tx
         .update(orderItems)
         .set({ quantity: line.quantity, lineTotal: line.unitPrice * line.quantity })
-        .where(and(eq(orderItems.businessId, businessId), eq(orderItems.id, line.id)));
+        .where(
+          and(
+            eq(orderItems.businessId, businessId),
+            eq(orderItems.orderId, orderId),
+            eq(orderItems.id, line.id),
+          ),
+        );
     }
     const removed = lines.filter((line) => input.removed.includes(line.id));
     if (removed.length > 0) {
@@ -247,28 +283,22 @@ export async function editOrder(
       .where(and(eq(orders.businessId, businessId), eq(orders.id, orderId)));
     const entries: { kind: OrderActivityKind; details: Record<string, unknown> }[] = [];
     if (changes.length > 0 || removed.length > 0) {
-      entries.push({
-        kind: "edited",
-        details: {
-          // Activity details stay under 4 KB: the first lines by name, then a count.
-          ...(changes.length > 0
-            ? { changed: changes.slice(0, shownChanges), changedCount: changes.length }
-            : {}),
-          ...(removed.length > 0
-            ? {
-                removed: removed.slice(0, shownChanges).map((line) => ({
-                  product: line.productName.slice(0, 80),
-                  quantity: line.quantity,
-                })),
-                removedCount: removed.length,
-              }
-            : {}),
-          ...(result.totals.discount !== order.discount
-            ? { discount: { from: order.discount, to: result.totals.discount } }
-            : {}),
-          total: result.totals.total,
-        },
-      });
+      // The totals and counts first; then as many lines by name as fit in the budget.
+      const details: Record<string, unknown> = {
+        total: result.totals.total,
+        ...(result.totals.discount !== order.discount
+          ? { discount: { from: order.discount, to: result.totals.discount } }
+          : {}),
+        ...(changes.length > 0 ? { changedCount: changes.length } : {}),
+        ...(removed.length > 0 ? { removedCount: removed.length } : {}),
+      };
+      fitWithin(details, "changed", changes);
+      fitWithin(
+        details,
+        "removed",
+        removed.map((line) => ({ product: shortName(line.productName), quantity: line.quantity })),
+      );
+      entries.push({ kind: "edited", details });
     } else if (result.totals.discount !== order.discount) {
       // One entry per edit: entries in one transaction share a time and could swap.
       entries.push({
@@ -314,8 +344,6 @@ export async function moveOrder(
   });
 }
 
-export const maxNoteLength = 1000;
-
 /** Adds an internal note. Notes are never shown to the buyer. */
 export async function addOrderNote(
   businessId: string,
@@ -323,7 +351,7 @@ export async function addOrderNote(
   orderId: string,
   text: string,
 ): Promise<boolean> {
-  const note = text.trim();
+  const note = cleanOrderText(text);
   if (note.length === 0 || note.length > maxNoteLength) return false;
   return withBusiness(businessId, userId, async ({ tx }) => {
     await lockOrder(tx, businessId, orderId);
@@ -337,7 +365,8 @@ export async function addOrderNote(
 /** Records that a member shared the order with the buyer, and returns what to send. */
 export async function recordOrderShared(businessId: string, userId: string, orderId: string) {
   return withBusiness(businessId, userId, async ({ tx }) => {
-    await lockOrder(tx, businessId, orderId);
+    const locked = await lockOrder(tx, businessId, orderId);
+    if (!orderActions(locked.status).includes("share")) throw new OrderNotShareableError();
     const [row] = await tx
       .select({
         token: orders.token,

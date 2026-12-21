@@ -85,5 +85,27 @@ for (const [label, viewport] of [
       guest.getByRole("heading", { name: "This order link is not valid" }),
     ).toBeVisible();
     await guestContext.close();
+
+    // The seller opens the order from the inbox and confirms it (ticket 8).
+    await page.setViewportSize(viewport);
+    await page.goto(`/w/${slug}/orders`);
+    await page
+      .getByRole("link", { name: /^Open order [A-Z]{2}-00001$/ })
+      .filter({ visible: true })
+      .click();
+    const panel = page.getByRole("dialog", { name: /^Order [A-Z]{2}-00001$/ });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText("Pending", { exact: true })).toBeVisible();
+    await expect(panel.getByText("Price list: Retail")).toBeVisible();
+    await expect(panel.getByText("Approved buyer")).toHaveCount(0);
+    await expectAccessible(page);
+    await panel.getByRole("button", { name: "Confirm order" }).click();
+    await expect(panel.getByText("Confirmed", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Send on WhatsApp" })).toBeVisible();
+    expect((await storeOrders(slug))[0]!.status).toBe("confirmed");
+    // An order id that is not this business's shows no order.
+    await page.goto(`/w/${slug}/orders?order=00000000-0000-4000-8000-000000000000`);
+    await expect(page.getByRole("dialog", { name: "Order not found" })).toBeVisible();
+    await expectAccessible(page);
   });
 }

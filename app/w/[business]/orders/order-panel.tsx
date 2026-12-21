@@ -2,19 +2,34 @@
 
 import { Check, Copy } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, useTransition } from "react";
+import {
+  Component,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import {
   addOrderNoteAction,
   moveOrderAction,
+  type PanelResult,
   shareOrderAction,
 } from "@/modules/orders/panel-actions";
-import { maxReasonLength, orderActions, type OrderStatus } from "@/modules/orders/rules";
+import {
+  maxNoteLength,
+  maxReasonLength,
+  orderActions,
+  type OrderStatus,
+} from "@/modules/orders/rules";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Dialog, SidePanelContent } from "@/ui/dialog";
 import { Textarea } from "@/ui/input";
+import { Skeleton } from "@/ui/skeleton";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { useToast } from "@/ui/toast";
 import { OrderStatusBadge } from "../../../order-status-badge";
@@ -37,6 +52,7 @@ export type PanelOrder = {
   status: OrderStatus;
   placed: string;
   source: "guest" | "business";
+  /** An approved trade list priced the order (stored on the order). */
   approvedBuyer: boolean;
   customerName: string;
   customerPhone: string;
@@ -68,8 +84,8 @@ function Amount({ label, value, strong }: { label: string; value: string; strong
       className={cn(
         "flex justify-between gap-4",
         strong
-          ? "rounded-md bg-brand-50 px-3 py-2 text-body-lg font-semibold text-text"
-          : "px-3 text-text-secondary",
+          ? "-mx-3 rounded-md bg-brand-50 px-3 py-2 text-body-lg font-semibold text-text"
+          : "text-text-secondary",
       )}
     >
       <dt>{label}</dt>
@@ -88,14 +104,23 @@ function Row({ term, children }: { term: string; children: React.ReactNode }) {
 }
 
 function CopyNumber({ number }: { number: string }) {
+  const toast = useToast();
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
-      aria-label={copied ? `Copied ${number}` : `Copy ${number}`}
+      aria-label={`Copy order number ${number}`}
       className="inline-flex size-touch items-center justify-center rounded-md text-text-secondary hover:bg-muted hover:text-text sm:size-10"
       onClick={async () => {
-        await navigator.clipboard.writeText(number).catch(() => null);
+        const ok = await navigator.clipboard.writeText(number).then(
+          () => true,
+          () => false,
+        );
+        if (!ok) {
+          toast({ tone: "error", title: "The number could not be copied." });
+          return;
+        }
+        toast({ tone: "success", title: `Copied ${number}` });
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }}
@@ -108,6 +133,16 @@ function CopyNumber({ number }: { number: string }) {
     </button>
   );
 }
+
+type Move = "confirmed" | "declined" | "completed" | "cancelled";
+type Busy = Move | "share" | "note" | null;
+
+const movedWords: Record<Move, string> = {
+  confirmed: "confirmed",
+  declined: "declined",
+  completed: "completed",
+  cancelled: "cancelled",
+};
 
 /** The seller's order panel: details, the actions for the current status, notes. */
 export function OrderPanel({
@@ -127,47 +162,96 @@ export function OrderPanel({
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
   const [pending, startTransition] = useTransition();
   const tabIds = useId();
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const openerId = useRef<string | null>(null);
   const actions = orderActions(order.status);
   const close = () => router.replace(closeHref, { scroll: false });
+  const working = pending || busy !== null;
 
-  const move = (to: "confirmed" | "declined" | "completed" | "cancelled") => {
-    if (pending) return;
+  // After the order moves on, focus its title so the new footer reads in order.
+  const shownStatus = useRef(order.status);
+  useEffect(() => {
+    if (shownStatus.current === order.status) return;
+    shownStatus.current = order.status;
+    titleRef.current?.focus();
+  }, [order.status]);
+
+  const closeReason = () => {
+    setAsking(null);
+    setReason("");
+    setReasonError(null);
+    const opener = openerId.current;
+    // The footer re-renders first; then return focus to the button that opened the form.
+    requestAnimationFrame(() => (opener ? document.getElementById(opener)?.focus() : null));
+  };
+
+  const askReason = (kind: "declined" | "cancelled", id: string) => {
+    openerId.current = id;
+    setAsking(kind);
+  };
+
+  /** The order changed elsewhere: say so, close any form and show the latest version. */
+  const conflicted = (result: PanelResult | null) => {
+    if (result && !result.ok && result.code === "conflict") {
+      toast({ tone: "error", title: result.error });
+      setAsking(null);
+      setReason("");
+      setReasonError(null);
+      router.refresh();
+      return true;
+    }
+    return false;
+  };
+
+  const run = (kind: Exclude<Busy, null>, work: () => Promise<void>) => {
+    if (working) return;
+    setBusy(kind);
     startTransition(async () => {
+      try {
+        await work();
+      } finally {
+        setBusy(null);
+      }
+    });
+  };
+
+  const move = (to: Move) =>
+    run(to, async () => {
       const result = await moveOrderAction(slug, order.id, to, reason).catch(() => null);
+      if (conflicted(result)) return;
       if (!result?.ok) {
         const error = result?.error ?? "The order could not be saved. Try again.";
-        if (asking) {
+        if (asking && result?.code === "field") {
           setReasonError(error);
           reasonRef.current?.focus();
         } else toast({ tone: "error", title: error });
         return;
       }
-      const done = {
-        confirmed: "confirmed",
-        declined: "declined",
-        completed: "completed",
-        cancelled: "cancelled",
-      }[to];
-      toast({ tone: "success", title: `Order ${order.number} ${done}` });
+      toast({ tone: "success", title: `Order ${order.number} ${movedWords[to]}` });
       setAsking(null);
       setReason("");
       setReasonError(null);
       router.refresh();
     });
-  };
 
   const share = () => {
-    if (pending) return;
+    if (working) return;
     // Opened during the tap so the browser allows it; pointed at WhatsApp once ready.
     const whatsapp = window.open("", "_blank");
     if (whatsapp) whatsapp.opener = null;
-    startTransition(async () => {
+    run("share", async () => {
       const result = await shareOrderAction(slug, order.id).catch(() => null);
       if (!result?.ok) {
         whatsapp?.close();
+        if (result && result.code === "conflict") {
+          conflicted({ ok: false, error: result.error, code: "conflict" });
+          return;
+        }
         toast({ tone: "error", title: result?.error ?? "WhatsApp could not open. Try again." });
         return;
       }
@@ -177,19 +261,20 @@ export function OrderPanel({
     });
   };
 
-  const addNote = () => {
-    if (pending) return;
-    startTransition(async () => {
+  const addNote = () =>
+    run("note", async () => {
       const result = await addOrderNoteAction(slug, order.id, note).catch(() => null);
+      if (conflicted(result)) return;
       if (!result?.ok) {
         setNoteError(result?.error ?? "The note could not be saved. Try again.");
+        noteRef.current?.focus();
         return;
       }
       setNote("");
       setNoteError(null);
+      toast({ tone: "success", title: "Note added" });
       router.refresh();
     });
-  };
 
   const footer = asking ? (
     <div className="flex w-full flex-col gap-3">
@@ -200,7 +285,7 @@ export function OrderPanel({
         <Textarea
           id="order-reason"
           ref={reasonRef}
-          rows={3}
+          rows={2}
           value={reason}
           maxLength={maxReasonLength}
           aria-invalid={reasonError ? true : undefined}
@@ -218,48 +303,76 @@ export function OrderPanel({
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Button
           variant="secondary"
-          onClick={() => {
-            setAsking(null);
-            setReasonError(null);
-          }}
+          aria-disabled={working || undefined}
+          onClick={() => (working ? null : closeReason())}
         >
           Keep order
         </Button>
-        <Button variant="danger" aria-disabled={pending || undefined} onClick={() => move(asking)}>
-          {asking === "declined" ? "Decline order" : "Cancel order"}
+        <Button
+          variant="danger"
+          aria-disabled={working || undefined}
+          aria-busy={busy === asking || undefined}
+          onClick={() => move(asking)}
+        >
+          {busy === asking
+            ? asking === "declined"
+              ? "Declining"
+              : "Cancelling"
+            : asking === "declined"
+              ? "Decline order"
+              : "Cancel order"}
         </Button>
       </div>
     </div>
   ) : actions.length > 0 ? (
     <>
       {actions.includes("decline") ? (
-        <Button variant="secondary" onClick={() => setAsking("declined")}>
+        <Button
+          id="order-decline"
+          variant="secondary"
+          aria-disabled={working || undefined}
+          onClick={() => (working ? null : askReason("declined", "order-decline"))}
+        >
           Decline
         </Button>
       ) : null}
       {actions.includes("cancel") ? (
-        <Button variant="ghost" onClick={() => setAsking("cancelled")}>
+        <Button
+          id="order-cancel"
+          variant="ghost"
+          aria-disabled={working || undefined}
+          onClick={() => (working ? null : askReason("cancelled", "order-cancel"))}
+        >
           Cancel order
         </Button>
       ) : null}
       {actions.includes("complete") ? (
         <Button
           variant="secondary"
-          aria-disabled={pending || undefined}
+          aria-disabled={working || undefined}
+          aria-busy={busy === "completed" || undefined}
           onClick={() => move("completed")}
         >
-          Mark completed
+          {busy === "completed" ? "Saving" : "Mark completed"}
         </Button>
       ) : null}
       {actions.includes("confirm") ? (
-        <Button aria-disabled={pending || undefined} onClick={() => move("confirmed")}>
-          Confirm order
+        <Button
+          aria-disabled={working || undefined}
+          aria-busy={busy === "confirmed" || undefined}
+          onClick={() => move("confirmed")}
+        >
+          {busy === "confirmed" ? "Confirming" : "Confirm order"}
         </Button>
       ) : null}
       {actions.includes("share") ? (
-        <Button aria-disabled={pending || undefined} onClick={share}>
+        <Button
+          aria-disabled={working || undefined}
+          aria-busy={busy === "share" || undefined}
+          onClick={share}
+        >
           <WhatsAppMark />
-          Send on WhatsApp
+          {busy === "share" ? "Opening WhatsApp" : "Send on WhatsApp"}
         </Button>
       ) : null}
     </>
@@ -269,19 +382,25 @@ export function OrderPanel({
     <Dialog open onOpenChange={(open) => (open ? null : close())}>
       <SidePanelContent
         title={
-          <span className="flex items-center gap-1">
+          <span ref={titleRef} tabIndex={-1} className="outline-none">
             Order <span className="font-mono">{order.number}</span>
-            <CopyNumber number={order.number} />
           </span>
         }
+        titleAction={
+          <>
+            <CopyNumber number={order.number} />
+            <OrderStatusBadge status={order.status} />
+          </>
+        }
+        onOpenAutoFocus={(event) => {
+          // Start on the title, not the copy button, so the order reads from the top.
+          event.preventDefault();
+          titleRef.current?.focus();
+        }}
         description={`${order.placed} · ${order.source === "business" ? "Business order" : "Guest order"}`}
         footer={footer}
       >
         <div className="flex flex-col gap-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <OrderStatusBadge status={order.status} />
-            {order.approvedBuyer ? <Badge tone="brand">Approved buyer</Badge> : null}
-          </div>
           {order.reason ? (
             <p className="rounded-md bg-muted px-4 py-3 text-body text-text">
               <span className="font-medium">Reason: </span>
@@ -303,6 +422,10 @@ export function OrderPanel({
               <WhatsAppMark className="size-4" />
               {order.customerWhatsapp}
             </a>
+            <div className="flex flex-wrap items-center gap-2 text-small text-text-secondary">
+              <span>Price list: {order.priceListName}</span>
+              {order.approvedBuyer ? <Badge tone="brand">Approved buyer</Badge> : null}
+            </div>
           </div>
 
           <div
@@ -328,7 +451,11 @@ export function OrderPanel({
                       ? keys[(index + 1) % keys.length]
                       : event.key === "ArrowLeft"
                         ? keys[(index + keys.length - 1) % keys.length]
-                        : null;
+                        : event.key === "Home"
+                          ? keys[0]
+                          : event.key === "End"
+                            ? keys[keys.length - 1]
+                            : null;
                   if (!next) return;
                   event.preventDefault();
                   setTab(next);
@@ -348,109 +475,208 @@ export function OrderPanel({
 
           <div
             role="tabpanel"
-            id={`${tabIds}-${tab}`}
-            aria-labelledby={`${tabIds}-${tab}-tab`}
+            id={`${tabIds}-items`}
+            aria-labelledby={`${tabIds}-items-tab`}
+            hidden={tab !== "items"}
             tabIndex={0}
             className="flex flex-col gap-4 outline-none"
           >
-            {tab === "items" ? (
-              <>
-                <ul className="flex flex-col divide-y divide-border">
-                  {order.lines.map((line) => (
-                    <li key={line.id} className="flex items-start justify-between gap-4 py-3">
-                      <div className="flex min-w-0 flex-col">
-                        <span className="text-body text-text">{line.productName}</span>
-                        <span className="text-small text-text-secondary">
-                          {[line.variantLabel, line.sku].filter(Boolean).join(" · ")}
-                        </span>
-                        <span className="text-small text-text-secondary tabular-nums">
-                          {line.quantity} × {formatMoney(line.unitPrice)}
-                        </span>
-                      </div>
-                      <span className="shrink-0 text-body font-medium text-text tabular-nums">
-                        {formatMoney(line.lineTotal)}
+            <>
+              <ul className="flex flex-col divide-y divide-border">
+                {order.lines.map((line) => (
+                  <li key={line.id} className="flex items-start justify-between gap-4 py-3">
+                    <div className="flex min-w-0 flex-col">
+                      <span className="text-body text-text">{line.productName}</span>
+                      <span className="text-small text-text-secondary">
+                        {[line.variantLabel, line.sku].filter(Boolean).join(" · ")}
                       </span>
-                    </li>
-                  ))}
-                </ul>
-                <dl className="flex flex-col gap-2 text-body">
-                  <Amount label="Subtotal" value={formatMoney(order.subtotal)} />
-                  {order.method === "delivery" ? (
-                    <Amount
-                      label="Delivery"
-                      value={order.deliveryFee === 0 ? "Free" : formatMoney(order.deliveryFee)}
-                    />
-                  ) : null}
-                  {order.discount > 0 ? (
-                    <Amount label="Discount" value={`−${formatMoney(order.discount)}`} />
-                  ) : null}
-                  <Amount label="Total" value={formatMoney(order.total)} strong />
-                </dl>
-              </>
-            ) : null}
-
-            {tab === "activity" ? (
-              <>
-                <div className="flex flex-col gap-2">
-                  <label htmlFor="order-note" className="text-body font-medium text-text">
-                    Add a note
-                  </label>
-                  <Textarea
-                    id="order-note"
-                    rows={3}
-                    value={note}
-                    maxLength={1000}
-                    aria-invalid={noteError ? true : undefined}
-                    aria-describedby="order-note-message"
-                    onChange={(event) => setNote(event.target.value)}
+                      <span className="text-small text-text-secondary tabular-nums">
+                        {line.quantity} × {formatMoney(line.unitPrice)}
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-body font-medium text-text tabular-nums">
+                      {formatMoney(line.lineTotal)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <dl className="flex flex-col gap-2 text-body">
+                <Amount label="Subtotal" value={formatMoney(order.subtotal)} />
+                {order.method === "delivery" ? (
+                  <Amount
+                    label="Delivery"
+                    value={order.deliveryFee === 0 ? "Free" : formatMoney(order.deliveryFee)}
                   />
-                  <p
-                    id="order-note-message"
-                    className={cn("text-small", noteError ? "text-danger" : "text-text-secondary")}
-                  >
-                    {noteError ?? "Only your team sees notes."}
-                  </p>
-                  <Button
-                    variant="secondary"
-                    className="self-start"
-                    aria-disabled={pending || undefined}
-                    onClick={addNote}
-                  >
-                    Add note
-                  </Button>
-                </div>
-                <ol className="flex flex-col gap-4 border-t border-border pt-4">
-                  {[...order.activity].reverse().map((entry) => (
-                    <li key={entry.id} className="flex flex-col gap-1">
-                      <span className="text-body text-text">{entry.text}</span>
-                      {entry.detail ? (
-                        <span className="text-body break-words whitespace-pre-line text-text-secondary">
-                          {entry.detail}
-                        </span>
-                      ) : null}
-                      <span className="text-small text-text-secondary">{entry.when}</span>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            ) : null}
-
-            {tab === "customer" ? (
-              <dl className="flex flex-col gap-4">
-                <Row term="Name">{order.customerName}</Row>
-                <Row term="WhatsApp">{order.customerWhatsapp}</Row>
-                {order.shopName ? <Row term="Shop">{order.shopName}</Row> : null}
-                <Row term="Type">{order.source === "business" ? "Business" : "Guest"}</Row>
-                <Row term="Price list">{order.priceListName}</Row>
-                <Row term={order.method === "delivery" ? "Deliver to" : "Pickup"}>
-                  {order.method === "delivery" ? order.address : "From your store"}
-                </Row>
-                {order.note ? <Row term="Buyer's note">{order.note}</Row> : null}
+                ) : null}
+                {order.discount > 0 ? (
+                  <Amount label="Discount" value={`−${formatMoney(order.discount)}`} />
+                ) : null}
+                <Amount label="Total" value={formatMoney(order.total)} strong />
               </dl>
-            ) : null}
+            </>
+          </div>
+
+          <div
+            role="tabpanel"
+            id={`${tabIds}-activity`}
+            aria-labelledby={`${tabIds}-activity-tab`}
+            hidden={tab !== "activity"}
+            tabIndex={0}
+            className="flex flex-col gap-4 outline-none"
+          >
+            <>
+              <div className="flex flex-col gap-2">
+                <label htmlFor="order-note" className="text-body font-medium text-text">
+                  Add a note
+                </label>
+                <Textarea
+                  id="order-note"
+                  ref={noteRef}
+                  rows={3}
+                  value={note}
+                  maxLength={maxNoteLength}
+                  aria-invalid={noteError ? true : undefined}
+                  aria-describedby="order-note-message"
+                  onChange={(event) => setNote(event.target.value)}
+                />
+                <p
+                  id="order-note-message"
+                  className={cn("text-small", noteError ? "text-danger" : "text-text-secondary")}
+                >
+                  {noteError ?? "Only your team sees notes."}
+                </p>
+                <Button
+                  variant="secondary"
+                  className="self-start"
+                  aria-disabled={working || undefined}
+                  aria-busy={busy === "note" || undefined}
+                  onClick={addNote}
+                >
+                  {busy === "note" ? "Adding note" : "Add note"}
+                </Button>
+              </div>
+              <ol className="flex flex-col gap-4 border-t border-border pt-4">
+                {[...order.activity].reverse().map((entry) => (
+                  <li key={entry.id} className="flex flex-col gap-1">
+                    <span className="text-body text-text">{entry.text}</span>
+                    {entry.detail ? (
+                      <span className="text-body break-words whitespace-pre-line text-text-secondary">
+                        {entry.detail}
+                      </span>
+                    ) : null}
+                    <span className="text-small text-text-secondary">{entry.when}</span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          </div>
+
+          <div
+            role="tabpanel"
+            id={`${tabIds}-customer`}
+            aria-labelledby={`${tabIds}-customer-tab`}
+            hidden={tab !== "customer"}
+            tabIndex={0}
+            className="flex flex-col gap-4 outline-none"
+          >
+            <dl className="flex flex-col gap-4">
+              <Row term="Name">{order.customerName}</Row>
+              <Row term="WhatsApp">{order.customerWhatsapp}</Row>
+              {order.shopName ? <Row term="Shop">{order.shopName}</Row> : null}
+              <Row term="Type">{order.source === "business" ? "Business" : "Guest"}</Row>
+              <Row term="Price list">{order.priceListName}</Row>
+              <Row term={order.method === "delivery" ? "Deliver to" : "Pickup"}>
+                {order.method === "delivery" ? order.address : "From your store"}
+              </Row>
+              {order.note ? <Row term="Buyer's note">{order.note}</Row> : null}
+            </dl>
           </div>
         </div>
       </SidePanelContent>
     </Dialog>
   );
+}
+
+/** The panel frame while an order loads, or when it cannot be shown. */
+function PanelFrame({
+  closeHref,
+  title,
+  children,
+}: {
+  closeHref: string;
+  title: string;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => (open ? null : router.replace(closeHref, { scroll: false }))}
+    >
+      <SidePanelContent title={title}>{children}</SidePanelContent>
+    </Dialog>
+  );
+}
+
+export function OrderPanelSkeleton({ closeHref }: { closeHref: string }) {
+  return (
+    <PanelFrame closeHref={closeHref} title="Loading order">
+      <div role="status" className="flex flex-col gap-5">
+        <span className="sr-only">Loading order</span>
+        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-28 w-full rounded-lg" />
+        <Skeleton className="h-touch w-full" />
+        {[0, 1, 2].map((key) => (
+          <Skeleton key={key} className="h-14 w-full" />
+        ))}
+      </div>
+    </PanelFrame>
+  );
+}
+
+export function OrderPanelNotFound({ closeHref }: { closeHref: string }) {
+  return (
+    <PanelFrame closeHref={closeHref} title="Order not found">
+      <p className="text-body text-text-secondary">
+        This order was not found. Check the link, or open the order from the list.
+      </p>
+    </PanelFrame>
+  );
+}
+
+function PanelError({ closeHref, retry }: { closeHref: string; retry: () => void }) {
+  const router = useRouter();
+  return (
+    <PanelFrame closeHref={closeHref} title="Order did not load">
+      <div className="flex flex-col items-start gap-4">
+        <p className="text-body text-text-secondary">Something went wrong loading this order.</p>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            retry();
+            router.refresh();
+          }}
+        >
+          Try again
+        </Button>
+      </div>
+    </PanelFrame>
+  );
+}
+
+/** Keeps a failed order panel from taking down the orders list. */
+export class OrderPanelBoundary extends Component<
+  { closeHref: string; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <PanelError closeHref={this.props.closeHref} retry={() => this.setState({ failed: false })} />
+    );
+  }
 }

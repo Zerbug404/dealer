@@ -16,7 +16,6 @@ import { formatWhatsapp } from "@/modules/accounts/rules";
 import { listMembers } from "@/modules/accounts/team";
 import { getOrderDetail, type OrderDetail } from "@/modules/orders/order-detail";
 import { listOrders, type OrderListRow } from "@/modules/orders/orders-list";
-import { listPriceLists } from "@/modules/pricing/price-lists";
 import { orderStatusLabels } from "@/modules/orders/rules";
 import { buttonClasses } from "@/ui/button";
 import { Card } from "@/ui/card";
@@ -26,7 +25,14 @@ import { Skeleton } from "@/ui/skeleton";
 import { OrderStatusBadge } from "../../../order-status-badge";
 import { loadWorkspace } from "../workspace";
 import { ExportOrdersButton } from "./export-button";
-import { OrderPanel, type PanelActivity, type PanelOrder } from "./order-panel";
+import {
+  OrderPanel,
+  OrderPanelBoundary,
+  OrderPanelNotFound,
+  OrderPanelSkeleton,
+  type PanelActivity,
+  type PanelOrder,
+} from "./order-panel";
 
 // Orders (docs/specs/M4-orders.md, ticket 7): the seller's inbox, by status, with
 // search, dates and CSV export. Owners and staff both work orders.
@@ -137,21 +143,19 @@ async function Panel({
   timeZone: string;
   closeHref: string;
 }) {
-  const [order, members, lists] = await Promise.all([
+  const [order, members] = await Promise.all([
     getOrderDetail(businessId, userId, orderId),
     listMembers(businessId, userId),
-    listPriceLists(businessId, userId),
   ]);
-  if (!order) return null;
+  if (!order) return <OrderPanelNotFound closeHref={closeHref} />;
   const names = new Map(members.map((member) => [member.userId, member.name]));
-  const retail = lists.find((list) => list.isRetail)?.name ?? "Retail";
   const panel: PanelOrder = {
     id: order.id,
     number: order.number,
     status: order.status,
     placed: formatDateTime(order.submittedAt, timeZone),
     source: order.source,
-    approvedBuyer: order.source === "business" && order.priceListName !== retail,
+    approvedBuyer: order.trade,
     customerName: order.customerName,
     customerPhone: order.customerPhone,
     customerWhatsapp: formatWhatsapp(`+${order.customerPhone}`),
@@ -173,14 +177,7 @@ async function Panel({
     lines: order.lines,
     activity: activityEntries(order, names, timeZone),
   };
-  return (
-    <OrderPanel
-      key={`${order.id}-${order.status}`}
-      slug={slug}
-      order={panel}
-      closeHref={closeHref}
-    />
-  );
+  return <OrderPanel key={order.id} slug={slug} order={panel} closeHref={closeHref} />;
 }
 
 function Customer({ row }: { row: OrderListRow }) {
@@ -461,14 +458,18 @@ async function Orders({
       </nav>
       <Filters query={query} base={base} showClear={rows.length > 0} />
       {orderId ? (
-        <Panel
-          businessId={business.id}
-          userId={user.id}
-          slug={business.slug}
-          orderId={orderId}
-          timeZone={business.timeZone}
-          closeHref={`${base}${orderListHref(query)}`}
-        />
+        <OrderPanelBoundary key={orderId} closeHref={`${base}${orderListHref(query)}`}>
+          <Suspense fallback={<OrderPanelSkeleton closeHref={`${base}${orderListHref(query)}`} />}>
+            <Panel
+              businessId={business.id}
+              userId={user.id}
+              slug={business.slug}
+              orderId={orderId}
+              timeZone={business.timeZone}
+              closeHref={`${base}${orderListHref(query)}`}
+            />
+          </Suspense>
+        </OrderPanelBoundary>
       ) : null}
       <Card className="overflow-hidden">
         {rows.length === 0 ? (
