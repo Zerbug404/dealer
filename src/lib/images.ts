@@ -9,7 +9,14 @@ export const productImageMaxSide = 1600;
 // The browser shrinks photos to 1,600 px before upload, so 2,048 x 2,048 leaves
 // headroom while bounding the memory one decode can take.
 const maxInputPixels = 2048 * 2048;
+// Linked images (imports) come straight from supplier sites, unshrunk, so they may
+// be larger; 4,096 x 4,096 still bounds one decode to about 64 MB.
+const maxLinkedInputPixels = 4096 * 4096;
 const acceptedFormats = new Set(["jpeg", "png", "webp"]);
+const acceptedLinkedFormats = new Set([...acceptedFormats, "gif"]);
+
+/** Where the bytes came from: a browser upload or an image link in an import. */
+export type ImageSource = "upload" | "link";
 
 sharp.cache(false);
 sharp.concurrency(1);
@@ -18,9 +25,16 @@ const startsWith = (bytes: Uint8Array, signature: number[], offset = 0) =>
   bytes.length >= offset + signature.length &&
   signature.every((byte, index) => bytes[offset + index] === byte);
 
-/** Whether the bytes start like a JPEG, PNG or WebP file. Checked before sharp sees them. */
-function looksLikeAcceptedImage(bytes: Uint8Array): boolean {
-  const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0));
+const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0));
+
+/** Whether the bytes start like a JPEG, PNG or WebP file (or GIF, for links). Checked before sharp sees them. */
+function looksLikeAcceptedImage(bytes: Uint8Array, source: ImageSource): boolean {
+  if (
+    source === "link" &&
+    (startsWith(bytes, ascii("GIF87a")) || startsWith(bytes, ascii("GIF89a")))
+  ) {
+    return true;
+  }
   return (
     startsWith(bytes, [0xff, 0xd8, 0xff]) ||
     startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) ||
@@ -37,15 +51,23 @@ export class UnreadableImageError extends Error {
 }
 
 /**
- * Decodes a JPEG, PNG or WebP image of at most 2,048 x 2,048 pixels, turns it upright, fits it within
+ * Decodes a JPEG, PNG or WebP image of at most 2,048 x 2,048 pixels (links: also
+ * single-frame GIF, up to 4,096 x 4,096), turns it upright, fits it within
  * 1,600 x 1,600 px (never enlarging) and encodes it as WebP.
  */
-export async function toProductWebp(bytes: Uint8Array): Promise<Buffer> {
-  if (!looksLikeAcceptedImage(bytes)) throw new UnreadableImageError();
+export async function toProductWebp(
+  bytes: Uint8Array,
+  source: ImageSource = "upload",
+): Promise<Buffer> {
+  if (!looksLikeAcceptedImage(bytes, source)) throw new UnreadableImageError();
+  const formats = source === "link" ? acceptedLinkedFormats : acceptedFormats;
   try {
-    const image = sharp(bytes, { limitInputPixels: maxInputPixels, failOn: "error" });
+    const image = sharp(bytes, {
+      limitInputPixels: source === "link" ? maxLinkedInputPixels : maxInputPixels,
+      failOn: "error",
+    });
     const { format, pages } = await image.metadata();
-    if (!format || !acceptedFormats.has(format) || (pages ?? 1) > 1) {
+    if (!format || !formats.has(format) || (pages ?? 1) > 1) {
       throw new UnreadableImageError();
     }
     return await image

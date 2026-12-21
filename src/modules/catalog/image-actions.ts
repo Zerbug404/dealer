@@ -1,60 +1,23 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
-import { requireUser } from "@/lib/auth";
 import { toProductWebp, UnreadableImageError } from "@/lib/images";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { NotFoundError } from "@/lib/tenancy";
-import { listMyBusinesses } from "@/modules/accounts/businesses";
 import {
-  addProductImage,
-  getProductImages,
-  isProductImagePath,
-  removeProductImage,
-  setProductCover,
-  TooManyImagesError,
-} from "./images";
-import { maxImageBytes, maxImagesPerProduct } from "./rules";
+  checkImageRoom,
+  imageTarget as target,
+  type ImagesResult,
+  logImageFailure as logFailure,
+  productNotFound as notFound,
+  removeImageFile as removeFile,
+  storeProductImage,
+} from "./image-storage";
+import { isProductImagePath, removeProductImage, setProductCover } from "./images";
+import { maxImageBytes } from "./rules";
 
 // Product image actions for owners and staff (M1 ticket 4).
 
-export type ImagesResult = { ok: true; images: string[] } | { ok: false; error: string };
-
-const bucket = "product-images";
-const slugInput = z.string().min(1).max(60);
-const notFound = { ok: false as const, error: "This product was not found. Reload the page." };
-
-function logFailure(where: string, error: unknown) {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  console.error(where, {
-    name: error instanceof Error ? error.name : typeof error,
-    code: (cause as { code?: string } | undefined)?.code,
-  });
-}
-
-/** The active business behind a store address and the product id, if both are valid. */
-async function target(slug: unknown, productId: unknown) {
-  const user = await requireUser(`/w/${encodeURIComponent(String(slug))}/products`);
-  const parsedSlug = slugInput.safeParse(slug);
-  const id = z.uuid().safeParse(productId);
-  if (!parsedSlug.success || !id.success) return null;
-  const business = (await listMyBusinesses(user.id)).find(
-    (item) => item.slug === parsedSlug.data && item.status === "active",
-  );
-  return business ? { user, business, productId: id.data.toLowerCase() } : null;
-}
-
-async function removeFile(path: string) {
-  try {
-    const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.storage.from(bucket).remove([path]);
-    if (error) throw error;
-  } catch (error) {
-    logFailure("removing a product image failed", error);
-  }
-}
+export type { ImagesResult } from "./image-storage";
 
 /**
  * Adds one image at the end of the product's images. The browser resizes photos
@@ -70,18 +33,8 @@ export async function uploadProductImageAction(
   const file = formData.get("image");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an image." };
   if (file.size > maxImageBytes) return { ok: false, error: "The image must be 2 MB or smaller." };
-
-  const { user, business } = found;
-  try {
-    const current = await getProductImages(business.id, user.id, found.productId);
-    if (current.length >= maxImagesPerProduct) {
-      return { ok: false, error: `A product can have up to ${maxImagesPerProduct} images.` };
-    }
-  } catch (error) {
-    if (error instanceof NotFoundError) return notFound;
-    logFailure("getProductImages failed", error);
-    return { ok: false, error: "The image was not added. Try again." };
-  }
+  const full = await checkImageRoom(found);
+  if (full) return full;
 
   let bytes: Buffer;
   try {
@@ -90,33 +43,9 @@ export async function uploadProductImageAction(
     if (!(error instanceof UnreadableImageError)) logFailure("image conversion failed", error);
     return { ok: false, error: "This image could not be read. Use a PNG, JPG or WebP photo." };
   }
-  if (bytes.length > maxImageBytes) {
-    return { ok: false, error: "This image is too large. Try another." };
-  }
-
-  const path = `${business.id}/${found.productId}/${randomUUID()}.webp`;
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.storage.from(bucket).upload(path, bytes, {
-    contentType: "image/webp",
-    // One day, so a removed photo stops being served soon after.
-    cacheControl: "86400",
-    upsert: false,
-  });
-  if (error) {
-    logFailure("product image upload failed", error);
-    return { ok: false, error: "The image was not uploaded. Try again." };
-  }
-  try {
-    const images = await addProductImage(business.id, user.id, found.productId, path);
-    revalidatePath(`/w/${business.slug}/products`);
-    return { ok: true, images };
-  } catch (failure) {
-    await removeFile(path);
-    if (failure instanceof TooManyImagesError) return { ok: false, error: failure.message };
-    if (failure instanceof NotFoundError) return notFound;
-    logFailure("addProductImage failed", failure);
-    return { ok: false, error: "The image was not added. Try again." };
-  }
+  const result = await storeProductImage(found, bytes);
+  if (result.ok) revalidatePath(`/w/${found.business.slug}/products`);
+  return result;
 }
 
 /** Removes one image from the product and deletes its file. */

@@ -48,6 +48,31 @@ describe("toProductWebp", () => {
       UnreadableImageError,
     );
   });
+
+  it("accepts single-frame GIFs and larger photos from image links only", async () => {
+    const gif = await photo(40, 30, "gif");
+    const fromGif = await sharp(await toProductWebp(gif, "link")).metadata();
+    expect([fromGif.format, fromGif.width, fromGif.height]).toEqual(["webp", 40, 30]);
+    const large = await photo(4000, 3000, "jpeg");
+    await expect(toProductWebp(large)).rejects.toThrow(UnreadableImageError);
+    expect((await sharp(await toProductWebp(large, "link")).metadata()).width).toBe(1600);
+    await expect(toProductWebp(await photo(8000, 8000, "png"), "link")).rejects.toThrow(
+      UnreadableImageError,
+    );
+  });
+
+  it("refuses animated GIFs from links", async () => {
+    // Two different 10 x 20 frames stacked into one 10 x 40 strip.
+    const raw = Buffer.alloc(10 * 40 * 3);
+    raw.fill(255, 600);
+    const animated = await sharp(raw, {
+      raw: { width: 10, height: 40, channels: 3, pageHeight: 20 },
+    })
+      .gif({ loop: 0, delay: [100, 100] })
+      .toBuffer();
+    expect((await sharp(animated).metadata()).pages).toBe(2);
+    await expect(toProductWebp(animated, "link")).rejects.toThrow(UnreadableImageError);
+  });
 });
 
 describe("toLinkPreviewJpeg", () => {

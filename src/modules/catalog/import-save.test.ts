@@ -160,6 +160,19 @@ describe("saving an import", () => {
     expect(count).toHaveLength(2);
   });
 
+  it("asks for image links only for products that have no photos yet", async () => {
+    const seller = await createBusiness();
+    const first = await runImport(seller, file);
+    const productId = first.images[0]!.productId;
+    // Still no photos (the links were not fetched): the next run asks again.
+    expect((await runImport(seller, file)).images).toEqual(first.images);
+    await admin()
+      .update(products)
+      .set({ images: [`${seller.businessId}/${productId}/${crypto.randomUUID()}.webp`] })
+      .where(eq(products.id, productId));
+    expect((await runImport(seller, file)).images).toEqual([]);
+  });
+
   it("updates only what changed and keeps values for empty cells", async () => {
     const seller = await createBusiness();
     await runImport(seller, file);
