@@ -143,7 +143,7 @@ type Change = "category" | "status" | "featured" | "price" | "percent" | "delete
 const titles: Record<Change, string> = {
   category: "Set category",
   status: "Set status",
-  featured: "Set Featured",
+  featured: "Set featured",
   price: "Set Retail price",
   percent: "Change Retail price by percentage",
   delete: "Delete",
@@ -368,7 +368,7 @@ export function BulkBar({
                 <Field
                   id="bulk-featured"
                   label="Featured"
-                  hint="Featured products show in the Featured section of your store home."
+                  hint="Shown in the Featured section of your store home."
                 >
                   <Select name="featured" defaultValue="yes">
                     <option value="yes">Featured</option>
