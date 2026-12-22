@@ -14,6 +14,6 @@ The build spec lists a `pdf_path` on bills (PDFs in Supabase Storage) and an Inn
 
 ## Consequences
 
-- No storage bucket, migration or job for bills or analytics in M5.
+- No storage bucket, totals table or background job in M5. The only schema change is migration 0019 (bills, bill lines, payments and the events index).
 - Each PDF download costs one render (well under a second for a 20-line bill). If downloads become heavy, caching the file per bill is safe because bills never change.
 - When a business's events grow large enough for range counts to be slow, a daily totals table filled by a job can be added behind the same query functions without changing the screens.
