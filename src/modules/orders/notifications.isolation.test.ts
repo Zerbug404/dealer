@@ -4,7 +4,12 @@ import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { order, type Business } from "@/test/orders";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { saveOrderEmailAction } from "./notification-actions";
-import { getOrderEmailSetting, newOrderEmailText, sendNewOrderEmail } from "./notifications";
+import {
+  allEmailsKey,
+  getOrderEmailSetting,
+  newOrderEmailText,
+  sendNewOrderEmail,
+} from "./notifications";
 
 // The new-order email (migration 0023, docs/specs/M6-launch.md): only the seller's own
 // members, only for an order just placed, and only while the setting is on.
@@ -24,6 +29,8 @@ let a: Business;
 let b: Business;
 
 beforeEach(async () => {
+  // Every test shares the platform's daily count.
+  await admin().execute(sql`delete from rate_limits where key = ${allEmailsKey}`);
   vi.stubEnv("RESEND_API_KEY", "re_test");
   vi.stubEnv("EMAIL_FROM", "DEALER <orders@example.test>");
   requests = [];
@@ -87,6 +94,35 @@ describe("sendNewOrderEmail", () => {
     expect(await sendNewOrderEmail(limited.token, origin)).toBe(false);
     const other = await order(b, { status: "pending" });
     expect(await sendNewOrderEmail(other.token, origin)).toBe(true);
+  });
+
+  it("counts each recipient towards the store's day, for that store only", async () => {
+    await addMember(a.businessId, "staff");
+    const key = rateLimitKey("store-emails-day", a.slug);
+    const { max } = rateLimits.storeEmailsPerDay;
+    await hitRateLimit(key, rateLimits.storeEmailsPerDay, max - 3);
+    // Two recipients fit in the three left; the next two do not fit in the one left.
+    const fits = await order(a, { status: "pending" });
+    expect(await sendNewOrderEmail(fits.token, origin)).toBe(true);
+    const over = await order(a, { status: "pending" });
+    expect(await sendNewOrderEmail(over.token, origin)).toBe(false);
+    const other = await order(b, { status: "pending" });
+    expect(await sendNewOrderEmail(other.token, origin)).toBe(true);
+    expect(requests).toHaveLength(2);
+  });
+
+  it("stops every store at the platform's daily limit, and says so in the logs", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { max } = rateLimits.allEmailsPerDay;
+    await hitRateLimit(allEmailsKey, rateLimits.allEmailsPerDay, max - 1);
+    const last = await order(a, { status: "pending" });
+    expect(await sendNewOrderEmail(last.token, origin)).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+    const over = await order(b, { status: "pending" });
+    expect(await sendNewOrderEmail(over.token, origin)).toBe(false);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(requests).toHaveLength(1);
+    warn.mockRestore();
   });
 
   it("sends nothing without email set up", async () => {
