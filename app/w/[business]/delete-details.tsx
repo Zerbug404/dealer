@@ -41,7 +41,7 @@ export function DeleteDetails({
     if (busy) return;
     setError(undefined);
     startTransition(async () => {
-      const result = await deleteCustomerDetailsAction(slug, phone).catch(() => null);
+      const result = await deleteCustomerDetailsAction(slug, phone, orders).catch(() => null);
       if (!result?.ok) {
         setError(
           result?.error ?? "The details were not deleted. Check your connection and try again.",
@@ -49,7 +49,7 @@ export function DeleteDetails({
         return;
       }
       setOpen(false);
-      toast({ tone: "success", title: `Details deleted from ${count(result.orders, "order")}` });
+      toast({ tone: "success", title: `Details deleted from ${count(orders, "order")}` });
       router.refresh();
       // After the dialog has handed focus back to its button.
       setTimeout(() => document.getElementById(focusId)?.focus(), 50);
@@ -100,7 +100,8 @@ export function DeleteDetails({
           ) : null}
           <p>
             The name, WhatsApp number, shop, address and note are removed from{" "}
-            {count(orders, "order")} and any bills. Items, totals and payments stay.
+            {orders === 1 ? "the 1 guest order" : `all ${count(orders, "guest order")}`} with this
+            number, and any bills. Items, totals and payments stay.
           </p>
           <p className="text-text-secondary">
             Notes, reasons and payment references your team wrote stay too.

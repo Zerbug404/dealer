@@ -80,7 +80,7 @@ describe("deleting a guest's details", () => {
     expect(before.orders).toMatch(personal);
     expect(before.bills).toMatch(personal);
 
-    expect(await deleteCustomerDetailsAction(a.slug, phone)).toEqual({ ok: true, orders: 2 });
+    expect(await deleteCustomerDetailsAction(a.slug, phone, 2)).toEqual({ ok: true });
 
     const after = await records(a);
     for (const text of Object.values(after)) expect(text).not.toMatch(personal);
@@ -93,7 +93,23 @@ describe("deleting a guest's details", () => {
     // B has a customer with the same number.
     expect(await records(b)).toEqual(other);
     // A second time there is nothing left to delete.
-    expect(await deleteCustomerDetailsAction(a.slug, phone)).toMatchObject({ ok: false });
+    expect(await deleteCustomerDetailsAction(a.slug, phone, 1)).toMatchObject({ ok: false });
+  });
+
+  it("changes nothing when the guest has ordered again since the owner looked", async () => {
+    const billed = await order(a);
+    await issueBill(a.businessId, a.userId, billed.id);
+    await order(a, { status: "pending" });
+    const before = await records(a);
+    expect(await deleteCustomerDetailsAction(a.slug, phone, 1)).toEqual({
+      ok: false,
+      error: expect.stringContaining("have changed"),
+    });
+    for (const shown of [0, 1.5, "2", undefined]) {
+      expect(await deleteCustomerDetailsAction(a.slug, phone, shown)).toMatchObject({ ok: false });
+    }
+    expect(await records(a)).toEqual(before);
+    expect(await deleteCustomerDetailsAction(a.slug, phone, 2)).toEqual({ ok: true });
   });
 
   it("unlinks a guest who was signed in when they ordered", async () => {
@@ -102,7 +118,7 @@ describe("deleting a guest's details", () => {
     await admin()
       .execute(sql`insert into order_activity (business_id, order_id, actor_user_id, kind)
       values (${a.businessId}, ${id}, ${b.userId}, 'created')`);
-    await deleteCustomerDetailsAction(a.slug, phone);
+    await deleteCustomerDetailsAction(a.slug, phone, 1);
     for (const text of Object.values(await records(a))) expect(text).not.toContain(b.userId);
   });
 
@@ -113,13 +129,13 @@ describe("deleting a guest's details", () => {
       buyer_business_id = ${buyer.businessId} where id = ${id}`);
     await issueBill(a.businessId, a.userId, id);
     const before = await records(a);
-    expect(await deleteCustomerDetailsAction(a.slug, phone)).toMatchObject({ ok: false });
+    expect(await deleteCustomerDetailsAction(a.slug, phone, 1)).toMatchObject({ ok: false });
     expect(await records(a)).toEqual(before);
   });
 
   it("can still bill a confirmed order afterwards, but not send it on WhatsApp", async () => {
     const { id } = await order(a);
-    await deleteCustomerDetailsAction(a.slug, phone);
+    await deleteCustomerDetailsAction(a.slug, phone, 1);
     await issueBill(a.businessId, a.userId, id);
     expect((await records(a)).bills).toContain("Deleted customer");
     await expect(recordOrderShared(a.businessId, a.userId, id)).rejects.toThrow(/WhatsApp/);
@@ -129,15 +145,15 @@ describe("deleting a guest's details", () => {
     await order(a);
     const before = await records(a);
     session.userId = await addMember(a.businessId, "staff");
-    expect(await deleteCustomerDetailsAction(a.slug, phone)).toEqual({
+    expect(await deleteCustomerDetailsAction(a.slug, phone, 1)).toEqual({
       ok: false,
       error: "Only an owner can delete customer details.",
     });
     const staff = session.userId;
     session.userId = b.userId;
-    expect(await deleteCustomerDetailsAction(a.slug, phone)).toMatchObject({ ok: false });
+    expect(await deleteCustomerDetailsAction(a.slug, phone, 1)).toMatchObject({ ok: false });
     session.userId = null;
-    await expect(deleteCustomerDetailsAction(a.slug, phone)).rejects.toThrow("signed out");
+    await expect(deleteCustomerDetailsAction(a.slug, phone, 1)).rejects.toThrow("signed out");
 
     // The database refuses them too, whatever the app does.
     for (const fn of ["delete_guest_order_details", "delete_guest_bill_details"]) {
@@ -154,7 +170,7 @@ describe("deleting a guest's details", () => {
     await admin().execute(sql`update businesses set status = 'suspended'
       where id = ${a.businessId}`);
     session.userId = a.userId;
-    expect(await deleteCustomerDetailsAction(a.slug, phone)).toMatchObject({ ok: false });
+    expect(await deleteCustomerDetailsAction(a.slug, phone, 1)).toMatchObject({ ok: false });
     expect(await records(a)).toEqual(before);
   });
 });
