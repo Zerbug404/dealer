@@ -22,6 +22,11 @@ type ContentProps = {
   onOpenAutoFocus?: (event: Event) => void;
 };
 
+type DialogContentProps = ContentProps & {
+  /** Where it sits on phones. "top" keeps results above the on-screen keyboard. */
+  phoneEdge?: "top" | "bottom";
+};
+
 function CloseButton() {
   return (
     <DialogPrimitive.Close
@@ -78,7 +83,8 @@ export function DialogContent({
   children,
   className,
   onOpenAutoFocus,
-}: ContentProps) {
+  phoneEdge = "bottom",
+}: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
       <Overlay />
@@ -87,7 +93,9 @@ export function DialogContent({
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
           "fixed top-1/2 left-1/2 z-50 flex max-h-dvh w-full max-w-lg -translate-x-1/2 -translate-y-1/2 animate-pop-in flex-col rounded-lg border border-border bg-surface shadow-overlay",
-          "max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-safe-bottom",
+          phoneEdge === "top"
+            ? "max-sm:top-0 max-sm:translate-y-0 max-sm:rounded-t-none"
+            : "max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-safe-bottom",
           className,
         )}
       >

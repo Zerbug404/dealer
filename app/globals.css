@@ -198,3 +198,8 @@
     display: none;
   }
 }
+
+/* The browser's own clear button is off-palette; Escape or deleting the text clears a search. */
+input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+}
