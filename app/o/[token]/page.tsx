@@ -177,10 +177,12 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
               <h2 className="text-title-sm font-semibold text-text">Your details</h2>
               <dl className="flex flex-col gap-3 text-body">
                 <Row term="Name">{order.customerName}</Row>
-                <Row term="WhatsApp">{formatWhatsapp(`+${order.customerPhone}`)}</Row>
+                {order.customerPhone ? (
+                  <Row term="WhatsApp">{formatWhatsapp(`+${order.customerPhone}`)}</Row>
+                ) : null}
                 {order.shopName ? <Row term="Shop">{order.shopName}</Row> : null}
                 {order.method === "delivery" ? (
-                  <Row term="Deliver to">{order.address}</Row>
+                  <Row term="Deliver to">{order.address ?? "Address deleted"}</Row>
                 ) : (
                   <Row term="Pickup">From {order.storeName}</Row>
                 )}
