@@ -1,4 +1,5 @@
-// Test support: orders made directly in the database, for bill tests.
+// Test support: orders written straight into the database (as the owner role), so bill
+// tests do not depend on the storefront checkout. Test code only.
 import { randomBytes, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";

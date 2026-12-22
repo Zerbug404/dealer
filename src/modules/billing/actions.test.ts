@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
-import { order } from "./test-orders";
+import { order } from "@/test/orders";
 
 // issueBillAction (docs/specs/M5-billing.md, ticket 4): members of the signed-in
 // user's own, active business only.

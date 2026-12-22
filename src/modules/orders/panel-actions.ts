@@ -190,8 +190,9 @@ export async function shareOrderAction(slug: unknown, orderId: unknown): Promise
   if (!business || !id.success) return notFound;
   try {
     const origin = await siteOrigin();
-    const order = await recordOrderShared(business.id, user.id, id.data);
+    // The bill first, so a failure here records no share that was never sent.
     const bill = await billForOrder(business.id, user.id, id.data);
+    const order = await recordOrderShared(business.id, user.id, id.data);
     const text = shareMessage({
       store: order.storeName,
       number: order.number,
