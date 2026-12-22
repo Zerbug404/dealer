@@ -80,7 +80,7 @@ Migrations 0020 to 0024 are applied to `dealer-dev`. Still open:
 
 - The first platform admin, then one real check of the admin pages on the live site.
 - New-order emails: built, but nothing is sent until the Resend account below exists.
-- Error alerts (Sentry): not built yet; the code needs the project and its DSN. Uptime alerts: need the monitor below.
+- Error alerts (Sentry): built (decision 0016), but nothing is sent until the DSN below exists. Uptime alerts: need the monitor below.
 - The second restore test, from a Supabase backup, once the plan has backups.
 
 ## Needed from the founder for M6

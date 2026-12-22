@@ -1,0 +1,28 @@
+# 0016 Error alerts with Sentry
+
+Date: 2026-12-22. Status: accepted (the founder approved the package).
+
+## Decision
+
+Server and browser errors are sent to Sentry with its official package, `@sentry/nextjs`. Everything is off until `NEXT_PUBLIC_SENTRY_DSN` is set, and then nothing of the package is loaded.
+
+- **Server:** `instrumentation.ts` reports every error Next gives to `onRequestError` (pages, routes, server actions) and promises nobody handled.
+- **Browser:** error pages call `useCrashReport`. The package is downloaded only after a page has crashed, because the store home page is close to its speed limit. An error that happened on the server is not reported twice. Errors in a click that do not break the page are not reported.
+- **Errors only:** no tracing, session replay, page addresses, clicks or request data.
+
+## Personal data
+
+An alert is built from a list of allowed fields (`cleanEvent` in `src/lib/error-report.ts`): the kind of error, a cleaned message, where in the code it happened, the route as written in the code (`/o/[token]`), the version, and the reference the error page shows. The person, address, request, cookies and values of variables are never included. Messages lose query values, quoted text, emails, phone numbers and secret links.
+
+A new kind of personal data in messages needs a rule and a test there. Prefer errors that do not repeat what a person typed.
+
+## Setting it up
+
+1. Create a Sentry project of type Next.js. In its settings, under Security & Privacy, turn on "Prevent Storing of IP Addresses".
+2. In Vercel, add `NEXT_PUBLIC_SENTRY_DSN` for Production only and redeploy. The DSN is not a secret: it only allows sending reports.
+3. Sentry emails its owner about each new kind of error. Change that under Alerts.
+
+## Consequences
+
+- Code in alerts is minified, so the function names are short. The route, message and reference lead to the full error in Vercel's logs. Readable code needs source maps and a secret Sentry token in the build; add them if this proves too little.
+- The package is a large dependency for the server. It stays out of every page's JavaScript.

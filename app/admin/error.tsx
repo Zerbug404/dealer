@@ -2,9 +2,11 @@
 
 import { Button } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
+import { useCrashReport } from "@/ui/use-crash-report";
 
 /** Shown when an admin page fails to load. */
-export default function AdminError({ retry }: { error: Error; retry: () => void }) {
+export default function AdminError({ error, retry }: { error: Error; retry: () => void }) {
+  useCrashReport(error);
   return (
     <Card className="mx-auto w-full max-w-sm">
       <CardBody className="flex flex-col gap-4">
