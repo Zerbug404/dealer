@@ -5,6 +5,8 @@ import { formatMoney } from "@/lib/money";
 import { siteOrigin } from "@/lib/site-origin";
 import { formatDateTime } from "@/lib/time";
 import { formatWhatsapp } from "@/modules/accounts/rules";
+import { getBillByToken } from "@/modules/billing/bill-link";
+import { billLabelWords, paymentStatusLabels } from "@/modules/billing/rules";
 import { getOrderByToken, type OrderLinkView } from "@/modules/orders/order-link";
 import { buyerMessage } from "@/modules/orders/rules";
 import { Badge } from "@/ui/badge";
@@ -80,7 +82,8 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
       </StatusPage>
     );
   }
-  const link = `${await siteOrigin()}/o/${token}`;
+  const [origin, bill] = await Promise.all([siteOrigin(), getBillByToken(token, order.number)]);
+  const link = `${origin}/o/${token}`;
   const whatsapp = order.storeWhatsapp
     ? `https://wa.me/${order.storeWhatsapp}?text=${encodeURIComponent(
         buyerMessage({ store: order.storeName, number: order.number, link }),
@@ -213,6 +216,23 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
             ) : null}
             <Amount label="Total" value={formatMoney(order.total)} strong />
           </dl>
+          {bill ? (
+            <div className="flex flex-col gap-3 border-t border-border pt-4">
+              <p className="text-body text-text">
+                {billLabelWords[bill.label].title} <span className="font-mono">{bill.number}</span>
+                <span className="text-text-secondary">
+                  {" · "}
+                  {bill.voided ? "Void" : paymentStatusLabels[bill.paymentStatus]}
+                </span>
+              </p>
+              <Link
+                href={`/o/${token}/bill`}
+                className={buttonClasses({ variant: "secondary", size: "lg", className: "w-full" })}
+              >
+                View {billLabelWords[bill.label].word}
+              </Link>
+            </div>
+          ) : null}
         </section>
       </div>
     </main>
