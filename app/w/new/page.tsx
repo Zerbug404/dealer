@@ -14,18 +14,12 @@ export const metadata: Metadata = { title: "Create your business · DEALER" };
 async function SignedInAs() {
   const user = await requireUser("/w/new");
   return (
-    <form
-      action={signOut}
-      className="flex flex-wrap items-center justify-center gap-x-2 text-small"
-    >
+    <form action={signOut} className="flex flex-wrap items-center justify-center text-small">
       <span className="break-all text-text-secondary">Signed in as {user.email}</span>
-      <Link
-        href="/account/purchases"
-        className={buttonClasses({ variant: "ghost", className: "px-2" })}
-      >
+      <Link href="/account/purchases" className={buttonClasses({ variant: "ghost" })}>
         Your purchases
       </Link>
-      <Button type="submit" variant="ghost" className="px-2">
+      <Button type="submit" variant="ghost">
         Sign out
       </Button>
     </form>

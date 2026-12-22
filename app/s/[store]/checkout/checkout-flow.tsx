@@ -55,7 +55,7 @@ const refusalText: Record<string, string> = {
   method: "The store changed how it takes orders. Choose pickup or delivery again.",
   limited: "Too many orders were sent just now. Wait a few minutes and try again.",
   refused: "This store is not taking orders now.",
-  buyer: "Who this order is for has changed. Check your details and send again.",
+  buyer: "This order is now for a different buyer. Check your details, then review it again.",
   "own-store": "You work for this store, so you can’t order from it.",
   invalid: "Check your details and send again.",
   check: "The security check did not pass. Wait for it to finish and send again.",
@@ -87,6 +87,20 @@ export function CheckoutFlow({
     address: "",
     note: "",
   });
+  // When the buyer changes under an open checkout, what was filled in for the old one goes;
+  // what they typed stays.
+  const [filledFrom, setFilledFrom] = useState(prefill);
+  if ((prefill?.buyingAs?.id ?? null) !== (filledFrom?.buyingAs?.id ?? null)) {
+    setFilledFrom(prefill);
+    setDetails((current) => ({
+      ...current,
+      phone: current.phone === (filledFrom?.phone ?? "") ? (prefill?.phone ?? "") : current.phone,
+      shopName:
+        current.shopName === (filledFrom?.shopName ?? "")
+          ? (prefill?.shopName ?? "")
+          : current.shopName,
+    }));
+  }
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -746,7 +760,7 @@ function SentView({
               href="/account/purchases"
               className="inline-flex min-h-touch items-center text-body font-medium text-accent underline-offset-4 hover:underline"
             >
-              Your purchases
+              See all your purchases
             </Link>
           ) : null}
         </CardBody>

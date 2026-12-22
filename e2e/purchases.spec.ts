@@ -54,7 +54,7 @@ test("a person without a business finds their order in Your purchases", async ({
   await buyer.getByRole("button", { name: "Send order on WhatsApp" }).click();
   await expect(buyer.getByRole("heading", { name: /^Order .+-00001 is saved$/ })).toBeVisible();
   await expectAccessible(buyer);
-  await buyer.getByRole("link", { name: "Your purchases" }).click();
+  await buyer.getByRole("link", { name: "See all your purchases" }).click();
   await expect(buyer).toHaveTitle("Your purchases · DEALER");
   const order = buyer.getByRole("link", { name: /Own Traders.*-00001/ });
   await expect(order).toBeVisible();
