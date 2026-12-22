@@ -5,12 +5,12 @@ export const metadata: Metadata = { title: "Privacy · DEALER" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="20 Dec 2026">
+    <LegalPage title="Privacy policy" updated="22 Dec 2026">
       <LegalSection title="Summary">
         <p>
-          DEALER keeps the personal data it needs to run your account and your business&apos;s
-          workspace, and nothing more. We do not sell personal data or use it for advertising. This
-          policy follows Sri Lanka&apos;s Personal Data Protection Act, No. 9 of 2022.
+          DEALER keeps the personal data it needs to run accounts, stores and orders, and nothing
+          more. We do not sell personal data or use it for advertising. This policy follows Sri
+          Lanka&apos;s Personal Data Protection Act, No. 9 of 2022.
         </p>
       </LegalSection>
 
@@ -30,8 +30,30 @@ export default function PrivacyPage() {
             each link).
           </li>
           <li>
-            <strong className="font-medium">To keep you signed in:</strong> a session cookie. We do
-            not use advertising or tracking cookies.
+            <strong className="font-medium">When you order from a store:</strong> your name and
+            WhatsApp number, and if you give them, your shop name, delivery address and note, with
+            what you ordered. You do not need an account to order.
+          </li>
+          <li>
+            <strong className="font-medium">When you ask a store for trade prices:</strong> which
+            business you ask for, your message and the answer.
+          </li>
+          <li>
+            <strong className="font-medium">When you visit a store:</strong> counts of visits,
+            product views and carts, under a random number that changes after 30 minutes without
+            activity. We do not store your name, number or internet address with them.
+          </li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="Cookies and your browser">
+        <p>We do not use advertising cookies or follow you to other websites. We use:</p>
+        <LegalList>
+          <li>a cookie that keeps you signed in;</li>
+          <li>a cookie that remembers which of your businesses you are buying for;</li>
+          <li>a cookie with the random number for a store&apos;s visit counts;</li>
+          <li>
+            your browser&apos;s own storage for your cart. It stays on your device until you order.
           </li>
         </LegalList>
       </LegalSection>
@@ -40,6 +62,9 @@ export default function PrivacyPage() {
         <LegalList>
           <li>to sign you in and show you only the businesses you belong to;</li>
           <li>to show your business&apos;s details to its team;</li>
+          <li>to pass your order to the store, and show you its progress and bill;</li>
+          <li>to tell a store&apos;s team about new orders and requests;</li>
+          <li>to show a store how many visits and orders it gets;</li>
           <li>to keep the service secure and fix problems.</li>
         </LegalList>
       </LegalSection>
@@ -49,11 +74,21 @@ export default function PrivacyPage() {
         <LegalList>
           <li>Supabase, for the database, sign-in and file storage, in Singapore;</li>
           <li>Google, for sign-in;</li>
-          <li>Vercel, for hosting the website.</li>
+          <li>Vercel, for hosting the website;</li>
+          <li>
+            Cloudflare, to check at checkout that a guest is a person. It sees your internet address
+            and details of your browser;
+          </li>
+          <li>Resend, for emails to a store&apos;s team about new orders;</li>
+          <li>Sentry, for reports when something breaks, without names, numbers or addresses.</li>
         </LegalList>
         <p>
-          These services are outside Sri Lanka: Supabase stores data in Singapore, and Vercel serves
-          the site from its global network, so your data is transferred abroad.
+          These services are outside Sri Lanka: Supabase stores data in Singapore, and the others
+          work from other countries, so your data is transferred abroad.
+        </p>
+        <p>
+          When you send an order, WhatsApp opens on your device with a message to the store. What
+          you send there is covered by WhatsApp&apos;s own policy.
         </p>
       </LegalSection>
 
@@ -64,16 +99,36 @@ export default function PrivacyPage() {
             and email address.
           </li>
           <li>Other businesses cannot see your business&apos;s workspace.</li>
-          <li>When stores open, anyone will be able to see a business&apos;s name and logo.</li>
+          <li>
+            Anyone can see a store: the business&apos;s name, type, logo, city, WhatsApp number,
+            products, and its description and address if entered.
+          </li>
+          <li>
+            The team of the store you order from sees your order and the details you gave. They are
+            responsible for how they use them to deliver and stay in touch.
+          </li>
+          <li>
+            Anyone with the link to an order can open it, so share that link only with people who
+            should see it.
+          </li>
+          <li>
+            A store you ask for trade prices sees your business&apos;s name, type and city, and your
+            message.
+          </li>
+          <li>
+            A few DEALER staff can see business details and team members to help or to suspend a
+            business. Every change they make is recorded.
+          </li>
         </LegalList>
       </LegalSection>
 
       <LegalSection title="How long we keep it">
         <p>
-          We keep your account while you use DEALER. Business records stay while the business is
-          active. When you ask us to delete your personal data (at the contact address below), we
-          remove it or replace it with &quot;Deleted customer&quot; where a business must keep the
-          record of a sale.
+          We keep your account while you use DEALER. Business records, orders and bills stay while
+          the business is active, because a business must keep its records of sales. A store&apos;s
+          owner can remove a guest&apos;s details from its orders and bills: they are replaced with
+          &quot;Deleted customer&quot; and the totals stay. Ask the store, or ask us at the contact
+          address below, and we will remove or replace your personal data the same way.
         </p>
       </LegalSection>
 

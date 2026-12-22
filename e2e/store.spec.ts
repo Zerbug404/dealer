@@ -214,6 +214,9 @@ test("the bottom bar opens the store's main pages on a phone", async ({
   await expect(guest.getByRole("heading", { name: "Your details" })).toBeVisible();
   await expect(bar).toHaveCount(0);
 
+  // Guests can read how their details are used before they give them.
+  await expect(guest.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+
   // Account asks a guest to sign in.
   await guest.goto(`/${slug}`);
   await bar.getByRole("link", { name: "Account" }).click();
