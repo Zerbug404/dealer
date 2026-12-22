@@ -6,6 +6,7 @@ import * as billing from "@/modules/billing/schema";
 import * as catalog from "@/modules/catalog/schema";
 import * as orders from "@/modules/orders/schema";
 import * as pricing from "@/modules/pricing/schema";
+import { assertIsolated } from "./supabase-projects.mjs";
 
 const schema = { ...accounts, ...analytics, ...billing, ...catalog, ...orders, ...pricing };
 export type Database = PostgresJsDatabase<typeof schema>;
@@ -21,6 +22,7 @@ export function appDatabase(): Database {
   if (!database) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set");
+    assertIsolated();
     database = drizzle(postgres(url, { prepare: false }), { schema });
   }
   return database;
