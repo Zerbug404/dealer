@@ -10,6 +10,7 @@ const session = vi.hoisted(() => ({ userId: null as string | null }));
 const storage = vi.hoisted(() => ({
   files: new Set<string>(),
   lastBody: null as Uint8Array | null,
+  broken: false,
   widths: new Map<string, Promise<number>>(),
 }));
 const remote = vi.hoisted(() => ({
@@ -23,6 +24,7 @@ vi.mock("@/lib/supabase/server", () => ({
     storage: {
       from: () => ({
         upload: async (path: string, body: Uint8Array) => {
+          if (storage.broken) throw new Error("storage is down");
           storage.files.add(path);
           storage.lastBody = body;
           storage.widths.set(
@@ -106,7 +108,7 @@ describe("addPhotosFromLinksAction", () => {
     // As if the business had used up this minute, and the next if the test crosses into it.
     await admin().execute(sql`insert into rate_limits (key, window_start, window_seconds, count)
       select ${`image-link:business:${a.businessId}`},
-        to_timestamp(floor(extract(epoch from now()) / 60) * 60 + n * 60), 60, 899
+        to_timestamp(floor(extract(epoch from now()) / 60) * 60 + n * 60), 60, 479
       from generate_series(0, 1) n`);
     session.userId = a.userId;
     // Each link counts: one is left, and two are asked for.
@@ -206,6 +208,30 @@ describe("addPhotosFromLinksAction", () => {
     ]);
     expect(remote.fetched).toHaveLength(8);
     expect(await storedImages(product)).toHaveLength(8);
+  });
+
+  it("downloads only as many as the product has room for", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const product = await productOf(a.businessId);
+    await add(a.slug, product, ...Array.from({ length: 7 }, () => link));
+    remote.fetched = [];
+    expect(await add(a.slug, product, link, `${link}?2`)).toEqual([
+      { ok: true },
+      { ok: false, error: "A product can have up to 8 images." },
+    ]);
+    expect(remote.fetched).toEqual([link]);
+  });
+
+  it("answers for every link when storage breaks", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const product = await productOf(a.businessId);
+    storage.broken = true;
+    const failed = { ok: false, error: "The image was not added. Try again." };
+    expect(await add(a.slug, product, link, link)).toEqual([failed, failed]);
+    storage.broken = false;
+    expect(await add(a.slug, product, link)).toEqual([{ ok: true }]);
   });
 
   it("answers one call per business at a time", async () => {

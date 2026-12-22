@@ -36,8 +36,8 @@ function usableLink(link: string): string | null {
   return isAllowedImageUrl(url) && isFetchableUrl(url) ? url.href : null;
 }
 
-// Each download can hold 10 MB, so this server instance answers at most 2 calls at once
-// (160 MB), and 1 per business. All instances together share a limit per business
+// Each download can hold 10 MB, and twice that for a moment as it is put together, so this
+// server instance answers at most 2 calls at once (16 downloads), and 1 per business. All instances together share a limit per business
 // (decision 0010).
 const maxCalls = 2;
 const running = new Set<string>();
@@ -57,7 +57,7 @@ type Converted = { ok: true; webp: Buffer } | { ok: false; error: string };
 /** Never rejects: what went wrong with a link is its result. */
 async function download(href: string): Promise<Converted> {
   try {
-    return { ok: true, webp: await convert(new Uint8Array(await fetchRemoteImage(href))) };
+    return { ok: true, webp: await convert(await fetchRemoteImage(href)) };
   } catch (error) {
     if (error instanceof RemoteImageError) return { ok: false, error: error.message };
     if (error instanceof UnreadableImageError) {
@@ -86,18 +86,22 @@ async function addPhotos(found: Found, photos: LinkedPhoto[]): Promise<PhotoResu
       const href = usableLink(link);
       if (!href) return { ok: false, error: "Image links must be full https:// web addresses." };
       if (count >= maxImagesPerProduct) return tooManyImages;
+      counts.set(productId, count + 1);
       const downloading = download(href);
       const before = stored.get(productId);
       const storing = (async (): Promise<PhotoResult> => {
         const [image] = await Promise.all([downloading, before]);
         if (!image.ok) return image;
-        const result = await storeProductImage({ ...found, productId }, image.webp);
-        return result.ok ? { ok: true } : result;
+        try {
+          const result = await storeProductImage({ ...found, productId }, image.webp);
+          return result.ok ? { ok: true } : result;
+        } catch (error) {
+          // Answered here, so the call ends only when every link has.
+          logFailure("storing a linked image failed", error);
+          return { ok: false, error: "The image was not added. Try again." };
+        }
       })();
-      stored.set(
-        productId,
-        storing.catch(() => undefined),
-      );
+      stored.set(productId, storing);
       return storing;
     }),
   );

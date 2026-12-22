@@ -28,7 +28,7 @@ const startsWith = (bytes: Uint8Array, signature: number[], offset = 0) =>
 const ascii = (text: string) => [...text].map((char) => char.charCodeAt(0));
 
 /** Whether the bytes start like a JPEG, PNG or WebP file (or GIF, for links). Checked before sharp sees them. */
-function looksLikeAcceptedImage(bytes: Uint8Array, source: ImageSource = "upload"): boolean {
+export function looksLikeAcceptedImage(bytes: Uint8Array, source: ImageSource = "upload"): boolean {
   if (
     source === "link" &&
     (startsWith(bytes, ascii("GIF87a")) || startsWith(bytes, ascii("GIF89a")))
@@ -65,7 +65,7 @@ export async function toProductWebp(
     const image = sharp(bytes, {
       limitInputPixels: source === "link" ? maxLinkedInputPixels : maxInputPixels,
       failOn: "error",
-    });
+    }).timeout({ seconds: 15 });
     const { format, pages } = await image.metadata();
     if (!format || !formats.has(format) || (pages ?? 1) > 1) {
       throw new UnreadableImageError();
