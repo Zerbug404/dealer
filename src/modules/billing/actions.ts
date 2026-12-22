@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { issueBill } from "./bills";
@@ -40,11 +41,7 @@ export async function issueBillAction(slug: unknown, orderId: unknown): Promise<
   } catch (error) {
     // The member left the business meanwhile.
     if (error instanceof NotFoundError) return notFound;
-    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-    console.error("issueBillAction failed", {
-      name: error instanceof Error ? error.name : typeof error,
-      code: (cause as { code?: string } | undefined)?.code,
-    });
+    logFailure("issueBillAction failed", error);
     return { ok: false, error: "The bill could not be issued. Try again." };
   }
 }

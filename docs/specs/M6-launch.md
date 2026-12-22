@@ -20,7 +20,7 @@ M6 ends with the acceptance check from the MVP plan: **every acceptance criterio
 | Admin access (super admins) | `/admin/access`: every change to who is an admin, newest first: time, person, change, who made it, reason. Read-only. Restricted admins get the 404 page and no link. |
 | Notification bell (workspace) | In the top bar, with a count: pending orders, trade access requests (owners) and unpaid bills, each linking to its filtered page. Empty: "Nothing needs you right now". Counts come from the same functions as the Overview's needs action strip. |
 | Search (workspace) | In the top bar (`/` or Ctrl+K opens it): products by name or SKU, orders by number or customer name or phone, and customers by name. Up to 5 of each, grouped, keyboard navigable; Enter opens the result. |
-| New-order email (workspace) | When an order is submitted, the business's members get an email: store, order number, customer name, item count, total, and a link to the order. Owners turn it off or on in Settings (on by default). No email is sent when email is not configured. |
+| New-order email (workspace) | When an order is submitted, the business's members get an email: store, order number, customer name, item count, total, and a link to the order. Owners turn it off or on in Settings (on by default). No email is sent when email is not configured. Daily limits, counted per recipient, keep the emails inside Resend's free plan (100 a day for the whole platform): 50 for one store and 95 in all. Past a limit only the email is skipped; the order is in the list and the bell as always. |
 | Store address | Stores open at `dealer.lk/{store}` (and every store page below it). `/s/{store}` links keep working and redirect there. New shared links, order messages and bills use the short address. |
 | Data protection (workspace, owners) | Customers gains "Export customers" (CSV: name, shop, type, WhatsApp number, latest delivery address, price list, orders, first and last order date, for guests, buying businesses and trade buyers) and a Guests tab. Order panel and Customers gain "Delete customer details" for a guest: after confirming, the name, phone, shop and address on that customer's orders and bills in this business become "Deleted customer". Totals, numbers and lines stay. |
 
@@ -47,7 +47,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 3. **Module `admin`** (`queries.ts`, `actions.ts`, `rules.ts`): calls only the definer functions, through a `withAdmin(userId, fn)` helper in `src/lib/tenancy.ts` that checks `aal2` and sets `app.user_id`.
 4. **MFA:** Supabase Auth TOTP (`supabase.auth.mfa` enroll, challenge, verify), already in the Supabase client; no new dependency.
 5. **Migration 0022, data protection and email setting (needs approval):** `app.delete_guest_order_details(phone)` and `app.delete_guest_bill_details(phone)` (owners of the current business only), with tests that an owner of A using a phone number on B's orders changes nothing of B's, and that staff are refused, `order_activity.kind` gains `customer_deleted`, a customers export function for guests and trade buyers.
-6. **Email, with migration 0023 (needs approval):** `app.new_order_email(token)`, which gives the server the recipients of one just-placed order; the Resend HTTP API called with `fetch` (no new dependency), from `src/lib/email.ts`, after the order is saved, using `after()`. Settings: `businesses.settings.notifications.orderEmail`. Environment: `RESEND_API_KEY`, `EMAIL_FROM` (for example `DEALER <orders@dealer.lk>`); without the key nothing is sent.
+6. **Email, with migration 0023 (needs approval):** `app.new_order_email(token)`, which gives the server the recipients of one just-placed order; the Resend HTTP API called with `fetch` (no new dependency), from `src/lib/email.ts`, after the order is saved, using `after()`. Settings: `businesses.settings.notifications.orderEmail`. Environment: `RESEND_API_KEY`, `EMAIL_DOMAIN` (`notify.dealer.lk`); without them nothing is sent. Design, senders and DNS: `docs/email.md`.
 7. **Store address:** `proxy.ts` rewrites `/{slug}/...` to `/s/{slug}/...` for slugs that are not reserved, `/s/{slug}/...` redirects with 308, and links are built by one `storePath(slug)` helper.
 8. **Launch checks** (no new screens): `pnpm audit --prod` in CI failing on high severity; a full security review of the codebase with the `security-reviewer` agent; Lighthouse on the storefront home, product list and product page at phone size; axe and screenshots of every screen at 360, 768 and 1,440 px; a backup restore test into a separate local database; Sentry; uptime alerts; README check (a new developer runs the project locally in 30 minutes).
 
@@ -81,14 +81,19 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 Migrations 0020 to 0024 are applied to `dealer-dev`. Still open:
 
 - The first platform admin, then one real check of the admin pages on the live site.
+- Compared with the MVP plan and build specification on 2026-12-22. Added since: phone bottom bars, a daily email limit, error alerts, and a privacy policy and terms that cover orders. Still different:
+  - Interface text is in the components, not in translation files. The app is English only at launch; moving the text is a job of its own when a second language is planned.
+  - Trade requests show in the bell and the sidebar, but are not emailed. An email needs a database function for the recipients, so a migration.
+  - Nothing scans pull requests for secrets.
+  - Importing 3,000 rows with picture links takes longer than the planned 5 minutes. The rows save quickly (the end-to-end tests cover 2,000), but links download one at a time per business, on purpose, to protect the server's memory. At an estimated second each, 3,000 pictures need about 50 minutes with the page open. Faster needs a background queue (the plan names Inngest) or a lower size limit per picture.
 - New-order emails: built, but nothing is sent until the Resend account below exists.
-- Error alerts (Sentry): not built yet; the code needs the project and its DSN. Uptime alerts: need the monitor below.
+- Error alerts (Sentry): built (decision 0016), but nothing is sent until the DSN below exists. Uptime alerts: need the monitor below.
 - The second restore test, from a Supabase backup, once the plan has backups.
 
 ## Needed from the founder for M6
 
 - Which Google account becomes the first platform admin (I add that one row after your yes).
-- Email: a Resend account, the `dealer.lk` sending domain verified in its DNS settings, and `RESEND_API_KEY` and `EMAIL_FROM` added in Vercel.
+- Email: a Resend account, the `notify.dealer.lk` sending domain verified in its DNS settings, and `RESEND_API_KEY` and `EMAIL_DOMAIN` added in Vercel (steps in `docs/email.md`).
 - Errors: a Sentry project and its DSN in Vercel (deferred since M0).
 - Backups: the Supabase Free plan has no automatic backups. Pro includes daily backups kept for 7 days; point-in-time recovery is a paid add-on (about USD 100 a month). The MVP plan asks for point-in-time recovery. Recommended: move to Pro before the first real business, and add point-in-time recovery when order volume makes losing a day unacceptable. This is the founder's call.
 - Uptime: an uptime monitor for `www.dealer.lk` (for example the free tier of a monitoring service) with alerts to you.

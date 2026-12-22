@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
@@ -20,14 +21,6 @@ export const productNotFound = {
   ok: false as const,
   error: "This product was not found. Reload the page.",
 };
-
-export function logImageFailure(where: string, error: unknown) {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  console.error(where, {
-    name: error instanceof Error ? error.name : typeof error,
-    code: (cause as { code?: string } | undefined)?.code,
-  });
-}
 
 /** The active business behind a store address and the product id, if both are valid. */
 export async function imageTarget(slug: unknown, productId: unknown) {
@@ -49,7 +42,7 @@ export async function checkImageRoom(found: ImageTarget): Promise<ImagesResult |
     return { ok: false, error: `A product can have up to ${maxImagesPerProduct} images.` };
   } catch (error) {
     if (error instanceof NotFoundError) return productNotFound;
-    logImageFailure("getProductImages failed", error);
+    logFailure("getProductImages failed", error);
     return { ok: false, error: "The image was not added. Try again." };
   }
 }
@@ -60,7 +53,7 @@ export async function removeImageFile(path: string) {
     const { error } = await supabase.storage.from(bucket).remove([path]);
     if (error) throw error;
   } catch (error) {
-    logImageFailure("removing a product image failed", error);
+    logFailure("removing a product image failed", error);
   }
 }
 
@@ -78,7 +71,7 @@ export async function storeProductImage(found: ImageTarget, webp: Buffer): Promi
     upsert: false,
   });
   if (error) {
-    logImageFailure("product image upload failed", error);
+    logFailure("product image upload failed", error);
     return { ok: false, error: "The image was not uploaded. Try again." };
   }
   try {
@@ -88,7 +81,7 @@ export async function storeProductImage(found: ImageTarget, webp: Buffer): Promi
     await removeImageFile(path);
     if (failure instanceof TooManyImagesError) return { ok: false, error: failure.message };
     if (failure instanceof NotFoundError) return productNotFound;
-    logImageFailure("addProductImage failed", failure);
+    logFailure("addProductImage failed", failure);
     return { ok: false, error: "The image was not added. Try again." };
   }
 }

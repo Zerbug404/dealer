@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { storeReturnPath } from "@/lib/auth-paths";
+import { logFailure } from "@/lib/log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { logoUrl } from "@/lib/storage";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -76,11 +77,7 @@ export async function createBusinessAction(
       return { formError: "You already own 10 businesses, the most allowed.", values };
     }
     // Log no input values: database errors can carry the submitted details.
-    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-    console.error("createBusinessAction failed", {
-      name: error instanceof Error ? error.name : typeof error,
-      code: (cause as { code?: string } | undefined)?.code,
-    });
+    logFailure("createBusinessAction failed", error);
     return { formError: "The business was not created. Try again.", values };
   }
   redirect(storeReturnPath(String(formData.get("next") ?? "")) ?? `/w/${slug}`);
@@ -156,11 +153,7 @@ export async function updateBusinessDetailsAction(
     if (error instanceof NotFoundError) {
       return { formError: "This business was not found.", values };
     }
-    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-    console.error("updateBusinessDetailsAction failed", {
-      name: error instanceof Error ? error.name : typeof error,
-      code: (cause as { code?: string } | undefined)?.code,
-    });
+    logFailure("updateBusinessDetailsAction failed", error);
     return { formError: "The details were not saved. Try again.", values };
   }
   revalidatePath(`/w/${slug}`, "layout");
@@ -175,14 +168,6 @@ export async function updateBusinessDetailsAction(
 export type LogoResult = { ok: true; logoUrl: string | null } | { ok: false; error: string };
 
 const logoBucket = "logos";
-
-function logFailure(where: string, error: unknown) {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  console.error(where, {
-    name: error instanceof Error ? error.name : typeof error,
-    code: (cause as { code?: string } | undefined)?.code,
-  });
-}
 
 async function ownedBusinessId(userId: string, slug: string): Promise<string | null> {
   const business = (await listMyBusinesses(userId)).find(

@@ -5,12 +5,12 @@ export const metadata: Metadata = { title: "Terms · DEALER" };
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of use" updated="20 Dec 2026">
+    <LegalPage title="Terms of use" updated="22 Dec 2026">
       <LegalSection title="What DEALER is">
         <p>
-          DEALER is an online service that businesses use to sell to other businesses. Today it
-          gives each business a workspace for its team; stores where buyers place orders are being
-          built. These terms apply to everyone who signs in.
+          DEALER is an online service that businesses use to sell to other businesses. Each business
+          gets a workspace for its team and a store where buyers place orders. These terms apply to
+          everyone who signs in or orders from a store.
         </p>
         <p>
           DEALER is in a pilot. Features change often and some are not built yet. We may change or
@@ -49,6 +49,27 @@ export default function TermsPage() {
             Your business is responsible for its sales, prices, taxes, delivery and dealings with
             its buyers. DEALER is not a party to those sales.
           </li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="Orders">
+        <LegalList>
+          <li>
+            An order is a request to the store. Nothing is sold until the store confirms it, and the
+            store may change or decline it.
+          </li>
+          <li>
+            You pay the store directly, in the way you agree with it. DEALER does not take payments,
+            deliver goods or handle returns.
+          </li>
+          <li>
+            Give your own name and number when you order, and order only what you mean to buy.
+          </li>
+          <li>
+            Trade prices are for the business a store approved. Do not pass them on without the
+            store&apos;s permission. The store can end that access at any time.
+          </li>
+          <li>Bills are issued by the store, which is responsible for what they say.</li>
         </LegalList>
       </LegalSection>
 

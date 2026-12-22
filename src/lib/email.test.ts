@@ -4,10 +4,12 @@ import { emailConfigured, sendEmail } from "./email";
 const email = {
   to: ["owner@example.test"],
   subject: "New order",
+  html: "<p>Hello</p>",
   text: "Hello",
+  sender: "orders" as const,
   idempotencyKey: "new-order/1",
 };
-const keys = { apiKey: "re_secret", from: "DEALER <orders@example.test>" };
+const keys = { apiKey: "re_secret", domain: "notify.example.test", replyTo: "help@example.test" };
 
 /** Answers each call with the next status; "down" throws like a lost connection. */
 function resend(...answers: (number | "down")[]) {
@@ -20,10 +22,10 @@ function resend(...answers: (number | "down")[]) {
 
 afterEach(() => vi.restoreAllMocks());
 
-it("is configured only with both a key and a sender", () => {
+it("is configured only with both a key and a sending domain", () => {
   expect(emailConfigured(keys)).toBe(true);
   expect(emailConfigured({ apiKey: "re_secret" })).toBe(false);
-  expect(emailConfigured({ from: keys.from })).toBe(false);
+  expect(emailConfigured({ domain: keys.domain })).toBe(false);
 });
 
 it("sends to Resend with the key and the idempotency key", async () => {
@@ -36,16 +38,25 @@ it("sends to Resend with the key and the idempotency key", async () => {
     "Idempotency-Key": "new-order/1",
   });
   expect(JSON.parse(String(init?.body))).toEqual({
-    from: keys.from,
+    from: "DEALER Orders <orders@notify.example.test>",
     to: email.to,
+    reply_to: "help@example.test",
     subject: email.subject,
+    html: email.html,
     text: email.text,
+    headers: { "Auto-Submitted": "auto-generated" },
   });
+});
+
+it("names no reply address until there is a contact address", async () => {
+  const fetcher = resend(200);
+  expect(await sendEmail(email, { ...keys, replyTo: null, fetcher })).toBe(true);
+  expect(JSON.parse(String(fetcher.mock.calls[0]![1]?.body))).not.toHaveProperty("reply_to");
 });
 
 it("sends nothing without a key or anyone to send to", async () => {
   const fetcher = resend();
-  expect(await sendEmail(email, { from: keys.from, fetcher })).toBe(false);
+  expect(await sendEmail(email, { domain: keys.domain, fetcher })).toBe(false);
   expect(await sendEmail({ ...email, to: [] }, { ...keys, fetcher })).toBe(false);
   expect(fetcher).not.toHaveBeenCalled();
 });
