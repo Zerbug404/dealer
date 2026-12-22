@@ -9,11 +9,17 @@ import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Select } from "@/ui/select";
 
-type CreatedLink = { link: string; role: "owner" | "staff"; expires: string };
+type CreatedLink = { id: string; link: string; role: "owner" | "staff"; expires: string };
 
-type InviteFormProps = { slug: string; businessName: string; timeZone: string };
+type InviteFormProps = {
+  slug: string;
+  businessName: string;
+  timeZone: string;
+  /** Links that still work. A new link leaves the form once it is used or cancelled. */
+  liveLinkIds: string[];
+};
 
-export function InviteForm({ slug, businessName, timeZone }: InviteFormProps) {
+export function InviteForm({ slug, businessName, timeZone, liveLinkIds }: InviteFormProps) {
   const [role, setRole] = useState<"staff" | "owner">("staff");
   const [created, setCreated] = useState<CreatedLink | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +33,7 @@ export function InviteForm({ slug, businessName, timeZone }: InviteFormProps) {
       const result = await createInviteAction(slug, role);
       if (result.ok) {
         setCreated({
+          id: result.id,
           link: result.link,
           role: result.role,
           expires: formatDateTime(new Date(result.expiresAt), timeZone),
@@ -76,7 +83,7 @@ export function InviteForm({ slug, businessName, timeZone }: InviteFormProps) {
         {error}
       </p>
 
-      {created ? (
+      {created && liveLinkIds.includes(created.id) ? (
         <div className="flex flex-col gap-3 rounded-md border border-border bg-bg p-4">
           <Field
             id="invite-link"
