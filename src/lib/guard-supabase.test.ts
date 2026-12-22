@@ -14,6 +14,12 @@ afterEach(() => {
 test("reading needs no approval", () => {
   expect(needsApproval("mcp__Supabase__list_tables", { project_id: live })).toBeNull();
   expect(sql(live, "select name, created_at from migrations.applied")).toBeNull();
+  expect(
+    sql(
+      live,
+      "select status, count(*), max(created_at) from orders where status in ('pending') and exists (select 1 from bills) group by status",
+    ),
+  ).toBeNull();
 });
 
 test.each([
@@ -22,6 +28,13 @@ test.each([
   "select 1; drop table orders",
   "select app.admin_set_business_status('x', 'suspended', 'y')",
   "select * into copy_of_orders from orders",
+  "select public.archive_orders()",
+  "select archive_orders ()",
+  'select "archive_orders"()',
+  "select public.count(1)",
+  "select public . count(1)",
+  "select archive_orders/**/()",
+  "select archive_orders -- note\n ()",
 ])("changing production needs approval: %s", (query) => {
   expect(sql(live, query)).toContain("PRODUCTION");
 });

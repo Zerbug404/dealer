@@ -4,12 +4,33 @@
 import { readFileSync } from "node:fs";
 import { supabaseProjects } from "../../src/lib/supabase-projects.mjs";
 
+// Everything that may stand before "(" in a read: SQL words, and built-in functions that change
+// nothing. Any other name could be a function that writes.
+const safeBeforeParenthesis = new Set(
+  (
+    "select from where and or not in as on any all some exists case when then else union except " +
+    "intersect by having over filter values using join lateral distinct materialized limit offset " +
+    "numeric varchar count sum min max avg bool_and bool_or array_agg string_agg json_agg jsonb_agg " +
+    "json_build_object jsonb_build_object row_to_json to_jsonb now coalesce nullif greatest least " +
+    "lower upper length left right trim substring replace split_part concat concat_ws md5 round abs " +
+    "floor ceil date_trunc extract age to_char unnest array_length cardinality row_number " +
+    "has_table_privilege has_schema_privilege has_function_privilege pg_get_functiondef " +
+    "pg_get_constraintdef pg_get_expr pg_get_triggerdef"
+  ).split(" "),
+);
+
 /** SQL that certainly only reads. Anything unclear counts as a change. */
 export function onlyReads(query) {
   const changes =
-    /\b(insert|update|delete|merge|drop|alter|create|grant|revoke|truncate|call|do|copy|into|lock|refresh|reindex|vacuum|set|reset|setval|nextval|set_config)\b|\bapp\s*\.\s*\w+\s*\(|"app"|\bpg_(terminate|cancel|reload|read|ls|switch)|\blo_|\bdblink|\bhttp_/i;
+    /\b(insert|update|delete|merge|drop|alter|create|grant|revoke|truncate|call|do|copy|into|lock|refresh|reindex|vacuum|set|reset)\b/i;
+  // Comments, or spaces around a dot, could hide which function is called.
+  const unclear = /\/\*|--|\s\.|\.\s|;\s*\S|[^\x20-\x7e\t\r\n]/;
+  const beforeParentheses = [...query.matchAll(/([^\s(),=<>+*/|-]+)\s*\(/g)];
   return (
-    /^\s*(select|with|explain|show)\b/i.test(query) && !changes.test(query) && !/;\s*\S/.test(query)
+    /^\s*(select|with|explain|show)\b/i.test(query) &&
+    !changes.test(query) &&
+    !unclear.test(query) &&
+    beforeParentheses.every(([, name]) => safeBeforeParenthesis.has(name.toLowerCase()))
   );
 }
 
