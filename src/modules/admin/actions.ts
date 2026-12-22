@@ -6,7 +6,8 @@ import { getAdminSession } from "@/lib/auth";
 import { ForbiddenError, NotFoundError, withAdmin } from "@/lib/tenancy";
 import { statusChangeInput, type StatusChangeInput } from "./rules";
 
-export type StatusChangeResult = { ok: true; changed: boolean } | { ok: false; error: string };
+export type StatusChangeResult =
+  { ok: true; changed: boolean } | { ok: false; error: string; needsCode?: true };
 
 /** Suspends or restores a business. The change and its audit entry are saved together. */
 export async function setBusinessStatusAction(
@@ -33,7 +34,11 @@ export async function setBusinessStatusAction(
     return { ok: true, changed: outcome === "changed" };
   } catch (error) {
     if (error instanceof ForbiddenError) {
-      return { ok: false, error: "Enter your authenticator code again to continue." };
+      return {
+        ok: false,
+        needsCode: true,
+        error: "Enter your authenticator code again to continue.",
+      };
     }
     // The same words for a business that does not exist and a person who is not an admin.
     if (error instanceof NotFoundError) return { ok: false, error: "This business was not found." };

@@ -67,7 +67,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 ## Acceptance criteria
 
 - Platform staff can find, suspend and restore any business; a suspended store shows a neutral unavailable page; every admin action is in the audit log (from the MVP plan).
-- A non-admin, or an admin without a code this session, gets a 404 for every admin page and is refused by every admin function (tests).
+- A non-admin gets a 404 for every admin page, an admin without a code this session gets the code screen, and both are refused by every admin function (tests).
 - While suspended, a business's members can read or change none of its rows (database tests), and its buyers' order links still open.
 - Deleting a customer's details leaves every order and bill total, number and line unchanged (database test).
 - Storefront meets Google's "good" Core Web Vitals on a phone profile (content within 2.5 s, layout shift under 0.1); every screen passes axe at 360, 768 and 1,440 px with no sideways scrolling on phones.

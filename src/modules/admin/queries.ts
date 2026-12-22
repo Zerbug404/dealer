@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { NotFoundError, withAdmin, type AdminSession } from "@/lib/tenancy";
+import { NotFoundError, withAdmin, withUser, type AdminSession } from "@/lib/tenancy";
 import { cleanOrderText } from "@/modules/orders/rules";
 import type { AuditAction, BusinessStatus } from "./rules";
 
@@ -11,6 +11,16 @@ export const adminPageSize = 25;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const offset = (page: number) =>
   (Math.min(Math.max(Math.trunc(page) || 1, 1), 10_000) - 1) * adminPageSize;
+
+/** Whether the person is a platform admin. The admin pages ask this before the code. */
+export function isPlatformAdmin(userId: string): Promise<boolean> {
+  return withUser(userId, async ({ tx }) => {
+    const [row] = await tx.execute<{ admin: boolean }>(
+      sql`select app.is_platform_admin() as admin`,
+    );
+    return row?.admin === true;
+  });
+}
 
 export type AdminBusinessRow = {
   id: string;
