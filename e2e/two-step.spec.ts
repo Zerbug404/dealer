@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
-import { createUser, signIn } from "./support/supabase";
+import { createUser, directSession, signIn } from "./support/supabase";
 import { totp } from "./support/totp";
 
 test("a person sets up an authenticator app and enters a code in a new session", async ({
@@ -20,6 +20,12 @@ test("a person sets up an authenticator app and enters a code in a new session",
   const key = await page.getByText(/^[A-Z2-7]{16,}$/).innerText();
   await expectAccessible(page);
 
+  // Someone else with the same sign-in starts a setup of their own at the same time.
+  const rival = await (
+    await directSession(user)
+  ).auth.mfa.enroll({ factorType: "totp", friendlyName: "Rival" });
+  expect(rival.error).toBeNull();
+
   // A wrong code is refused with words, and the same setup can still be finished.
   const right = totp(key);
   await page.getByLabel("6-digit code").fill(right === "000000" ? "000001" : "000000");
@@ -31,6 +37,18 @@ test("a person sets up an authenticator app and enters a code in a new session",
   await page.goto("/account/two-step");
   await expect(page.getByText("you entered your code for this session")).toBeVisible();
   await first.close();
+
+  // Their setup is worth nothing now, even without going through DEALER.
+  const later = await directSession(user);
+  const { data: factors } = await later.auth.mfa.listFactors();
+  expect(factors?.all).toHaveLength(1);
+  const leftover = await later.auth.mfa.challengeAndVerify({
+    factorId: rival.data!.id,
+    code: totp((rival.data as { totp: { secret: string } }).totp.secret),
+  });
+  expect(leftover.error).not.toBeNull();
+  const another = await later.auth.mfa.enroll({ factorType: "totp", friendlyName: "Another" });
+  expect(another.error).not.toBeNull();
 
   // A new sign-in starts without it and asks for a code, never for a new setup.
   const second = await browser.newContext();

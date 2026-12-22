@@ -69,3 +69,17 @@ export async function signIn(context: BrowserContext, user: TestUser, baseURL: s
     [...jar].map(([name, value]) => ({ name, value, url: baseURL, sameSite: "Lax" as const })),
   );
 }
+
+/** A direct Supabase session for the user, as someone with their sign-in would have. */
+export async function directSession(user: TestUser) {
+  const { url, publishableKey } = localSupabase();
+  const supabase = createClient(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await supabase.auth.signInWithPassword({
+    email: user.email,
+    password: user.password,
+  });
+  if (error) throw new Error(`Could not sign in test user: ${error.message}`);
+  return supabase;
+}

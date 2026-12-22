@@ -12,6 +12,10 @@ export const rateLimits = {
   // Every beacon of one open store, so sessions minted per request stop somewhere.
   storeEvents: { max: 3_000, seconds: 600 },
   storeSessionEvents: { max: 120, seconds: 600 },
+  // Codes and setups one person can send. Supabase also limits them, but by address,
+  // which everyone shares when our server asks.
+  twoStepCode: { max: 10, seconds: 600 },
+  twoStepSetup: { max: 10, seconds: 3_600 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */

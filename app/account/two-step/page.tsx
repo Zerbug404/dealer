@@ -33,18 +33,21 @@ async function TwoStep({
   const params = await searchParams;
   const next = safeNextPath(typeof params.next === "string" ? params.next : undefined);
   const session = await getAdminSession();
-  if (!session) redirect(signInPath(`/account/two-step?next=${encodeURIComponent(next)}`));
+  const signIn = signInPath(`/account/two-step?next=${encodeURIComponent(next)}`);
+  if (!session) redirect(signIn);
   if (session.twoStep) {
     return (
       <>
-        <Intro>It is on, and you entered your code for this session.</Intro>
+        <Intro>You entered your code for this session.</Intro>
         <Link href={next} className={buttonClasses()}>
           Continue
         </Link>
       </>
     );
   }
-  if (await hasAuthenticator()) {
+  const ready = await hasAuthenticator();
+  if (ready === null) redirect(signIn);
+  if (ready) {
     return (
       <>
         <Intro>Enter the 6-digit code from your authenticator app to continue.</Intro>
@@ -55,8 +58,8 @@ async function TwoStep({
   return (
     <>
       <Intro>
-        Protect your account with a code from an authenticator app, such as Google Authenticator or
-        Microsoft Authenticator, on your phone.
+        DEALER staff need a code from an authenticator app, such as Google Authenticator or
+        Microsoft Authenticator, to open the admin pages.
       </Intro>
       <SetUpAuthenticator next={next} />
     </>
