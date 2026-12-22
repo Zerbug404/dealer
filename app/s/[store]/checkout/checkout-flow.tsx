@@ -250,7 +250,7 @@ export function CheckoutFlow({
     if (!result) {
       // The reply was lost, not always the order: sending again could save it twice.
       setProblem(
-        "The connection was lost, so your order may already be saved. Ask the store before you send it again, or it could be ordered twice.",
+        "We could not confirm your order. It may already be saved, so ask the store before you send it again.",
       );
       return;
     }
