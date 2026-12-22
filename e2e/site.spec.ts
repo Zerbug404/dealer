@@ -28,3 +28,13 @@ test("a made-up invite link explains that it is not valid", async ({ page }) => 
   await page.goto(`/invite/${"x".repeat(43)}`);
   await expect(page.getByRole("heading", { name: "This link is not valid" })).toBeVisible();
 });
+
+test("no other site can show our pages in a frame", async ({ request }) => {
+  for (const path of ["/", "/sign-in", "/some-store", "/api/none"]) {
+    const headers = (await request.get(path)).headers();
+    expect(headers["content-security-policy"]).toBe("frame-ancestors 'none'");
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  }
+});

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
@@ -83,6 +83,25 @@ beforeEach(() => {
 });
 
 describe("addProductImageFromLinkAction", () => {
+  it("stops a business that asks for too many, before downloading, and no other", async () => {
+    const a = await createBusiness();
+    const b = await createBusiness();
+    // As if the business had used up this minute, and the next if the test crosses into it.
+    await admin().execute(sql`insert into rate_limits (key, window_start, window_seconds, count)
+      select ${`image-link:business:${a.businessId}`},
+        to_timestamp(floor(extract(epoch from now()) / 60) * 60 + n * 60), 60, 240
+      from generate_series(0, 1) n`);
+    session.userId = a.userId;
+    expect(
+      await addProductImageFromLinkAction(a.slug, await productOf(a.businessId), link),
+    ).toEqual({ ok: false, error: "Too many images at once. Try again in a minute." });
+    expect(remote.fetched).toEqual([]);
+    session.userId = b.userId;
+    expect(
+      await addProductImageFromLinkAction(b.slug, await productOf(b.businessId), link),
+    ).toMatchObject({ ok: true });
+  });
+
   it("lets staff add an image from a link, stored as WebP", async () => {
     const a = await createBusiness();
     session.userId = await addMember(a.businessId, "staff");

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { toProductWebp, UnreadableImageError } from "@/lib/images";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { fetchRemoteImage, isFetchableUrl, RemoteImageError } from "@/lib/remote-image";
 import {
   checkImageRoom,
@@ -29,8 +30,8 @@ function usableLink(link: unknown): string | null {
 }
 
 // Each download can hold 10 MB and a decode of up to 4,096 x 4,096 pixels, so this
-// server instance runs at most 2 at once, and 1 per business. Shared limits per
-// person and business come with the rate limiter in M3 (decision 0006).
+// server instance runs at most 2 at once, and 1 per business. All instances together
+// share a limit per business (decision 0010).
 const maxRunning = 2;
 const running = new Set<string>();
 let runningCount = 0;
@@ -46,6 +47,8 @@ async function withDownloadSlot<T>(businessId: string, fn: () => Promise<T>): Pr
     running.delete(businessId);
   }
 }
+
+class TooManyLinksError extends Error {}
 
 const busyMessage = "Another image is downloading. Try again in a moment.";
 
@@ -64,10 +67,15 @@ export async function addProductImageFromLinkAction(
 
   let webp: Buffer | null;
   try {
-    webp = await withDownloadSlot(found.business.id, async () =>
-      toProductWebp(new Uint8Array(await fetchRemoteImage(href)), "link"),
-    );
+    webp = await withDownloadSlot(found.business.id, async () => {
+      const limit = rateLimitKey("image-link", "business", found.business.id);
+      if (!(await hitRateLimit(limit, rateLimits.imageLinks))) throw new TooManyLinksError();
+      return toProductWebp(new Uint8Array(await fetchRemoteImage(href)), "link");
+    });
   } catch (error) {
+    if (error instanceof TooManyLinksError) {
+      return { ok: false, error: "Too many images at once. Try again in a minute." };
+    }
     if (error instanceof RemoteImageError) return { ok: false, error: error.message };
     if (error instanceof UnreadableImageError) {
       return { ok: false, error: "This link is not a PNG, JPG, WebP or GIF image." };

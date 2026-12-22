@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { priceLists } from "@/modules/pricing/schema";
 import { admin, createBusiness, createUser } from "@/test/tenancy";
 import { checkoutSettingsInput } from "./checkout-settings";
@@ -198,6 +199,21 @@ describe("placeOrderAction", () => {
     expect((await order(s.slug, s.variantId)).ok).toBe(true);
     const [row] = await saved(s.businessId);
     expect(row!.session_id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("stops one signed-in buyer long before the store's own limit, with or without a session", async () => {
+    const s = await store();
+    const person = await createUser();
+    session.userId = person.id;
+    // As if they had ordered 29 times this hour, never sending the session cookie.
+    for (let count = 0; count < 29; count += 1) {
+      await hitRateLimit(rateLimitKey("order", "user", person.id), rateLimits.buyerOrders);
+    }
+    expect(await order(s.slug, s.variantId)).toMatchObject({ ok: true });
+    expect(await order(s.slug, s.variantId)).toEqual({ ok: false, reason: "limited" });
+    // Other buyers are not affected.
+    session.userId = (await createUser()).id;
+    expect(await order(s.slug, s.variantId)).toMatchObject({ ok: true });
   });
 
   it("saves a guest's order at Retail and returns the WhatsApp message with the link", async () => {
