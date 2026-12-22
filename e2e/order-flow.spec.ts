@@ -211,6 +211,23 @@ for (const [label, viewport] of [
     ).toHaveCount(1);
     await expectAccessible(seller);
 
+    // The buyer opens the bill from the order link: read-only, paid, with its PDF.
+    const orderPath = message.match(/\/o\/[A-Za-z0-9_-]{43}$/)![0];
+    await buyer.goto(orderPath);
+    await buyer.getByRole("link", { name: "View bill" }).click();
+    await expect(
+      buyer.getByRole("heading", { name: /^Bill [A-Z]{2}-B00001/, level: 1 }),
+    ).toBeVisible();
+    await expect(buyer.getByText("Paid", { exact: true }).first()).toBeVisible();
+    await expect(buyer.getByText("LKR 2,400.00").first()).toBeVisible();
+    await expect(buyer.getByRole("button", { name: "Record payment" })).toHaveCount(0);
+    await expectAccessible(buyer);
+    const buyerPdf = await buyer.request.get(`${orderPath}/bill/pdf`);
+    expect(buyerPdf.status()).toBe(200);
+    expect(buyerPdf.headers()["cache-control"]).toBe("private, no-store");
+    const wrongPath = `${orderPath.slice(0, -1)}${orderPath.endsWith("A") ? "B" : "A"}`;
+    expect((await buyer.request.get(`${wrongPath}/bill/pdf`)).status()).toBe(404);
+
     // Every step is counted, and nothing the seller did in the workspace is.
     await expect
       .poll(() => countStoreEvents(store))
