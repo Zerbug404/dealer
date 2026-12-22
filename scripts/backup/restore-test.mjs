@@ -12,9 +12,60 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { differences, docker, readManifest, requireDocker, supabase } from "./supabase.mjs";
+import {
+  differences,
+  docker,
+  psql,
+  readContainerManifest,
+  requireDocker,
+  supabase,
+} from "./supabase.mjs";
 
 const name = "dealer-restore-test";
+
+/** Containers and stored data of the throwaway database that are still on this computer. */
+function leftovers() {
+  const filter = ["--filter", `name=${name}`, "--format", "{{.Names}}"];
+  const found = [
+    docker(["ps", "--all", ...filter]),
+    docker(["volume", "ls", ...filter.slice(0, 2), "--quiet"]),
+  ];
+  if (found.some((result) => result.status !== 0)) throw new Error("Docker did not answer.");
+  return found.flatMap((result) => result.stdout.split(/\s+/).filter(Boolean));
+}
+
+/**
+ * Supabase's tool opens the throwaway database to the whole local network, with a well-known
+ * password. Taking it off every network closes that before any customer data goes in.
+ */
+function takeOffline(container) {
+  const networks = () => {
+    const result = docker(["inspect", "--format", "{{json .NetworkSettings.Networks}}", container]);
+    if (result.status !== 0) throw new Error("Docker could not describe the throwaway database.");
+    return Object.keys(JSON.parse(result.stdout) ?? {});
+  };
+  for (const network of networks())
+    docker(["network", "disconnect", "--force", network, container]);
+  if (networks().length > 0) {
+    throw new Error(
+      "The throwaway database could not be taken off the network. Nothing was restored.",
+    );
+  }
+}
+
+/** Deletes the throwaway database and its data, and checks that they are gone. */
+function stop(work) {
+  try {
+    supabase(["stop", "--no-backup"], { cwd: work, quiet: true });
+    if (leftovers().length === 0) return;
+  } catch {
+    // The message below covers it.
+  }
+  process.exitCode = 1;
+  console.error(
+    `The throwaway database may still be on this computer, with customer data. In Docker Desktop, delete every container and volume named "${name}".`,
+  );
+}
 
 export function restoreTest(folder) {
   requireDocker();
@@ -30,6 +81,8 @@ export function restoreTest(folder) {
   writeFileSync(join(work, "supabase", "config.jsonc"), config);
 
   try {
+    // An interrupted test can leave its database behind.
+    if (leftovers().length > 0) supabase(["stop", "--no-backup"], { cwd: work, quiet: true });
     console.log("Starting a throwaway database (the first time downloads about 2 GB)...");
     supabase(["start"], { cwd: work });
     const containers = docker([
@@ -42,8 +95,12 @@ export function restoreTest(folder) {
     const database = containers.find((container) => /(^|_)db_/.test(container));
     if (!database) throw new Error("The throwaway database did not start.");
 
-    console.log("Restoring...");
+    takeOffline(database);
+    console.log("The throwaway database is off the network. Restoring...");
     const sql = [
+      // Supabase's tool adds this empty schema to local databases only. Hosted projects have
+      // none, so it goes before the restore, and the comparison needs no exception for it.
+      "drop schema if exists _realtime;",
       read("roles.sql"),
       read("prepare.sql"),
       read("schema.sql"),
@@ -52,39 +109,14 @@ export function restoreTest(folder) {
       "reset all;",
       read("extras.sql"),
     ].join("\n");
-    const result = docker(
-      [
-        "exec",
-        "-i",
-        database,
-        "psql",
-        "-U",
-        "postgres",
-        "-d",
-        "postgres",
-        "-X",
-        "-q",
-        "-1",
-        "-v",
-        "ON_ERROR_STOP=1",
-        "-f",
-        "-",
-      ],
-      { input: sql },
-    );
+    const result = psql(database, ["-1"], sql);
     // psql repeats the failing row, which can hold customer details: show only the error itself.
     if (result.status !== 0) {
       throw new Error((result.stderr.match(/ERROR:.*/) ?? ["The restore failed."])[0]);
     }
-    return differences(expected, readManifest([], work));
+    return differences(expected, readContainerManifest(database));
   } finally {
-    try {
-      supabase(["stop", "--no-backup"], { cwd: work, quiet: true });
-    } catch {
-      console.error(
-        `The throwaway database "${name}" may still be running. Remove it in Docker Desktop.`,
-      );
-    }
+    stop(work);
     rmSync(work, { recursive: true, force: true });
   }
 }
@@ -102,6 +134,7 @@ if (process.argv[1] === import.meta.filename) {
     console.log(`Testing ${folder}`);
     const found = restoreTest(folder);
     if (found.length > 0) throw new Error(`The restored copy is different:\n${found.join("\n")}`);
+    if (process.exitCode) throw new Error("The throwaway database was not deleted.");
     console.log("\nPASSED: every table, access rule and function came back exactly as saved.");
   } catch (error) {
     console.error(`\nFAILED: ${error.message}`);

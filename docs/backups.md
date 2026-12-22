@@ -7,7 +7,7 @@ A backup holds customer names and phone numbers. It never goes into this reposit
 You need Docker Desktop running, Node.js 22 or later, and a Supabase sign-in on this computer (`npx supabase@3.7.0 login`, once; `npx supabase@3.7.0 logout` ends it). No database password is needed. The scripts need no `pnpm install`.
 
 1. `node scripts/backup/backup.mjs production` saves the project to `dealer-backups` in your home folder: roles, structure, data (with sign-in accounts), what we added inside Supabase's own schemas, uploaded files, and `manifest.json` with row counts and fingerprints. It changes nothing in the project.
-2. `node scripts/backup/restore-test.mjs` restores the newest backup into a throwaway database on this computer, compares every table, access rule and function with the manifest, and deletes the throwaway database. It never connects to a hosted project.
+2. `node scripts/backup/restore-test.mjs` restores the newest backup into a throwaway database on this computer, compares every table, access rule and function with the manifest, and deletes the throwaway database. It never connects to a hosted project. Supabase's tool warns that its services listen on `0.0.0.0`: that is true while the database is still empty. The script takes the database off every network before it restores anything, and stops if it can't.
 
 A backup counts only after step 2 prints `PASSED`. Then keep a second copy in private storage. To back up another project, give its 20-letter project id instead of `production`.
 
