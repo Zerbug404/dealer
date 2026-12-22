@@ -1,7 +1,7 @@
 // Store addresses that businesses cannot take (docs/decisions/0003-store-addresses.md).
 // Stores move to `/{slug}` at launch, so every top-level route must be listed here,
 // together with words that could pass for DEALER itself. The same list is in
-// db/migrations/0003_create_business.sql (app.reserved_slugs); a test keeps them equal.
+// app.reserved_slugs (migrations 0003 and 0024); a test keeps them equal.
 
 export const reservedSlugs = [
   // Top-level routes, now and planned
@@ -65,6 +65,34 @@ export const reservedSlugs = [
   "official",
   "staff",
   "team",
+  // Words that could be used to trick people into paying or signing in
+  "payment",
+  "payments",
+  "pay",
+  "verify",
+  "verification",
+  "password",
+  "reset",
+  "secure",
+  "oauth",
+  "trust",
+  "safety",
+  "abuse",
+  "report",
+  "administrator",
+  "moderator",
+  "system",
+  "root",
+  // Pages DEALER may add
+  "search",
+  "notifications",
+  "marketplace",
+  "jobs",
+  "press",
+  "faq",
+  "features",
+  "plans",
+  "partners",
 ] as const;
 
 const reservedSet: ReadonlySet<string> = new Set(reservedSlugs);
