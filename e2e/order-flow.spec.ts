@@ -247,7 +247,10 @@ for (const [label, viewport] of [
       "aria-current",
       "page",
     );
-    await expect(seller.getByText("Sales", { exact: true })).toBeVisible();
+    // The chart opens on Sales; the stat card and the chart table also say "Sales".
+    await expect(
+      seller.getByRole("link", { name: "Sales", exact: true }).filter({ visible: true }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(seller.getByRole("heading", { name: "Recent orders" })).toBeVisible();
     await expectAccessible(seller);
 
