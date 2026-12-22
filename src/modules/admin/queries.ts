@@ -1,0 +1,130 @@
+import { sql } from "drizzle-orm";
+import { NotFoundError, withAdmin, type AdminSession } from "@/lib/tenancy";
+import type { AuditAction, BusinessStatus } from "./rules";
+
+// Everything platform admins read, through the app.admin_* functions only
+// (decision 0013). None of them returns prices, orders or customers.
+
+export const adminPageSize = 25;
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const offset = (page: number) =>
+  (Math.min(Math.max(Math.trunc(page) || 1, 1), 10_000) - 1) * adminPageSize;
+
+export type AdminBusinessRow = {
+  id: string;
+  slug: string;
+  name: string;
+  status: BusinessStatus;
+  createdAt: Date;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  products: number;
+  recentOrders: number;
+};
+
+/** One page of businesses, newest first, with the number in each status for the search. */
+export function listBusinesses(
+  session: AdminSession,
+  {
+    search = "",
+    status = null,
+    page = 1,
+  }: { search?: string; status?: BusinessStatus | null; page?: number },
+) {
+  const text = search.slice(0, 200);
+  return withAdmin(session, async ({ tx }) => {
+    const rows = await tx.execute<
+      Omit<AdminBusinessRow, "createdAt"> & { createdAt: string | Date }
+    >(sql`
+      select id, slug, name, status, created_at as "createdAt", owner_name as "ownerName",
+        owner_email as "ownerEmail", products::int, recent_orders::int as "recentOrders"
+      from app.admin_businesses(${text}, ${status}, ${adminPageSize}, ${offset(page)})`);
+    const [counts] = await tx.execute<{ active: number; suspended: number }>(
+      sql`select active::int, suspended::int from app.admin_business_counts(${text})`,
+    );
+    return {
+      rows: rows.map((row): AdminBusinessRow => ({ ...row, createdAt: new Date(row.createdAt) })),
+      counts: { active: counts?.active ?? 0, suspended: counts?.suspended ?? 0 },
+    };
+  });
+}
+
+/** One business with its members. Throws NotFoundError when there is none. */
+export function getBusinessForAdmin(session: AdminSession, businessId: string) {
+  return withAdmin(session, async ({ tx }) => {
+    if (!uuidPattern.test(businessId)) throw new NotFoundError();
+    const [row] = await tx.execute<{
+      id: string;
+      slug: string;
+      name: string;
+      businessType: string;
+      city: string;
+      status: BusinessStatus;
+      createdAt: string | Date;
+      products: number;
+      orders: number;
+      bills: number;
+      lastOrderAt: string | Date | null;
+    }>(sql`
+      select id, slug, name, business_type as "businessType", city, status,
+        created_at as "createdAt", products::int, orders::int, bills::int,
+        last_order_at as "lastOrderAt"
+      from app.admin_business(${businessId})`);
+    if (!row) throw new NotFoundError();
+    const members = await tx.execute<{
+      userId: string;
+      name: string;
+      email: string;
+      role: "owner" | "staff";
+    }>(sql`
+      select user_id as "userId", name, email, role from app.admin_business_members(${businessId})`);
+    return {
+      ...row,
+      createdAt: new Date(row.createdAt),
+      lastOrderAt: row.lastOrderAt ? new Date(row.lastOrderAt) : null,
+      members: [...members],
+    };
+  });
+}
+
+export type AuditRow = {
+  id: string;
+  occurredAt: Date;
+  actorName: string;
+  actorEmail: string;
+  businessId: string;
+  businessName: string;
+  action: AuditAction;
+  reason: string;
+};
+
+/** One page of the audit log, newest first, for one business or all of them. */
+export function listAuditLog(
+  session: AdminSession,
+  { businessId = null, page = 1 }: { businessId?: string | null; page?: number } = {},
+) {
+  return withAdmin(session, async ({ tx }) => {
+    if (businessId !== null && !uuidPattern.test(businessId)) throw new NotFoundError();
+    const rows = await tx.execute<
+      Omit<AuditRow, "occurredAt"> & { occurredAt: string | Date; total: number }
+    >(sql`
+      select id, occurred_at as "occurredAt", actor_name as "actorName",
+        actor_email as "actorEmail", business_id as "businessId",
+        business_name as "businessName", action, reason, total::int
+      from app.admin_audit_log(${businessId}, ${adminPageSize}, ${offset(page)})`);
+    return {
+      rows: rows.map((row): AuditRow => ({
+        id: row.id,
+        occurredAt: new Date(row.occurredAt),
+        actorName: row.actorName,
+        actorEmail: row.actorEmail,
+        businessId: row.businessId,
+        businessName: row.businessName,
+        action: row.action,
+        reason: row.reason,
+      })),
+      total: rows[0]?.total ?? 0,
+    };
+  });
+}

@@ -63,6 +63,29 @@ export async function withUser<T>(userId: string, fn: (context: UserContext) => 
   });
 }
 
+/** A signed-in person and whether they entered an authenticator code this session. */
+export type AdminSession = { id: string; twoStep: boolean };
+
+/**
+ * Runs `fn` for DEALER staff (docs/decisions/0013). Refuses a session without
+ * two-step sign-in, and throws NotFoundError for anyone who is not a platform
+ * admin. No rows are visible in it: `fn` calls the app.admin_* functions, which
+ * check the person again.
+ */
+export async function withAdmin<T>(
+  session: AdminSession,
+  fn: (context: UserContext) => Promise<T>,
+) {
+  if (session.twoStep !== true) throw new ForbiddenError("Two-step sign-in required");
+  return withUser(session.id, async (context) => {
+    const [row] = await context.tx.execute<{ admin: boolean }>(
+      sql`select app.is_platform_admin() as admin`,
+    );
+    if (row?.admin !== true) throw new NotFoundError();
+    return fn(context);
+  });
+}
+
 /**
  * Runs `fn` in a transaction with no user and no business: nothing in our tables is
  * visible. For security definer functions that serve signed-out visitors, such as

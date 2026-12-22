@@ -11,7 +11,7 @@ The app is one Next.js codebase with eight modules in `src/modules/`:
 | orders | orders, order_items, order_activity |
 | billing | bills, payments |
 | analytics | analytics_events |
-| admin | audit_log |
+| admin | platform_admins, audit_log (read and written only by the `app.admin_*` functions, decision 0013) |
 
 Each module has the same shape:
 

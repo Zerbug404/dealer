@@ -1,0 +1,244 @@
+import { eq, sql, type SQL } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ForbiddenError, NotFoundError, withAdmin, withUser } from "@/lib/tenancy";
+import { businesses } from "@/modules/accounts/schema";
+import { order } from "@/test/orders";
+import {
+  addMember,
+  admin,
+  asGuest,
+  asMember,
+  createBusiness,
+  createUser,
+  expectDatabaseError,
+} from "@/test/tenancy";
+import { getBusinessForAdmin, listAuditLog, listBusinesses } from "./queries";
+
+// Platform admin (migration 0021, decision 0013): only people in platform_admins, with
+// two-step sign-in, reach businesses, and only through the app.admin_* functions.
+
+const session = vi.hoisted(() => ({
+  current: null as { id: string; email: string; twoStep: boolean } | null,
+}));
+vi.mock("@/lib/auth", () => ({ getAdminSession: async () => session.current }));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+const setStatus = async (input: unknown) =>
+  (await import("./actions")).setBusinessStatusAction(input as never);
+
+async function createAdmin(name = "Platform admin") {
+  const user = await createUser(name);
+  await admin().execute(sql`insert into platform_admins (user_id) values (${user.id})`);
+  return { id: user.id, email: `${user.id}@example.test`, twoStep: true };
+}
+
+const statusOf = async (businessId: string) =>
+  (await admin().select().from(businesses).where(eq(businesses.id, businessId)))[0]!.status;
+
+const auditOf = async (businessId: string) => [
+  ...(await admin().execute<{ action: string; reason: string; actor: string }>(
+    sql`select action, reason, actor_user_id as actor from audit_log
+      where business_id = ${businessId} order by occurred_at`,
+  )),
+];
+
+type Business = Awaited<ReturnType<typeof createBusiness>>;
+let staff: Awaited<ReturnType<typeof createAdmin>>;
+let a: Business;
+
+beforeEach(async () => {
+  staff = await createAdmin();
+  a = await createBusiness({ name: "Asha Imports" });
+  session.current = null;
+});
+
+describe("who can use the admin functions", () => {
+  const calls = (businessId: string): [string, SQL][] => [
+    ["admin_businesses", sql`select * from app.admin_businesses('', null, 25, 0)`],
+    ["admin_business_counts", sql`select * from app.admin_business_counts('')`],
+    ["admin_business", sql`select * from app.admin_business(${businessId})`],
+    ["admin_business_members", sql`select * from app.admin_business_members(${businessId})`],
+    [
+      "admin_set_business_status",
+      sql`select app.admin_set_business_status(${businessId}, 'suspended', 'Test')`,
+    ],
+    ["admin_audit_log", sql`select * from app.admin_audit_log(null, 25, 0)`],
+  ];
+
+  it("refuses owners, people with no business and guests in the database", async () => {
+    const nobody = await createUser();
+    for (const [, call] of calls(a.businessId)) {
+      await expectDatabaseError(
+        asMember(a, ({ tx }) => tx.execute(call)),
+        /not a platform admin/,
+      );
+      await expectDatabaseError(
+        withUser(nobody.id, ({ tx }) => tx.execute(call)),
+        /not a platform admin/,
+      );
+      await expectDatabaseError(
+        asGuest((tx) => tx.execute(call)),
+        /not a platform admin/,
+      );
+    }
+    expect(await statusOf(a.businessId)).toBe("active");
+    expect(await auditOf(a.businessId)).toEqual([]);
+  });
+
+  it("keeps both tables and the internal functions out of reach, even for an admin", async () => {
+    for (const statement of [
+      sql`select 1 from platform_admins`,
+      sql`insert into platform_admins (user_id) values (${a.userId})`,
+      sql`select 1 from audit_log`,
+      sql`delete from audit_log`,
+      sql`select app.require_platform_admin()`,
+    ]) {
+      await expectDatabaseError(
+        withAdmin(staff, ({ tx }) => tx.execute(statement)),
+        /permission denied/,
+      );
+    }
+  });
+
+  it("gives an admin no rows of any business outside the functions", async () => {
+    const rows = await withAdmin(staff, ({ tx }) => tx.execute(sql`select 1 from businesses`));
+    expect(rows).toHaveLength(0);
+  });
+
+  it("needs two-step sign-in and a platform admin", async () => {
+    await expect(withAdmin({ ...staff, twoStep: false }, async () => "ran")).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(
+      withAdmin({ id: a.userId, twoStep: true }, async () => "ran"),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe("reading businesses", () => {
+  it("finds a business by name, address or owner email, whatever the case", async () => {
+    const other = await createBusiness({ name: "Bandula 100% Stores" });
+    const names = async (search: string) =>
+      (await listBusinesses(staff, { search })).rows.map((row) => row.id);
+    expect(await names(a.slug.toUpperCase())).toEqual([a.businessId]);
+    expect(await names(` ${a.userId}@EXAMPLE.test `)).toEqual([a.businessId]);
+    expect(await names("ASHA IMP")).toContain(a.businessId);
+    // % and _ are plain characters, not wildcards.
+    expect(await names("100% st")).toContain(other.businessId);
+    expect(await names("100% st")).not.toContain(a.businessId);
+    expect(await names("a%i")).not.toContain(a.businessId);
+  });
+
+  it("does not find a business by a staff member's email", async () => {
+    const member = await addMember(a.businessId, "staff");
+    expect((await listBusinesses(staff, { search: `${member}@example.test` })).rows).toEqual([]);
+  });
+
+  it("counts each status for the search and lists one status", async () => {
+    await admin()
+      .update(businesses)
+      .set({ status: "suspended" })
+      .where(eq(businesses.id, a.businessId));
+    const suspended = await listBusinesses(staff, { search: a.slug, status: "suspended" });
+    expect(suspended.counts).toEqual({ active: 0, suspended: 1 });
+    expect(suspended.rows).toHaveLength(1);
+    expect((await listBusinesses(staff, { search: a.slug, status: "active" })).rows).toEqual([]);
+  });
+
+  it("shows counts and members, and nothing about prices, orders or customers", async () => {
+    const member = await addMember(a.businessId, "staff");
+    await order(a);
+    const detail = await getBusinessForAdmin(staff, a.businessId);
+    expect(detail).toMatchObject({ name: "Asha Imports", orders: 1, bills: 0, products: 0 });
+    expect(detail.lastOrderAt).toBeInstanceOf(Date);
+    expect(detail.members.map((item) => [item.userId, item.role])).toEqual([
+      [a.userId, "owner"],
+      [member, "staff"],
+    ]);
+    const [row] = (await listBusinesses(staff, { search: a.slug })).rows;
+    expect(row).toMatchObject({ recentOrders: 1, ownerEmail: `${a.userId}@example.test` });
+    expect(JSON.stringify([detail, row])).not.toMatch(/Nimal|94771234567|Lamp|2039/);
+  });
+
+  it("treats an unknown or malformed id as not found", async () => {
+    for (const id of ["00000000-0000-4000-8000-000000000000", "nope"]) {
+      await expect(getBusinessForAdmin(staff, id)).rejects.toBeInstanceOf(NotFoundError);
+    }
+  });
+});
+
+describe("setBusinessStatusAction", () => {
+  it("suspends and restores, and records who and why each time", async () => {
+    session.current = staff;
+    const suspend = { businessId: a.businessId, status: "suspended", reason: "  Fake goods  " };
+    expect(await setStatus(suspend)).toEqual({ ok: true, changed: true });
+    expect(await statusOf(a.businessId)).toBe("suspended");
+    // A second click changes and records nothing.
+    expect(await setStatus(suspend)).toEqual({ ok: true, changed: false });
+    expect(
+      await setStatus({ businessId: a.businessId, status: "active", reason: "Resolved" }),
+    ).toEqual({ ok: true, changed: true });
+    expect(await statusOf(a.businessId)).toBe("active");
+    expect(await auditOf(a.businessId)).toEqual([
+      { action: "business_suspended", reason: "Fake goods", actor: staff.id },
+      { action: "business_restored", reason: "Resolved", actor: staff.id },
+    ]);
+    const log = await listAuditLog(staff, { businessId: a.businessId });
+    expect(log.total).toBe(2);
+    expect(log.rows.map((row) => row.action)).toEqual(["business_restored", "business_suspended"]);
+    expect(log.rows[0]).toMatchObject({
+      actorName: "Platform admin",
+      businessName: "Asha Imports",
+    });
+  });
+
+  it("refuses anyone else and changes nothing", async () => {
+    const input = { businessId: a.businessId, status: "suspended", reason: "Test" };
+    for (const current of [
+      null,
+      { ...staff, twoStep: false },
+      { id: a.userId, email: "", twoStep: true },
+    ]) {
+      session.current = current;
+      expect(await setStatus(input)).toMatchObject({ ok: false });
+    }
+    expect(await statusOf(a.businessId)).toBe("active");
+    expect(await auditOf(a.businessId)).toEqual([]);
+  });
+
+  it("needs a reason of 1 to 500 characters and a known business", async () => {
+    session.current = staff;
+    const input = { businessId: a.businessId, status: "suspended", reason: "Test" };
+    for (const bad of [
+      { ...input, reason: "   " },
+      { ...input, reason: "x".repeat(501) },
+      { ...input, status: "deleted" },
+      { ...input, businessId: "nope" },
+      { ...input, businessId: "00000000-0000-4000-8000-000000000000" },
+      null,
+    ]) {
+      expect(await setStatus(bad)).toMatchObject({ ok: false });
+    }
+    // The database refuses an empty reason too, and then changes nothing.
+    await expectDatabaseError(
+      withAdmin(staff, ({ tx }) =>
+        tx.execute(sql`select app.admin_set_business_status(${a.businessId}, 'suspended', ' ')`),
+      ),
+      /check constraint/,
+    );
+    expect(await statusOf(a.businessId)).toBe("active");
+  });
+});
+
+it("never changes or removes an audit row, even for the table's owner", async () => {
+  session.current = staff;
+  await setStatus({ businessId: a.businessId, status: "suspended", reason: "Test" });
+  for (const statement of [
+    sql`update audit_log set reason = 'Other'`,
+    sql`delete from audit_log`,
+    sql`truncate audit_log`,
+  ]) {
+    await expectDatabaseError(admin().execute(statement), /append-only/);
+  }
+  expect(await auditOf(a.businessId)).toHaveLength(1);
+});
