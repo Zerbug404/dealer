@@ -37,7 +37,11 @@ export function NotificationBell({ items }: { items: WaitingItem[] }) {
   return (
     <DropdownMenu onOpenChange={(open) => (open ? router.refresh() : null)}>
       <DropdownMenuTrigger
-        aria-label={total > 0 ? `Notifications, ${total} waiting` : "Notifications. Nothing needs you right now"}
+        aria-label={
+          total > 0
+            ? `Notifications, ${total} waiting`
+            : "Notifications. Nothing needs you right now"
+        }
         className="relative flex size-touch items-center justify-center rounded-md text-text transition-colors hover:bg-muted"
       >
         <Bell aria-hidden className="size-5" strokeWidth={1.5} />
