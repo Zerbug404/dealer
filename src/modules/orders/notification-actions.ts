@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { saveOrderEmailSetting } from "./notifications";
@@ -31,9 +32,7 @@ export async function saveOrderEmailAction(
       return { ok: false, error: "Only an owner can change this setting." };
     }
     if (error instanceof NotFoundError) return { ok: false, error: "This business was not found." };
-    console.error("saveOrderEmailAction failed", {
-      name: error instanceof Error ? error.name : typeof error,
-    });
+    logFailure("saveOrderEmailAction failed", error);
     return { ok: false, error: "The setting was not saved. Try again." };
   }
   revalidatePath(`/w/${business.slug}/settings`);

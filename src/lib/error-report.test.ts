@@ -111,6 +111,11 @@ describe("cleanEvent", () => {
     });
   });
 
+  it("says which of our actions failed", () => {
+    const tagged = { ...event, tags: { where: "saveProductAction failed" } };
+    expect(cleanEvent(tagged).tags).toMatchObject({ where: "saveProductAction failed" });
+  });
+
   it("replaces an error name that is not one", () => {
     const named = { ...event, exception: { values: [{ type: "Order for Nimal: 077-1" }] } };
     expect(cleanEvent(named).exception?.values?.[0]?.type).toBe("Error");

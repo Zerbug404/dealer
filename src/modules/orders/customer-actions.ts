@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { CustomerOrdersChangedError, deleteGuestDetails } from "./customer-details";
@@ -52,12 +53,8 @@ export async function deleteCustomerDetailsAction(
     if (error instanceof NotFoundError) {
       return { ok: false, error: "This business was not found. Reload the page." };
     }
-    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
     // Never the message: it can hold the phone number.
-    console.error("deleteCustomerDetailsAction", {
-      name: error instanceof Error ? error.name : typeof error,
-      code: (cause as { code?: string } | undefined)?.code,
-    });
+    logFailure("deleteCustomerDetailsAction failed", error);
     return { ok: false, error: "The details were not deleted. Try again." };
   }
   revalidatePath(`/w/${business.slug}`, "layout");

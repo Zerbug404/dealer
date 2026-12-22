@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { toBannerWebp, UnreadableImageError } from "@/lib/images";
+import { logFailure } from "@/lib/log-failure";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { NotFoundError } from "@/lib/tenancy";
 import {
@@ -32,14 +33,6 @@ const bucket = "store-banners";
 const maxBannerUploadBytes = 3 * 1024 * 1024;
 const maxStoredBannerBytes = 2 * 1024 * 1024;
 const ownerOnly = { ok: false as const, error: "Only an owner can change the storefront." };
-
-function logFailure(where: string, error: unknown) {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  console.error(where, {
-    name: error instanceof Error ? error.name : typeof error,
-    code: (cause as { code?: string } | undefined)?.code,
-  });
-}
 
 /** The active business at `slug` if the person owns it. */
 async function ownedBusiness(slug: unknown) {
