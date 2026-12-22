@@ -34,10 +34,21 @@ const nextConfig: NextConfig = {
       ...bannerPattern,
     ],
   },
+  // Every response: no other site may show our pages in a frame, and browsers must not
+  // guess file types. Where two rules set the same header, the later one wins.
   // Order links carry a secret token: never indexed, never sent on as a referrer,
   // for every response under /o/ (page, data and errors), not only the HTML.
   async headers() {
     return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
       {
         source: "/o/:token*",
         headers: [

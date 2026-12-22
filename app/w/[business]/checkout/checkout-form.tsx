@@ -8,6 +8,7 @@ import {
 import type { CheckoutSettings } from "@/modules/orders/checkout-settings";
 import {
   checkoutMessage,
+  cleanTemplate,
   defaultMessageTemplate,
   formatOrderNumber,
   isValidTemplate,
@@ -21,6 +22,7 @@ import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
 import { Badge } from "@/ui/badge";
 import { useToast } from "@/ui/toast";
+import { MessagePreview } from "./message-preview";
 
 type Props = {
   slug: string;
@@ -84,7 +86,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
     link: "https://www.dealer.lk/o/…",
   };
   const missing = messageParts.filter((part) => !template.includes(part));
-  const templateOk = isValidTemplate(template.replace(/\s+/g, " ").trim());
+  const templateOk = isValidTemplate(cleanTemplate(template));
   const fieldError = (field: FieldName) => (error?.field === field ? error.message : undefined);
 
   function save() {
@@ -99,7 +101,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
         messageTemplate: template,
       }).catch(() => null);
       if (result?.ok) {
-        setSavedTemplate(template.replace(/\s+/g, " ").trim());
+        setSavedTemplate(cleanTemplate(template));
         toast({ tone: "success", title: "Checkout saved" });
         return;
       }
@@ -252,14 +254,14 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
                 <p className="text-small font-medium text-text-secondary">
                   Preview with an example order
                 </p>
-                <p className="text-body text-text">{checkoutMessage(template, example)}</p>
+                <MessagePreview text={checkoutMessage(cleanTemplate(template), example)} />
               </>
             ) : (
               <>
                 <p className="text-small font-medium text-text-secondary">
                   Add {listWords(missing)} to see your message. Until then buyers send
                 </p>
-                <p className="text-body text-text">{checkoutMessage(savedTemplate, example)}</p>
+                <MessagePreview text={checkoutMessage(savedTemplate, example)} />
               </>
             )}
           </div>

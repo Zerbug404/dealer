@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 
 /**
@@ -241,6 +242,28 @@ export async function addPlatformAdmin(userId: string) {
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
     await sql`insert into platform_admins (user_id) values (${userId})`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Saves one guest order at the store through checkout's own function; returns its link token. */
+export async function seedGuestOrder(slug: string, product: string): Promise<string> {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to add an order.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const [variant] = await sql<{ id: string; price: string }[]>`
+      select v.id, v.retail_price::text as price from product_variants v
+      join products p on p.id = v.product_id join businesses b on b.id = p.business_id
+      where b.slug = ${slug} and p.name = ${product}`;
+    const lines = [{ variantId: variant!.id, quantity: 1 }];
+    const details = { name: "Nimal Perera", phone: "94771234567", method: "pickup" };
+    const [order] = await sql<{ outcome: string; order_token: string }[]>`
+      select outcome, order_token from app.submit_order(${slug}, null, ${randomUUID()},
+        ${sql.json(lines)}, ${sql.json(details)}, ${variant!.price}::bigint)`;
+    if (order?.outcome !== "created") throw new Error(`Order not saved: ${order?.outcome}`);
+    return order.order_token;
   } finally {
     await sql.end();
   }

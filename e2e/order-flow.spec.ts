@@ -374,7 +374,7 @@ for (const [label, viewport] of [
     await expect(forget.getByText("1 order is still open.", { exact: false })).toBeVisible();
     await expectAccessible(seller);
     await forget.getByRole("button", { name: "Delete details" }).click();
-    await expect(seller.getByText("Details deleted from 1 order")).toBeVisible();
+    await expect(seller.getByText("Details deleted from 1 order", { exact: true })).toBeVisible();
     await expect(seller.getByRole("heading", { name: "No guests yet" })).toBeVisible();
     await expect(seller.getByRole("heading", { name: "Customers", level: 1 })).toBeFocused();
     await seller.goto(`/w/${store}/orders?status=all&q=00001`);

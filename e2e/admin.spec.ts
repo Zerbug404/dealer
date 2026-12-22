@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
-import { addPlatformAdmin } from "./support/catalog";
+import { addPlatformAdmin, seedGuestOrder, seedProducts } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
 import { totp } from "./support/totp";
 import { createBusiness, uniqueSlug } from "./support/workspace";
@@ -24,6 +24,8 @@ for (const width of [360, 1440]) {
     const slug = uniqueSlug("admin");
     const name = `Sunil ${slug}`;
     await createBusiness(ownerPage, name, slug);
+    await seedProducts(slug, [{ name: "Phone case", sku: "CASE-1", price: 45_000 }]);
+    const orderLink = `/o/${await seedGuestOrder(slug, "Phone case")}`;
     for (const path of pages) {
       await ownerPage.goto(path);
       await expect(ownerPage.getByRole("heading", { name: "Page not found" })).toBeVisible();
@@ -70,6 +72,18 @@ for (const width of [360, 1440]) {
     await ownerPage.goto(`/${slug}`);
     await expect(ownerPage.getByRole("heading", { name })).toHaveCount(0);
 
+    await expect(
+      ownerPage.getByRole("heading", { name: "This store is not available" }),
+    ).toBeVisible();
+
+    // A guest who ordered before can still open their order.
+    const guestContext = await browser.newContext({ viewport });
+    const guest = await guestContext.newPage();
+    await guest.goto(orderLink);
+    await expect(guest.getByRole("heading", { level: 1, name: /^Order / })).toBeVisible();
+    await expect(guest.getByText("Phone case")).toBeVisible();
+    await guestContext.close();
+
     // The audit log says who did it and why.
     await main.getByRole("link", { name: "View audit log" }).click();
     await expect(main.getByText(`Admin actions on ${name}, newest first.`)).toBeVisible();
@@ -86,6 +100,9 @@ for (const width of [360, 1440]) {
     await expect(
       ownerPage.getByRole("heading", { name: "This business is suspended" }),
     ).toHaveCount(0);
+    await ownerPage.goto(`/${slug}`);
+    await expect(ownerPage.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(ownerPage.getByText("Phone case").first()).toBeVisible();
     await context.close();
     await ownerContext.close();
   });

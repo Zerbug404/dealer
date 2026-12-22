@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { priceLists } from "@/modules/pricing/schema";
 import { admin, createBusiness, createUser } from "@/test/tenancy";
+import { checkoutSettingsInput } from "./checkout-settings";
+import { defaultMessageTemplate } from "./rules";
 import { placeOrderAction, type PlaceOrderInput } from "./submit-actions";
 
 // Checkout's server action (docs/specs/M4-orders.md, ticket 5): the order is saved
@@ -123,6 +126,21 @@ async function saved(businessId: string) {
          from orders where business_id = ${businessId}`);
 }
 
+const sample = `Hello {store},
+I would like to place the following order.
+
+*ORDER SUMMARY*
+
+Order Reference: {number}
+Items: {items}
+Order Total: {total}
+
+*View Order Details:*
+{link}
+
+Please confirm product availability and order fulfilment arrangements.
+Thank you.`;
+
 describe("placeOrderAction", () => {
   it("saves a guest's order only after the Turnstile check passes", async () => {
     const s = await store();
@@ -183,6 +201,21 @@ describe("placeOrderAction", () => {
     expect(row!.session_id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("stops one signed-in buyer long before the store's own limit, with or without a session", async () => {
+    const s = await store();
+    const person = await createUser();
+    session.userId = person.id;
+    // As if they had ordered 29 times this hour, never sending the session cookie.
+    for (let count = 0; count < 29; count += 1) {
+      await hitRateLimit(rateLimitKey("order", "user", person.id), rateLimits.buyerOrders);
+    }
+    expect(await order(s.slug, s.variantId)).toMatchObject({ ok: true });
+    expect(await order(s.slug, s.variantId)).toEqual({ ok: false, reason: "limited" });
+    // Other buyers are not affected.
+    session.userId = (await createUser()).id;
+    expect(await order(s.slug, s.variantId)).toMatchObject({ ok: true });
+  });
+
   it("saves a guest's order at Retail and returns the WhatsApp message with the link", async () => {
     const s = await store({ orderPrefix: "LL" });
     session.storeSession = randomUUID();
@@ -217,6 +250,33 @@ describe("placeOrderAction", () => {
     expect(
       withNumber.ok && decodeURIComponent(withNumber.whatsappUrl!.split("?text=")[1]!),
     ).toMatch(/^Order LA-00001, 1 item, Rs 2,000: https:\/\/www\.dealer\.test\/o\//);
+  });
+
+  it.each([
+    ["customised", sample],
+    ["default", defaultMessageTemplate],
+  ])("sends the %s message with its formatting intact", async (_, messageTemplate) => {
+    // Through the owner's save, the database and the link, as in the app.
+    const settings = checkoutSettingsInput.parse({
+      orderPrefix: "LL",
+      pickup: true,
+      delivery: false,
+      deliveryFee: "",
+      freeDeliveryOver: "",
+      messageTemplate,
+    });
+    const s = await store(settings);
+    const result = await order(s.slug, s.variantId);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const expected = messageTemplate
+      .replace("{store}", "Lanka Lighting")
+      .replace("{number}", "LL-00001")
+      .replace("{items}", "1 item")
+      .replace("{total}", "Rs 2,000")
+      .replace("{link}", result.link);
+    expect(new URL(result.whatsappUrl!).searchParams.get("text")).toBe(expected);
+    expect(result.whatsappUrl!.match(/%0A/g)?.length ?? 0).toBe(expected.split("\n").length - 1);
   });
 
   it("orders for the person's own business at its approved price, never a forged one", async () => {
