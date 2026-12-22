@@ -98,7 +98,10 @@ async function Overview({ params }: { params: PageProps<"/w/[business]">["params
           getCheckoutSettings(business.id, user.id),
         ])
       : [[], null, null, false, null];
-  const firstName = user.name.includes("@") ? "" : user.name.split(/\s+/)[0];
+  // The first given name, skipping a title such as "Mr" or "Dr".
+  const names = user.name.includes("@") ? [] : user.name.split(/\s+/);
+  const firstName =
+    names.find((name) => !/^(mr|mrs|ms|miss|dr|prof|rev)\.?$/i.test(name)) ?? names[0] ?? "";
   await io();
   const hello = greeting(new Date(), business.timeZone);
 

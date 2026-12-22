@@ -12,20 +12,14 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { businesses, users } from "@/modules/accounts/schema";
+import type { OrderStatus } from "./rules";
 
 // Mirrors db/migrations/0017_orders.sql, the source of truth for checks, triggers and
 // row-level security. Orders are created only by app.submit_order. The composite
 // foreign keys to product variants live only in SQL, so orders never imports the
 // catalog schema (docs/rules/modules.md).
 
-export const orderStatuses = [
-  "pending",
-  "confirmed",
-  "completed",
-  "declined",
-  "cancelled",
-] as const;
-export type OrderStatus = (typeof orderStatuses)[number];
+export { orderStatuses, type OrderStatus } from "./rules";
 
 export const deliveryMethods = ["pickup", "delivery"] as const;
 export type DeliveryMethod = (typeof deliveryMethods)[number];

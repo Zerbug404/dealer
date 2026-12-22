@@ -4,6 +4,7 @@ import {
   BadgePercent,
   Building2,
   Check,
+  ClipboardList,
   ChevronDown,
   ChevronsUpDown,
   Handshake,
@@ -42,6 +43,8 @@ export type ShellProps = {
   businesses: { slug: string; name: string }[];
   /** Open trade requests, for owners (shown as a count in the sidebar). */
   openTradeRequests?: number;
+  /** Pending orders (shown as a count in the sidebar). */
+  pendingOrders?: number;
   children: ReactNode;
 };
 
@@ -97,6 +100,7 @@ function SidebarContents({
   businesses,
   role,
   openTradeRequests = 0,
+  pendingOrders = 0,
   onNavigate,
 }: Omit<ShellProps, "user" | "children"> & { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -115,6 +119,21 @@ function SidebarContents({
               icon={House}
               label="Overview"
               active={pathname === base}
+              onNavigate={onNavigate}
+            />
+          </li>
+          <li>
+            <SidebarNavLink
+              href={`${base}/orders`}
+              icon={ClipboardList}
+              label="Orders"
+              count={pendingOrders}
+              countLabel={
+                pendingOrders === 1
+                  ? "1 pending order"
+                  : `${pendingOrders.toLocaleString("en-US")} pending orders`
+              }
+              active={pathname.startsWith(`${base}/orders`)}
               onNavigate={onNavigate}
             />
           </li>
@@ -258,6 +277,7 @@ export function WorkspaceShell({
   business,
   businesses,
   openTradeRequests,
+  pendingOrders,
   children,
 }: ShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -271,6 +291,7 @@ export function WorkspaceShell({
             businesses={businesses}
             role={role}
             openTradeRequests={openTradeRequests}
+            pendingOrders={pendingOrders}
           />
         </div>
       </aside>
@@ -289,6 +310,7 @@ export function WorkspaceShell({
                 businesses={businesses}
                 role={role}
                 openTradeRequests={openTradeRequests}
+                pendingOrders={pendingOrders}
                 onNavigate={close}
               />
             </NavPanelContent>
