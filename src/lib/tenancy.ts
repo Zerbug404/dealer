@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Role } from "@/modules/accounts/schema";
+import { safeDatabaseError } from "./database-error";
 import { appDatabase, type Transaction } from "./db";
 
 /** The business does not exist or the user is not a member. Shown as a 404 page. */
@@ -20,6 +21,15 @@ export class ForbiddenError extends Error {
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Every transaction starts here, so no database error leaves with the values in it. */
+async function inTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+  try {
+    return await appDatabase().transaction(fn);
+  } catch (error) {
+    throw safeDatabaseError(error);
+  }
+}
+
 export type BusinessContext = { tx: Transaction; businessId: string; userId: string; role: Role };
 
 /**
@@ -35,7 +45,7 @@ export async function withBusiness<T>(
 ): Promise<T> {
   if (!uuidPattern.test(businessId) || !uuidPattern.test(userId)) throw new NotFoundError();
 
-  return appDatabase().transaction(async (tx) => {
+  return inTransaction(async (tx) => {
     await tx.execute(
       sql`select set_config('app.business_id', ${businessId}, true), set_config('app.user_id', ${userId}, true)`,
     );
@@ -57,7 +67,7 @@ export type UserContext = { tx: Transaction; userId: string };
  */
 export async function withUser<T>(userId: string, fn: (context: UserContext) => Promise<T>) {
   if (!uuidPattern.test(userId)) throw new NotFoundError();
-  return appDatabase().transaction(async (tx) => {
+  return inTransaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
     return fn({ tx, userId });
   });
@@ -93,7 +103,7 @@ export async function withAdmin<T>(
  * the invite page.
  */
 export async function withGuest<T>(fn: (context: { tx: Transaction }) => Promise<T>) {
-  return appDatabase().transaction(async (tx) => fn({ tx }));
+  return inTransaction(async (tx) => fn({ tx }));
 }
 
 export type StoreContext = { tx: Transaction; storeId: string };
@@ -137,7 +147,7 @@ export async function storeIsOpen(slug: string): Promise<boolean> {
  */
 export async function withStore<T>(slug: string, fn: (context: StoreContext) => Promise<T>) {
   if (slug.length > 60) throw new NotFoundError();
-  return appDatabase().transaction(async (tx) => {
+  return inTransaction(async (tx) => {
     await tx.execute(sql`set transaction read only`);
     const storeId = await enterStore(tx, slug);
     return fn({ tx, storeId });
@@ -156,7 +166,7 @@ export async function recordStoreEvent(slug: string, event: StoreEvent): Promise
   if (slug.length > 60 || !uuidPattern.test(event.sessionId)) return false;
   const productId = "productId" in event ? event.productId : null;
   if (productId !== null && !uuidPattern.test(productId)) return false;
-  return appDatabase().transaction(async (tx) => {
+  return inTransaction(async (tx) => {
     try {
       await enterStore(tx, slug);
     } catch (error) {

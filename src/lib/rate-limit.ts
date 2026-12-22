@@ -18,6 +18,11 @@ export const rateLimits = {
   // which everyone shares when our server asks.
   twoStepCode: { max: 10, seconds: 600 },
   twoStepSetup: { max: 10, seconds: 3_600 },
+  // Per signed-in buyer, who skips the Turnstile check: well under what one store takes
+  // from everyone (300 an hour, migration 0017), so one person cannot close a checkout.
+  buyerOrders: { max: 30, seconds: 3_600 },
+  // Per business: more than an import asks for one link at a time, but not a loop.
+  imageLinks: { max: 240, seconds: 60 },
   // Per business: a flood of orders must not flood its members or use up the email plan.
   newOrderEmail: { max: 30, seconds: 3_600 },
 } as const;

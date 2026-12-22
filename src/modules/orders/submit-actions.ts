@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { siteOrigin } from "@/lib/site-origin";
 import { maxTurnstileTokenLength, verifyTurnstile } from "@/lib/turnstile";
 import { NotFoundError, storeSlugPattern, withStore } from "@/lib/tenancy";
@@ -131,6 +132,9 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
     const { candidates, ownStore } = await buyerBusinessesFor(user.id, store.id);
     if (ownStore) return { ok: false, reason: "own-store" };
     buyerBusinessId = pickBuyer(candidates, await rememberedBuyer())?.id ?? null;
+    if (!(await hitRateLimit(rateLimitKey("order", "user", user.id), rateLimits.buyerOrders))) {
+      return { ok: false, reason: "limited" };
+    }
   }
   // Read before saving, so nothing after the save can fail and invite a second order.
   const [origin, template] = await Promise.all([

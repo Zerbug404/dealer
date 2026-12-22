@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { toProductWebp, UnreadableImageError } from "@/lib/images";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { fetchRemoteImage, isFetchableUrl, RemoteImageError } from "@/lib/remote-image";
 import {
   checkImageRoom,
@@ -29,8 +30,8 @@ function usableLink(link: unknown): string | null {
 }
 
 // Each download can hold 10 MB and a decode of up to 4,096 x 4,096 pixels, so this
-// server instance runs at most 2 at once, and 1 per business. Shared limits per
-// person and business come with the rate limiter in M3 (decision 0006).
+// server instance runs at most 2 at once, and 1 per business. All instances together
+// share a limit per business (decision 0010).
 const maxRunning = 2;
 const running = new Set<string>();
 let runningCount = 0;
@@ -61,6 +62,9 @@ export async function addProductImageFromLinkAction(
   if (!href) return { ok: false, error: "Image links must be full https:// web addresses." };
   const full = await checkImageRoom(found);
   if (full) return full;
+
+  const limit = rateLimitKey("image-link", "business", found.business.id);
+  if (!(await hitRateLimit(limit, rateLimits.imageLinks))) return { ok: false, error: busyMessage };
 
   let webp: Buffer | null;
   try {
