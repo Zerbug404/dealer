@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, greeting } from "./time";
+import { formatDate, formatDateTime, greeting, isoDate } from "./time";
 
 describe("greeting", () => {
   it("uses the hour in the business's time zone", () => {
@@ -21,5 +21,14 @@ describe("formatDateTime and formatDate", () => {
       "20 Dec 2026, 7:05 PM",
     );
     expect(formatDate(new Date("2026-12-19T19:00:00Z"), "Asia/Colombo")).toBe("20 Dec 2026");
+  });
+});
+
+describe("isoDate", () => {
+  it("gives the calendar date in the time zone", () => {
+    // 20:00 UTC on 21 Dec is 01:30 on 22 Dec in Colombo.
+    const late = new Date("2026-12-21T20:00:00Z");
+    expect(isoDate(late, "Asia/Colombo")).toBe("2026-12-22");
+    expect(isoDate(late, "UTC")).toBe("2026-12-21");
   });
 });
