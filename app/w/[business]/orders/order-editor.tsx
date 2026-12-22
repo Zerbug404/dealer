@@ -52,6 +52,7 @@ export function OrderEditor({
   slug,
   orderId,
   orderNumber,
+  version,
   lines,
   deliveryFee,
   discount: savedDiscount,
@@ -61,6 +62,7 @@ export function OrderEditor({
   slug: string;
   orderId: string;
   orderNumber: string;
+  version: string;
   lines: PanelLine[];
   deliveryFee: number;
   discount: number;
@@ -77,6 +79,8 @@ export function OrderEditor({
   const [discountText, setDiscountText] = useState(
     savedDiscount > 0 ? moneyForExport(savedDiscount) : "",
   );
+  // The version these fields were filled from, even if the page reloads behind the form.
+  const [seen] = useState(version);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const alertRef = useRef<HTMLParagraphElement>(null);
@@ -137,11 +141,12 @@ export function OrderEditor({
     if (discountError) return fail(discountError);
     if (!preview?.ok) return fail("Check the changes and try again.");
     startSaving(async () => {
-      const result = await editOrderAction(slug, orderId, {
+      const edit = {
         quantities: changed,
         removed: [...removed],
         discount: preview.totals.discount,
-      }).catch(() => null);
+      };
+      const result = await editOrderAction(slug, orderId, edit, seen).catch(() => null);
       if (result && onConflict(result)) return;
       if (!result?.ok) return fail(result?.error ?? "The changes could not be saved. Try again.");
       toast({ tone: "success", title: `Order ${orderNumber} updated` });

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { priceLists } from "@/modules/pricing/schema";
 import { admin, createBusiness } from "@/test/tenancy";
+import { orders } from "./schema";
 import { submitOrder } from "./submit";
 
 // The order panel's server actions (docs/specs/M4-orders.md, ticket 8): every id is
@@ -70,12 +71,23 @@ async function status(orderId: string) {
   return row!.status;
 }
 
+/** What the panel sends back: the order's `updatedAt`, as shown. */
+async function version(orderId: string) {
+  const [row] = await admin()
+    .select({ updatedAt: orders.updatedAt })
+    .from(orders)
+    .where(eq(orders.id, orderId));
+  return row!.updatedAt.toISOString();
+}
+
 describe("order panel actions", () => {
   it("work on the member's own orders and return the buyer's WhatsApp link", async () => {
     const { moveOrderAction, shareOrderAction, addOrderNoteAction } = await actions();
     const a = await storeWithOrder("Lanka Lighting");
     session.userId = a.userId;
-    expect(await moveOrderAction(a.slug, a.orderId, "confirmed")).toEqual({ ok: true });
+    expect(
+      await moveOrderAction(a.slug, a.orderId, "confirmed", "", await version(a.orderId)),
+    ).toEqual({ ok: true });
     expect(await addOrderNoteAction(a.slug, a.orderId, "Packed")).toEqual({ ok: true });
     const shared = await shareOrderAction(a.slug, a.orderId);
     expect(shared.ok).toBe(true);
@@ -93,20 +105,31 @@ describe("order panel actions", () => {
     session.userId = a.userId;
     const notFound = { ok: false, error: "This order was not found. Reload the page." };
     // A's slug with B's order.
-    expect(await moveOrderAction(a.slug, b.orderId, "confirmed")).toEqual(notFound);
     expect(
-      await editOrderAction(a.slug, b.orderId, { quantities: {}, removed: [], discount: 1 }),
+      await moveOrderAction(a.slug, b.orderId, "confirmed", "", await version(a.orderId)),
+    ).toEqual(notFound);
+    expect(
+      await editOrderAction(
+        a.slug,
+        b.orderId,
+        { quantities: {}, removed: [], discount: 1 },
+        await version(a.orderId),
+      ),
     ).toEqual(notFound);
     expect(await addOrderNoteAction(a.slug, b.orderId, "hi")).toEqual(notFound);
     expect(await shareOrderAction(a.slug, b.orderId)).toEqual(notFound);
     // B's slug, which A does not belong to.
-    expect(await moveOrderAction(b.slug, b.orderId, "confirmed")).toEqual(notFound);
+    expect(
+      await moveOrderAction(b.slug, b.orderId, "confirmed", "", await version(b.orderId)),
+    ).toEqual(notFound);
     expect(await status(b.orderId)).toBe("pending");
     // A suspended business is not worked.
     await admin().execute(
       sql`update businesses set status = 'suspended' where id = ${a.businessId}`,
     );
-    expect(await moveOrderAction(a.slug, a.orderId, "confirmed")).toEqual(notFound);
+    expect(
+      await moveOrderAction(a.slug, a.orderId, "confirmed", "", await version(a.orderId)),
+    ).toEqual(notFound);
     expect(await status(a.orderId)).toBe("pending");
   });
 
@@ -114,19 +137,66 @@ describe("order panel actions", () => {
     const { moveOrderAction, editOrderAction } = await actions();
     const a = await storeWithOrder("Lanka Lighting");
     session.userId = a.userId;
-    expect((await moveOrderAction(a.slug, a.orderId, "pending")).ok).toBe(false);
-    expect((await moveOrderAction(a.slug, "1 or 1=1", "confirmed")).ok).toBe(false);
     expect(
-      (await editOrderAction(a.slug, a.orderId, { quantities: {}, removed: [], discount: -1 })).ok,
+      (await moveOrderAction(a.slug, a.orderId, "pending", "", await version(a.orderId))).ok,
     ).toBe(false);
     expect(
-      (await editOrderAction(a.slug, a.orderId, { quantities: {}, removed: [], discount: 0, x: 1 }))
-        .ok,
+      (await moveOrderAction(a.slug, "1 or 1=1", "confirmed", "", await version(a.orderId))).ok,
     ).toBe(false);
-    expect(await moveOrderAction(a.slug, a.orderId, "declined", "")).toMatchObject({
+    expect(
+      (
+        await editOrderAction(
+          a.slug,
+          a.orderId,
+          { quantities: {}, removed: [], discount: -1 },
+          await version(a.orderId),
+        )
+      ).ok,
+    ).toBe(false);
+    expect(
+      (
+        await editOrderAction(
+          a.slug,
+          a.orderId,
+          { quantities: {}, removed: [], discount: 0, x: 1 },
+          await version(a.orderId),
+        )
+      ).ok,
+    ).toBe(false);
+    expect(
+      await moveOrderAction(a.slug, a.orderId, "declined", "", await version(a.orderId)),
+    ).toMatchObject({
       ok: false,
       code: "field",
     });
     expect(await status(a.orderId)).toBe("pending");
+  });
+
+  it("refuse to confirm or edit a version the member has not seen", async () => {
+    const { moveOrderAction, editOrderAction } = await actions();
+    const a = await storeWithOrder("Lanka Lighting");
+    session.userId = a.userId;
+    const opened = await version(a.orderId);
+    const discount = { quantities: {}, removed: [], discount: 5_000 };
+    // A colleague gives a discount while this member has the order open.
+    expect(await editOrderAction(a.slug, a.orderId, discount, opened)).toEqual({ ok: true });
+    const changed = { ok: false, code: "conflict" };
+    for (const stale of [opened, undefined, "yesterday"]) {
+      expect(await moveOrderAction(a.slug, a.orderId, "confirmed", "", stale)).toMatchObject(
+        changed,
+      );
+      expect(
+        await editOrderAction(a.slug, a.orderId, { ...discount, discount: 0 }, stale),
+      ).toMatchObject(changed);
+    }
+    expect(await status(a.orderId)).toBe("pending");
+    const [row] = await admin()
+      .select({ discount: orders.discount })
+      .from(orders)
+      .where(eq(orders.id, a.orderId));
+    expect(row!.discount).toBe(5_000);
+    // Once they see the latest version, it goes through.
+    const latest = await version(a.orderId);
+    expect(await moveOrderAction(a.slug, a.orderId, "confirmed", "", latest)).toEqual({ ok: true });
   });
 });
