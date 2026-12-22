@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, FileText } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Component,
@@ -13,6 +14,7 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
+import { issueBillAction } from "@/modules/billing/actions";
 import {
   addOrderNoteAction,
   moveOrderAction,
@@ -26,7 +28,7 @@ import {
   type OrderStatus,
 } from "@/modules/orders/rules";
 import { Badge } from "@/ui/badge";
-import { Button } from "@/ui/button";
+import { Button, buttonClasses } from "@/ui/button";
 import { Dialog, SidePanelContent } from "@/ui/dialog";
 import { Textarea } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
@@ -73,6 +75,10 @@ export type PanelOrder = {
   reason: string | null;
   lines: PanelLine[];
   activity: PanelActivity[];
+  /** The order's bill, once issued. */
+  bill: { id: string; number: string; status: string; voided: boolean } | null;
+  /** What the business calls bills: "Bill" or "Invoice", and in a sentence. */
+  billName: { title: string; word: string };
 };
 
 type Tab = "items" | "activity" | "customer";
@@ -139,7 +145,7 @@ function CopyNumber({ number }: { number: string }) {
 }
 
 type Move = "confirmed" | "declined" | "completed" | "cancelled";
-type Busy = Move | "share" | "note" | null;
+type Busy = Move | "share" | "note" | "bill" | null;
 
 const movedWords: Record<Move, string> = {
   confirmed: "confirmed",
@@ -266,6 +272,22 @@ export function OrderPanel({
       router.refresh();
     });
   };
+
+  const generateBill = () =>
+    run("bill", async () => {
+      const result = await issueBillAction(slug, order.id).catch(() => null);
+      if (!result?.ok) {
+        toast({
+          tone: "error",
+          title: result?.error ?? `The ${order.billName.word} could not be issued. Try again.`,
+        });
+        router.refresh();
+        return;
+      }
+      router.push(`/w/${slug}/bills/${result.billId}`);
+    });
+
+  const canBill = order.status === "confirmed" || order.status === "completed";
 
   const addNote = () =>
     run("note", async () => {
@@ -434,6 +456,37 @@ export function OrderPanel({
               {order.approvedBuyer ? <Badge tone="brand">Approved buyer</Badge> : null}
             </div>
           </div>
+
+          {order.bill ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4">
+              <div className="flex min-w-0 flex-col">
+                <p className="text-body font-medium text-text">
+                  {order.billName.title} <span className="font-mono">{order.bill.number}</span>
+                </p>
+                <p className="text-small text-text-secondary">
+                  {order.bill.voided ? "Void" : order.bill.status}
+                </p>
+              </div>
+              <Link
+                href={`/w/${slug}/bills/${order.bill.id}`}
+                className={buttonClasses({ variant: "secondary" })}
+              >
+                <FileText aria-hidden className="size-4" strokeWidth={1.5} />
+                View {order.billName.word}
+              </Link>
+            </div>
+          ) : canBill ? (
+            <Button
+              variant="secondary"
+              className="self-start"
+              aria-disabled={working || undefined}
+              aria-busy={busy === "bill" || undefined}
+              onClick={generateBill}
+            >
+              <FileText aria-hidden className="size-4" strokeWidth={1.5} />
+              {busy === "bill" ? "Issuing" : `Generate ${order.billName.word}`}
+            </Button>
+          ) : null}
 
           <div
             role="tablist"

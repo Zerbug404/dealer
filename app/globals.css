@@ -165,6 +165,16 @@
     background-color: var(--color-bg);
   }
 
+  /* Printed pages (bills): white paper with a margin, no workspace frame. */
+  @media print {
+    html {
+      background-color: var(--color-surface);
+    }
+  }
+  @page {
+    margin: 16mm;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-brand-600);
     outline-offset: 2px;
