@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { signOut } from "@/modules/accounts/auth-actions";
+import { Badge } from "@/ui/badge";
+import { Button, buttonClasses } from "@/ui/button";
+import { Skeleton } from "@/ui/skeleton";
+import { ToastProvider } from "@/ui/toast";
+import { loadAdmin } from "./admin";
+import { AdminNav } from "./admin-nav";
+
+// Platform admin (docs/specs/M6-launch.md, ticket 4; decision 0013).
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+async function Frame({ children }: { children: React.ReactNode }) {
+  await loadAdmin();
+  return (
+    <div className="flex flex-1 flex-col">
+      <header className="border-b border-border bg-surface">
+        <div className="mx-auto w-full max-w-content px-4 lg:px-6">
+          <div className="flex h-16 items-center gap-2">
+            <span className="text-title-sm font-semibold tracking-tight text-brand-900">
+              DEALER
+            </span>
+            <Badge>Admin</Badge>
+            <div className="-mr-2 ml-auto flex items-center sm:-mr-3">
+              <Link
+                href="/w"
+                className={buttonClasses({ variant: "ghost", className: "px-2 sm:px-3" })}
+              >
+                Workspace
+              </Link>
+              <form action={signOut}>
+                <Button type="submit" variant="ghost" className="px-2 sm:px-3">
+                  Sign out
+                </Button>
+              </form>
+            </div>
+          </div>
+          <AdminNav />
+        </div>
+      </header>
+      <main className="mx-auto w-full max-w-content flex-1 px-4 py-6 lg:px-6 lg:py-8">
+        <ToastProvider>{children}</ToastProvider>
+      </main>
+    </div>
+  );
+}
+
+/** Says nothing about the page until the person is known to be an admin. */
+function FrameSkeleton() {
+  return (
+    <div className="flex flex-1 flex-col" role="status" aria-busy="true" aria-label="Loading">
+      <div className="mx-auto flex w-full max-w-content flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8">
+        <Skeleton className="h-9 w-72 max-w-full" />
+        <Skeleton className="h-5 w-56" />
+      </div>
+    </div>
+  );
+}
+
+export default function AdminLayout({ children }: LayoutProps<"/admin">) {
+  return (
+    <Suspense fallback={<FrameSkeleton />}>
+      <Frame>{children}</Frame>
+    </Suspense>
+  );
+}

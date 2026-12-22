@@ -1,0 +1,21 @@
+"use client";
+
+import { Button } from "@/ui/button";
+import { Card, CardBody } from "@/ui/card";
+
+/** Shown when an admin page fails to load. */
+export default function AdminError({ reset }: { error: Error; reset: () => void }) {
+  return (
+    <Card className="mx-auto w-full max-w-sm">
+      <CardBody className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-title-sm font-semibold text-text">This page did not load</h1>
+          <p className="text-body text-text-secondary">Check your connection and try again.</p>
+        </div>
+        <Button variant="secondary" onClick={reset}>
+          Try again
+        </Button>
+      </CardBody>
+    </Card>
+  );
+}

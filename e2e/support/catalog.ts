@@ -233,3 +233,15 @@ export async function setBusinessStatus(slug: string, status: "active" | "suspen
     await sql.end();
   }
 }
+
+/** Makes a user a platform admin, as DEALER does by hand (decision 0013). */
+export async function addPlatformAdmin(userId: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to add a platform admin.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`insert into platform_admins (user_id) values (${userId})`;
+  } finally {
+    await sql.end();
+  }
+}
