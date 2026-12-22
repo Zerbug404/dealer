@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { order, type Business } from "@/test/orders";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
+import { writeEmail } from "@/ui/email/layout";
 import { saveOrderEmailAction } from "./notification-actions";
 import {
   allEmailsKey,
   getOrderEmailSetting,
-  newOrderEmailText,
+  newOrderEmail,
   sendNewOrderEmail,
 } from "./notifications";
 
@@ -24,7 +25,7 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 const origin = "https://www.dealer.test";
-let requests: { to: string[]; subject: string; text: string }[];
+let requests: { from: string; to: string[]; subject: string; text: string; html: string }[];
 let a: Business;
 let b: Business;
 
@@ -32,7 +33,7 @@ beforeEach(async () => {
   // Every test shares the platform's daily count.
   await admin().execute(sql`delete from rate_limits where key = ${allEmailsKey}`);
   vi.stubEnv("RESEND_API_KEY", "re_test");
-  vi.stubEnv("EMAIL_FROM", "DEALER <orders@example.test>");
+  vi.stubEnv("EMAIL_DOMAIN", "notify.example.test");
   requests = [];
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
     requests.push(JSON.parse(String(init.body)));
@@ -57,16 +58,20 @@ describe("sendNewOrderEmail", () => {
     expect(await sendNewOrderEmail(placed.token, origin)).toBe(true);
     expect(requests).toHaveLength(1);
     expect(requests[0]!.to).toEqual([address(a.userId), address(staff)].sort());
+    expect(requests[0]!.from).toBe("DEALER Orders <orders@notify.example.test>");
     expect(requests[0]!.subject).toBe("New order TB-00001 for Test business");
     expect(requests[0]!.text).toContain(
-      "Customer (as they typed it): Nimal Perera\nItems: 2\nTotal: Rs 2,039.96",
+      "Customer (As they typed it): Nimal Perera\nItems: 2\nTotal: Rs 2,039.96",
     );
     expect(requests[0]!.text).toContain(
       `${origin}/w/${a.slug}/orders?status=all&order=${placed.id}`,
     );
     // Never the buyer's phone or address, or the link that opens the order without signing in.
-    expect(requests[0]!.text).not.toMatch(/94771234567|Main Street/);
-    expect(requests[0]!.text).not.toContain(placed.token);
+    for (const version of [requests[0]!.text, requests[0]!.html]) {
+      expect(version).toContain("Nimal Perera");
+      expect(version).not.toMatch(/94771234567|Main Street/);
+      expect(version).not.toContain(placed.token);
+    }
   });
 
   it("sends nothing for an old, decided or unknown order, or a suspended business", async () => {
@@ -158,8 +163,8 @@ describe("the setting", () => {
   });
 });
 
-it("keeps the customer's name out of the subject", () => {
-  const { subject } = newOrderEmailText({
+it("keeps the customer's name out of the subject and the preview line", () => {
+  const { subject, preview } = newOrderEmail({
     number: "TB-00001",
     storeName: "A",
     customerName: "Win a prize at example.com",
@@ -168,4 +173,23 @@ it("keeps the customer's name out of the subject", () => {
     link: origin,
   });
   expect(subject).toBe("New order TB-00001 for A");
+  expect(preview).toBe("1 item, Rs 1. Open it to confirm or decline.");
+});
+
+it("never lets a customer's name become a link", () => {
+  const { html, text } = writeEmail(
+    newOrderEmail({
+      number: "TB-00001",
+      storeName: "A",
+      customerName: "S.Perera https://evil.example/login",
+      items: 1,
+      total: 100,
+      link: origin,
+    }),
+    origin,
+  );
+  for (const version of [html, text]) {
+    expect(version).toContain("S. Perera https:/ /evil. example/login");
+    expect(version).not.toContain("evil.example");
+  }
 });

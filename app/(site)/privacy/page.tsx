@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { emailConfigured } from "@/lib/email";
 import { LegalList, LegalPage, LegalSection } from "../legal";
 
 export const metadata: Metadata = { title: "Privacy · DEALER" };
@@ -49,6 +50,7 @@ export default function PrivacyPage() {
         <LegalList>
           <li>Supabase, for the database, sign-in and file storage, in Singapore;</li>
           <li>Google, for sign-in;</li>
+          {emailConfigured() ? <li>Resend, for sending emails about new orders;</li> : null}
           <li>Vercel, for hosting the website.</li>
         </LegalList>
         <p>
