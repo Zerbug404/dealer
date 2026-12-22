@@ -20,17 +20,24 @@ import {
   defaultRangeDays,
   parseRangeDays,
   percentChange,
+  rangeDates,
   rangeDays,
   type PeriodValue,
   type RangeDays,
 } from "@/lib/ranges";
 import { formatDate, greeting } from "@/lib/time";
-import { countEvents } from "@/modules/analytics/queries";
+import { countEvents, eventsByDay } from "@/modules/analytics/queries";
 import { countOpenBills } from "@/modules/billing/bills-list";
 import { countPendingOrders } from "@/modules/orders/orders-list";
-import { orderTotals, recentOrders, topSellingProducts } from "@/modules/orders/overview";
+import {
+  dailyOrderTotals,
+  orderTotals,
+  recentOrders,
+  topSellingProducts,
+} from "@/modules/orders/overview";
 import { countOpenTradeRequests } from "@/modules/pricing/trade-requests";
 import { Badge } from "@/ui/badge";
+import { DailyChart } from "@/ui/chart";
 import { StatCard } from "@/ui/stat-card";
 import { OrderStatusBadge } from "../../order-status-badge";
 import { businessTypeLabels } from "@/modules/accounts/business-types";
@@ -118,11 +125,28 @@ const count = new Intl.NumberFormat("en-US");
 const plural = (value: number, one: string, many: string) =>
   `${count.format(value)} ${value === 1 ? one : many}`;
 
-function rangeHref(slug: string, days: RangeDays) {
-  return days === defaultRangeDays ? `/w/${slug}` : `/w/${slug}?range=${days}`;
+const chartMetrics = ["sales", "orders", "visits"] as const;
+type ChartMetric = (typeof chartMetrics)[number];
+const chartLabels: Record<ChartMetric, string> = {
+  sales: "Sales",
+  orders: "Orders",
+  visits: "Store visits",
+};
+
+function parseChart(raw: string | string[] | undefined): ChartMetric {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return chartMetrics.find((metric) => metric === value) ?? "sales";
 }
 
-function RangePicker({ slug, days }: { slug: string; days: RangeDays }) {
+function overviewHref(slug: string, days: RangeDays, chart: ChartMetric) {
+  const params = new URLSearchParams();
+  if (days !== defaultRangeDays) params.set("range", String(days));
+  if (chart !== "sales") params.set("chart", chart);
+  const query = params.toString();
+  return query ? `/w/${slug}?${query}` : `/w/${slug}`;
+}
+
+function RangePicker({ slug, days, chart }: { slug: string; days: RangeDays; chart: ChartMetric }) {
   return (
     <nav aria-label="Date range">
       <ul className="inline-flex rounded-md border border-border bg-surface p-1">
@@ -131,7 +155,7 @@ function RangePicker({ slug, days }: { slug: string; days: RangeDays }) {
           return (
             <li key={option}>
               <Link
-                href={rangeHref(slug, option)}
+                href={overviewHref(slug, option, chart)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "inline-flex h-touch items-center rounded-sm px-3 text-body font-medium whitespace-nowrap",
@@ -189,26 +213,34 @@ async function Overview({
   const [{ business: slug }, raw] = await Promise.all([params, searchParams]);
   const { user, role, business } = await loadWorkspace(slug);
   const days = parseRangeDays(raw.range);
+  const chart = parseChart(raw.chart);
   const range = { days, timeZone: business.timeZone };
   const owner = role === "owner";
-  const [totals, visits, products, recent, top, pending, openBills, ownerData] = await Promise.all([
-    orderTotals(business.id, user.id, range),
-    countEvents(business.id, user.id, "visit", range),
-    productTotals(business.id, user.id),
-    recentOrders(business.id, user.id),
-    topSellingProducts(business.id, user.id, range),
-    countPendingOrders(business.id, user.id),
-    countOpenBills(business.id, user.id),
-    owner
-      ? Promise.all([
-          listMembers(business.id, user.id),
-          getStorefrontSettings(business.id, user.id),
-          hasTradePriceList(business.id, user.id),
-          getCheckoutSettings(business.id, user.id),
-          countOpenTradeRequests(business.id, user.id),
-        ])
-      : null,
-  ]);
+  const [totals, visits, products, recent, top, pending, openBills, ownerData, daily] =
+    await Promise.all([
+      orderTotals(business.id, user.id, range),
+      countEvents(business.id, user.id, "visit", range),
+      productTotals(business.id, user.id),
+      recentOrders(business.id, user.id),
+      topSellingProducts(business.id, user.id, range),
+      countPendingOrders(business.id, user.id),
+      countOpenBills(business.id, user.id),
+      owner
+        ? Promise.all([
+            listMembers(business.id, user.id),
+            getStorefrontSettings(business.id, user.id),
+            hasTradePriceList(business.id, user.id),
+            getCheckoutSettings(business.id, user.id),
+            countOpenTradeRequests(business.id, user.id),
+          ])
+        : null,
+      chart === "visits"
+        ? eventsByDay(business.id, user.id, "visit", range)
+        : dailyOrderTotals(business.id, user.id, range).then(
+            (byDay) => new Map([...byDay].map(([day, value]) => [day, value[chart]])),
+          ),
+    ]);
+  const points = rangeDates(range).map((date) => ({ date, value: daily.get(date) ?? 0 }));
   // The first given name, skipping a title such as "Mr" or "Dr".
   const names = user.name.includes("@") ? [] : user.name.split(/\s+/);
   const firstName =
@@ -281,6 +313,56 @@ async function Overview({
   ];
 
   const checklist = <SetupChecklist steps={steps} />;
+  const quickActions = (
+    <Card className={totals.anyOrders ? "self-start" : "max-w-2xl"}>
+      <CardHeader title="Quick actions" />
+      <CardBody>
+        <ul className="flex flex-wrap gap-3">
+          <li>
+            <Link
+              href={`${base}/products?new=1`}
+              className={buttonClasses({ variant: "secondary" })}
+            >
+              <Plus aria-hidden strokeWidth={1.5} />
+              Add product
+            </Link>
+          </li>
+          <li>
+            <Link
+              href={`${base}/products/import`}
+              className={buttonClasses({ variant: "secondary" })}
+            >
+              <FileUp aria-hidden strokeWidth={1.5} />
+              Import products
+            </Link>
+          </li>
+          {owner ? (
+            <li>
+              <Link
+                href={`${base}/price-lists`}
+                className={buttonClasses({ variant: "secondary" })}
+              >
+                <Tags aria-hidden strokeWidth={1.5} />
+                Create price list
+              </Link>
+            </li>
+          ) : null}
+          <li>
+            <a
+              href={`/s/${business.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClasses({ variant: "secondary" })}
+            >
+              <ExternalLink aria-hidden strokeWidth={1.5} />
+              View store
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </li>
+        </ul>
+      </CardBody>
+    </Card>
+  );
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -294,7 +376,7 @@ async function Overview({
               : `This is the workspace for ${business.name}.`}
           </p>
         </div>
-        {totals.anyOrders ? <RangePicker slug={business.slug} days={days} /> : null}
+        {totals.anyOrders ? <RangePicker slug={business.slug} days={days} chart={chart} /> : null}
       </div>
 
       <NeedsAction items={actions} />
@@ -338,6 +420,47 @@ async function Overview({
               />
             </li>
           </ul>
+
+          <div className="grid gap-6 xl:grid-cols-3">
+            <Card className="min-w-0 xl:col-span-2">
+              <CardHeader
+                title={`${chartLabels[chart]} per day`}
+                description={`Last ${days} days`}
+              />
+              <CardBody className="flex flex-col gap-4">
+                <nav aria-label="Chart">
+                  <ul className="flex flex-wrap gap-2">
+                    {chartMetrics.map((metric) => {
+                      const active = metric === chart;
+                      return (
+                        <li key={metric}>
+                          <Link
+                            href={overviewHref(business.slug, days, metric)}
+                            scroll={false}
+                            aria-current={active ? "page" : undefined}
+                            className={cn(
+                              "inline-flex h-touch items-center rounded-md border px-3 text-body font-medium",
+                              active
+                                ? "border-brand-600 bg-brand-50 text-brand-700"
+                                : "border-border bg-surface text-text hover:bg-bg",
+                            )}
+                          >
+                            {chartLabels[metric]}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </nav>
+                <DailyChart
+                  label={chartLabels[chart]}
+                  points={points}
+                  unit={chart === "sales" ? "money" : "count"}
+                />
+              </CardBody>
+            </Card>
+            {quickActions}
+          </div>
 
           <div className="grid gap-6 xl:grid-cols-2">
             <Card>
@@ -427,54 +550,7 @@ async function Overview({
         checklist
       )}
 
-      <Card className={totals.anyOrders ? undefined : "max-w-2xl"}>
-        <CardHeader title="Quick actions" />
-        <CardBody>
-          <ul className="flex flex-wrap gap-3">
-            <li>
-              <Link
-                href={`${base}/products?new=1`}
-                className={buttonClasses({ variant: "secondary" })}
-              >
-                <Plus aria-hidden strokeWidth={1.5} />
-                Add product
-              </Link>
-            </li>
-            <li>
-              <Link
-                href={`${base}/products/import`}
-                className={buttonClasses({ variant: "secondary" })}
-              >
-                <FileUp aria-hidden strokeWidth={1.5} />
-                Import products
-              </Link>
-            </li>
-            {owner ? (
-              <li>
-                <Link
-                  href={`${base}/price-lists`}
-                  className={buttonClasses({ variant: "secondary" })}
-                >
-                  <Tags aria-hidden strokeWidth={1.5} />
-                  Create price list
-                </Link>
-              </li>
-            ) : null}
-            <li>
-              <a
-                href={`/s/${business.slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonClasses({ variant: "secondary" })}
-              >
-                <ExternalLink aria-hidden strokeWidth={1.5} />
-                View store
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </li>
-          </ul>
-        </CardBody>
-      </Card>
+      {totals.anyOrders ? null : quickActions}
 
       {totals.anyOrders ? checklist : null}
 
@@ -524,6 +600,10 @@ function OverviewSkeleton() {
         {[0, 1, 2, 3].map((key) => (
           <Skeleton key={key} className="h-24 rounded-lg" />
         ))}
+      </div>
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Skeleton className="h-96 rounded-lg xl:col-span-2" />
+        <Skeleton className="h-48 rounded-lg" />
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <Skeleton className="h-80 rounded-lg" />
