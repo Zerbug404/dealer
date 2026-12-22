@@ -83,7 +83,7 @@ Migrations 0020 to 0024 are applied to `dealer-dev`. Still open:
   - Interface text is in the components, not in translation files. The app is English only at launch; moving the text is a job of its own when a second language is planned.
   - Trade requests show in the bell and the sidebar, but are not emailed. An email needs a database function for the recipients, so a migration.
   - Nothing scans pull requests for secrets.
-  - Importing 3,000 rows with picture links within 5 minutes is not measured. The end-to-end tests cover 2,000 rows without pictures.
+  - Importing 3,000 rows with picture links takes longer than the planned 5 minutes. The rows save quickly (the end-to-end tests cover 2,000), but links download one at a time per business, on purpose, to protect the server's memory. At an estimated second each, 3,000 pictures need about 50 minutes with the page open. Faster needs a background queue (the plan names Inngest) or a lower size limit per picture.
 - New-order emails: built, but nothing is sent until the Resend account below exists.
 - Error alerts (Sentry): built (decision 0016), but nothing is sent until the DSN below exists. Uptime alerts: need the monitor below.
 - The second restore test, from a Supabase backup, once the plan has backups.
