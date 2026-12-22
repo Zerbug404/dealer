@@ -30,8 +30,11 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
+      testIgnore: "backup.spec.ts",
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
+    // Alone and last: a backup needs a database that nothing is changing.
+    { name: "backup", testMatch: "backup.spec.ts", dependencies: ["desktop"] },
   ],
   webServer: {
     // CI tests the production build; locally the dev server is quicker to start.

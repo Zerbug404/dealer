@@ -49,6 +49,7 @@ src/ui/  src/lib/  db/migrations/  e2e/  docs/
 | `pnpm check` | Lint, type check, token check and format check, as CI runs them |
 | `pnpm db:test:start` / `pnpm db:test:stop` | Start or stop the local test Postgres on port 54329 |
 | `pnpm test` | Vitest unit and database tests (resets the local `dealer_test` database first) |
+| `node scripts/backup/backup.mjs production` | Back up a hosted project to a private folder on this computer, then prove it with `restore-test.mjs` (`docs/backups.md`). Run by the founder |
 | `pnpm db:migrate` | Apply `db/migrations/` with `DATABASE_ADMIN_URL`. Never run against production; ask before running against `dealer-dev` |
 
 Database access: the app uses `DATABASE_URL` (role `dealer_app`, no RLS bypass) only through `withBusiness()` in `src/lib/tenancy.ts`. Test helpers are in `src/test/tenancy.ts`. See `docs/decisions/0005-database-roles-and-migrations.md`.
