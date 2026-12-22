@@ -30,6 +30,10 @@ export const rateLimits = {
   // Raise both when the email plan changes.
   storeEmailsPerDay: { max: 50, seconds: 86_400 },
   allEmailsPerDay: { max: 95, seconds: 86_400 },
+  // At most a third of the platform's day goes to trade requests; the rest is for orders.
+  tradeEmailsPerDay: { max: 30, seconds: 86_400 },
+  // Per request, which is emailed once however often its form is sent.
+  tradeRequestEmail: { max: 1, seconds: 86_400 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */

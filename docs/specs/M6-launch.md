@@ -63,6 +63,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 9. Store address `dealer.lk/{store}` with redirects and link updates.
 10. Launch checks: dependency audit in CI, security review fixes, speed, accessibility and 768 px pass, README check.
 11. End-to-end flow at 360 px and 1,440 px: an admin with a code suspends a business (its workspace and store close, its order links still open, the audit log shows it), then restores it.
+12. Migration 0026 (needs approval) and the trade request email: `app.trade_request_email(store_slug, buyer_id)` gives the server the owners of a store the caller just asked for trade prices. It names the business that asks, not its message, and links to Trade requests. One email per request, at most 30 a day in all, inside the daily limits above. Owners turn it off or on in Settings (`businesses.settings.tradeNotifications.requestEmail`, on by default).
 
 ## Acceptance criteria
 
@@ -81,8 +82,7 @@ Migrations 0020 to 0024 are applied to `dealer-dev`. Still open:
 - The first platform admin, then one real check of the admin pages on the live site.
 - Compared with the MVP plan and build specification on 2026-12-22. Added since: phone bottom bars, a daily email limit, error alerts, and a privacy policy and terms that cover orders. Still different:
   - Interface text is in the components, not in translation files. The app is English only at launch; moving the text is a job of its own when a second language is planned.
-  - Trade requests show in the bell and the sidebar, but are not emailed. An email needs a database function for the recipients, so a migration.
-  - Nothing scans pull requests for secrets.
+  - Trade requests are emailed to the owners once migration 0026 (ticket 12) is approved and applied.
   - Importing 3,000 rows with picture links takes longer than the planned 5 minutes. The rows save quickly (the end-to-end tests cover 2,000), but links download one at a time per business, on purpose, to protect the server's memory. At an estimated second each, 3,000 pictures need about 50 minutes with the page open. Faster needs a background queue (the plan names Inngest) or a lower size limit per picture.
 - New-order emails: built, but nothing is sent until the Resend account below exists.
 - Error alerts (Sentry): built (decision 0016), but nothing is sent until the DSN below exists. Uptime alerts: need the monitor below.

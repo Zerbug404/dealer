@@ -19,7 +19,7 @@ Preview: `pnpm dev`, then open `/dev/emails` (development builds only). Screensh
 4. Never put a secret, an internal note, or a trade price the reader may not see in an email. Text typed by strangers stays out of the subject and preview.
 5. Test the words, who gets it, and who does not.
 
-6. Send it with `sendEmail` from `src/lib/email.ts`, after the work it reports is saved. A new kind of email gets a line in `senders` there. Count its recipients against `allEmailsKey` (`src/modules/orders/notifications.ts`): Resend's free plan allows 100 a day for the whole platform. When security emails are built, give them a share of their own and lower the order emails' limit to match, so a flood of orders cannot hold back a security warning.
+6. Send it with `sendEmail` from `src/lib/email.ts`, after the work it reports is saved. A new kind of email gets a line in `senders` there. Count its recipients with `takeEmailAllowance` (`src/lib/email-allowance.ts`): Resend's free plan allows 100 a day for the whole platform. When security emails are built, give them a share of their own and lower the order emails' limit to match, so a flood of orders cannot hold back a security warning.
 
 ## Who emails come from
 
@@ -28,6 +28,7 @@ Machines send from `notify.dealer.lk` through Resend. People write from `dealer.
 | Kind | From | Replies go to |
 | --- | --- | --- |
 | New orders (built) | `DEALER Orders <orders@notify.dealer.lk>` | The contact address at Hostinger |
+| Trade requests (built) | `DEALER Trade <trade@notify.dealer.lk>` | The contact address |
 | Account security (later) | `DEALER Security <security@notify.dealer.lk>` | The contact address |
 | Bills and subscriptions (later) | `DEALER Billing <billing@notify.dealer.lk>` | The contact address, or the seller for a seller's bill |
 | Support and business conversations | A mailbox on `dealer.lk` | The same mailbox |
@@ -76,6 +77,7 @@ The logo is served from `/dealer-mark.png`. Sent emails keep pointing there, so 
 | Email | When |
 | --- | --- |
 | New order, to the seller's members | Built (`src/modules/orders/notifications.ts`) |
+| Trade price request, to the seller's owners | Built (`src/modules/pricing/trade-request-email.ts`) |
 | Account security: two-step sign-in changed, admin access changed | First after launch |
 | Team invitations | After launch. Links are shared by hand today (decision 0007) |
 | Order confirmed and bill, to buyers | When buyers' email addresses are collected. Guests give only a WhatsApp number today |

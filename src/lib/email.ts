@@ -8,6 +8,7 @@ const resendUrl = "https://api.resend.com/emails";
 /** Who an email comes from. Add one here when a new kind of email is built. */
 const senders = {
   orders: { name: "DEALER Orders", mailbox: "orders" },
+  trade: { name: "DEALER Trade", mailbox: "trade" },
 } as const;
 
 type EmailConfig = { apiKey?: string; domain?: string; replyTo?: string | null };
@@ -23,6 +24,14 @@ function config(): EmailConfig {
 /** Whether this deployment can send email. Without it nothing is sent or offered. */
 export function emailConfigured({ apiKey, domain }: EmailConfig = config()): boolean {
   return Boolean(apiKey && domain);
+}
+
+/**
+ * A space after dots and before "//", so mail apps never turn a typed name such as
+ * `evil.example/login` into a link inside a DEALER email. `S.Perera` reads `S. Perera`.
+ */
+export function unlinked(name: string): string {
+  return name.replace(/([.\u3002\uff0e\uff61])(?=[^\s.])/g, "$1 ").replaceAll("//", "/ /");
 }
 
 export type Email = WrittenEmail & {

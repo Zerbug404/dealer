@@ -1,16 +1,14 @@
 // The new-order email and its setting (docs/specs/M6-launch.md, ticket 8). The email
 // tells the business's members an order is waiting; the Orders page stays the record.
 import { sql } from "drizzle-orm";
-import { emailConfigured, sendEmail } from "@/lib/email";
+import { emailConfigured, sendEmail, unlinked } from "@/lib/email";
+import { takeEmailAllowance } from "@/lib/email-allowance";
 import { formatMoney } from "@/lib/money";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { withGuest } from "@/lib/tenancy";
 import { getSettingsSection, saveSettingsSection } from "@/modules/accounts/businesses";
 import { writeEmail, type EmailContent } from "@/ui/email/layout";
 import { formatOrderNumber } from "./rules";
-
-/** One counter for every email the platform sends in a day. */
-export const allEmailsKey = rateLimitKey("all-emails-day");
 
 /** Whether members get an email for each new order. On unless an owner turned it off. */
 export async function getOrderEmailSetting(businessId: string, userId: string): Promise<boolean> {
@@ -31,14 +29,6 @@ export type NewOrder = {
   total: number;
   link: string;
 };
-
-/**
- * A space after dots and before "//", so mail apps never turn a typed name such as
- * `evil.example/login` into a link inside a DEALER email. `S.Perera` reads `S. Perera`.
- */
-function unlinked(name: string): string {
-  return name.replace(/([.\u3002\uff0e\uff61])(?=[^\s.])/g, "$1 ").replaceAll("//", "/ /");
-}
 
 /** The email's words: the order total is the only price (M6 rules), and no notes. */
 export function newOrderEmail(order: NewOrder): EmailContent {
@@ -91,15 +81,7 @@ export async function sendNewOrderEmail(token: string, origin: string): Promise<
     // Past the limit only the email is skipped; the orders are all in the list.
     const key = rateLimitKey("new-order-email", row.store_slug);
     if (!(await hitRateLimit(key, rateLimits.newOrderEmail))) return false;
-    // The store's own share first, so a store past it stops using up everyone's.
-    const count = row.recipients.length;
-    const storeDay = rateLimitKey("store-emails-day", row.store_slug);
-    if (!(await hitRateLimit(storeDay, rateLimits.storeEmailsPerDay, count))) return false;
-    if (!(await hitRateLimit(allEmailsKey, rateLimits.allEmailsPerDay, count))) {
-      // In the logs, because this is the sign that a bigger email plan is needed.
-      console.warn("New-order email skipped: today's email limit is used up");
-      return false;
-    }
+    if (!(await takeEmailAllowance(row.store_slug, row.recipients.length))) return false;
     return await sendEmail({
       to: row.recipients,
       sender: "orders",

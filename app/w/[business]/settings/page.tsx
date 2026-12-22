@@ -7,6 +7,7 @@ import { logoUrl } from "@/lib/storage";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import { getBillingSettings } from "@/modules/billing/settings";
 import { getOrderEmailSetting } from "@/modules/orders/notifications";
+import { getTradeEmailSetting } from "@/modules/pricing/trade-request-email";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { loadWorkspace } from "../workspace";
@@ -22,10 +23,15 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
   const { role, business, user } = await loadWorkspace(slug);
   // Staff cannot change settings (docs/glossary.md), so the page does not exist for them.
   if (role !== "owner") notFound();
-  const [billing, orderEmail] = await Promise.all([
+  const [billing, emails] = await Promise.all([
     getBillingSettings(business.id, user.id),
     // Offered only where email is set up, so the setting always does something.
-    emailConfigured() ? getOrderEmailSetting(business.id, user.id) : null,
+    emailConfigured()
+      ? Promise.all([
+          getOrderEmailSetting(business.id, user.id),
+          getTradeEmailSetting(business.id, user.id),
+        ])
+      : null,
   ]);
 
   return (
@@ -70,11 +76,11 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
           <BillingForm slug={business.slug} initial={billing} />
         </CardBody>
       </Card>
-      {orderEmail === null ? null : (
+      {emails === null ? null : (
         <Card className="max-w-3xl">
           <CardHeader title="Notifications" description="Changes are saved at once." />
           <CardBody>
-            <NotificationsForm slug={business.slug} initial={orderEmail} />
+            <NotificationsForm slug={business.slug} orderEmail={emails[0]} tradeEmail={emails[1]} />
           </CardBody>
         </Card>
       )}
@@ -89,7 +95,7 @@ function SettingsSkeleton() {
       <Skeleton className="h-80 w-full max-w-3xl rounded-lg sm:h-52" />
       <Skeleton className="h-96 w-full max-w-3xl rounded-lg" />
       <Skeleton className="h-96 w-full max-w-3xl rounded-lg" />
-      {emailConfigured() ? <Skeleton className="h-40 w-full max-w-3xl rounded-lg" /> : null}
+      {emailConfigured() ? <Skeleton className="h-60 w-full max-w-3xl rounded-lg" /> : null}
     </div>
   );
 }
