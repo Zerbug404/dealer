@@ -4,7 +4,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { signOut } from "@/modules/accounts/auth-actions";
 import { Badge } from "@/ui/badge";
-import { Button, buttonClasses } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import { ToastProvider } from "@/ui/toast";
 import { loadAdmin } from "./admin";
@@ -13,6 +12,10 @@ import { AdminNav } from "./admin-nav";
 // Platform admin (docs/specs/M6-launch.md, ticket 4; decision 0013).
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+// Tighter than a button, so both fit beside the name at 360 px.
+const headerAction =
+  "inline-flex h-touch items-center rounded-md px-2 text-body font-medium text-text transition-colors hover:bg-muted";
 
 async function Frame({ children }: { children: React.ReactNode }) {
   await loadAdmin();
@@ -25,17 +28,14 @@ async function Frame({ children }: { children: React.ReactNode }) {
               DEALER
             </span>
             <Badge>Admin</Badge>
-            <div className="-mr-2 ml-auto flex items-center sm:-mr-3">
-              <Link
-                href="/w"
-                className={buttonClasses({ variant: "ghost", className: "px-2 sm:px-3" })}
-              >
+            <div className="-mr-2 ml-auto flex items-center">
+              <Link href="/w" className={headerAction}>
                 Workspace
               </Link>
               <form action={signOut}>
-                <Button type="submit" variant="ghost" className="px-2 sm:px-3">
+                <button type="submit" className={headerAction}>
                   Sign out
-                </Button>
+                </button>
               </form>
             </div>
           </div>
