@@ -99,7 +99,6 @@ export async function withGuest<T>(fn: (context: { tx: Transaction }) => Promise
 
 export type StoreContext = { tx: Transaction; storeId: string };
 
-// Lowercase letters and digits in groups joined by single hyphens.
 async function enterStore(tx: Transaction, slug: string): Promise<string> {
   const normalized = slug.toLowerCase();
   if (!isStoreSlug(normalized)) throw new NotFoundError();

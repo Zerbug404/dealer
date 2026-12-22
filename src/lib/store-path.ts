@@ -3,6 +3,7 @@
 // Client-safe: no database code here.
 import { isReservedSlug } from "./reserved-slugs";
 
+// Lowercase letters and digits in groups joined by single hyphens.
 export const storeSlugPattern = /^[a-z0-9]+(?:[-][a-z0-9]+)*$/;
 
 /** True when the slug could name a store (lowercase, at most 60 characters). */
@@ -22,6 +23,11 @@ export function storePath(slug: string, page = ""): string {
  */
 export function publicStorePath(pathname: string): string {
   return pathname.toLowerCase().replace(/^\/s\//, "/");
+}
+
+/** The product id when the path is a store's product page, at either address. */
+export function storeProductId(pathname: string): string | undefined {
+  return /^\/[^/]+\/products\/([0-9a-f-]{36})$/.exec(publicStorePath(pathname))?.[1];
 }
 
 export type StoreRoute = { kind: "rewrite" | "redirect"; pathname: string };

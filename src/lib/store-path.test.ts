@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isReservedSlug, reservedSlugs } from "./reserved-slugs";
-import { publicStorePath, storePath, storeRoute } from "./store-path";
+import { publicStorePath, storePath, storeProductId, storeRoute } from "./store-path";
 
 describe("storePath", () => {
   it("builds the public address", () => {
@@ -16,6 +16,16 @@ describe("publicStorePath", () => {
     expect(publicStorePath("/s/acme/products")).toBe("/acme/products");
     expect(publicStorePath("/acme/products")).toBe("/acme/products");
     expect(publicStorePath("/s-shop/s/x")).toBe("/s-shop/s/x");
+  });
+});
+
+describe("storeProductId", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  it("finds the product at the public and the internal address, and nowhere else", () => {
+    expect(storeProductId(`/acme/products/${id}`)).toBe(id);
+    expect(storeProductId(`/s/acme/products/${id}`)).toBe(id);
+    expect(storeProductId("/acme/products")).toBeUndefined();
+    expect(storeProductId(`/acme/cart/${id}`)).toBeUndefined();
   });
 });
 
