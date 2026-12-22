@@ -44,6 +44,22 @@ export function getProductImages(businessId: string, userId: string, productId: 
   });
 }
 
+/** How many images each of these products has. Ids that are not this business's are left out. */
+export function countProductImages(
+  businessId: string,
+  userId: string,
+  productIds: string[],
+): Promise<Map<string, number>> {
+  const ids = productIds.filter((id) => uuidPattern.test(id));
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    if (ids.length === 0) return new Map();
+    const rows = await tx.execute<{ id: string; count: number }>(sql`
+      select id, cardinality(images) as count from products
+      where business_id = ${businessId} and id in (${sql.join(ids, sql`, `)})`);
+    return new Map(rows.map((row) => [row.id, Number(row.count)]));
+  });
+}
+
 async function updateImages(
   businessId: string,
   userId: string,

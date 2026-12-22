@@ -10,7 +10,7 @@ M1 imports 2 to 5,000 rows from Excel or CSV and fetches product images from URL
 
 - The browser parses the file (ExcelJS for `.xlsx`, Papa Parse for `.csv`), applies the column mapping and shows the preview. The raw file never reaches the server.
 - The browser then sends validated rows in batches of 250 to a server action, which validates them again with the same Zod schemas and saves each batch in one `withBusiness` transaction. Progress is the number of batches done.
-- Image URLs are fetched by a separate server action, a few products per call, after the products are saved, with strict network and content guards.
+- Image URLs are fetched by a separate server action, 8 links per call that download together (one by one until 2026-12-22), after the products are saved, with strict network and content guards.
 - `import_jobs` records each import (mapping, mode, totals, who and when) so mappings can be reused and imports audited.
 
 ## Consequences

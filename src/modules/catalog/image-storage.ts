@@ -22,16 +22,27 @@ export const productNotFound = {
   error: "This product was not found. Reload the page.",
 };
 
-/** The active business behind a store address and the product id, if both are valid. */
-export async function imageTarget(slug: unknown, productId: unknown) {
+export const tooManyImages = {
+  ok: false as const,
+  error: `A product can have up to ${maxImagesPerProduct} images.`,
+};
+
+/** The signed-in person and their active business behind a store address. */
+export async function imageBusiness(slug: unknown) {
   const user = await requireUser(`/w/${encodeURIComponent(String(slug))}/products`);
   const parsedSlug = slugInput.safeParse(slug);
-  const id = z.uuid().safeParse(productId);
-  if (!parsedSlug.success || !id.success) return null;
+  if (!parsedSlug.success) return null;
   const business = (await listMyBusinesses(user.id)).find(
     (item) => item.slug === parsedSlug.data && item.status === "active",
   );
-  return business ? { user, business, productId: id.data.toLowerCase() } : null;
+  return business ? { user, business } : null;
+}
+
+/** The active business behind a store address and the product id, if both are valid. */
+export async function imageTarget(slug: unknown, productId: unknown) {
+  const found = await imageBusiness(slug);
+  const id = z.uuid().safeParse(productId);
+  return found && id.success ? { ...found, productId: id.data.toLowerCase() } : null;
 }
 
 /** Null when the product has room for another image, otherwise the result to return. */
@@ -39,7 +50,7 @@ export async function checkImageRoom(found: ImageTarget): Promise<ImagesResult |
   try {
     const current = await getProductImages(found.business.id, found.user.id, found.productId);
     if (current.length < maxImagesPerProduct) return null;
-    return { ok: false, error: `A product can have up to ${maxImagesPerProduct} images.` };
+    return tooManyImages;
   } catch (error) {
     if (error instanceof NotFoundError) return productNotFound;
     logFailure("getProductImages failed", error);
