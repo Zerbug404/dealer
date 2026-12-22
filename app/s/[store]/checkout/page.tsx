@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
+import { storePath } from "@/lib/store-path";
 import { getBusinessDetails, getMyProfile } from "@/modules/accounts/businesses";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import { buyerBusinessesFor, pickBuyer, rememberedBuyer } from "@/modules/pricing/buying-as";
@@ -50,7 +51,7 @@ async function Checkout({ params }: { params: PageProps<"/s/[store]/checkout">["
             You work for {store.name}, so you can’t order from this store.
           </p>
           <Link
-            href={`/s/${store.slug}`}
+            href={storePath(store.slug)}
             className={buttonClasses({ variant: "secondary", size: "lg" })}
           >
             Back to the store

@@ -27,18 +27,18 @@ test.beforeAll(async ({ browser, baseURL }) => {
 /** Every store page, including its empty and not-found states, with a heading it shows. */
 function storePages(): { path: string; heading: string | RegExp }[] {
   return [
-    { path: `/s/${slug}`, heading: "Large Traders" },
-    { path: `/s/${slug}/products`, heading: "All products" },
-    { path: `/s/${slug}/products?q=nothing-like-this`, heading: "No products match" },
-    { path: `/s/${slug}/products?category=range-3`, heading: "Range 3" },
-    { path: `/s/${slug}/categories`, heading: "Categories" },
-    { path: `/s/${slug}/about`, heading: /^About/ },
-    { path: `/s/${slug}/products/${productId}`, heading: "Sample item 1" },
+    { path: `/${slug}`, heading: "Large Traders" },
+    { path: `/${slug}/products`, heading: "All products" },
+    { path: `/${slug}/products?q=nothing-like-this`, heading: "No products match" },
+    { path: `/${slug}/products?category=range-3`, heading: "Range 3" },
+    { path: `/${slug}/categories`, heading: "Categories" },
+    { path: `/${slug}/about`, heading: /^About/ },
+    { path: `/${slug}/products/${productId}`, heading: "Sample item 1" },
     {
-      path: `/s/${slug}/products/00000000-0000-4000-8000-000000000000`,
+      path: `/${slug}/products/00000000-0000-4000-8000-000000000000`,
       heading: "Product not found",
     },
-    { path: "/s/no-such-store-here", heading: "This store is not available" },
+    { path: "/no-such-store-here", heading: "This store is not available" },
   ];
 }
 
@@ -163,7 +163,7 @@ test("store pages stay within the speed budget on a slowed phone", async ({ brow
   test.setTimeout(180_000);
   // The landing page loads the framework and little else, so it is the baseline.
   const framework = await measure(browser, "/");
-  for (const path of [`/s/${slug}`, `/s/${slug}/products`, `/s/${slug}/products/${productId}`]) {
+  for (const path of [`/${slug}`, `/${slug}/products`, `/${slug}/products/${productId}`]) {
     const result = await measure(browser, path);
     console.log(path, JSON.stringify(result));
     expect(result.lcp, `Largest Contentful Paint on ${path}`).toBeLessThan(2_500);

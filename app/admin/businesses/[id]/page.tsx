@@ -2,6 +2,7 @@ import { ChevronLeft, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { cn } from "@/lib/cn";
+import { storePath } from "@/lib/store-path";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { businessTypeLabels, type BusinessType } from "@/modules/accounts/business-types";
 import { auditHref } from "@/modules/admin/list-query";
@@ -73,7 +74,7 @@ async function BusinessDetail({ params }: Pick<PageProps<"/admin/businesses/[id]
           <dl className="grid grid-cols-2 gap-5 sm:grid-cols-4">
             <Detail label="Store">
               <a
-                href={`/s/${business.slug}`}
+                href={storePath(business.slug)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex max-w-full items-center gap-1 text-accent underline-offset-4 hover:underline"

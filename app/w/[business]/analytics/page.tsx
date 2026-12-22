@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { formatMoney } from "@/lib/money";
 import { defaultRangeDays, parseRangeDays, rangeDates, type RangeDays } from "@/lib/ranges";
+import { storePath } from "@/lib/store-path";
 import {
   eventsByDay,
   funnelCounts,
@@ -190,7 +191,7 @@ async function Analytics({
             description={`Numbers appear here after your store's first visitors. Nothing was recorded in the last ${days} days.`}
             action={
               <a
-                href={`/s/${business.slug}`}
+                href={storePath(business.slug)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={buttonClasses({ variant: "secondary" })}

@@ -24,6 +24,7 @@ import {
   type PeriodValue,
   type RangeDays,
 } from "@/lib/ranges";
+import { storePath } from "@/lib/store-path";
 import { formatDate, greeting } from "@/lib/time";
 import { countEvents, eventsByDay } from "@/modules/analytics/queries";
 import {
@@ -303,7 +304,7 @@ async function Overview({
           ) : null}
           <li>
             <a
-              href={`/s/${business.slug}`}
+              href={storePath(business.slug)}
               target="_blank"
               rel="noopener noreferrer"
               className={buttonClasses({ variant: "secondary" })}

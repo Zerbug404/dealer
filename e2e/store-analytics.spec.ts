@@ -21,12 +21,12 @@ test("a guest visit counts once with each product view; bots and the owner do no
   ]);
 
   // The owner looking at their own store is not counted.
-  await page.goto(`/s/${slug}`);
+  await page.goto(`/${slug}`);
   await expect(page.getByRole("heading", { name: "New arrivals" })).toBeVisible();
 
   const guestContext = await browser.newContext({ userAgent: phone });
   const guest = await guestContext.newPage();
-  await guest.goto(`/s/${slug}`);
+  await guest.goto(`/${slug}`);
   // Next keeps the previous page mounted but hidden after a client navigation,
   // so links are looked up inside the products list.
   const allProducts = guest.getByRole("region", { name: "All products" });
@@ -45,7 +45,7 @@ test("a guest visit counts once with each product view; bots and the owner do no
     userAgent: "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
   });
   const bot = await botContext.newPage();
-  await bot.goto(`/s/${slug}`);
+  await bot.goto(`/${slug}`);
   await expect(bot.getByRole("heading", { name: "New arrivals" })).toBeVisible();
   await bot.waitForTimeout(500);
   await botContext.close();

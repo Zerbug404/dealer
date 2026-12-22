@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, PackageSearch, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { storePath } from "@/lib/store-path";
 import {
   isFiltered,
   parseStoreProductQuery,
@@ -156,7 +157,7 @@ async function StoreProducts({
   const buyer = await loadStoreBuyer(store.slug, store.id);
   const page = await loadStoreProducts(slug, query, buyer);
   if (!page) return null;
-  const base = `/s/${slug.toLowerCase()}/products`;
+  const base = storePath(slug, "/products");
   const filtered = isFiltered(query);
   const first = (query.page - 1) * storePageSize + 1;
 

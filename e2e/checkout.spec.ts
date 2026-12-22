@@ -28,7 +28,7 @@ for (const [label, viewport] of [
       route.fulfill({ status: 200, contentType: "text/html", body: "<title>WhatsApp</title>" }),
     );
     const guest = await guestContext.newPage();
-    await guest.goto(`/s/${slug}/products`);
+    await guest.goto(`/${slug}/products`);
     await guest.getByRole("button", { name: "Add Desk lamp to cart" }).click();
     await guest.getByRole("link", { name: /^Cart, 1 item/ }).click();
     await guest.getByRole("link", { name: "Check out", exact: true }).click();

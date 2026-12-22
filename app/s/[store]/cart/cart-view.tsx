@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
 import { productImageUrl } from "@/lib/storage";
+import { storePath } from "@/lib/store-path";
 import { freeDeliveryShortfall } from "@/modules/orders/rules";
 import type { CartView as Cart, CartViewLine } from "@/modules/storefront/cart";
 import { loadCartAction } from "@/modules/storefront/cart-actions";
@@ -134,7 +135,7 @@ export function CartView({
               action={
                 <Link
                   ref={browseLink}
-                  href={`/s/${slug}/products`}
+                  href={storePath(slug, "/products")}
                   className={buttonClasses({ size: "lg" })}
                 >
                   Browse products
@@ -259,7 +260,7 @@ function CartLineRow({
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h4 className="text-body-lg font-medium text-text">
               <Link
-                href={`/s/${slug}/products/${line.productId}`}
+                href={storePath(slug, `/products/${line.productId}`)}
                 className="underline-offset-4 hover:underline"
               >
                 {line.productName}
@@ -363,7 +364,7 @@ function Summary({
         ) : null}
       </div>
       <Link
-        href={`/s/${slug}/checkout`}
+        href={storePath(slug, "/checkout")}
         className={buttonClasses({ size: "lg", className: "w-full" })}
       >
         Check out

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { storePath } from "@/lib/store-path";
 
 /**
  * The quiet "Trade prices available" link (docs/specs/M3-pricing.md). Shown only
@@ -9,7 +10,7 @@ import { cn } from "@/lib/cn";
 export function TradePricesLink({ slug, className }: { slug: string; className?: string }) {
   return (
     <Link
-      href={`/s/${slug}/trade`}
+      href={storePath(slug, "/trade")}
       className={cn(
         "inline-flex min-h-touch items-center self-start text-body-lg font-medium text-accent underline-offset-4 hover:underline sm:text-body",
         className,

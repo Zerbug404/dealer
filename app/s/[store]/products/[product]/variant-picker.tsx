@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
+import { storePath } from "@/lib/store-path";
 import {
   chooseOption,
   findVariant,
@@ -198,7 +199,7 @@ function AddToCart({
         <p role="status">{adds.text}</p>
         {adds.count > 0 ? (
           <Link
-            href={`/s/${slug}/cart`}
+            href={storePath(slug, "/cart")}
             className="inline-flex min-h-touch items-center font-medium text-accent underline-offset-4 hover:underline"
           >
             View cart

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
+import { storePath } from "@/lib/store-path";
 import { placeOrderAction, type PlaceOrderResult } from "@/modules/orders/submit-actions";
 import { deliveryFee } from "@/modules/orders/rules";
 import type { CartView } from "@/modules/storefront/cart";
@@ -121,7 +122,7 @@ export function CheckoutFlow({
     if (started.current || typeof navigator.sendBeacon !== "function") return;
     started.current = true;
     navigator.sendBeacon(
-      `/s/${slug}/events`,
+      storePath(slug, "/events"),
       new Blob([JSON.stringify({ event: "checkout_started" })], { type: "application/json" }),
     );
   }, [slug]);
@@ -151,7 +152,7 @@ export function CheckoutFlow({
             title="Your cart is empty"
             description={`Add products from ${storeName} before checking out.`}
             action={
-              <Link href={`/s/${slug}/products`} className={buttonClasses({ size: "lg" })}>
+              <Link href={storePath(slug, "/products")} className={buttonClasses({ size: "lg" })}>
                 Browse products
               </Link>
             }
@@ -451,7 +452,7 @@ function Stepper({ current, slug }: { current: number; slug: string }) {
           >
             {index === 0 ? (
               <Link
-                href={`/s/${slug}/cart`}
+                href={storePath(slug, "/cart")}
                 className="inline-flex min-h-touch flex-col items-center gap-1 underline-offset-4 hover:underline sm:flex-row sm:gap-2"
               >
                 {marker}

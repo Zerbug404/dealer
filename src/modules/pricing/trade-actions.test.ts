@@ -56,7 +56,7 @@ describe("requestTradeAccessAction", () => {
     const message = await errorOf(
       requestTradeAccessAction({}, form({ store: store.slug, buyer: buyer.businessId })),
     );
-    expect(message).toBe(`redirect:/sign-in?next=/s/${store.slug}/trade`);
+    expect(message).toBe(`redirect:/sign-in?next=/${store.slug}/trade`);
   });
 
   it("sends the request and remembers the business it was sent as", async () => {
@@ -183,7 +183,7 @@ describe("chooseBuyingAsAction", () => {
     const buyer = await createBusiness();
     expect(
       await errorOf(chooseBuyingAsAction(form({ store: store.slug, buyer: buyer.businessId }))),
-    ).toBe(`redirect:/sign-in?next=/s/${store.slug}/trade`);
+    ).toBe(`redirect:/sign-in?next=/${store.slug}/trade`);
     expect(await errorOf(chooseBuyingAsAction(form({ store: "x!", buyer: "y" })))).toBe(
       "redirect:/",
     );
@@ -207,7 +207,7 @@ describe("chooseBuyingAsAction", () => {
     const result = await errorOf(
       chooseBuyingAsAction(form({ store: store.slug, buyer: second.businessId })),
     );
-    expect(result).toBe(`redirect:/s/${store.slug}/trade`);
+    expect(result).toBe(`redirect:/${store.slug}/trade`);
     expect(session.cookies.get(buyingAsCookie)).toBe(second.businessId);
   });
 
