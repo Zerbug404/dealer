@@ -14,7 +14,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   const store = uniqueSlug("seller");
   await createBusiness(seller, "Seller Traders", store);
   // Without a list besides Retail the store offers no trade prices.
-  await seller.goto(`/s/${store}`);
+  await seller.goto(`/${store}`);
   await expect(seller.getByRole("navigation", { name: "Store" })).toBeVisible();
   await expect(seller.getByRole("link", { name: "Trade prices" })).toHaveCount(0);
   await seller.goto(`/w/${store}/price-lists`);
@@ -28,17 +28,17 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   // A guest is asked to sign in, and comes back here afterwards.
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();
-  await guestPage.goto(`/s/${store}`);
+  await guestPage.goto(`/${store}`);
   await guestPage
     .getByRole("navigation", { name: "Store" })
     .getByRole("link", { name: "Trade prices" })
     .click();
-  await expect(guestPage).toHaveURL(new RegExp(`/s/${store}/trade$`));
+  await expect(guestPage).toHaveURL(new RegExp(`/${store}/trade$`));
   await expect(guestPage.getByRole("heading", { name: "Trade prices" })).toBeVisible();
   const signInLink = guestPage.getByRole("link", { name: "Sign in to ask for trade prices" });
   await expect(signInLink).toHaveAttribute(
     "href",
-    `/sign-in?next=${encodeURIComponent(`/s/${store}/trade`)}`,
+    `/sign-in?next=${encodeURIComponent(`/${store}/trade`)}`,
   );
   await expectAccessible(guestPage);
   await guest.close();
@@ -47,7 +47,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   const buyerContext = await browser.newContext();
   const page = await buyerContext.newPage();
   await signIn(buyerContext, await createUser("Trade Buyer"), baseURL!);
-  await page.goto(`/s/${store}/trade`);
+  await page.goto(`/${store}/trade`);
   await page.getByRole("link", { name: "Add your business" }).click();
   await expect(page).toHaveURL(/\/w\/new\?next=/);
   await page.getByLabel("Business name").fill("Kandy Resellers");
@@ -56,7 +56,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   await page.getByLabel("Business type").selectOption("wholesaler");
   await page.getByLabel("City").fill("Kandy");
   await page.getByRole("button", { name: "Create business" }).click();
-  await expect(page).toHaveURL(new RegExp(`/s/${store}/trade$`));
+  await expect(page).toHaveURL(new RegExp(`/${store}/trade$`));
 
   // The request.
   await expect(page.getByText("Buying as Kandy Resellers")).toBeVisible();
@@ -117,7 +117,7 @@ test("the store's own owner is told it is their store", async ({ page, context, 
   await signIn(context, await createUser("Own Store Owner"), baseURL!);
   const store = uniqueSlug("own");
   await createBusiness(page, "Own Store Traders", store);
-  await page.goto(`/s/${store}/trade`);
+  await page.goto(`/${store}/trade`);
   await expect(page.getByText("This is your store.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ask for trade prices" })).toHaveCount(0);
 });

@@ -2,6 +2,7 @@ import { Shapes } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { storePath } from "@/lib/store-path";
 import { loadStoreCategories } from "@/modules/storefront/queries";
 import { buttonClasses } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
@@ -34,7 +35,7 @@ async function StoreCategories({
             description="This store has not sorted its products into categories."
             action={
               <Link
-                href={`/s/${slug}/products`}
+                href={storePath(slug, "/products")}
                 className={buttonClasses({ variant: "secondary" })}
               >
                 See all products

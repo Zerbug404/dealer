@@ -39,7 +39,7 @@ test("an approved buyer sees their prices on the store and a guest sees Retail",
   await seedTradeAccess(store, buyerSlug, "Wholesale");
 
   // Products: the buyer's price, the list label and Retail crossed out.
-  const response = await buyer.goto(`/s/${store}/products`);
+  const response = await buyer.goto(`/${store}/products`);
   expectPrivate(response!.headers());
   const desk = buyer.getByRole("article").filter({ hasText: "Desk lamp" });
   await expect(desk.getByText("Rs 800", { exact: true })).toBeVisible();
@@ -50,12 +50,12 @@ test("an approved buyer sees their prices on the store and a guest sees Retail",
   await expectAccessible(buyer);
 
   // Price filters and sort use the buyer's prices: Rs 800 to Rs 900 finds the desk lamp only.
-  await buyer.goto(`/s/${store}/products?min=800&max=900&sort=price_desc`);
+  await buyer.goto(`/${store}/products?min=800&max=900&sort=price_desc`);
   await expect(buyer.getByRole("article")).toHaveCount(1);
   await expect(buyer.getByRole("article").getByText("Desk lamp")).toBeVisible();
 
   // Product page, reached by a client navigation whose data request is private too.
-  await buyer.goto(`/s/${store}/products`);
+  await buyer.goto(`/${store}/products`);
   const productHref = await desk
     .getByRole("link", { name: "Desk lamp", exact: true })
     .getAttribute("href");
@@ -77,14 +77,14 @@ test("an approved buyer sees their prices on the store and a guest sees Retail",
   expectPrivate((await buyer.request.get(productHref!)).headers());
 
   // Home.
-  expectPrivate((await buyer.goto(`/s/${store}`))!.headers());
+  expectPrivate((await buyer.goto(`/${store}`))!.headers());
   await expect(buyer.getByText("Rs 2,400", { exact: true })).toBeVisible();
   await buyerContext.close();
 
   // A guest gets Retail, and the trade price and label appear nowhere in the page data.
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
-  for (const path of [`/s/${store}`, `/s/${store}/products`, productHref!]) {
+  for (const path of [`/${store}`, `/${store}/products`, productHref!]) {
     const page = await guest.goto(path);
     const html = await page!.text();
     expect(html).not.toContain("Wholesale price");
@@ -120,7 +120,7 @@ test("trade prices stay with one store and end when access does", async ({ brows
   await createBusiness(buyer, "Matara Electric", buyerSlug);
   await seedTradeAccess(store, buyerSlug, "Reseller", [{ sku: "LMP-1", price: 65_000 }]);
 
-  await buyer.goto(`/s/${store}/products`);
+  await buyer.goto(`/${store}/products`);
   const lamp = buyer.getByRole("article").filter({ hasText: "Desk lamp" });
   await expect(lamp.getByText("Rs 650", { exact: true })).toBeVisible();
   await expect(lamp.getByText("Reseller price")).toBeVisible();
@@ -128,7 +128,7 @@ test("trade prices stay with one store and end when access does", async ({ brows
   await expect(lamp.locator("s")).toHaveCount(0);
 
   // At a store that has not approved them, the same buyer gets Retail and no trade data.
-  const elsewhere = await buyer.goto(`/s/${otherStore}/products`);
+  const elsewhere = await buyer.goto(`/${otherStore}/products`);
   const elsewhereHtml = await elsewhere!.text();
   expect(elsewhereHtml).not.toContain("Reseller price");
   expect(elsewhereHtml).not.toMatch(tradeData);
@@ -139,7 +139,7 @@ test("trade prices stay with one store and end when access does", async ({ brows
   const stranger = await strangerContext.newPage();
   await signIn(strangerContext, await createUser("No Access"), baseURL!);
   await createBusiness(stranger, "Jaffna Traders", uniqueSlug("noaccess"));
-  const strangerHtml = await (await stranger.goto(`/s/${store}/products`))!.text();
+  const strangerHtml = await (await stranger.goto(`/${store}/products`))!.text();
   expect(strangerHtml).not.toContain("Reseller price");
   expect(strangerHtml).not.toMatch(tradeData);
   await expect(stranger.getByRole("link", { name: "Trade prices available" })).toBeVisible();
@@ -147,7 +147,7 @@ test("trade prices stay with one store and end when access does", async ({ brows
 
   // Once the seller revokes access, the next page view is Retail.
   await revokeTradeAccess(store, buyerSlug);
-  const revoked = await buyer.goto(`/s/${store}/products`);
+  const revoked = await buyer.goto(`/${store}/products`);
   const revokedHtml = await revoked!.text();
   expect(revokedHtml).not.toContain("Reseller price");
   expect(revokedHtml).not.toMatch(tradeData);

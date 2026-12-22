@@ -67,7 +67,7 @@ for (const width of [360, 1440]) {
     await expect(
       ownerPage.getByRole("heading", { name: "This business is suspended" }),
     ).toBeVisible();
-    await ownerPage.goto(`/s/${slug}`);
+    await ownerPage.goto(`/${slug}`);
     await expect(ownerPage.getByRole("heading", { name })).toHaveCount(0);
 
     // The audit log says who did it and why.

@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { isStoreSlug, NotFoundError, withStore } from "@/lib/tenancy";
+import { isStoreSlug, storePath } from "@/lib/store-path";
+import { NotFoundError, withStore } from "@/lib/tenancy";
 import { buyerBusinessesFor, rememberBuyer } from "./buying-as";
 import { maxTradeRequestMessage } from "./rules";
 import { requestTradeAccess } from "./trade-access";
@@ -24,7 +25,7 @@ const requestInput = z.object({
 });
 
 function tradePath(slug: string) {
-  return `/s/${slug}/trade`;
+  return storePath(slug, "/trade");
 }
 
 export async function requestTradeAccessAction(
@@ -55,11 +56,11 @@ export async function requestTradeAccessAction(
   }
   if (outcome === "declined" || outcome === "revoked") {
     // An old form sent during the wait after a decision.
-    revalidatePath(tradePath(store));
+    revalidatePath(`/s/${store}/trade`);
     return { error: "You can ask again 7 days after the store's last answer.", message };
   }
   await rememberBuyer(buyer);
-  revalidatePath(tradePath(store));
+  revalidatePath(`/s/${store}/trade`);
   return {};
 }
 

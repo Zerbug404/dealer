@@ -56,7 +56,7 @@ for (const [label, viewport] of [
 }
 
 test("an unknown store shows the same neutral page as a malformed link", async ({ page }) => {
-  for (const path of ["/s/no-such-store-here", "/s/Bad--Slug"]) {
+  for (const path of ["/no-such-store-here", "/s/Bad--Slug"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "This store is not available" })).toBeVisible();
     await expect(page).toHaveTitle("Store not available · DEALER");
@@ -83,7 +83,7 @@ test("a guest searches, filters and sorts the store's products", async ({
   // axe needs a page from its own context, not browser.newPage().
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
-  await guest.goto(`/s/${slug}`);
+  await guest.goto(`/${slug}`);
   await guest.getByRole("link", { name: "Products" }).click();
   await expect(guest.getByRole("heading", { name: "All products" })).toBeVisible();
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
@@ -95,7 +95,7 @@ test("a guest searches, filters and sorts the store's products", async ({
   await expectAccessible(guest);
 
   await guest.getByLabel("Sort").selectOption("price_desc");
-  await expect(guest).toHaveURL(new RegExp(`/s/${slug}/products\\?sort=price_desc$`));
+  await expect(guest).toHaveURL(new RegExp(`/${slug}/products\\?sort=price_desc$`));
   await expect(guest.getByRole("heading", { level: 3 }).first()).toHaveText("Earbuds");
 
   await guest.getByLabel("Search products").fill("chr-1");
@@ -103,7 +103,7 @@ test("a guest searches, filters and sorts the store's products", async ({
   await expect(guest.getByRole("heading", { name: "Results for “chr-1”" })).toBeVisible();
   await expect(guest.getByRole("heading", { level: 3 })).toHaveText(["Wall charger"]);
 
-  await guest.goto(`/s/${slug}/products?q=nothing-like-this`);
+  await guest.goto(`/${slug}/products?q=nothing-like-this`);
   await expect(guest.getByRole("heading", { name: "No products match" })).toBeVisible();
   await guest.getByRole("link", { name: "Clear filters" }).first().click();
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
@@ -137,9 +137,9 @@ for (const [label, viewport] of [
 
     const guestContext = await browser.newContext({ viewport });
     const guest = await guestContext.newPage();
-    await guest.goto(`/s/${slug}/products`);
+    await guest.goto(`/${slug}/products`);
     await guest.getByRole("link", { name: "Polo shirt", exact: true }).click();
-    await expect(guest).toHaveURL(new RegExp(`/s/${slug}/products/${id}$`));
+    await expect(guest).toHaveURL(new RegExp(`/${slug}/products/${id}$`));
     await expect(guest.getByRole("heading", { level: 2, name: "Polo shirt" })).toBeVisible();
     // Page data carries a stock status, never stock numbers.
     expect(await guest.content()).not.toMatch(/stockQty|lowStockLevel/);
@@ -164,7 +164,7 @@ for (const [label, viewport] of [
     const share = guest.getByRole("link", { name: "Share on WhatsApp" });
     const href = (await share.getAttribute("href")) ?? "";
     expect(decodeURIComponent(href)).toBe(
-      `https://wa.me/?text=Polo shirt\n${baseURL}/s/${slug}/products/${id}`,
+      `https://wa.me/?text=Polo shirt\n${baseURL}/${slug}/products/${id}`,
     );
     const ogTitle = guest.locator('meta[property="og:title"]');
     await expect(ogTitle).toHaveAttribute("content", "Polo shirt");
@@ -174,7 +174,7 @@ for (const [label, viewport] of [
     );
 
     // A made-up id shows the store's own not-found page (other stores' ids: unit tests).
-    await guest.goto(`/s/${slug}/products/00000000-0000-4000-8000-000000000000`);
+    await guest.goto(`/${slug}/products/00000000-0000-4000-8000-000000000000`);
     await expect(guest.getByRole("heading", { name: "Product not found" })).toBeVisible();
     await guestContext.close();
   });

@@ -50,7 +50,7 @@ describe("POST /s/{slug}/events", () => {
     expect(response.status).toBe(204);
     const cookie = response.headers.get("set-cookie") ?? "";
     expect(cookie).toMatch(/dealer_store_session=[0-9a-f-]{36}/);
-    expect(cookie).toContain(`Path=/s/${a.slug};`);
+    expect(cookie).toContain(`Path=/${a.slug};`);
     expect(cookie).toContain("Max-Age=1800");
     expect(cookie).toContain("HttpOnly");
     expect(await events(a.businessId)).toHaveLength(1);

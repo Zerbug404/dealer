@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { storeSlugPattern } from "@/lib/tenancy";
+import { storeSlugPattern } from "@/lib/store-path";
 import { maxLineQuantity } from "@/modules/orders/rules";
 import { loadStoreCart, type CartView } from "./cart";
 import { maxCartLines } from "./cart-store";

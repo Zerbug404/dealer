@@ -1,6 +1,7 @@
 import { PackageSearch } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { storePath } from "@/lib/store-path";
 import { visibleBanners, type HomeSectionKind } from "@/modules/accounts/settings";
 import type { StoreCategoryTile } from "@/modules/catalog/store";
 import { loadStoreBuyer } from "@/modules/storefront/buyer";
@@ -49,7 +50,7 @@ function ProductGrid({ slug, products }: { slug: string; products: StoreCard[] }
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
       {products.map((product) => (
         <li key={product.id} className="flex">
-          <ProductCard product={product} href={`/s/${slug}/products/${product.id}`} />
+          <ProductCard product={product} href={storePath(slug, `/products/${product.id}`)} />
         </li>
       ))}
     </ul>
@@ -80,7 +81,7 @@ function HomeSection({
           title="Categories"
           more={
             categories.length > homeTileLimit
-              ? { href: `/s/${slug}/categories`, label: "All categories" }
+              ? { href: storePath(slug, "/categories"), label: "All categories" }
               : undefined
           }
         >
@@ -99,7 +100,7 @@ function HomeSection({
           id="home-new"
           title="New arrivals"
           more={{
-            href: `/s/${slug}/products${storeProductSearch({ sort: "newest" })}`,
+            href: storePath(slug, `/products${storeProductSearch({ sort: "newest" })}`),
             label: "See all",
           }}
         >
@@ -149,7 +150,7 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
         <Section
           id="home-products"
           title="Products"
-          more={{ href: `/s/${slug}/products`, label: "See all" }}
+          more={{ href: storePath(slug, "/products"), label: "See all" }}
         >
           <p className="text-body-lg text-text-secondary sm:text-body">
             Browse everything this store sells.

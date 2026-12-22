@@ -53,7 +53,10 @@ describe("isWorkspacePath", () => {
 describe("storeReturnPath", () => {
   it("keeps store paths only", () => {
     expect(storeReturnPath("/s/haction/trade")).toBe("/s/haction/trade");
+    expect(storeReturnPath("/haction/trade?x=1")).toBe("/haction/trade?x=1");
     expect(storeReturnPath("/w/haction")).toBeNull();
+    expect(storeReturnPath("/sign-in")).toBeNull();
+    expect(storeReturnPath("/")).toBeNull();
     expect(storeReturnPath("//evil.example/s/x")).toBeNull();
     expect(storeReturnPath("https://evil.example/s/x")).toBeNull();
     expect(storeReturnPath("")).toBeNull();

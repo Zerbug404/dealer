@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, type ReactNode } from "react";
+import { storePath } from "@/lib/store-path";
 import { addLine } from "@/modules/storefront/cart-store";
 import { useCart } from "@/modules/storefront/use-cart";
 
@@ -30,7 +31,7 @@ export function useStoreCart() {
       // Counts the add for the store's analytics. Nothing personal is sent.
       if (typeof navigator.sendBeacon === "function") {
         navigator.sendBeacon(
-          `/s/${slug}/events`,
+          storePath(slug, "/events"),
           new Blob([JSON.stringify({ event: "add_to_cart", productId })], {
             type: "application/json",
           }),

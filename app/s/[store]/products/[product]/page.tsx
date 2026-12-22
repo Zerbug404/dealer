@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { formatMoney } from "@/lib/money";
 import { siteOrigin } from "@/lib/site-origin";
 import { productImageUrl } from "@/lib/storage";
+import { storePath } from "@/lib/store-path";
 import {
   minimumOrderLabel,
   packSizeLabel,
@@ -48,7 +49,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       type: "website",
       title: product.name,
       description,
-      url: `${await siteOrigin()}/s/${slug.toLowerCase()}/products/${product.id}`,
+      url: `${await siteOrigin()}${storePath(slug, `/products/${product.id}`)}`,
     },
   };
 }
@@ -62,7 +63,7 @@ function ProductNotFound({ slug }: { slug: string }) {
         description="It may have been removed or the link may be wrong."
         action={
           <Link
-            href={`/s/${slug.toLowerCase()}/products`}
+            href={storePath(slug, "/products")}
             className={buttonClasses({ variant: "secondary" })}
           >
             See all products
@@ -83,7 +84,7 @@ async function StoreProduct({ params }: { params: Params }) {
     buyer,
     product.variants.map((variant) => variant.id),
   );
-  const base = `/s/${slug.toLowerCase()}/products`;
+  const base = storePath(slug, "/products");
   const link = `${await siteOrigin()}${base}/${product.id}`;
   const facts = [
     minimumOrderLabel(product.minOrderQty, product.unit),

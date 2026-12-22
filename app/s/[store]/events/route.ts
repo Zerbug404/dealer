@@ -1,7 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
-import { isStoreSlug, storeIsOpen } from "@/lib/tenancy";
+import { isStoreSlug, storePath } from "@/lib/store-path";
+import { storeIsOpen } from "@/lib/tenancy";
 import { recordStorePage } from "@/modules/storefront/events";
 import {
   isBotUserAgent,
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/s/[stor
         httpOnly: true,
         sameSite: "lax",
         secure: request.nextUrl.protocol === "https:",
-        path: `/s/${slug}`,
+        path: storePath(slug),
         maxAge: storeSessionSeconds,
       });
     }

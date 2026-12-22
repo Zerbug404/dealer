@@ -18,7 +18,8 @@ test("the workspace sends signed-out visitors to sign in", async ({ page }) => {
 });
 
 test("an unknown page shows not found", async ({ page }) => {
-  const response = await page.goto("/no-such-page");
+  // Two hyphens in a row: not an address a store can have (e2e/store.spec.ts covers those).
+  const response = await page.goto("/no--such-page");
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });

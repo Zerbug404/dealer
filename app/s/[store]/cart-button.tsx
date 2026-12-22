@@ -3,6 +3,7 @@
 import { ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { publicStorePath, storePath } from "@/lib/store-path";
 import { cartItemCount } from "@/modules/storefront/cart-store";
 import { useStoreCart } from "./store-cart";
 import { buttonClasses } from "@/ui/button";
@@ -11,8 +12,8 @@ import { buttonClasses } from "@/ui/button";
 export function CartButton() {
   const { lines, ready, slug } = useStoreCart();
   const count = ready ? cartItemCount(lines) : 0;
-  const href = `/s/${slug}/cart`;
-  const current = usePathname().toLowerCase() === href;
+  const href = storePath(slug, "/cart");
+  const current = publicStorePath(usePathname()) === href;
   return (
     <Link
       href={href}
