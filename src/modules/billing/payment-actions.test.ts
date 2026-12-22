@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { order } from "@/test/orders";
+import { isoDate } from "@/lib/time";
 import { issueBill } from "./bills";
 import { listPayments } from "./payments";
 
@@ -38,7 +39,7 @@ const payment = (billId: string, amount = "100") => ({
   billId,
   amount,
   method: "cash",
-  paidOn: "2026-12-22",
+  paidOn: isoDate(new Date(), "Asia/Colombo"),
   reference: "",
 });
 
@@ -56,6 +57,12 @@ describe("payment actions", () => {
     expect(await recordPaymentAction(slug, payment(billId, "x"))).toMatchObject({
       ok: false,
       field: "amount",
+    });
+    const tomorrow = isoDate(new Date(Date.now() + 86_400_000), "Asia/Colombo");
+    expect(await recordPaymentAction(slug, { ...payment(billId), paidOn: tomorrow })).toEqual({
+      ok: false,
+      field: "paidOn",
+      error: "Enter a date from 2000 up to today.",
     });
     expect(await recordPaymentAction(slug, payment(billId, "999999999"))).toEqual({
       ok: false,
