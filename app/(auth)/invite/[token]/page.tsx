@@ -6,6 +6,7 @@ import { previewInvitation, type InvitationStatus } from "@/modules/accounts/tea
 import { Button } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { GoogleMark } from "@/ui/google-mark";
+import { Logo } from "@/ui/logo";
 import { Skeleton } from "@/ui/skeleton";
 import { AcceptForm } from "./accept-form";
 
@@ -78,7 +79,8 @@ export default function InvitePage(props: PageProps<"/invite/[token]">) {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16">
       <Card className="w-full max-w-sm">
-        <CardBody>
+        <CardBody className="flex flex-col gap-6">
+          <Logo className="self-start text-brand-900" />
           <Suspense
             fallback={
               <div className="flex flex-col gap-4" aria-busy="true">

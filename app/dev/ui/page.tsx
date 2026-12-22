@@ -12,6 +12,7 @@ import { Checkbox } from "@/ui/checkbox";
 import { EmptyState } from "@/ui/empty-state";
 import { Field } from "@/ui/field";
 import { Input, PrefixInput, Textarea } from "@/ui/input";
+import { Logo } from "@/ui/logo";
 import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
 import { StatCard } from "@/ui/stat-card";
@@ -75,6 +76,17 @@ export default function ComponentCatalogue() {
           Tokens and components from docs/design/tokens.md. Development builds only.
         </p>
       </header>
+
+      <Section title="Logo">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="rounded-lg border border-border bg-surface p-6 text-brand-900">
+            <Logo />
+          </div>
+          <div className="rounded-lg bg-brand-900 p-6 text-text-on-brand">
+            <Logo />
+          </div>
+        </div>
+      </Section>
 
       <Section title="Colour">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
