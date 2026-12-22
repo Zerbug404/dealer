@@ -19,14 +19,22 @@ export function StoreBottomBar() {
   const count = ready ? cartItemCount(lines) : 0;
   return (
     <BottomBar label="Store shortcuts">
-      <BottomBarLink href={base} icon={House} label="Home" active={pathname === base} />
       <BottomBarLink
+        iconSize="lg"
+        href={base}
+        icon={House}
+        label="Home"
+        active={pathname === base}
+      />
+      <BottomBarLink
+        iconSize="lg"
         href={`${base}/categories`}
         icon={LayoutGrid}
         label="Categories"
         active={pathname.startsWith(`${base}/categories`)}
       />
       <BottomBarLink
+        iconSize="lg"
         href={`${base}/cart`}
         icon={ShoppingCart}
         label="Cart"
@@ -35,7 +43,7 @@ export function StoreBottomBar() {
         active={pathname.startsWith(`${base}/cart`)}
       />
       {/* The buyer's own workspace, with their purchases; signs them in first if needed. */}
-      <BottomBarLink href="/w" icon={UserRound} label="Account" prefetch={false} />
+      <BottomBarLink iconSize="lg" href="/w" icon={UserRound} label="Account" prefetch={false} />
     </BottomBar>
   );
 }
