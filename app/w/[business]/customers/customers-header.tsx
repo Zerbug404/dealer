@@ -30,7 +30,13 @@ export function CustomersHeader({
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-title font-semibold text-text">Customers</h1>
+          <h1
+            id="customers-title"
+            tabIndex={-1}
+            className="text-title font-semibold text-text outline-none"
+          >
+            Customers
+          </h1>
           <p className="max-w-prose text-body text-text-secondary">
             Businesses that buy at your trade prices, and guests who ordered from your store.
           </p>

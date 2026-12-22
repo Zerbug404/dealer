@@ -376,6 +376,7 @@ for (const [label, viewport] of [
     await forget.getByRole("button", { name: "Delete details" }).click();
     await expect(seller.getByText("Details deleted from 1 order")).toBeVisible();
     await expect(seller.getByRole("heading", { name: "No guests yet" })).toBeVisible();
+    await expect(seller.getByRole("heading", { name: "Customers", level: 1 })).toBeFocused();
     await seller.goto(`/w/${store}/orders?status=all&q=00001`);
     await expect(
       seller.getByText("Deleted customer").filter({ visible: true }).first(),

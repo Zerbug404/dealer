@@ -64,7 +64,7 @@ export function GuestList({
                     {guest.lastOrderAt}
                   </p>
                 </div>
-                <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row-reverse">
+                <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row">
                   <Link
                     href={`/w/${slug}/orders?status=all&q=${guest.phone}`}
                     aria-label={`View orders from ${guest.name}`}
@@ -79,6 +79,7 @@ export function GuestList({
                     whatsapp={guest.whatsapp}
                     orders={guest.orders}
                     openOrders={guest.openOrders}
+                    focusId="customers-title"
                   />
                 </div>
               </li>

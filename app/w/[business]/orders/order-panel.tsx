@@ -446,7 +446,7 @@ export function OrderPanel({
     <Dialog open onOpenChange={(open) => (open ? null : close())}>
       <SidePanelContent
         title={
-          <span ref={titleRef} tabIndex={-1} className="outline-none">
+          <span ref={titleRef} id="order-title" tabIndex={-1} className="outline-none">
             Order <span className="font-mono">{order.number}</span>
           </span>
         }
@@ -776,14 +776,17 @@ export function OrderPanel({
             </dl>
             {order.guest && order.customerWhatsapp ? (
               <div className="border-t border-border pt-4">
-                <DeleteDetails
-                  slug={slug}
-                  name={order.customerName}
-                  phone={order.customerPhone}
-                  whatsapp={order.customerWhatsapp}
-                  orders={order.guest.orders}
-                  openOrders={order.guest.openOrders}
-                />
+                <div className="-ml-4">
+                  <DeleteDetails
+                    slug={slug}
+                    name={order.customerName}
+                    phone={order.customerPhone}
+                    whatsapp={order.customerWhatsapp}
+                    orders={order.guest.orders}
+                    openOrders={order.guest.openOrders}
+                    focusId="order-title"
+                  />
+                </div>
               </div>
             ) : null}
           </div>

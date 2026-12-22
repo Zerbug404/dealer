@@ -18,6 +18,7 @@ export function DeleteDetails({
   whatsapp,
   orders,
   openOrders,
+  focusId,
 }: {
   slug: string;
   name: string;
@@ -27,6 +28,8 @@ export function DeleteDetails({
   orders: number;
   /** Pending and confirmed: the business may still need to reach this customer. */
   openOrders: number;
+  /** The heading to focus afterwards: this button is gone once the details are. */
+  focusId: string;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -48,6 +51,8 @@ export function DeleteDetails({
       setOpen(false);
       toast({ tone: "success", title: `Details deleted from ${count(result.orders, "order")}` });
       router.refresh();
+      // After the dialog has handed focus back to its button.
+      setTimeout(() => document.getElementById(focusId)?.focus(), 50);
     });
   }
 
