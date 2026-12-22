@@ -47,6 +47,8 @@ for (const [label, viewport] of [
     await expectAccessible(guest);
     expect(await storeOrders(slug)).toHaveLength(0);
 
+    // Guests pass Cloudflare's check first (CI uses its always-pass test keys).
+    await expect(guest.locator('input[name="cf-turnstile-response"]')).not.toHaveValue("");
     const whatsapp = guestContext.waitForEvent("page");
     await guest.getByRole("button", { name: "Send order on WhatsApp" }).click();
     const chat = await whatsapp;

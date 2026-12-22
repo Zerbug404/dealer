@@ -30,6 +30,17 @@ vi.mock("next/headers", () => ({
   }),
   headers: async () => new Headers(),
 }));
+const turnstile = vi.hoisted(() => ({
+  outcome: "passed" as "passed" | "failed" | "missing" | "unavailable",
+  tokens: [] as (string | undefined)[],
+}));
+vi.mock("@/lib/turnstile", () => ({
+  maxTurnstileTokenLength: 2048,
+  verifyTurnstile: async (token: string | undefined) => {
+    turnstile.tokens.push(token);
+    return turnstile.outcome;
+  },
+}));
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
@@ -42,6 +53,8 @@ beforeEach(() => {
   session.userId = null;
   session.buyingAs = undefined;
   session.storeSession = undefined;
+  turnstile.outcome = "passed";
+  turnstile.tokens = [];
 });
 
 async function store(settings: Record<string, unknown> = {}, whatsapp = "+94771234567") {
@@ -104,6 +117,33 @@ async function saved(businessId: string) {
 }
 
 describe("placeOrderAction", () => {
+  it("saves a guest's order only after the Turnstile check passes", async () => {
+    const s = await store();
+    turnstile.outcome = "failed";
+    expect(await order(s.slug, s.variantId, { turnstileToken: "bad" })).toEqual({
+      ok: false,
+      reason: "check",
+    });
+    turnstile.outcome = "unavailable";
+    expect(await order(s.slug, s.variantId)).toEqual({ ok: false, reason: "check-unavailable" });
+    turnstile.outcome = "missing";
+    expect(await order(s.slug, s.variantId)).toEqual({ ok: false, reason: "check-unavailable" });
+    expect(await saved(s.businessId)).toHaveLength(0);
+
+    turnstile.outcome = "passed";
+    expect((await order(s.slug, s.variantId, { turnstileToken: "good" })).ok).toBe(true);
+    expect(turnstile.tokens).toEqual(["bad", undefined, undefined, "good"]);
+    expect(await saved(s.businessId)).toHaveLength(1);
+  });
+
+  it("does not ask a signed-in buyer for the Turnstile check", async () => {
+    const s = await store();
+    session.userId = (await createUser()).id;
+    turnstile.outcome = "failed";
+    expect((await order(s.slug, s.variantId)).ok).toBe(true);
+    expect(turnstile.tokens).toEqual([]);
+  });
+
   it("lets a signed-in person without a business order for themselves", async () => {
     const s = await store();
     const person = await createUser();
