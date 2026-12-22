@@ -65,7 +65,7 @@ export function NotificationsForm({
   tradeEmail: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-2">
       <EmailSwitch
         label="Email new orders"
         description="Everyone in your team gets an email with the order number, customer, total and a link."

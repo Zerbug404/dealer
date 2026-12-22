@@ -66,7 +66,7 @@ describe("sendTradeRequestEmail", () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]!.to).toEqual([address(seller.userId), address(second)].sort());
     expect(requests[0]!.from).toBe("DEALER Trade <trade@notify.example.test>");
-    expect(requests[0]!.subject).toBe("New trade price request for Seller");
+    expect(requests[0]!.subject).toBe("New trade request for Seller");
     for (const version of [requests[0]!.text, requests[0]!.html]) {
       expect(version).toContain("Kandy Shop");
       expect(version).toContain(`${origin}/w/${seller.slug}/trade-requests`);
@@ -208,7 +208,7 @@ it("keeps the buyer's name out of the subject and never lets it become a link", 
     buyerName: "Prize https://evil.example/login",
     link: origin,
   });
-  expect(content.subject).toBe("New trade price request for Seller");
+  expect(content.subject).toBe("New trade request for Seller");
   expect(content.preview).toBe("Open it to approve or decline.");
   const { html, text } = writeEmail(content, origin);
   for (const version of [html, text]) expect(version).not.toContain("evil.example");

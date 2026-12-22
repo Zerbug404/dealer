@@ -28,7 +28,7 @@ export function tradeRequestEmail(request: {
 }): EmailContent {
   return {
     // Not the buyer's name: anyone can call a business anything.
-    subject: `New trade price request for ${request.storeName}`,
+    subject: `New trade request for ${request.storeName}`,
     preview: "Open it to approve or decline.",
     heading: `New trade request for ${request.storeName}`,
     blocks: [

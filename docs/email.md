@@ -77,7 +77,7 @@ The logo is served from `/dealer-mark.png`. Sent emails keep pointing there, so 
 | Email | When |
 | --- | --- |
 | New order, to the seller's members | Built (`src/modules/orders/notifications.ts`) |
-| Trade price request, to the seller's owners | Built (`src/modules/pricing/trade-request-email.ts`) |
+| New trade request, to the seller's owners | Built (`src/modules/pricing/trade-request-email.ts`) |
 | Account security: two-step sign-in changed, admin access changed | First after launch |
 | Team invitations | After launch. Links are shared by hand today (decision 0007) |
 | Order confirmed and bill, to buyers | When buyers' email addresses are collected. Guests give only a WhatsApp number today |

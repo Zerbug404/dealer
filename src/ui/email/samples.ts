@@ -1,5 +1,5 @@
-// Example emails for the development preview (/dev/emails) and the tests. Only `new-order`
-// matches an email DEALER sends today; the others show what the blocks are for, and each
+// Example emails for the development preview (/dev/emails) and the tests. Only `new-order` and
+// `trade-request` match emails DEALER sends today; the others show what the blocks are for, and each
 // real one is written in its own module when its feature is built (docs/email.md).
 import type { EmailContent } from "./layout";
 
@@ -28,6 +28,25 @@ export const samples = {
     ],
     reason:
       "You got this email because you are a member of UniTech Imports on DEALER. An owner can turn these emails off in Settings.",
+  },
+  "trade-request": {
+    subject: "New trade request for UniTech Imports",
+    preview: "Open it to approve or decline.",
+    heading: "New trade request for UniTech Imports",
+    blocks: [
+      {
+        type: "summary",
+        rows: [{ label: "Business", detail: "As they named it", value: "Kandy Traders" }],
+      },
+      { type: "text", text: "They see your retail prices until you approve them." },
+      {
+        type: "button",
+        label: "Open request",
+        href: "https://www.dealer.lk/w/unitech/trade-requests",
+      },
+    ],
+    reason:
+      "You got this email because you are an owner of UniTech Imports on DEALER. You can turn these emails off in Settings.",
   },
   "verification-code": {
     subject: "Your DEALER code",
