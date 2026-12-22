@@ -189,6 +189,18 @@ for (const [label, viewport] of [
     await expect(panel.getByText(/^Payment of Rs 1,400 recorded/)).toBeVisible();
     await expect(panel.getByText(/^Payment of Rs 1,000 recorded/)).toBeVisible();
 
+    // The paid bill is listed under Paid in Bills.
+    await seller.goto(`/w/${store}/bills?status=paid`);
+    await expect(seller.getByRole("link", { name: "Paid 1" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // Desktop rows are named "Open bill …"; phone cards by their content.
+    await expect(
+      seller.getByRole("link", { name: /B00001/ }).filter({ visible: true }),
+    ).toHaveCount(1);
+    await expectAccessible(seller);
+
     // Every step is counted, and nothing the seller did in the workspace is.
     await expect
       .poll(() => countStoreEvents(store))
