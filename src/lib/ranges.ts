@@ -37,6 +37,8 @@ export type PeriodValue = { current: number; previous: number };
  */
 export function percentChange({ current, previous }: PeriodValue): number | null {
   if (previous <= 0) return null;
-  const change = ((current - previous) * 100) / previous;
-  return change < 0 ? -Math.round(-change) : Math.round(change);
+  // Integer arithmetic (values are cents or counts), rounded half away from zero.
+  const diff = Math.abs(current - previous);
+  const percent = Math.floor((diff * 200 + previous) / (2 * previous));
+  return current < previous ? -percent : percent;
 }

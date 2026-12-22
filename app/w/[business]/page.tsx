@@ -134,7 +134,7 @@ function RangePicker({ slug, days }: { slug: string; days: RangeDays }) {
                 href={rangeHref(slug, option)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-10 items-center rounded-sm px-3 text-body font-medium whitespace-nowrap",
+                  "inline-flex h-touch items-center rounded-sm px-3 text-body font-medium whitespace-nowrap",
                   active ? "bg-brand-50 text-brand-700" : "text-text-secondary hover:text-text",
                 )}
               >
@@ -366,12 +366,11 @@ async function Overview({
                           </span>
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-text-secondary">
                             <span className="font-mono">{row.number}</span>
+                            <span aria-hidden="true">·</span>
                             <span className="whitespace-nowrap">
-                              · {formatDate(row.submittedAt, business.timeZone)}
+                              {formatDate(row.submittedAt, business.timeZone)}
                             </span>
-                            <Badge tone={row.trade ? "brand" : "neutral"}>
-                              {row.priceListName}
-                            </Badge>
+                            <Badge tone="neutral">{row.priceListName}</Badge>
                           </span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
@@ -400,7 +399,10 @@ async function Overview({
                 ) : (
                   <ol className="flex flex-col divide-y divide-border">
                     {top.map((row, index) => (
-                      <li key={row.name} className="flex min-h-touch items-center gap-3 py-3">
+                      <li
+                        key={`${index}-${row.name}`}
+                        className="flex min-h-touch items-center gap-3 py-3"
+                      >
                         <span className="w-5 shrink-0 text-body text-text-secondary tabular-nums">
                           {index + 1}
                         </span>
@@ -486,7 +488,16 @@ async function Overview({
               </span>
             </Detail>
             <Detail label="WhatsApp number">
-              <span className="tabular-nums">{formatWhatsapp(business.whatsapp)}</span>
+              {business.whatsapp ? (
+                <span className="tabular-nums">{formatWhatsapp(business.whatsapp)}</span>
+              ) : (
+                <Link
+                  href={`${base}/settings`}
+                  className="text-accent underline-offset-4 hover:underline"
+                >
+                  Not set. Add it in Settings
+                </Link>
+              )}
             </Detail>
             <Detail label="Business type">{businessTypeLabels[business.businessType]}</Detail>
             <Detail label="City">{business.city}</Detail>

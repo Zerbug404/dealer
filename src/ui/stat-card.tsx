@@ -53,7 +53,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-lg border border-border bg-surface p-4 sm:gap-4 sm:p-5",
+        "flex items-start gap-3 rounded-lg border border-border bg-surface p-4 sm:gap-4 sm:p-5",
         className,
       )}
     >
@@ -66,8 +66,8 @@ export function StatCard({
         <Icon aria-hidden className="size-5 sm:size-6" strokeWidth={1.5} />
       </div>
       <div className="flex min-w-0 flex-col">
-        <span className="text-value font-semibold text-text tabular-nums">{value}</span>
         <span className="truncate text-body text-text-secondary">{label}</span>
+        <span className="text-value font-semibold text-text tabular-nums">{value}</span>
         {change ? <Change percent={change.percent} against={change.against} /> : null}
       </div>
     </div>
