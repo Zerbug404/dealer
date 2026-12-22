@@ -1,6 +1,6 @@
 # M6 Admin and launch checks
 
-Weeks 11 to 12 · Status: in progress
+Weeks 11 to 12 · Status: built on 2026-12-22, not yet accepted
 
 ## Goal
 
@@ -74,9 +74,18 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 - No high-severity issues in the dependency audit or the security review.
 - One restore tested from a database dump into a separate local database, and again from a Supabase backup once the plan has them; error and uptime alerts working.
 
+## Open before M6 is accepted
+
+- Migration 0024 (more reserved store names) and its pull request, waiting for approval. Migrations 0020 to 0023 are applied to `dealer-dev`.
+- Pinned versions for the Claude workflows, waiting for approval.
+- The first platform admin, then one real check of the admin pages on the live site.
+- New-order emails: built, but nothing is sent until the Resend account below exists.
+- Error alerts (Sentry): not built yet; the code needs the project and its DSN. Uptime alerts: need the monitor below.
+- The second restore test, from a Supabase backup, once the plan has backups.
+
 ## Needed from the founder for M6
 
-- Approval before migrations 0020, 0021 and 0022 are applied to `dealer-dev`.
+- Approval before migration 0024 is applied to `dealer-dev`.
 - Which Google account becomes the first platform admin (I add that one row after your yes).
 - Email: a Resend account, the `dealer.lk` sending domain verified in its DNS settings, and `RESEND_API_KEY` and `EMAIL_FROM` added in Vercel.
 - Errors: a Sentry project and its DSN in Vercel (deferred since M0).
