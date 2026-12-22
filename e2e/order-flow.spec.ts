@@ -43,7 +43,9 @@ async function placeOrder(
   await expect(page.getByRole("heading", { name: "Review your order" })).toBeFocused();
 }
 
-async function send(page: Page) {
+async function send(page: Page, guest = false) {
+  // Guests wait for Cloudflare's check (CI uses its always-pass test keys).
+  if (guest) await expect(page.locator('input[name="cf-turnstile-response"]')).not.toHaveValue("");
   const whatsapp = page.context().waitForEvent("page");
   await page.getByRole("button", { name: "Send order on WhatsApp" }).click();
   await whatsapp;
@@ -91,7 +93,7 @@ for (const [label, viewport] of [
     await placeOrder(guest, store, 1, "Nimal Perera", "077 123 4567");
     await expect(guest.getByText("Rs 1,000", { exact: true }).first()).toBeVisible();
     await expect(guest.getByText("Wholesale price")).toHaveCount(0);
-    await send(guest);
+    await send(guest, true);
     for (const body of await Promise.all(received)) {
       // "Wholesaler" is the store's business type, so the list name is matched as a word.
       expect(body).not.toMatch(/\bWholesale\b/);
@@ -247,7 +249,10 @@ for (const [label, viewport] of [
       "aria-current",
       "page",
     );
-    await expect(seller.getByText("Sales", { exact: true })).toBeVisible();
+    // The chart opens on Sales; the stat card and the chart table also say "Sales".
+    await expect(
+      seller.getByRole("link", { name: "Sales", exact: true }).filter({ visible: true }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(seller.getByRole("heading", { name: "Recent orders" })).toBeVisible();
     await expectAccessible(seller);
 

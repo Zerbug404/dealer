@@ -16,6 +16,10 @@ export async function expectAccessible(page: Page) {
       impact: violation.impact,
       help: violation.help,
       targets: violation.nodes.map((node) => node.target.join(" ")),
+      // What axe measured, so a failure in CI can be traced without a rerun.
+      details: violation.nodes.map(
+        (node) => `${node.html.slice(0, 200)} ${node.failureSummary ?? ""}`,
+      ),
     }));
   expect(problems, `Accessibility problems on ${page.url()}`).toEqual([]);
 }
