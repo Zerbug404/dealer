@@ -13,6 +13,7 @@ import {
 import { Button } from "@/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/ui/dialog";
 import { Input } from "@/ui/input";
+import { Skeleton } from "@/ui/skeleton";
 
 const typingPauseMs = 200;
 
@@ -50,10 +51,10 @@ export function WorkspaceSearch({ slug }: { slug: string }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         aria-keyshortcuts="/ Control+K Meta+K"
-        className="flex size-touch items-center justify-center gap-2 rounded-md text-body text-text-secondary transition-colors hover:bg-muted lg:h-10 lg:w-80 lg:justify-start lg:border lg:border-border-strong lg:px-3"
+        className="flex size-touch items-center justify-center gap-2 rounded-md text-body text-text transition-colors hover:bg-muted lg:h-10 lg:w-80 lg:justify-start lg:border lg:border-border-strong lg:px-3 lg:text-text-secondary"
       >
         <Search aria-hidden className="size-5 shrink-0" strokeWidth={1.5} />
-        <span className="sr-only lg:not-sr-only">Search</span>
+        <span className="sr-only lg:not-sr-only">Search products, orders, customers</span>
         <kbd
           aria-hidden
           className="ml-auto hidden rounded-sm border border-border px-2 font-sans text-caption lg:inline"
@@ -63,6 +64,7 @@ export function WorkspaceSearch({ slug }: { slug: string }) {
       </DialogTrigger>
       <DialogContent
         title="Search"
+        phoneEdge="top"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           input.current?.focus();
@@ -212,9 +214,18 @@ function SearchPanel({
                         selected && "bg-brand-50",
                       )}
                     >
-                      <span className="truncate text-body text-text">{result.title}</span>
-                      {result.detail ? (
+                      <span
+                        className={cn(
+                          "truncate text-body text-text",
+                          result.titleIsCode && "font-mono",
+                        )}
+                      >
+                        {result.title}
+                      </span>
+                      {result.code || result.detail ? (
                         <span className="truncate text-small text-text-secondary">
+                          {result.code ? <span className="font-mono">{result.code}</span> : null}
+                          {result.code && result.detail ? " · " : null}
                           {result.detail}
                         </span>
                       ) : null}
@@ -228,11 +239,12 @@ function SearchPanel({
         {failed ? (
           <div className="flex flex-col items-start gap-3 px-3 py-2">
             <p role="alert" className="text-body text-text-secondary">
-              Search did not work. Check your connection and try again.
+              Search did not work. Check your connection, wait a moment and try again.
             </p>
             <Button
               variant="secondary"
               onClick={() => {
+                input.current?.focus();
                 setAnswer(undefined);
                 setAttempt((count) => count + 1);
               }}
@@ -240,13 +252,20 @@ function SearchPanel({
               Try again
             </Button>
           </div>
-        ) : results.length > 0 ? null : (
+        ) : results.length > 0 ? null : searching ? (
+          <div className="flex flex-col gap-4 px-3 py-2">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="flex flex-col gap-2">
+                <Skeleton className="h-5 w-48" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+            ))}
+          </div>
+        ) : (
           <p className="px-3 py-2 text-body text-text-secondary">
-            {searching
-              ? "Searching"
-              : ready
-                ? `Nothing matches "${wanted}". Try part of a name, a SKU, an order number or a phone number.`
-                : "Find a product by name or SKU, an order by number, name or phone, or a customer by name."}
+            {ready
+              ? `Nothing matches "${wanted}". Try part of a name, a SKU, an order number or a phone number.`
+              : "Find a product by name or SKU, an order by number, name or phone, or a customer by name."}
           </p>
         )}
       </div>

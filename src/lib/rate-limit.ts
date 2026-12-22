@@ -12,6 +12,8 @@ export const rateLimits = {
   // Every beacon of one open store, so sessions minted per request stop somewhere.
   storeEvents: { max: 3_000, seconds: 600 },
   storeSessionEvents: { max: 120, seconds: 600 },
+  // Per member and business: fast typing fits, a loop does not.
+  workspaceSearch: { max: 120, seconds: 60 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */

@@ -23,7 +23,10 @@ async function Customers({
   params: PageProps<"/w/[business]/customers">["params"];
   searchParams: PageProps<"/w/[business]/customers">["searchParams"];
 }) {
-  const [{ business: slug }, { show }] = await Promise.all([params, searchParams]);
+  const [{ business: slug }, { show, customer: customerId }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const { role, business, user } = await loadWorkspace(slug);
   // Trade access is owner work (docs/glossary.md); the page does not exist for staff.
   if (role !== "owner") notFound();
@@ -33,16 +36,21 @@ async function Customers({
     countCustomers(business.id, user.id),
     listPriceLists(business.id, user.id),
   ]);
+  // The workspace search opens one customer. One that is no longer approved shows the list.
+  const only =
+    filter === "approved" ? customers.filter((customer) => customer.id === customerId) : [];
+  const shown = only.length > 0 ? only : customers;
   const now = new Date();
   return (
     <CustomerList
       slug={business.slug}
       filter={filter}
+      showsOne={only.length > 0}
       counts={counts}
       lists={lists
         .filter((list) => !list.isRetail)
         .map((list) => ({ id: list.id, name: list.name }))}
-      customers={customers.map((customer) => {
+      customers={shown.map((customer) => {
         const askAgain =
           customer.status === "approved" ? null : nextTradeRequestAt(customer.decidedAt, now);
         return {

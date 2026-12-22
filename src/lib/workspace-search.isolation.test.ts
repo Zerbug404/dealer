@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { GET } from "../../app/w/[business]/search/route";
 import { order } from "@/test/orders";
 import { addMember, admin, createBusiness, createUser } from "@/test/tenancy";
+import { hitRateLimit, rateLimitKey, rateLimits } from "./rate-limit";
 import type { SearchGroup } from "./workspace-search";
 
 // The workspace search (docs/specs/M6-launch.md, ticket 6): only the business's own
@@ -79,7 +80,7 @@ it("finds products, orders and customers of the business only", async () => {
 it("finds by SKU, order number and phone, and treats % as a plain character", async () => {
   expect((await search(a.slug, "lamp-9")).groups[0]).toMatchObject({
     label: "Products",
-    results: [{ title: "Nimal lamp 100%", detail: "LAMP-9" }],
+    results: [{ title: "Nimal lamp 100%", code: "LAMP-9", detail: "" }],
   });
   expect((await search(a.slug, "TB-00002")).groups).toMatchObject([
     { label: "Orders", results: [{ title: "TB-00002" }] },
@@ -106,4 +107,21 @@ it("answers 404 to other businesses, people with none, guests and a suspended bu
   session.userId = a.userId;
   await admin().execute(sql`update businesses set status = 'suspended' where id = ${a.businessId}`);
   expect((await search(a.slug, "nimal")).response.status).toBe(404);
+});
+
+it("stops a member who searches in a loop, in that business only", async () => {
+  const key = rateLimitKey("workspace-search", a.businessId, a.userId);
+  let status = 200;
+  // Twice at most: the one-minute window may end between the hits and the search.
+  for (let round = 0; round < 2 && status !== 429; round++) {
+    await Promise.all(
+      Array.from({ length: rateLimits.workspaceSearch.max }, () =>
+        hitRateLimit(key, rateLimits.workspaceSearch),
+      ),
+    );
+    status = (await search(a.slug, "nimal")).response.status;
+  }
+  expect(status).toBe(429);
+  session.userId = b.userId;
+  expect((await search(b.slug, "nimal")).response.status).toBe(200);
 });

@@ -6,7 +6,16 @@ export const maxSearchLength = 100;
 /** Results per group. */
 export const searchLimit = 5;
 
-export type SearchResult = { id: string; title: string; detail: string; href: string };
+export type SearchResult = {
+  id: string;
+  title: string;
+  /** The title is a code (an order number), not a name. */
+  titleIsCode?: true;
+  /** A code shown before the detail (a SKU). */
+  code?: string;
+  detail: string;
+  href: string;
+};
 export type SearchGroup = { label: string; results: SearchResult[] };
 
 /** The text to look for, or null when it is too short to be useful. */
