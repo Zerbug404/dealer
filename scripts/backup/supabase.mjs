@@ -57,16 +57,21 @@ export function requireDocker() {
   }
 }
 
-/** Runs SQL inside a database container, over its own socket: it needs no network. */
-export function psql(container, args, input) {
+/**
+ * Runs SQL inside a local database container, over its own socket: it needs no network.
+ * The password is the fixed one that every local Supabase database starts with.
+ */
+export function psql(container, args, input, user = "postgres") {
   return docker(
     [
       "exec",
       "-i",
+      "-e",
+      "PGPASSWORD=postgres",
       container,
       "psql",
       "-U",
-      "postgres",
+      user,
       "-d",
       "postgres",
       "-X",
