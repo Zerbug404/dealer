@@ -205,6 +205,31 @@ describe("addPhotosFromLinksAction", () => {
     expect(answer.ok && answer.results.filter((result) => result.ok)).toHaveLength(12);
   });
 
+  it("converts nothing very late in a call", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const now = vi.spyOn(Date, "now");
+    remote.answer = async () => {
+      now.mockReturnValue(performance.timeOrigin + performance.now() + 201_000);
+      return gif;
+    };
+    const answer = await add(a.slug, await productOf(a.businessId), link);
+    now.mockRestore();
+    expect(answer).toEqual([{ ok: false, error: "The image could not be added. Try again." }]);
+    expect(storage.files.size).toBe(0);
+  });
+
+  it("counts a person's links across their businesses", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    await admin().execute(sql`insert into rate_limits (key, window_start, window_seconds, count)
+      select ${`image-link:user:${a.userId}`},
+        to_timestamp(floor(extract(epoch from now()) / 60) * 60 + n * 60), 60, 720
+      from generate_series(0, 1) n`);
+    expect(await add(a.slug, await productOf(a.businessId), link)).toMatchObject({ busy: true });
+    expect(remote.fetched).toEqual([]);
+  });
+
   it("refuses links that are not public https addresses without fetching them", async () => {
     const a = await createBusiness();
     session.userId = a.userId;
