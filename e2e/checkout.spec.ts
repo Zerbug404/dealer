@@ -101,7 +101,7 @@ for (const [label, viewport] of [
     await expectAccessible(page);
     // Edit while pending: two lamps and a discount; the prices stay as ordered.
     await panel.getByRole("button", { name: "Edit items" }).click();
-    await panel.getByLabel("Quantity").fill("2");
+    await panel.getByLabel("Quantity of Desk lamp").fill("2");
     await panel.getByLabel("Discount (Rs)").fill("100");
     await expect(panel.getByText("Rs 1,880", { exact: true })).toBeVisible();
     await expectAccessible(page);

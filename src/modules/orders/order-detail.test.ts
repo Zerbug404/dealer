@@ -302,3 +302,32 @@ describe("edit quantity rules", () => {
     ).toEqual({ ok: true });
   });
 });
+
+describe("edit activity size", () => {
+  it("stores an edit of 200 short-named lines within the 4 KB limit", async () => {
+    const s = await store();
+    const orderId = await place(s);
+    await admin().transaction(async (tx) => {
+      await tx.execute(sql`insert into order_items
+          (business_id, order_id, product_name, sku, unit_price, quantity, line_total, position)
+        select ${s.businessId}, ${orderId}, 'Lamp ' || n, 'S-' || n, 100, 1, 100, 10 + n
+        from generate_series(1, 198) n`);
+      await tx.execute(sql`update orders set subtotal = subtotal + 19800, total = total + 19800
+        where id = ${orderId}`);
+    });
+    const { lines } = (await getOrderDetail(s.businessId, s.userId, orderId))!;
+    expect(lines).toHaveLength(200);
+    expect(
+      await editOrder(s.businessId, s.userId, orderId, {
+        quantities: Object.fromEntries(lines.map((line) => [line.id, line.quantity + 1])),
+        removed: [],
+        discount: 0,
+      }),
+    ).toEqual({ ok: true });
+    const [row] = await admin().execute<{ size: number; count: number }>(sql`
+      select pg_column_size(details)::int as size, (details ->> 'changedCount')::int as count
+      from order_activity where order_id = ${orderId} and kind = 'edited'`);
+    expect(row).toMatchObject({ count: 200 });
+    expect(row!.size).toBeLessThanOrEqual(4096);
+  });
+});

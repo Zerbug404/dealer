@@ -62,11 +62,18 @@ export const maxNoteLength = 1000;
  * control and direction-changing characters removed, line breaks kept, trimmed.
  */
 export function cleanOrderText(input: string): string {
-  return input
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "")
-    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
-    .trim();
+  return (
+    input
+      .replace(/\r\n?/g, "\n")
+      // C0 and C1 controls (not the line break) and direction marks; the zero-width
+      // joiners U+200C and U+200D stay, since Sinhala needs them.
+      .replace(
+        /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,
+        "",
+      )
+      .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "")
+      .trim()
+  );
 }
 
 /** A reason cleaned and checked: null when empty or too long. */

@@ -43,6 +43,9 @@ export type PanelLine = {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  /** The product's current minimum order and pack size, for a changed quantity. */
+  minOrderQty: number;
+  packSize: number;
 };
 
 export type PanelActivity = { id: string; text: string; detail: string | null; when: string };
@@ -279,7 +282,7 @@ export function OrderPanel({
       router.refresh();
     });
 
-  const canEdit = order.status === "pending";
+  const canEdit = actions.includes("edit");
   const footer = editing ? null : asking ? (
     <div className="flex w-full flex-col gap-3">
       <div className="flex flex-col gap-2">

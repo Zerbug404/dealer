@@ -27,6 +27,9 @@ export type OrderLine = {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  /** The product's current minimum order and pack size, for a changed quantity. */
+  minOrderQty: number;
+  packSize: number;
 };
 
 export type OrderActivityEntry = {
@@ -105,8 +108,9 @@ const orderColumns = {
   submittedAt: orders.submittedAt,
 };
 
+/** The order's lines with the current quantity rules of their products. */
 async function readLines(tx: Transaction, businessId: string, orderId: string) {
-  return tx
+  const rows = await tx
     .select({
       id: orderItems.id,
       variantId: orderItems.variantId,
@@ -120,6 +124,16 @@ async function readLines(tx: Transaction, businessId: string, orderId: string) {
     .from(orderItems)
     .where(and(eq(orderItems.businessId, businessId), eq(orderItems.orderId, orderId)))
     .orderBy(asc(orderItems.position), asc(orderItems.createdAt));
+  const rules = await variantQuantityRules(
+    tx,
+    businessId,
+    rows.flatMap((row) => (row.variantId ? [row.variantId] : [])),
+  );
+  // A line whose product is gone accepts any whole quantity.
+  return rows.map(({ variantId, ...line }) => ({
+    ...line,
+    ...((variantId && rules.get(variantId)) || { minOrderQty: 1, packSize: 1 }),
+  }));
 }
 
 /** The order with its lines and activity, or null when it is not this business's. */
@@ -187,19 +201,27 @@ async function lockOrder(tx: Transaction, businessId: string, orderId: string) {
   return row;
 }
 
-/** Activity details stay well under the 4 KB the database allows (0017_orders.sql). */
-const detailsBudget = 3000;
+/**
+ * Activity details must stay within 4 KB as stored jsonb (0017_orders.sql), which is
+ * larger than the JSON text for many small entries. At most `shownLines` lines are
+ * named per list and the text is kept to `detailsBudget` bytes; the test with 200
+ * short names checks the stored size.
+ */
+const detailsBudget = 1500;
+const shownLines = 10;
 
-/** Up to `max` whole characters, so a name is never cut inside an emoji. */
+const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+/** Up to `max` whole characters, so a name is never cut inside an emoji or a conjunct. */
 function shortName(name: string, max = 40): string {
-  const characters = Array.from(name);
+  const characters = Array.from(graphemes.segment(name), (part) => part.segment);
   return characters.length > max ? `${characters.slice(0, max).join("")}…` : name;
 }
 
 /** Adds items to `list` while the details stay within the byte budget. */
 function fitWithin<T>(details: Record<string, unknown>, key: string, items: T[]): void {
   const kept: T[] = [];
-  for (const item of items) {
+  for (const item of items.slice(0, shownLines)) {
     const next = { ...details, [key]: [...kept, item] };
     if (new TextEncoder().encode(JSON.stringify(next)).length > detailsBudget) break;
     kept.push(item);
@@ -233,19 +255,13 @@ export async function editOrder(
     if (order.status !== "pending") return { ok: false, reason: "not-pending" };
     const lines = await readLines(tx, businessId, orderId);
     // The product's current minimum and pack size apply to quantities the seller
-    // changes; untouched lines, and lines whose product is gone, accept any quantity.
-    const rules = await variantQuantityRules(
-      tx,
-      businessId,
-      lines.flatMap((line) => (line.variantId ? [line.variantId] : [])),
-    );
+    // changes; untouched lines accept the quantity they already have.
     const result = applyEdit(
-      lines.map((line) => ({
-        ...line,
-        ...((line.variantId &&
-          (input.quantities[line.id] ?? line.quantity) !== line.quantity &&
-          rules.get(line.variantId)) || { minOrderQty: 1, packSize: 1 }),
-      })),
+      lines.map((line) =>
+        (input.quantities[line.id] ?? line.quantity) === line.quantity
+          ? { ...line, minOrderQty: 1, packSize: 1 }
+          : line,
+      ),
       input,
       order.deliveryFee,
     );

@@ -58,8 +58,14 @@ function failed(error: unknown, where: string): PanelResult {
   if (error instanceof OrderNotFoundError || error instanceof NotFoundError) return notFound;
   const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
   const code = (cause as { code?: string } | undefined)?.code;
+  const constraint = (cause as { constraint_name?: string } | undefined)?.constraint_name;
+  console.error(where, {
+    name: error instanceof Error ? error.name : typeof error,
+    code,
+    constraint,
+  });
+  // A check that failed because the order moved on meanwhile (its status or lines).
   if (code === "23514") return conflict;
-  console.error(where, { name: error instanceof Error ? error.name : typeof error, code });
   return { ok: false, error: "The order could not be saved. Try again." };
 }
 
