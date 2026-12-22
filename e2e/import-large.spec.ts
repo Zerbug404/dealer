@@ -50,8 +50,8 @@ test("a 2,000-row catalogue imports with exactly its 20 errors", async ({
   }).toPass({ timeout: 30_000 });
   await page.getByRole("button", { name: "Check rows" }).click();
   const totals = page.getByRole("list", { name: "Preview totals" });
-  await expect(totals).toContainText("1,980New", { timeout: 120_000 });
-  await expect(totals).toContainText("20Errors");
+  await expect(totals).toContainText("New1,980", { timeout: 120_000 });
+  await expect(totals).toContainText("Errors20");
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download error report" }).click();
