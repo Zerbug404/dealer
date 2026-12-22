@@ -69,12 +69,12 @@ it("exports guests, buying businesses and trade buyers who have not ordered", as
   const result = await exportCustomersAction(a.slug);
   if (!result.ok) throw new Error(result.error);
   expect(result.rows.map((row) => row.slice(0, 7))).toEqual([
-    ["Nimal Perera", "Nimal Stores", "Guest", "+94 77 123 4567", "12 Main Street, Kandy", "", "1"],
+    ["Nimal Perera", "Nimal Stores", "Guest", "94771234567", "12 Main Street, Kandy", "", "1"],
     [
       "Ruwan",
       "Kandy Traders",
       "Business",
-      "+94 77 123 4567",
+      "94771234567",
       "12 Main Street, Kandy",
       "List for Kandy Traders",
       "1",

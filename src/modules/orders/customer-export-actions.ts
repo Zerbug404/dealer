@@ -5,7 +5,6 @@ import { requireUser } from "@/lib/auth";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import { formatDateTime } from "@/lib/time";
 import { getBusinessDetails, listMyBusinesses } from "@/modules/accounts/businesses";
-import { formatWhatsapp } from "@/modules/accounts/rules";
 import { listCustomers } from "@/modules/pricing/trade-customers";
 import { listOrderCustomers } from "./order-customers";
 
@@ -65,7 +64,8 @@ export async function exportCustomersAction(slug: unknown): Promise<CustomerExpo
             customer.name,
             customer.shopName ?? buyer?.buyerName ?? "",
             customer.source === "guest" ? "Guest" : "Business",
-            formatWhatsapp(`+${customer.phone}`),
+            // Digits, as in the orders export: a leading "+" reads as a formula.
+            customer.phone,
             customer.address ?? "",
             buyer?.priceListName ?? "",
             String(customer.orders),
