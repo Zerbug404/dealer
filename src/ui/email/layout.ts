@@ -39,7 +39,7 @@ const head = `<meta charset="utf-8">
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
-<!--[if mso]><style>*{font-family:Arial,sans-serif!important}</style><xml><o:OfficeDocumentSettings xmlns:o="urn:schemas-microsoft-com:office:office"><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
+<!--[if mso]><style>*{font-family:Arial,sans-serif!important}.mono{font-family:Consolas,monospace!important}</style><xml><o:OfficeDocumentSettings xmlns:o="urn:schemas-microsoft-com:office:office"><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
 <style>body{margin:0;padding:0;-webkit-text-size-adjust:100%}@media (max-width:480px){.card{padding:24px 20px!important}.page{padding:16px 12px!important}}</style>
 <style>:root{color-scheme:light dark}@media (prefers-color-scheme:dark){${darkRules({ text: "", fill: "" })}}${darkRules({ text: "[data-ogsc] ", fill: "[data-ogsb] " })}</style>`;
 
@@ -48,7 +48,6 @@ export function writeEmail(content: EmailContent, origin: string): WrittenEmail 
   const site = webAddress(origin).replace(/\/$/, "");
   const blocks = content.blocks.map(writeBlock);
   const support = contactEmail();
-  const security = [content.security, safety].filter(Boolean).join(" ");
   const small = "margin:0 0 8px;font-size:13px;line-height:20px;overflow-wrap:anywhere";
   const link = (href: string, label: string) =>
     `<a href="${escapeHtml(href)}" ${look({ text: "text-secondary" }, "text-decoration:underline")}>${escapeHtml(label)}</a>`;
@@ -58,10 +57,14 @@ export function writeEmail(content: EmailContent, origin: string): WrittenEmail 
   );
   const card = `<h1 ${look({ text: "text" }, "margin:0;font-size:24px;line-height:32px;font-weight:600;overflow-wrap:anywhere")}>${escapeHtml(content.heading)}</h1>${blocks
     .map(({ html }) => table(`<tr><td style="padding-top:24px">${html}</td></tr>`))
-    .join("")}`;
+    .join("")}${
+    content.security
+      ? `<p ${look({ text: "text-secondary" }, "margin:24px 0 0;font-size:14px;line-height:20px")}>${escapeHtml(content.security)}</p>`
+      : ""
+  }`;
   const footer = [
     escapeHtml(content.reason),
-    escapeHtml(security),
+    escapeHtml(safety),
     [
       support ? `Help: ${link(`mailto:${support}`, support)}` : "",
       link(`${site}/terms`, "Terms"),
@@ -98,10 +101,11 @@ ${table(`<tr><td style="padding:0 0 20px">${header}</td></tr>
   const text = [
     oneLine(content.heading),
     ...blocks.map((block) => block.text),
+    ...(content.security ? [oneLine(content.security)] : []),
     "--",
     [
       oneLine(content.reason),
-      security,
+      safety,
       support ? `Help: ${support}` : "",
       `Terms: ${site}/terms`,
       `Privacy: ${site}/privacy`,

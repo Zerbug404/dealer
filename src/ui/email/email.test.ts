@@ -115,6 +115,12 @@ describe("writeEmail", () => {
     );
   });
 
+  it("puts what to do about an unexpected email in the card, not the footer", () => {
+    const { html, text } = writeEmail({ ...content, security: "Not you? Tell us." }, origin);
+    expect(html.indexOf("Not you?")).toBeLessThan(html.indexOf(content.reason));
+    expect(text).toContain("Body\n\nNot you? Tell us.\n\n--");
+  });
+
   it("leaves the help address out until there is one", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "");
     const { html, text } = writeEmail(content, origin);

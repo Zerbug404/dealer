@@ -14,15 +14,20 @@ export const samples = {
       {
         type: "summary",
         rows: [
-          { label: "Order", value: "UT-10456" },
+          { label: "Order", value: "UT-10456", kind: "code" },
           { label: "Customer", detail: "As they typed it", value: "Nimal Perera" },
           { label: "Items", value: "2" },
         ],
         total: { label: "Total", value: "Rs 27,480" },
       },
-      { type: "button", label: "Open order", href: "https://www.dealer.lk/w/unitech/orders" },
+      {
+        type: "button",
+        label: "Open order",
+        href: "https://www.dealer.lk/w/unitech/orders?status=all&order=2f1c7a52-93be-4d0e-8a61-0b7d5f3e9c14",
+      },
     ],
-    reason: "You got this email because you are a member of UniTech Imports on DEALER.",
+    reason:
+      "You got this email because you are a member of UniTech Imports on DEALER. An owner can turn these emails off in Settings.",
   },
   "verification-code": {
     subject: "Your DEALER code",
@@ -69,8 +74,18 @@ export const samples = {
       {
         type: "summary",
         rows: [
-          { label: "Wireless Earbuds Pro", detail: "2 at LKR 12,990.00", value: "LKR 25,980.00" },
-          { label: "USB-C Cable", detail: "1 at LKR 1,500.00", value: "LKR 1,500.00" },
+          {
+            kind: "item",
+            label: "Wireless Earbuds Pro",
+            detail: "2 at LKR 12,990.00",
+            value: "LKR 25,980.00",
+          },
+          {
+            kind: "item",
+            label: "USB-C Cable",
+            detail: "1 at LKR 1,500.00",
+            value: "LKR 1,500.00",
+          },
         ],
         total: { label: "Total", value: "LKR 27,480.00" },
       },
@@ -78,6 +93,26 @@ export const samples = {
       { type: "button", label: "View bill", href: "https://www.dealer.lk/o/example" },
     ],
     reason: "You got this email because you ordered from UniTech Imports.",
+  },
+  "long-names": {
+    subject: "Long names",
+    preview: "Names as long as DEALER allows.",
+    heading: "New order for Kandy Wholesale Electrical and Household Goods Distributors",
+    blocks: [
+      {
+        type: "summary",
+        rows: [
+          { label: "Order", value: "KANDYWH-1045678", kind: "code" },
+          {
+            label: "Customer",
+            detail: "As they typed it",
+            value: "Wickramasinghe Arachchige Don Nimal Priyantha Perera, Wickramasinghe Stores",
+          },
+        ],
+        total: { label: "Total", value: "Rs 1,234,567,890.50" },
+      },
+    ],
+    reason,
   },
   alerts: {
     subject: "Every alert tone",

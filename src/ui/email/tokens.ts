@@ -1,6 +1,6 @@
 // Colours for emails. Mail apps need fixed values in the HTML, and emails are sent from any
 // server action, where app/globals.css is not at hand; so the values are repeated here and
-// tokens.test.ts keeps the light ones equal to the design tokens. This is the one file
+// email.test.ts keeps the light ones equal to the design tokens. This is the one file
 // scripts/check-tokens.mjs lets hold raw colours. Dark values: docs/design/tokens.md.
 
 export const light = {

@@ -4,7 +4,13 @@
 import { light, type EmailColour } from "./tokens";
 
 export type Tone = "info" | "success" | "warning" | "danger";
-export type Row = { label: string; value: string; detail?: string };
+export type Row = {
+  label: string;
+  value: string;
+  detail?: string;
+  /** `code` for order and bill numbers, `item` for a product line. */
+  kind?: "code" | "item";
+};
 
 export type Block =
   | { type: "text"; text: string }
@@ -82,20 +88,22 @@ const wrap = "overflow-wrap:anywhere;word-break:break-word";
 const paragraph = (text: string) =>
   `<p ${look({ text: "text" }, `${bodyText};${wrap}`)}>${escapeHtml(text)}</p>`;
 
-function summaryRow(row: Row, kind: "first" | "row" | "total"): string {
-  const line = kind === "first" ? "" : "border-top-width:1px;border-top-style:solid;";
-  const size = kind === "total" ? "font-size:16px;font-weight:600" : "font-size:14px";
+function summaryRow(row: Row, place: "first" | "row" | "total"): string {
+  const line = place === "first" ? "" : "border-top-width:1px;border-top-style:solid;";
+  const size = place === "total" ? "font-size:16px;font-weight:600" : "font-size:14px";
   const cell = `${line}padding:12px 0;line-height:20px;vertical-align:top`;
+  const mono = row.kind === "code";
   const detail = row.detail
     ? `<br><span ${look({ text: "text-secondary" }, "font-size:13px;font-weight:400")}>${escapeHtml(row.detail)}</span>`
     : "";
   const label = look(
-    { text: kind === "total" ? "text" : "text-secondary", line: "border" },
-    `${cell};${size};padding-right:16px;${wrap}`,
+    { text: place === "total" || row.kind === "item" ? "text" : "text-secondary", line: "border" },
+    `${cell};${size};padding-right:16px;overflow-wrap:break-word`,
   );
   const value = look(
     { text: "text", line: "border" },
-    `${cell};${size};font-variant-numeric:tabular-nums;${kind === "total" ? "white-space:nowrap" : wrap}`,
+    `${cell};${size};font-variant-numeric:tabular-nums;${place === "total" ? "white-space:nowrap" : wrap}${mono ? `;font-family:${monoStack}` : ""}`,
+    mono ? "mono" : undefined,
   );
   return `<tr><td align="left" ${label}>${escapeHtml(row.label)}${detail}</td><td align="right" ${value}>${escapeHtml(row.value)}</td></tr>`;
 }
@@ -129,7 +137,7 @@ export function writeBlock(block: Block): Written {
     }
 
     case "code": {
-      const code = `<tr><td align="center" ${look({ text: "text", fill: "muted" }, `padding:20px 16px;border-radius:12px;font-family:${monoStack};font-size:30px;line-height:38px;font-weight:600;letter-spacing:6px`)}>${escapeHtml(block.code)}</td></tr>`;
+      const code = `<tr><td align="center" ${look({ text: "text", fill: "muted" }, `padding:20px 16px;border-radius:12px;font-family:${monoStack};font-size:30px;line-height:38px;font-weight:600;letter-spacing:6px`, "mono")}>${escapeHtml(block.code)}</td></tr>`;
       const note = `<p ${look({ text: "text-secondary" }, "margin:8px 0 0;font-size:14px;line-height:20px")}>${escapeHtml(block.note)}</p>`;
       return {
         html: table(code) + note,
