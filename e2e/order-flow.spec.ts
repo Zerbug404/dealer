@@ -14,9 +14,10 @@ import { createBusiness, uniqueSlug } from "./support/workspace";
 // each step. M5 (docs/specs/M5-billing.md, ticket 10) adds the bill, its payments and
 // every Overview and Analytics number for this session. Rs 1,000 at the Wholesale list's 20 % off is Rs 800.
 
-/** The value under a stat card's label on the Overview. */
+/** The value under a stat card's label on the Overview (the sidebar has "Orders" with a count too). */
 function stat(page: Page, label: string) {
   return page
+    .getByRole("main")
     .locator(`xpath=//span[normalize-space()='${label}']/following-sibling::span[1]`)
     .filter({ visible: true });
 }
