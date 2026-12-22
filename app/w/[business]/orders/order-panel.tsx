@@ -40,6 +40,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { useToast } from "@/ui/toast";
 import { OrderStatusBadge } from "../../../order-status-badge";
+import { DeleteDetails } from "../delete-details";
 import { OrderEditor } from "./order-editor";
 
 export type PanelLine = {
@@ -65,6 +66,8 @@ export type PanelOrder = {
   source: "guest" | "business";
   /** An approved trade list priced the order (stored on the order). */
   approvedBuyer: boolean;
+  /** The guest's orders, for an owner who may delete their details; null otherwise. */
+  guest: { orders: number; openOrders: number } | null;
   customerName: string;
   customerPhone: string;
   /** Null once the customer's details were deleted. */
@@ -443,7 +446,7 @@ export function OrderPanel({
     <Dialog open onOpenChange={(open) => (open ? null : close())}>
       <SidePanelContent
         title={
-          <span ref={titleRef} tabIndex={-1} className="outline-none">
+          <span ref={titleRef} id="order-title" tabIndex={-1} className="outline-none">
             Order <span className="font-mono">{order.number}</span>
           </span>
         }
@@ -771,6 +774,21 @@ export function OrderPanel({
               </Row>
               {order.note ? <Row term="Buyer's note">{order.note}</Row> : null}
             </dl>
+            {order.guest && order.customerWhatsapp ? (
+              <div className="border-t border-border pt-4">
+                <div className="-ml-4">
+                  <DeleteDetails
+                    slug={slug}
+                    name={order.customerName}
+                    phone={order.customerPhone}
+                    whatsapp={order.customerWhatsapp}
+                    orders={order.guest.orders}
+                    openOrders={order.guest.openOrders}
+                    focusId="order-title"
+                  />
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       </SidePanelContent>

@@ -4,15 +4,25 @@ import { sql } from "drizzle-orm";
 import { withBusiness } from "@/lib/tenancy";
 import { deleteGuestBillDetails } from "@/modules/billing/bills";
 
+/** The guest has ordered, or been deleted, since the owner looked. Nothing was changed. */
+export class CustomerOrdersChangedError extends Error {
+  constructor() {
+    super("The customer's orders changed");
+    this.name = "CustomerOrdersChangedError";
+  }
+}
+
 /**
  * Deletes the details of the guest with this phone number (digits, as stored) from the
- * business's orders and bills. Returns how many orders changed. Owners only.
+ * business's orders and bills, only when they have as many orders as the owner was
+ * shown: a new one may still need their number. Owners only.
  */
 export function deleteGuestDetails(
   businessId: string,
   userId: string,
   phone: string,
-): Promise<number> {
+  shownOrders: number,
+): Promise<void> {
   return withBusiness(
     businessId,
     userId,
@@ -22,8 +32,9 @@ export function deleteGuestDetails(
       const [row] = await tx.execute<{ changed: number }>(
         sql`select app.delete_guest_order_details(${phone}) as changed`,
       );
+      // Undoes the deletion too.
+      if (Number(row?.changed ?? 0) !== shownOrders) throw new CustomerOrdersChangedError();
       await deleteGuestBillDetails(tx, phone);
-      return Number(row?.changed ?? 0);
     },
     { requireRole: "owner" },
   );

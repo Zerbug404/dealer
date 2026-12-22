@@ -4,6 +4,7 @@ import { buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
+import { DeleteDetails } from "../delete-details";
 
 export type GuestItem = {
   name: string;
@@ -12,6 +13,7 @@ export type GuestItem = {
   phone: string;
   whatsapp: string;
   orders: number;
+  openOrders: number;
   /** Formatted in the business's time zone. */
   lastOrderAt: string;
 };
@@ -62,13 +64,24 @@ export function GuestList({
                     {guest.lastOrderAt}
                   </p>
                 </div>
-                <Link
-                  href={`/w/${slug}/orders?status=all&q=${guest.phone}`}
-                  aria-label={`View orders from ${guest.name}`}
-                  className={buttonClasses({ variant: "secondary" })}
-                >
-                  View orders
-                </Link>
+                <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row">
+                  <Link
+                    href={`/w/${slug}/orders?status=all&q=${guest.phone}`}
+                    aria-label={`View orders from ${guest.name}`}
+                    className={buttonClasses({ variant: "secondary" })}
+                  >
+                    View orders
+                  </Link>
+                  <DeleteDetails
+                    slug={slug}
+                    name={guest.name}
+                    phone={guest.phone}
+                    whatsapp={guest.whatsapp}
+                    orders={guest.orders}
+                    openOrders={guest.openOrders}
+                    focusId="customers-title"
+                  />
+                </div>
               </li>
             ))}
           </ul>

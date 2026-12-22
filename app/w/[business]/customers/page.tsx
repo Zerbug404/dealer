@@ -67,6 +67,7 @@ async function Customers({
             phone: guest.phone,
             whatsapp: formatWhatsapp(`+${guest.phone}`),
             orders: guest.orders,
+            openOrders: guest.openOrders,
             lastOrderAt: formatDateTime(guest.lastOrderAt, business.timeZone),
           }))}
         />

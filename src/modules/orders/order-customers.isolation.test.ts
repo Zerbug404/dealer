@@ -56,6 +56,29 @@ it("counts one guest per number, under the details of the newest order", async (
   expect(await countOrderCustomers(a.businessId, a.userId)).toEqual({ guests: 2, any: true });
 });
 
+it("finds one guest by number, with only this business's guest orders and open ones", async () => {
+  for (const status of ["pending", "confirmed", "completed", "declined"] as const) {
+    const { id } = await order(a, { status: status === "completed" ? "confirmed" : "pending" });
+    if (status === "pending") continue;
+    await admin().execute(sql`update orders set status = ${status},
+      decline_reason = ${status === "declined" ? "Out of stock" : null} where id = ${id}`);
+  }
+  const other = await order(a);
+  await admin().execute(
+    sql`update orders set customer_phone = '94770000001' where id = ${other.id}`,
+  );
+  const business = await order(a);
+  await admin().execute(sql`update orders set source = 'business',
+    buyer_business_id = ${b.businessId} where id = ${business.id}`);
+  await order(b);
+  const found = await listOrderCustomers(a.businessId, a.userId, {
+    guestsOnly: true,
+    phone: "94771234567",
+    limit: 1,
+  });
+  expect(found).toMatchObject([{ phone: "94771234567", orders: 4, openOrders: 2 }]);
+});
+
 it("exports guests, buying businesses and trade buyers who have not ordered", async () => {
   await order(a);
   const buyer = await approvedBuyer(a, "Kandy Traders");
