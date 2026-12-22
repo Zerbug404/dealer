@@ -81,7 +81,7 @@ export default function TwoStepPage({ searchParams }: PageProps<"/account/two-st
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16">
       <Card className="w-full max-w-sm">
-        <CardBody className="flex flex-col gap-5">
+        <CardBody className="flex flex-col gap-6">
           <Logo className="self-start text-brand-900" />
           <Suspense fallback={<TwoStepSkeleton />}>
             <TwoStep searchParams={searchParams} />
