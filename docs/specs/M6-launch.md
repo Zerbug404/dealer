@@ -12,7 +12,7 @@ M6 ends with the acceptance check from the MVP plan: **every acceptance criterio
 
 | Area | What works at the end of M6 |
 | --- | --- |
-| Suspended business (workspace) | Members of a suspended business see one page: "This business is suspended", with the date and DEALER's contact address. Nothing else in the workspace opens and no action runs. Its store already shows the neutral "not available" page. Order links keep working for buyers. A suspended buyer business disappears from sellers' trade customer lists and requests. |
+| Suspended business (workspace) | Members of a suspended business see one page, "This business is suspended", with DEALER's contact address once it is set. Nothing else in the workspace opens and no action runs. Its store already shows the neutral "not available" page. Order links keep working for buyers. Its members get no trade prices from other stores while it is suspended (already the case); sellers still see it in their customer lists, so nothing vanishes without a reason. |
 | Platform admin sign-in | `/admin` is for platform admins only; everyone else gets the normal 404 page. The first visit asks the admin to set up an authenticator app (scan a code, enter the 6 digits). Every later session asks for a code before `/admin` opens. |
 | Businesses (admin) | `/admin`: search by name, store address or owner email; tabs Active, Suspended, All with counts; table with name, store address, owner, created date, products, orders in the last 30 days, status. |
 | Business detail (admin) | `/admin/businesses/{id}`: details, owner and staff (name, email, role), counts (products, orders, bills), last order date, store link, status with "Suspend business" or "Restore business". Both ask for a reason (required, up to 500 characters) and confirm. No other business data (no prices, orders or customers). |
@@ -27,7 +27,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 
 ## Rules
 
-- **Suspension is enforced in the database and in `withBusiness`.** `app.current_business_id()` returns a business only while it is active, so no policy lets a suspended business's rows through, and `withBusiness` throws `SuspendedError` before running anything. Suspending never deletes or changes the business's data. Restoring brings everything back as it was.
+- **Suspension is enforced in the database and in `withBusiness`.** `app.current_business_id()` returns a business only while it is active, so no policy lets a suspended business's rows through, and `withBusiness` finds no membership and throws `NotFoundError` before running anything. Suspending never deletes or changes the business's data. Restoring brings everything back as it was.
 - **Platform admins are a list in the database**, `platform_admins (user_id)`, changed only by a migration or by hand in the SQL editor, never from the app. There is no "make admin" screen.
 - **Admin reads and writes go through definer functions** that check the caller is a platform admin (decision 0013). The app keeps connecting as `dealer_app`. There is no service role key in the app. Each function returns only the fields the admin screens show.
 - **Two-step sign-in is required for every admin page and function call.** The server checks the session's assurance level is `aal2` (Supabase MFA, TOTP) before calling any admin function. Without it, `/admin` shows the code screen.
@@ -38,12 +38,11 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 
 ## Technical scope
 
-1. **Migration 0020, suspension (needs approval for `dealer-dev`):** `app.current_business_id()` joins `businesses` and returns null unless `status = 'active'`; `app.trade_buyers()` and the trade request list skip suspended buyer businesses; isolation tests that a suspended business's members read and change nothing.
+1. **Migration 0020, suspension (needs approval for `dealer-dev`):** `app.current_business_id()` joins `businesses` and returns null unless `status = 'active'`; isolation tests that a suspended business's members read and change nothing.
 2. **Migration 0021, platform admin (needs approval):**
    - `platform_admins (user_id primary key references users, added_at)`: RLS on, no grants (a tenancy exception like `rate_limits`, recorded in `docs/rules/tenancy.md`).
    - `audit_log (id, actor_user_id, business_id not null, action, reason, occurred_at)`, index `(business_id, occurred_at desc)` and `(occurred_at desc)`; RLS on, no grants; written and read only by the functions below.
    - `app.is_platform_admin()` (internal), and definer functions `app.admin_businesses(search, status, limit, offset)`, `app.admin_business(id)`, `app.admin_set_business_status(id, status, reason)` and `app.admin_audit_log(business, limit, offset)`, each refusing a caller who is not a platform admin.
-   - `businesses.suspended_at` for the suspended page date.
 3. **Module `admin`** (`queries.ts`, `actions.ts`, `rules.ts`): calls only the definer functions, through a `withAdmin(userId, fn)` helper in `src/lib/tenancy.ts` that checks `aal2` and sets `app.user_id`.
 4. **MFA:** Supabase Auth TOTP (`supabase.auth.mfa` enroll, challenge, verify), already in the Supabase client; no new dependency.
 5. **Migration 0022, data protection and email setting (needs approval):** `app.delete_guest_details(phone)` (owners), `order_activity.kind` gains `customer_deleted`, a customers export function for guests and trade buyers.
