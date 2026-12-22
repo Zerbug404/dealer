@@ -122,7 +122,7 @@ function BillPdf({ bill }: { bill: BillDocument }) {
   ].filter((line): line is string => Boolean(line));
   const to = [
     bill.buyer.shop,
-    formatWhatsapp(`+${bill.buyer.phone.replace(/^\+/, "")}`),
+    bill.buyer.phone ? formatWhatsapp(`+${bill.buyer.phone.replace(/^\+/, "")}`) : null,
     bill.buyer.address,
   ].filter((line): line is string => Boolean(line));
   const status = bill.voided ? "Void" : paymentStatusLabels[bill.paymentStatus];

@@ -37,7 +37,13 @@ export type BillSeller = {
 };
 
 /** The buyer as the bill shows them, copied from the order at issue. */
-export type BillBuyer = { name: string; shop?: string; phone: string; address?: string };
+export type BillBuyer = {
+  name: string;
+  shop?: string;
+  /** Absent or empty once the customer's details were deleted (migration 0022). */
+  phone?: string;
+  address?: string;
+};
 
 export const bills = pgTable(
   "bills",

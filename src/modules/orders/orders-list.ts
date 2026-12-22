@@ -182,7 +182,7 @@ export async function searchOrderCustomers(
       select (array_agg(o.customer_name order by o.submitted_at desc))[1] as name,
         o.customer_phone as phone, count(*)::int as orders
       from orders o
-      where o.business_id = ${businessId}
+      where o.business_id = ${businessId} and o.customer_phone <> ''
       group by o.customer_phone
       having bool_or(o.customer_name ilike ${pattern} or o.shop_name ilike ${pattern})
       order by max(o.submitted_at) desc, o.customer_phone

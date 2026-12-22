@@ -2,6 +2,7 @@
 // writes bills (0019_bills.sql); everything here reads through withBusiness, and an
 // id from a request is always looked up inside the current business.
 import { and, asc, eq, sql } from "drizzle-orm";
+import type { Transaction } from "@/lib/db";
 import { withBusiness } from "@/lib/tenancy";
 import { formatBillNumber } from "./rules";
 import { formatOrderNumber } from "@/modules/orders/rules";
@@ -175,4 +176,15 @@ export async function billForOrder(businessId: string, userId: string, orderId: 
       voided: row.voidedAt !== null,
     };
   });
+}
+
+/**
+ * Clears the buyer on the bills of a guest's orders, in the caller's transaction, after
+ * their orders (migration 0022). Owners only; the database checks.
+ */
+export async function deleteGuestBillDetails(tx: Transaction, phone: string): Promise<number> {
+  const [row] = await tx.execute<{ changed: number }>(
+    sql`select app.delete_guest_bill_details(${phone}) as changed`,
+  );
+  return Number(row?.changed ?? 0);
 }

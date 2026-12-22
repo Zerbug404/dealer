@@ -115,7 +115,7 @@ export function BillSheet({ bill }: { bill: BillDocument }) {
             lines={[
               bill.buyer.name,
               bill.buyer.shop,
-              formatWhatsapp(`+${bill.buyer.phone.replace(/^\+/, "")}`),
+              bill.buyer.phone ? formatWhatsapp(`+${bill.buyer.phone.replace(/^\+/, "")}`) : null,
               bill.buyer.address,
             ]}
           />
