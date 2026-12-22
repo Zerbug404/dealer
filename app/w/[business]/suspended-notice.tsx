@@ -17,14 +17,29 @@ export function SuspendedNotice({
   return (
     <StatusPage
       title="This business is suspended"
-      description={`${name} and its store are closed for now. Its products, orders and bills are kept, and order links still open for buyers.${email ? ` Questions? Write to ${email}.` : ""}`}
+      description={
+        <>
+          {name} and its store are closed for now. Its products, orders and bills are kept, and
+          order links still open for buyers.
+          {email ? (
+            <>
+              {" "}
+              Questions? Write to{" "}
+              <a href={`mailto:${email}`} className="text-brand-600 underline">
+                {email}
+              </a>
+              .
+            </>
+          ) : null}
+        </>
+      }
     >
       {otherBusiness ? (
-        <Link href={`/w/${otherBusiness.slug}`} className={buttonClasses()}>
-          Open {otherBusiness.name}
+        <Link href={`/w/${otherBusiness.slug}`} className={buttonClasses({ className: "min-w-0" })}>
+          <span className="truncate">Open {otherBusiness.name}</span>
         </Link>
       ) : null}
-      <form action={signOut}>
+      <form action={signOut} className="shrink-0">
         <Button type="submit" variant="secondary" className="w-full">
           Sign out
         </Button>

@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { businesses } from "@/modules/accounts/schema";
+import { order } from "@/test/orders";
 import {
   addMember,
   admin,
@@ -39,6 +40,7 @@ function withSettings<T>(
 describe("a suspended business", () => {
   let suspended: Business;
   let other: Business;
+  let placed: { id: string; token: string };
 
   beforeEach(async () => {
     suspended = await createBusiness({ name: "Suspended" });
@@ -48,6 +50,10 @@ describe("a suspended business", () => {
         sql`insert into categories (business_id, name, slug) values (${business.businessId}, 'Lamps', 'lamps')`,
       );
     }
+    placed = await order(suspended);
+    await asMember(suspended, ({ tx }) =>
+      tx.execute(sql`select * from app.issue_bill(${placed.id})`),
+    );
     await setStatus(suspended, "suspended");
   });
 
@@ -61,9 +67,17 @@ describe("a suspended business", () => {
   });
 
   it("shows and changes no rows, even without the check in withBusiness", async () => {
+    // Every table with a business_id, so new tables are covered without editing this test.
+    const tables = await admin().execute<{ name: string }>(sql`
+      select c.relname as name from pg_class c join pg_attribute a on a.attrelid = c.oid
+      where c.relkind = 'r' and c.relnamespace = 'public'::regnamespace
+        and a.attname = 'business_id' and has_any_column_privilege('dealer_app', c.oid, 'select')`);
+    const names = tables.map((table) => table.name);
+    expect(names).toEqual(expect.arrayContaining(["orders", "order_items", "bills", "products"]));
     await withSettings(suspended, suspended.userId, async (tx) => {
-      for (const table of ["businesses", "memberships", "categories", "products", "orders"]) {
-        expect([...(await tx.execute(sql`select 1 from ${sql.identifier(table)}`))]).toEqual([]);
+      for (const table of ["businesses", ...names]) {
+        const rows = await tx.execute(sql`select 1 from ${sql.identifier(table)}`);
+        expect([table, rows.length]).toEqual([table, 0]);
       }
       const updated = await tx.execute(sql`update categories set name = 'Taken' returning id`);
       expect([...updated]).toEqual([]);
@@ -82,6 +96,32 @@ describe("a suspended business", () => {
       sql`select name from categories where business_id = ${suspended.businessId}`,
     );
     expect(rows.map((row) => row.name)).toEqual(["Lamps"]);
+  });
+
+  it("closes the functions that read for the current business", async () => {
+    await withSettings(suspended, suspended.userId, async (tx) => {
+      expect([...(await tx.execute(sql`select 1 from app.business_members()`))]).toEqual([]);
+      expect([...(await tx.execute(sql`select 1 from app.trade_buyers()`))]).toEqual([]);
+      const [owner] = await tx.execute<{ is: boolean }>(sql`select app.is_current_owner() as is`);
+      expect(owner?.is).toBe(false);
+    });
+    const unbilled = await order(suspended);
+    await expect(
+      withSettings(suspended, suspended.userId, (tx) =>
+        tx.execute(sql`select * from app.issue_bill(${unbilled.id})`),
+      ),
+    ).rejects.toThrow();
+    const bills = await admin().execute(sql`select 1 from bills where order_id = ${unbilled.id}`);
+    expect(bills).toHaveLength(0);
+  });
+
+  it("keeps the buyer's order and bill links open", async () => {
+    const [orderRows, billRows] = await asGuest(async (tx) => [
+      [...(await tx.execute(sql`select 1 from app.order_by_token(${placed.token})`))],
+      [...(await tx.execute(sql`select 1 from app.bill_by_token(${placed.token})`))],
+    ]);
+    expect(orderRows).toHaveLength(1);
+    expect(billRows).toHaveLength(1);
   });
 
   it("does not affect other businesses, and comes back whole when restored", async () => {
