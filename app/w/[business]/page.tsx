@@ -21,7 +21,6 @@ import {
   parseRangeDays,
   percentChange,
   rangeDates,
-  rangeDays,
   type PeriodValue,
   type RangeDays,
 } from "@/lib/ranges";
@@ -51,6 +50,7 @@ import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { storeDomain } from "@/lib/site";
 import { getCheckoutSettings } from "@/modules/orders/checkout";
+import { RangePicker } from "./range-picker";
 import { loadWorkspace } from "./workspace";
 
 export const metadata: Metadata = { title: "Overview · DEALER" };
@@ -144,32 +144,6 @@ function overviewHref(slug: string, days: RangeDays, chart: ChartMetric) {
   if (chart !== "sales") params.set("chart", chart);
   const query = params.toString();
   return query ? `/w/${slug}?${query}` : `/w/${slug}`;
-}
-
-function RangePicker({ slug, days, chart }: { slug: string; days: RangeDays; chart: ChartMetric }) {
-  return (
-    <nav aria-label="Date range">
-      <ul className="inline-flex rounded-md border border-border bg-surface p-1">
-        {rangeDays.map((option) => {
-          const active = option === days;
-          return (
-            <li key={option}>
-              <Link
-                href={overviewHref(slug, option, chart)}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "inline-flex h-touch items-center rounded-sm px-3 text-body font-medium whitespace-nowrap",
-                  active ? "bg-brand-50 text-brand-700" : "text-text-secondary hover:text-text",
-                )}
-              >
-                {option} days
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
 }
 
 function change(value: PeriodValue, days: RangeDays) {
@@ -376,7 +350,12 @@ async function Overview({
               : `This is the workspace for ${business.name}.`}
           </p>
         </div>
-        {totals.anyOrders ? <RangePicker slug={business.slug} days={days} chart={chart} /> : null}
+        {totals.anyOrders ? (
+          <RangePicker
+            days={days}
+            hrefFor={(option) => overviewHref(business.slug, option, chart)}
+          />
+        ) : null}
       </div>
 
       <NeedsAction items={actions} />

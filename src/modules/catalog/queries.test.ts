@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { admin, createBusiness } from "@/test/tenancy";
-import { listCategoryOptions, listProducts, productTotals } from "./queries";
+import { listCategoryOptions, listProducts, productNames, productTotals } from "./queries";
 import { parseProductListQuery } from "./rules";
 import { categories, products, productVariants } from "./schema";
 
@@ -188,5 +188,21 @@ describe("listCategoryOptions", () => {
     await seedCatalog();
     const options = await listCategoryOptions(a.businessId, a.userId);
     expect(options.map((option) => option.name)).toEqual(["Audio", "Cables"]);
+  });
+});
+
+describe("productNames", () => {
+  it("names the business's own products only", async () => {
+    const a = await createBusiness({ name: "Names" });
+    const b = await createBusiness({ name: "Other names" });
+    const lamp = await seedProduct(a.businessId, { name: "Desk lamp", variants: [{ sku: "L-1" }] });
+    const theirs = await seedProduct(b.businessId, {
+      name: "Their fan",
+      variants: [{ sku: "F-1" }],
+    });
+    const names = await productNames(a.businessId, a.userId, [lamp.id, theirs.id, lamp.id]);
+    expect(Object.fromEntries(names)).toEqual({ [lamp.id]: "Desk lamp" });
+    expect((await productNames(a.businessId, a.userId, [])).size).toBe(0);
+    await expect(productNames(b.businessId, a.userId, [theirs.id])).rejects.toThrow();
   });
 });
