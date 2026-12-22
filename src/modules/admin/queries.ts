@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { NotFoundError, withAdmin, type AdminSession } from "@/lib/tenancy";
+import { cleanOrderText } from "@/modules/orders/rules";
 import type { AuditAction, BusinessStatus } from "./rules";
 
 // Everything platform admins read, through the app.admin_* functions only
@@ -32,7 +33,7 @@ export function listBusinesses(
     page = 1,
   }: { search?: string; status?: BusinessStatus | null; page?: number },
 ) {
-  const text = search.slice(0, 200);
+  const text = cleanOrderText(search).slice(0, 200);
   return withAdmin(session, async ({ tx }) => {
     const rows = await tx.execute<
       Omit<AdminBusinessRow, "createdAt"> & { createdAt: string | Date }

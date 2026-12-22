@@ -82,6 +82,7 @@ export async function withAdmin<T>(
       sql`select app.is_platform_admin() as admin`,
     );
     if (row?.admin !== true) throw new NotFoundError();
+    await context.tx.execute(sql`select set_config('app.two_step', 'on', true)`);
     return fn(context);
   });
 }

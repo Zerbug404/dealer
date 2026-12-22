@@ -21,7 +21,9 @@ create table audit_log (
   actor_user_id uuid not null references users (id),
   action text not null check (action in ('business_suspended', 'business_restored')),
   reason text not null check (char_length(btrim(reason)) between 1 and 500),
-  occurred_at timestamptz not null default now()
+  -- The clock, not the transaction's start: the status change holds the business's
+  -- row lock, so the times follow the real order of changes.
+  occurred_at timestamptz not null default clock_timestamp()
 );
 create index audit_log_business_idx on audit_log (business_id, occurred_at desc);
 create index audit_log_time_idx on audit_log (occurred_at desc);
@@ -57,6 +59,10 @@ create or replace function app.require_platform_admin() returns void
   begin
     if not app.is_platform_admin() then
       raise exception 'not a platform admin' using errcode = '42501';
+    end if;
+    -- Set by withAdmin after it checks the session. Catches code that forgets to.
+    if current_setting('app.two_step', true) is distinct from 'on' then
+      raise exception 'two-step sign-in required' using errcode = '42501';
     end if;
   end
   $$;
@@ -154,14 +160,14 @@ create or replace function app.admin_business(target_business uuid)
   $$;
 
 create or replace function app.admin_business_members(target_business uuid)
-  returns table (user_id uuid, name text, email text, role text, joined_at timestamptz)
+  returns table (user_id uuid, name text, email text, role text)
   language plpgsql stable security definer
   set search_path = ''
   as $$
   begin
     perform app.require_platform_admin();
     return query
-      select u.id, u.name, u.email, m.role, m.created_at
+      select u.id, u.name, u.email, m.role
       from public.memberships m join public.users u on u.id = m.user_id
       where m.business_id = target_business
       order by (m.role = 'owner') desc, m.created_at, m.id;

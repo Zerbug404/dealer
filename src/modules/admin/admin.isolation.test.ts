@@ -1,6 +1,12 @@
 import { eq, sql, type SQL } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ForbiddenError, NotFoundError, withAdmin, withUser } from "@/lib/tenancy";
+import {
+  ForbiddenError,
+  NotFoundError,
+  withAdmin,
+  withUser,
+  type AdminSession,
+} from "@/lib/tenancy";
 import { businesses } from "@/modules/accounts/schema";
 import { order } from "@/test/orders";
 import {
@@ -105,6 +111,50 @@ describe("who can use the admin functions", () => {
     expect(rows).toHaveLength(0);
   });
 
+  it("refuses an admin in the database when the code skipped withAdmin", async () => {
+    for (const [, call] of calls(a.businessId)) {
+      await expectDatabaseError(
+        withUser(staff.id, ({ tx }) => tx.execute(call)),
+        /two-step sign-in required/,
+      );
+    }
+  });
+
+  it("refuses every read without two-step sign-in, and to people who are not admins", async () => {
+    for (const read of [
+      (who: AdminSession) => listBusinesses(who, {}),
+      (who: AdminSession) => getBusinessForAdmin(who, a.businessId),
+      (who: AdminSession) => listAuditLog(who),
+    ]) {
+      await expect(read({ ...staff, twoStep: false })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(read({ id: a.userId, twoStep: true })).rejects.toBeInstanceOf(NotFoundError);
+    }
+  });
+
+  it("ends access as soon as the person is removed", async () => {
+    await admin().execute(sql`delete from platform_admins where user_id = ${staff.id}`);
+    await expect(listBusinesses(staff, {})).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("closes every function to the Supabase API roles, and the internal ones to the app", async () => {
+    const rows = await admin().execute<{ name: string; api: boolean; app: boolean }>(sql`
+      select p.proname as name,
+        has_function_privilege('anon', p.oid, 'execute')
+          or has_function_privilege('authenticated', p.oid, 'execute') as api,
+        has_function_privilege('dealer_app', p.oid, 'execute') as app
+      from pg_proc p
+      where p.pronamespace = 'app'::regnamespace
+        and (p.proname like 'admin\\_%' or p.proname like '%platform_admin' or p.proname = 'keep_audit_log')`);
+    expect(rows).toHaveLength(10);
+    expect(rows.filter((row) => row.api)).toEqual([]);
+    expect(
+      rows
+        .filter((row) => !row.app)
+        .map((row) => row.name)
+        .sort(),
+    ).toEqual(["admin_business_matches", "keep_audit_log", "require_platform_admin"]);
+  });
+
   it("needs two-step sign-in and a platform admin", async () => {
     await expect(withAdmin({ ...staff, twoStep: false }, async () => "ran")).rejects.toBeInstanceOf(
       ForbiddenError,
@@ -183,6 +233,8 @@ describe("setBusinessStatusAction", () => {
       { action: "business_suspended", reason: "Fake goods", actor: staff.id },
       { action: "business_restored", reason: "Resolved", actor: staff.id },
     ]);
+    const other = await createBusiness({ name: "Other" });
+    await setStatus({ businessId: other.businessId, status: "suspended", reason: "Other" });
     const log = await listAuditLog(staff, { businessId: a.businessId });
     expect(log.total).toBe(2);
     expect(log.rows.map((row) => row.action)).toEqual(["business_restored", "business_suspended"]);
@@ -190,6 +242,26 @@ describe("setBusinessStatusAction", () => {
       actorName: "Platform admin",
       businessName: "Asha Imports",
     });
+  });
+
+  it("records one entry when two admins suspend at the same moment", async () => {
+    session.current = staff;
+    const input = { businessId: a.businessId, status: "suspended", reason: "Test" };
+    const results = await Promise.all([setStatus(input), setStatus(input)]);
+    expect(results.map((result) => result.ok && result.changed).sort()).toEqual([false, true]);
+    expect(await auditOf(a.businessId)).toHaveLength(1);
+  });
+
+  it("removes control and direction characters from the reason and the search", async () => {
+    session.current = staff;
+    const input = {
+      businessId: a.businessId,
+      status: "suspended",
+      reason: "Fa\u0000ke\u202e goods",
+    };
+    expect(await setStatus(input)).toMatchObject({ ok: true });
+    expect((await auditOf(a.businessId))[0]?.reason).toBe("Fake goods");
+    expect((await listBusinesses(staff, { search: `${a.slug}\u0000` })).rows).toHaveLength(1);
   });
 
   it("refuses anyone else and changes nothing", async () => {
