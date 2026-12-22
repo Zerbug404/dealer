@@ -1,6 +1,6 @@
 # M6 Admin and launch checks
 
-Weeks 11 to 12 · Status: planned
+Weeks 11 to 12 · Status: in progress
 
 ## Goal
 

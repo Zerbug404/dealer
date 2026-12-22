@@ -14,7 +14,7 @@ for (const { name, viewport } of widths) {
     test.use({ viewport });
 
     test("signed-out pages", async ({ page }) => {
-      for (const path of ["/", "/terms", "/privacy", "/sign-in", "/no-such-page"]) {
+      for (const path of ["/", "/terms", "/privacy", "/sign-in", "/no--such-page"]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expectAccessible(page);

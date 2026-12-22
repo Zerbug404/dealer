@@ -53,12 +53,22 @@ export function formatWhatsapp(number: string): string {
   return sriLankan ? `+94 ${sriLankan[1]} ${sriLankan[2]} ${sriLankan[3]}` : number;
 }
 
+/**
+ * Characters nobody can see that change how the text around them reads, such as a
+ * right-to-left override that makes one name look like another. The two joiners that
+ * Sinhala and Tamil names need (U+200C and U+200D) are allowed.
+ */
+const hiddenCharacters = /[\p{Cc}\p{Bidi_Control}\u200b\u2028\u2029\u2060-\u2064\ufeff]/u;
+const visible = (text: string) => !hiddenCharacters.test(text);
+const hiddenMessage = "Remove hidden characters. Type the text instead of pasting it.";
+
 export const createBusinessInput = z.object({
   name: z
     .string()
     .trim()
     .min(1, "Enter the business name.")
-    .max(120, "Use 120 characters or fewer."),
+    .max(120, "Use 120 characters or fewer.")
+    .refine(visible, hiddenMessage),
   slug: z
     .string()
     .trim()
@@ -79,7 +89,12 @@ export const createBusinessInput = z.object({
     return number;
   }),
   businessType: z.enum(businessTypes, "Choose a business type."),
-  city: z.string().trim().min(1, "Enter the city.").max(80, "Use 80 characters or fewer."),
+  city: z
+    .string()
+    .trim()
+    .min(1, "Enter the city.")
+    .max(80, "Use 80 characters or fewer.")
+    .refine(visible, hiddenMessage),
 });
 
 export type CreateBusinessInput = z.infer<typeof createBusinessInput>;
@@ -95,7 +110,7 @@ function optionalText(max: number) {
 
 /** Details an owner can change in Settings. The store link cannot be changed. */
 export const businessDetailsInput = createBusinessInput.omit({ slug: true }).extend({
-  legalName: optionalText(160),
+  legalName: optionalText(160).refine((text) => visible(text ?? ""), hiddenMessage),
   address: optionalText(300),
   description: optionalText(500),
 });
