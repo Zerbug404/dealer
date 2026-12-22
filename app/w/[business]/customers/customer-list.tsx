@@ -9,7 +9,6 @@ import {
   changeCustomerListAction,
   revokeCustomerAction,
 } from "@/modules/pricing/trade-customer-actions";
-import { cn } from "@/lib/cn";
 import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
@@ -199,7 +198,6 @@ export function CustomerList({
   slug,
   filter,
   showsOne,
-  counts,
   lists,
   customers,
 }: {
@@ -207,58 +205,11 @@ export function CustomerList({
   filter: CustomerFilter;
   /** Only the customer opened from search is listed. */
   showsOne: boolean;
-  counts: { approved: number; ended: number };
   lists: CustomerListOption[];
   customers: CustomerItem[];
 }) {
-  const tabs = [
-    { key: "approved", label: "Approved", count: counts.approved, href: `/w/${slug}/customers` },
-    {
-      key: "ended",
-      label: "Declined and revoked",
-      count: counts.ended,
-      href: `/w/${slug}/customers?show=ended`,
-    },
-  ] as const;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-title font-semibold text-text">Customers</h1>
-        <p className="max-w-prose text-body text-text-secondary">
-          Businesses that buy at your trade prices. Change their price list or revoke access.
-        </p>
-      </div>
-      <nav aria-label="Customers to show">
-        <ul className="flex flex-wrap gap-2">
-          {tabs.map((tab) => {
-            const active = tab.key === filter;
-            return (
-              <li key={tab.key}>
-                <Link
-                  href={tab.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-touch items-center gap-2 rounded-md border px-4 text-body font-medium",
-                    active
-                      ? "border-brand-600 bg-brand-50 text-brand-700"
-                      : "border-border bg-surface text-text hover:bg-bg",
-                  )}
-                >
-                  {tab.label}
-                  <span
-                    className={cn(
-                      "tabular-nums",
-                      active ? "text-brand-700" : "text-text-secondary",
-                    )}
-                  >
-                    {tab.count}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
       {showsOne ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-body text-text-secondary">Showing the customer you searched for.</p>

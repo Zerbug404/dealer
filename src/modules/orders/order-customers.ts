@@ -1,0 +1,90 @@
+// The people and businesses behind a business's orders (docs/specs/M6-launch.md, ticket
+// 7): guests, one per WhatsApp number, and buying businesses. Owners only, as on the
+// Customers page. A guest whose details were deleted has no number and is not listed.
+import { sql } from "drizzle-orm";
+import { withBusiness } from "@/lib/tenancy";
+
+export type OrderCustomer = {
+  /** The buying business; null for a guest. */
+  buyerBusinessId: string | null;
+  source: "guest" | "business";
+  /** From their newest order, like the shop, number and address. */
+  name: string;
+  shopName: string | null;
+  phone: string;
+  /** Where their newest delivery went; null when they only picked up. */
+  address: string | null;
+  orders: number;
+  firstOrderAt: Date;
+  lastOrderAt: Date;
+};
+
+/** The most guests the Customers page shows at once. */
+export const guestPageSize = 200;
+
+/** Customers by their orders, newest order first. */
+export function listOrderCustomers(
+  businessId: string,
+  userId: string,
+  { guestsOnly = false, limit }: { guestsOnly?: boolean; limit: number },
+): Promise<OrderCustomer[]> {
+  return withBusiness(
+    businessId,
+    userId,
+    async ({ tx }) => {
+      const rows = await tx.execute<{
+        buyer_business_id: string | null;
+        source: OrderCustomer["source"];
+        name: string;
+        shop_name: string | null;
+        phone: string;
+        address: string | null;
+        orders: number;
+        first_order_at: string | Date;
+        last_order_at: string | Date;
+      }>(sql`
+        select o.buyer_business_id, o.source,
+          (array_agg(o.customer_name order by o.submitted_at desc))[1] as name,
+          (array_agg(o.shop_name order by o.submitted_at desc))[1] as shop_name,
+          (array_agg(o.customer_phone order by o.submitted_at desc))[1] as phone,
+          (array_agg(o.delivery_address order by o.submitted_at desc)
+            filter (where o.delivery_address is not null))[1] as address,
+          count(*)::int as orders,
+          min(o.submitted_at) as first_order_at, max(o.submitted_at) as last_order_at
+        from orders o
+        where o.business_id = ${businessId} and o.customer_phone <> ''
+          ${guestsOnly ? sql`and o.source = 'guest'` : sql``}
+        group by o.source, o.buyer_business_id,
+          case when o.buyer_business_id is null then o.customer_phone end
+        order by last_order_at desc, phone
+        limit ${limit}`);
+      return rows.map((row) => ({
+        buyerBusinessId: row.buyer_business_id,
+        source: row.source,
+        name: row.name,
+        shopName: row.shop_name,
+        phone: row.phone,
+        address: row.address,
+        orders: Number(row.orders),
+        firstOrderAt: new Date(row.first_order_at),
+        lastOrderAt: new Date(row.last_order_at),
+      }));
+    },
+    { requireRole: "owner" },
+  );
+}
+
+/** How many guests have ordered, counted by WhatsApp number. */
+export function countGuests(businessId: string, userId: string): Promise<number> {
+  return withBusiness(
+    businessId,
+    userId,
+    async ({ tx }) => {
+      const [row] = await tx.execute<{ guests: number }>(sql`
+        select count(distinct o.customer_phone)::int as guests from orders o
+        where o.business_id = ${businessId} and o.source = 'guest' and o.customer_phone <> ''`);
+      return Number(row?.guests ?? 0);
+    },
+    { requireRole: "owner" },
+  );
+}
