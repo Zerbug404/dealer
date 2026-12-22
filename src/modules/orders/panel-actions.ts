@@ -6,6 +6,8 @@ import { requireUser } from "@/lib/auth";
 import { siteOrigin } from "@/lib/site-origin";
 import { NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
+import { billForOrder } from "@/modules/billing/bills";
+import { billLabelWords } from "@/modules/billing/rules";
 import {
   addOrderNote,
   editOrder,
@@ -189,12 +191,17 @@ export async function shareOrderAction(slug: unknown, orderId: unknown): Promise
   try {
     const origin = await siteOrigin();
     const order = await recordOrderShared(business.id, user.id, id.data);
+    const bill = await billForOrder(business.id, user.id, id.data);
     const text = shareMessage({
       store: order.storeName,
       number: order.number,
       status: order.status,
       total: order.total,
       link: `${origin}/o/${order.token}`,
+      bill:
+        bill && !bill.voided
+          ? { name: billLabelWords[bill.label].title, number: bill.number, total: bill.total }
+          : null,
     });
     refresh(business.slug);
     return { ok: true, url: `https://wa.me/${order.phone}?text=${encodeURIComponent(text)}` };

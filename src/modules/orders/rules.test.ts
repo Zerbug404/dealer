@@ -220,6 +220,15 @@ describe("WhatsApp messages", () => {
       "Hello from Haction Lanka. Your order HA-00042 is confirmed, total Rs 12,990.50. Order details: https://www.dealer.lk/o/abc",
     );
     expect(shareMessage({ ...values, status: "pending" })).toContain("is received");
+    expect(
+      shareMessage({
+        ...values,
+        status: "confirmed",
+        bill: { name: "Invoice", number: "HA-B00007", total: 15_328_19 },
+      }),
+    ).toBe(
+      "Hello from Haction Lanka. Your order HA-00042 is confirmed. Invoice HA-B00007, total Rs 15,328.19. Order details: https://www.dealer.lk/o/abc",
+    );
   });
 });
 

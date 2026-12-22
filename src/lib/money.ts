@@ -84,6 +84,14 @@ export function formatMoney(cents: number): string {
   return rest === 0 ? `Rs ${whole}` : `Rs ${whole}.${String(rest).padStart(2, "0")}`;
 }
 
+/** Bill format: "LKR 12,990.00", always with cents (docs/rules/money.md). */
+export function formatBillMoney(cents: number, currency = "LKR"): string {
+  assertCents(cents);
+  const rupees = Math.floor(cents / 100);
+  const rest = String(cents % 100).padStart(2, "0");
+  return `${currency} ${rupees.toLocaleString("en-US")}.${rest}`;
+}
+
 /** Plain number for spreadsheets: "12990" or "12990.5". */
 export function moneyForExport(cents: number): string {
   assertCents(cents);
