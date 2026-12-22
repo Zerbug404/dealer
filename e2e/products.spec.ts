@@ -31,9 +31,9 @@ test("the products list finds, filters and pages through products", async ({
   await page.reload();
 
   const totals = page.getByRole("list", { name: "Totals" });
-  await expect(totals).toContainText("30Products");
-  await expect(totals).toContainText("1Low stock");
-  await expect(totals).toContainText("1Out of stock");
+  await expect(totals).toContainText("Products30");
+  await expect(totals).toContainText("Low stock1");
+  await expect(totals).toContainText("Out of stock1");
   await expect(page.getByText("Showing 1–25 of 30 products")).toBeVisible();
   await expectAccessible(page);
 

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { siteOrigin } from "@/lib/site-origin";
+import { maxTurnstileTokenLength, verifyTurnstile } from "@/lib/turnstile";
 import { NotFoundError, storeSlugPattern, withStore } from "@/lib/tenancy";
 import { buyerBusinessesFor, pickBuyer, rememberedBuyer } from "@/modules/pricing/buying-as";
 import { loadStore } from "@/modules/storefront/queries";
@@ -74,6 +75,8 @@ const placeOrderInput = z.object({
       }
     }),
   expectedTotal: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  /** The Turnstile widget's token; guests only. */
+  turnstileToken: z.string().max(maxTurnstileTokenLength).optional(),
 });
 
 export type PlaceOrderInput = z.input<typeof placeOrderInput>;
@@ -88,7 +91,7 @@ export type PlaceOrderResult =
     }
   | {
       ok: false;
-      reason: SubmitRefusal | "invalid" | "own-store";
+      reason: SubmitRefusal | "invalid" | "own-store" | "check" | "check-unavailable";
       field?: string;
       message?: string;
     };
@@ -108,11 +111,19 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
       message: issue?.message,
     };
   }
-  const { slug, lines, details, expectedTotal } = parsed.data;
+  const { slug, lines, details, expectedTotal, turnstileToken } = parsed.data;
   const store = await loadStore(slug);
   if (!store) return { ok: false, reason: "refused" };
 
   const user = await getCurrentUser();
+  // Guests prove they are a person first. Signed-in buyers already did, with Google.
+  if (!user) {
+    const check = await verifyTurnstile(turnstileToken);
+    // No token means the page had no widget (keys not set up), so guest orders are off.
+    if (check !== "passed") {
+      return { ok: false, reason: check === "failed" ? "check" : "check-unavailable" };
+    }
+  }
   let buyerBusinessId: string | null = null;
   if (user) {
     const { candidates, ownStore } = await buyerBusinessesFor(user.id, store.id);

@@ -60,7 +60,12 @@ async function Checkout({ params }: { params: PageProps<"/s/[store]/checkout">["
     );
   }
   return (
-    <CheckoutFlow slug={store.slug} storeName={store.name} prefill={result?.prefill ?? null} />
+    <CheckoutFlow
+      slug={store.slug}
+      storeName={store.name}
+      prefill={result?.prefill ?? null}
+      turnstileSiteKey={user ? null : (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? null)}
+    />
   );
 }
 

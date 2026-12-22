@@ -19,6 +19,7 @@ import { Input, Textarea } from "@/ui/input";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { CartSkeleton } from "../cart/cart-view";
 import { useStoreCart } from "../store-cart";
+import { TurnstileCheck } from "./turnstile-check";
 
 export type CheckoutPrefill = {
   name: string;
@@ -54,16 +55,21 @@ const refusalText: Record<string, string> = {
   refused: "This store is not taking orders now.",
   "own-store": "You work for this store, so you can’t order from it.",
   invalid: "Check your details and send again.",
+  check: "The security check did not pass. Wait for it to finish and send again.",
+  "check-unavailable": "Guest orders are not available right now. Try again later.",
 };
 
 export function CheckoutFlow({
   slug,
   storeName,
   prefill,
+  turnstileSiteKey,
 }: {
   slug: string;
   storeName: string;
   prefill: CheckoutPrefill | null;
+  /** Set for guests: they pass Cloudflare's check before sending. */
+  turnstileSiteKey: string | null;
 }) {
   const { lines, ready, update } = useStoreCart();
   const [cart, setCart] = useState<CartView | null>(null);
@@ -80,6 +86,9 @@ export function CheckoutFlow({
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [checkToken, setCheckToken] = useState<string | null>(null);
+  const [checkRound, setCheckRound] = useState(0);
+  const [checkNudge, setCheckNudge] = useState(0);
   const [sent, setSent] = useState<Sent | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
@@ -204,6 +213,11 @@ export function CheckoutFlow({
 
   const send = async () => {
     if (sending) return;
+    if (turnstileSiteKey && !checkToken) {
+      // The line under the check says what to do; the page scrolls to it.
+      setCheckNudge((nudge) => nudge + 1);
+      return;
+    }
     setSending(true);
     setProblem(null);
     // Opened now, while the tap still counts, so the browser does not block it.
@@ -217,8 +231,11 @@ export function CheckoutFlow({
       lines: cart.lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity })),
       details: order,
       expectedTotal: total,
+      turnstileToken: checkToken ?? undefined,
     }).catch(() => null);
     setSending(false);
+    // A token is good for one order: ask for a fresh one whatever happened.
+    if (turnstileSiteKey) setCheckRound((round) => round + 1);
     if (result?.ok) {
       const opened = Boolean(whatsapp && result.whatsappUrl);
       if (whatsapp && result.whatsappUrl) whatsapp.location.href = result.whatsappUrl;
@@ -370,6 +387,14 @@ export function CheckoutFlow({
               onEdit={() => setStep("details")}
             />
           )}
+          {step === "review" && turnstileSiteKey ? (
+            <TurnstileCheck
+              siteKey={turnstileSiteKey}
+              round={checkRound}
+              nudge={checkNudge}
+              onToken={setCheckToken}
+            />
+          ) : null}
         </div>
         <Totals
           cart={cart}
