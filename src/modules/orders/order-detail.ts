@@ -421,3 +421,17 @@ export async function recordOrderShared(businessId: string, userId: string, orde
     return { ...row!, number: formatOrderNumber(row!.prefix, row!.number) };
   });
 }
+
+/** The number and status of one order, for pages that link to it (bills). Members. */
+export async function getOrderSummary(businessId: string, userId: string, orderId: string) {
+  if (!uuidPattern.test(orderId)) return null;
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const [row] = await tx
+      .select({ status: orders.status, number: orders.number, prefix: orders.numberPrefix })
+      .from(orders)
+      .where(and(eq(orders.businessId, businessId), eq(orders.id, orderId)));
+    return row
+      ? { id: orderId, status: row.status, number: formatOrderNumber(row.prefix, row.number) }
+      : null;
+  });
+}

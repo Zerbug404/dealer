@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { priceLists } from "@/modules/pricing/schema";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import {
+  getOrderSummary,
   addOrderNote,
   editOrder,
   getOrderDetail,
@@ -86,6 +87,21 @@ describe("getOrderDetail", () => {
     expect(order).not.toHaveProperty("sessionId");
     expect(await getOrderDetail(other.businessId, other.userId, orderId)).toBeNull();
     expect(await getOrderDetail(s.businessId, s.userId, "not-an-id")).toBeNull();
+  });
+});
+
+describe("getOrderSummary", () => {
+  it("names the order for its own business only", async () => {
+    const s = await store();
+    const other = await store("Matara Traders", "MT");
+    const orderId = await place(s);
+    expect(await getOrderSummary(s.businessId, s.userId, orderId)).toEqual({
+      id: orderId,
+      status: "pending",
+      number: "LL-00001",
+    });
+    expect(await getOrderSummary(other.businessId, other.userId, orderId)).toBeNull();
+    expect(await getOrderSummary(s.businessId, s.userId, "not-an-id")).toBeNull();
   });
 });
 

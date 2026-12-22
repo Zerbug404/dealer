@@ -3,7 +3,7 @@
 // db/migrations/0019_bills.sql, and a test checks that both agree.
 
 import { maxCents } from "@/lib/money";
-import type { PaymentStatus } from "./schema";
+import type { BillLabel, PaymentStatus } from "./schema";
 
 /** The default VAT rate when a business turns VAT on: 18 %, in basis points. */
 export const defaultVatRateBp = 1_800;
@@ -43,6 +43,12 @@ export function billTotals({ subtotal, discount, deliveryFee, vatRateBp }: BillA
 export function formatBillNumber(prefix: string, number: number): string {
   return `${prefix}-B${String(number).padStart(5, "0")}`;
 }
+
+/** What a business calls its bills, in titles ("Invoice") and in sentences ("invoice"). */
+export const billLabelWords: Record<BillLabel, { title: string; word: string }> = {
+  bill: { title: "Bill", word: "bill" },
+  invoice: { title: "Invoice", word: "invoice" },
+};
 
 /** Unpaid, part paid or paid, from the sum of the bill's payments that are not void. */
 export function paymentStatus(paidTotal: number, total: number): PaymentStatus {

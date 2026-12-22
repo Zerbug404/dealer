@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   changeByPercent,
   changePriceByPercent,
+  formatBillMoney,
   formatMoney,
   maxCents,
   moneyForExport,
@@ -46,6 +47,9 @@ describe("formatting", () => {
   it("shows rupees on screen and plain numbers for spreadsheets", () => {
     expect(formatMoney(1_299_000)).toBe("Rs 12,990");
     expect(formatMoney(1_299_050)).toBe("Rs 12,990.50");
+    expect(formatBillMoney(1_299_000)).toBe("LKR 12,990.00");
+    expect(formatBillMoney(1_299_005, "USD")).toBe("USD 12,990.05");
+    expect(formatBillMoney(0)).toBe("LKR 0.00");
     expect(moneyForExport(1_299_000)).toBe("12990");
     expect(moneyForExport(1_299_050)).toBe("12990.5");
     expect(moneyForExport(1_299_005)).toBe("12990.05");

@@ -284,6 +284,8 @@ export type ShareMessage = {
   status: OrderStatus;
   total: number;
   link: string;
+  /** The order's bill, when one was issued and is not void. */
+  bill?: { name: string; number: string; total: number } | null;
 };
 
 const shareLines: Partial<Record<OrderStatus, string>> = {
@@ -296,7 +298,11 @@ const shareLines: Partial<Record<OrderStatus, string>> = {
 /** The seller's message to the buyer about their order. */
 export function shareMessage(values: ShareMessage): string {
   const state = shareLines[values.status] ?? "is received";
-  return `Hello from ${singleLine(values.store)}. Your order ${values.number} ${state}, total ${formatMoney(values.total)}. Order details: ${values.link}`;
+  const greeting = `Hello from ${singleLine(values.store)}. Your order ${values.number} ${state}`;
+  if (values.bill) {
+    return `${greeting}. ${values.bill.name} ${values.bill.number}, total ${formatMoney(values.bill.total)}. Order details: ${values.link}`;
+  }
+  return `${greeting}, total ${formatMoney(values.total)}. Order details: ${values.link}`;
 }
 
 /** Text from people on one line, without control or direction-changing characters. */
