@@ -108,7 +108,7 @@ describe("addPhotosFromLinksAction", () => {
     // As if the business had used up this minute, and the next if the test crosses into it.
     await admin().execute(sql`insert into rate_limits (key, window_start, window_seconds, count)
       select ${`image-link:business:${a.businessId}`},
-        to_timestamp(floor(extract(epoch from now()) / 60) * 60 + n * 60), 60, 479
+        to_timestamp(floor(extract(epoch from now()) / 60) * 60 + n * 60), 60, 719
       from generate_series(0, 1) n`);
     session.userId = a.userId;
     // Each link counts: one is left, and two are asked for.
@@ -159,6 +159,52 @@ describe("addPhotosFromLinksAction", () => {
     expect(await Promise.all(widths)).toEqual(sizes);
   });
 
+  it("holds at most 12 downloads at once and starts the next as one finishes", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const all = await Promise.all(Array.from({ length: 3 }, () => productOf(a.businessId)));
+    const waiting: (() => void)[] = [];
+    remote.answer = () => new Promise((resolve) => waiting.push(() => resolve(gif)));
+    const adding = addPhotosFromLinksAction(
+      a.slug,
+      Array.from({ length: 24 }, (_, n) => ({ productId: all[n % 3]!, link: `${link}?${n}` })),
+    );
+    await expect.poll(() => remote.fetched.length).toBe(12);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(remote.fetched).toHaveLength(12);
+    waiting.shift()!();
+    await expect.poll(() => remote.fetched.length).toBe(13);
+    // One that fails gives its place to the next too.
+    remote.answer = () => Promise.reject(new Error("connection lost"));
+    for (const release of waiting) release();
+    const answer = await adding;
+    expect(remote.fetched).toHaveLength(24);
+    expect(answer.ok && answer.results.filter((result) => result.ok)).toHaveLength(13);
+  });
+
+  it("starts no download late in a call, and says so for each link", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const all = await Promise.all(Array.from({ length: 13 }, () => productOf(a.businessId)));
+    const now = vi.spyOn(Date, "now");
+    remote.answer = async () => {
+      await expect.poll(() => remote.fetched.length).toBe(12);
+      now.mockReturnValue(performance.timeOrigin + performance.now() + 91_000);
+      return gif;
+    };
+    const answer = await addPhotosFromLinksAction(
+      a.slug,
+      all.map((productId) => ({ productId, link })),
+    );
+    now.mockRestore();
+    expect(remote.fetched).toHaveLength(12);
+    expect(answer.ok && answer.results.at(-1)).toEqual({
+      ok: false,
+      error: "The image could not be added. Try again.",
+    });
+    expect(answer.ok && answer.results.filter((result) => result.ok)).toHaveLength(12);
+  });
+
   it("refuses links that are not public https addresses without fetching them", async () => {
     const a = await createBusiness();
     session.userId = a.userId;
@@ -194,12 +240,14 @@ describe("addPhotosFromLinksAction", () => {
     expect(storage.files.size).toBe(1);
   });
 
-  it("stops at 8 images without downloading more, and takes at most 8 links", async () => {
+  it("stops at 8 images without downloading more, and takes at most 24 links", async () => {
     const a = await createBusiness();
     session.userId = a.userId;
     const product = await productOf(a.businessId);
     const eight = Array.from({ length: 8 }, () => link);
-    expect(await add(a.slug, product, ...eight, link)).toMatchObject({ ok: false });
+    expect(await add(a.slug, product, ...eight, ...eight, ...eight, link)).toMatchObject({
+      ok: false,
+    });
     expect(await add(a.slug, product)).toMatchObject({ ok: false });
     expect(remote.fetched).toEqual([]);
     expect(await add(a.slug, product, ...eight)).toEqual(eight.map(() => ({ ok: true })));

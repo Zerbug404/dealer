@@ -3,8 +3,11 @@
 // products that had no photos, so importing again adds none twice.
 import type { SavedImages } from "./import-save";
 
-/** Links in one call, which download together. A browser opens about as many to one site. */
-export const linksPerCall = 8;
+/**
+ * Links in one call. More than download at once (downloadsAtOnce in image-link-actions.ts),
+ * so the next downloads run while earlier pictures are converted.
+ */
+export const linksPerCall = 24;
 
 export type LinkedPhoto = { productId: string; link: string };
 export type PhotoResult = { ok: true } | { ok: false; error: string };

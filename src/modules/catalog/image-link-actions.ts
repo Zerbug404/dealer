@@ -19,7 +19,7 @@ import { maxImagesPerProduct } from "./rules";
 
 // Image links from an import file (M1 ticket 8). After an import saves, the browser sends
 // the links here a few at a time and shows progress. Next.js runs one action of a page at
-// a time, so the links of one call are what downloads together. The server downloads each
+// a time, so only the links of one call can download together. The server downloads each
 // link with the guards in src/lib/remote-image.ts, converts it with sharp and stores it
 // like an upload. Owners and staff.
 
@@ -36,10 +36,15 @@ function usableLink(link: string): string | null {
   return isAllowedImageUrl(url) && isFetchableUrl(url) ? url.href : null;
 }
 
-// Each download can hold 10 MB, and twice that for a moment as it is put together, so this
-// server instance answers at most 2 calls at once (16 downloads), and 1 per business. All instances together share a limit per business
-// (decision 0010).
+// Each download can hold 10 MB, and twice that for a moment as it is put together, so a call
+// holds at most 12 at once, from the start of a download until its picture is converted. This
+// server instance answers at most 2 calls at once, and 1 per business. All instances together
+// share a limit per business (decision 0010).
+const downloadsAtOnce = 12;
 const maxCalls = 2;
+// A call starts no download after this, so that even when each picture takes its full time
+// limit, the call answers before the server stops it at 5 minutes.
+const startWithinMs = 90_000;
 const running = new Set<string>();
 
 // A decode can take 64 MB, so conversions wait for each other across calls, whatever has
@@ -54,6 +59,8 @@ function convert(bytes: Uint8Array): Promise<Buffer> {
 
 type Converted = { ok: true; webp: Buffer } | { ok: false; error: string };
 
+const couldNotAdd = { ok: false as const, error: "The image could not be added. Try again." };
+
 /** Never rejects: what went wrong with a link is its result. */
 async function download(href: string): Promise<Converted> {
   try {
@@ -64,8 +71,25 @@ async function download(href: string): Promise<Converted> {
       return { ok: false, error: "This link is not a PNG, JPG, WebP or GIF image." };
     }
     logFailure("image link failed", error);
-    return { ok: false, error: "The image could not be added. Try again." };
+    return couldNotAdd;
   }
+}
+
+/** Runs at most `max` of the tasks given to it at once, the others in order after them. */
+function inTurn(max: number) {
+  let free = max;
+  const waiting: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (free > 0) free -= 1;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+    try {
+      return await task();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else free += 1;
+    }
+  };
 }
 
 type Found = NonNullable<Awaited<ReturnType<typeof imageBusiness>>>;
@@ -79,6 +103,8 @@ async function addPhotos(found: Found, photos: LinkedPhoto[]): Promise<PhotoResu
   // The photos of one product are stored one after another, in the order of the file (the
   // first is the cover); different products do not wait for each other.
   const stored = new Map<string, Promise<unknown>>();
+  const slot = inTurn(downloadsAtOnce);
+  const lastStart = Date.now() + startWithinMs;
   return Promise.all(
     photos.map(async ({ productId, link }): Promise<PhotoResult> => {
       const count = counts.get(productId);
@@ -87,7 +113,9 @@ async function addPhotos(found: Found, photos: LinkedPhoto[]): Promise<PhotoResu
       if (!href) return { ok: false, error: "Image links must be full https:// web addresses." };
       if (count >= maxImagesPerProduct) return tooManyImages;
       counts.set(productId, count + 1);
-      const downloading = download(href);
+      const downloading = slot(async () =>
+        Date.now() > lastStart ? couldNotAdd : await download(href),
+      );
       const before = stored.get(productId);
       const storing = (async (): Promise<PhotoResult> => {
         const [image] = await Promise.all([downloading, before]);
@@ -107,7 +135,7 @@ async function addPhotos(found: Found, photos: LinkedPhoto[]): Promise<PhotoResu
   );
 }
 
-/** Downloads up to 8 image links and adds each at the end of its product's images. */
+/** Downloads up to 24 image links and adds each at the end of its product's images. */
 export async function addPhotosFromLinksAction(
   slug: string,
   photos: LinkedPhoto[],
