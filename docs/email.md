@@ -33,7 +33,9 @@ Machines send from `notify.dealer.lk` through Resend. People write from `dealer.
 
 Replies go to `NEXT_PUBLIC_CONTACT_EMAIL`. Until it is set, emails carry no reply address or help link, and a reply would bounce; set it before turning emails on.
 
-## DNS, at the company that manages dealer.lk
+## DNS for dealer.lk
+
+The domain uses Vercel's name servers, so its records are edited in Vercel (Domains, dealer.lk). It was registered through LankaHost, where changing the name servers would take the website and the mailboxes offline. Checked on 22 December 2026: Hostinger's MX, SPF and DKIM are complete, DMARC is `v=DMARC1; p=none`, and `notify.dealer.lk` has no email records yet.
 
 Copy the exact values from each service's own screen; the ones below show what to expect.
 
