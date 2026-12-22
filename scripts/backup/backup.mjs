@@ -1,0 +1,73 @@
+// Backs up a hosted Supabase project to this computer: node scripts/backup/backup.mjs production
+// Read-only for the project. The files hold customer details: they go to a private folder
+// in your home folder, never into this repository. See docs/backups.md.
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { isProjectId, supabaseProjects } from "../../src/lib/supabase-projects.ts";
+import { differences, readManifest, requireDocker, supabase } from "./supabase.mjs";
+
+/** `target` is [] for the local stack (tests) or a --remote flag with a project id. */
+export function backup(target, folder, cwd = folder) {
+  requireDocker();
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const at = (name) => (cwd === folder ? name : join(folder, name));
+
+  console.log("Reading the row counts...");
+  const before = readManifest(target, cwd);
+  console.log("Saving the structure and data...");
+  supabase(["db", "dump", ...target, "--role-only", "--file", at("roles.sql")], { cwd });
+  supabase(["db", "dump", ...target, "--file", at("schema.sql")], { cwd });
+  supabase(["db", "dump", ...target, "--data-only", "--use-copy", "--file", at("data.sql")], {
+    cwd,
+  });
+  writeFileSync(join(folder, "extras.sql"), before.extras.map((line) => `${line};\n`).join(""));
+
+  console.log(`Saving ${before.files.length} uploaded files...`);
+  mkdirSync(join(folder, "files"));
+  for (const bucket of new Set(before.files.map((file) => file.path.split("/")[0]))) {
+    supabase(
+      ["storage", "cp", "--recursive", `ss:///${bucket}`, at("files"), ...target, "--experimental"],
+      { cwd },
+    );
+  }
+  for (const file of before.files) {
+    if (statSync(join(folder, "files", file.path)).size !== file.bytes) {
+      throw new Error("An uploaded file was not saved in full. Run the backup again.");
+    }
+  }
+
+  const changed = differences(before, readManifest(target, cwd));
+  if (changed.length > 0) {
+    throw new Error(`The database changed during the backup. Run it again.\n${changed.join("\n")}`);
+  }
+  writeFileSync(join(folder, "manifest.json"), JSON.stringify(before, null, 2));
+  return before;
+}
+
+if (process.argv[1] === import.meta.filename) {
+  const wanted = process.argv[2] ?? "";
+  // "local" is the end-to-end tests' own stack (e2e/backup.spec.ts).
+  const local = wanted === "local";
+  const id = supabaseProjects[wanted] ?? wanted;
+  if (!local && !isProjectId(id)) {
+    console.error("Say which project: node scripts/backup/backup.mjs production");
+    process.exit(1);
+  }
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  const folder = process.argv[3] ?? join(homedir(), "dealer-backups", `${id}-${stamp}`);
+  try {
+    const manifest = local ? backup([], folder, process.cwd()) : backup([`--remote=${id}`], folder);
+    const rows = Object.values(manifest.tables).reduce((sum, table) => sum + table.rows, 0);
+    const size = Math.round(readFileSync(join(folder, "data.sql")).length / 1024);
+    console.log(
+      `\nBackup saved: ${Object.keys(manifest.tables).length} tables, ${rows} rows, ${manifest.files.length} files (${size} KB of data).`,
+    );
+    console.log(
+      `Folder: ${folder}\nNext, prove that it restores:\n  node scripts/backup/restore-test.mjs`,
+    );
+  } catch (error) {
+    console.error(`\nNo usable backup was made. ${error.message}`);
+    process.exit(1);
+  }
+}
