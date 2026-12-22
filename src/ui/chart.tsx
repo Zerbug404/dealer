@@ -19,7 +19,10 @@ type DailyChartProps = {
 const counts = new Intl.NumberFormat("en-US");
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const formats = {
-  money: { value: formatMoney, axis: (cents: number) => `Rs ${compact.format(cents / 100)}` },
+  money: {
+    value: formatMoney,
+    axis: (cents: number) => `Rs ${compact.format(Math.floor(cents / 100))}`,
+  },
   count: { value: (n: number) => counts.format(n), axis: (n: number) => compact.format(n) },
 };
 
@@ -76,7 +79,8 @@ export function DailyChart({ label, points, unit }: DailyChartProps) {
           <BarChart
             data={points}
             margin={{ top: 8, right: 24, bottom: 0, left: 0 }}
-            barCategoryGap={2}
+            barCategoryGap="30%"
+            accessibilityLayer={false}
           >
             <CartesianGrid vertical={false} stroke="var(--color-border)" strokeWidth={1} />
             <XAxis
@@ -86,7 +90,7 @@ export function DailyChart({ label, points, unit }: DailyChartProps) {
               tickLine={false}
               axisLine={{ stroke: "var(--color-border)" }}
               tick={{ fill: "var(--color-text-secondary)" }}
-              interval={0}
+              interval="preserveEnd"
               minTickGap={8}
             />
             <YAxis
@@ -106,7 +110,7 @@ export function DailyChart({ label, points, unit }: DailyChartProps) {
               dataKey="value"
               fill="var(--color-brand-600)"
               radius={[4, 4, 0, 0]}
-              maxBarSize={24}
+              maxBarSize={16}
               isAnimationActive={false}
             />
           </BarChart>

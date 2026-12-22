@@ -92,7 +92,7 @@ export type ProductEventRow = { productId: string; name: string; count: number }
 
 /**
  * Products with the most views or adds to cart in the range. Products deleted since
- * are left out (their events stay in the totals).
+ * are left out (their events stay in the totals), so the list can be shorter than the limit.
  */
 export async function topProductEvents(
   businessId: string,
@@ -116,7 +116,7 @@ export async function topProductEvents(
       )
       .groupBy(analyticsEvents.productId)
       .orderBy(desc(count), analyticsEvents.productId)
-      .limit(limit * 2);
+      .limit(limit * 4);
   });
   const names = await productNames(
     businessId,

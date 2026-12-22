@@ -116,7 +116,9 @@ async function Analytics({
                 {funnelSteps.map((step, index) => {
                   const value = funnel[step.kind];
                   const previous = index === 0 ? null : funnel[funnelSteps[index - 1]!.kind];
-                  const rate = previous === null ? null : stepRate(value, previous);
+                  // A later step can outnumber the one before (many views per visit): no rate then.
+                  const rate =
+                    previous === null || value > previous ? null : stepRate(value, previous);
                   return (
                     <li key={step.kind} className="flex flex-col gap-2">
                       <div className="flex items-baseline justify-between gap-4">
@@ -127,7 +129,7 @@ async function Analytics({
                               {rate}%<span className="sr-only"> of the step before</span>
                             </span>
                           ) : null}
-                          <span className="text-body font-medium text-text tabular-nums">
+                          <span className="min-w-10 text-right text-body font-medium text-text tabular-nums">
                             {count.format(value)}
                           </span>
                         </span>

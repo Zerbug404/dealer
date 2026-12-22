@@ -418,7 +418,7 @@ async function Overview({
                             scroll={false}
                             aria-current={active ? "page" : undefined}
                             className={cn(
-                              "inline-flex h-touch items-center rounded-md border px-3 text-body font-medium sm:h-10",
+                              "inline-flex h-touch items-center rounded-md border px-3 text-body font-medium",
                               active
                                 ? "border-brand-600 bg-brand-50 text-brand-700"
                                 : "border-border bg-surface text-text hover:bg-bg",
