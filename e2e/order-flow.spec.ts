@@ -143,7 +143,10 @@ for (const [label, viewport] of [
 
     // The seller sees both, opens the buyer's order, edits it at the ordered price,
     // confirms it and sends it back on WhatsApp.
-    await seller.goto(`/w/${store}/orders`);
+    await seller.goto(`/w/${store}`);
+    await seller.getByRole("button", { name: "Notifications, 2 waiting" }).click();
+    await seller.getByRole("menuitem", { name: "2 pending orders" }).click();
+    await expect(seller).toHaveURL(new RegExp(`/w/${store}/orders$`));
     await expect(
       seller.getByRole("link", { name: /[A-Z]{2}-00001/ }).filter({ visible: true }),
     ).toBeVisible();
