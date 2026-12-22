@@ -165,6 +165,52 @@ describe("who can use the admin functions", () => {
   });
 });
 
+describe("an admin who also owns a business", () => {
+  const ownName = () =>
+    asMember(a, async ({ tx }) => (await tx.select().from(businesses)).map((row) => row.name));
+
+  beforeEach(async () => {
+    await admin().execute(sql`insert into platform_admins (user_id) values (${a.userId})`);
+  });
+
+  it("keeps the two roles apart", async () => {
+    const other = await createBusiness({ name: "Bandula Stores" });
+    // As the owner: their own business only, with no code needed.
+    expect(await ownName()).toEqual(["Asha Imports"]);
+    await expectDatabaseError(
+      asMember(a, ({ tx }) => tx.execute(sql`select * from app.admin_businesses('', null, 25, 0)`)),
+      /two-step sign-in required/,
+    );
+    await expect(
+      asMember({ businessId: other.businessId, userId: a.userId }, async () => "ran"),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    // As an admin: the admin functions, with a code only.
+    await expect(listBusinesses({ id: a.userId, twoStep: false }, {})).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    const found = await listBusinesses({ id: a.userId, twoStep: true }, { search: other.slug });
+    expect(found.rows.map((row) => row.id)).toEqual([other.businessId]);
+  });
+
+  it("keeps the business when the admin role ends", async () => {
+    await admin().execute(sql`delete from platform_admins where user_id = ${a.userId}`);
+    expect(await ownName()).toEqual(["Asha Imports"]);
+    await expect(listBusinesses({ id: a.userId, twoStep: true }, {})).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it("keeps the admin role while their own business is suspended", async () => {
+    session.current = { id: a.userId, email: "asha@example.com", twoStep: true };
+    const change = (status: string) =>
+      setStatus({ businessId: a.businessId, status, reason: "Test" });
+    expect(await change("suspended")).toEqual({ ok: true, changed: true });
+    await expect(ownName()).rejects.toBeInstanceOf(NotFoundError);
+    expect(await change("active")).toEqual({ ok: true, changed: true });
+    expect(await ownName()).toEqual(["Asha Imports"]);
+  });
+});
+
 describe("reading businesses", () => {
   it("finds a business by name, address or owner email, whatever the case", async () => {
     const other = await createBusiness({ name: "Bandula 100% Stores" });
