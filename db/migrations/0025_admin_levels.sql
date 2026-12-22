@@ -127,8 +127,11 @@ alter table platform_admins enable always trigger platform_admins_log;
 alter table admin_access_log enable always trigger admin_access_log_append_only;
 alter table audit_log enable always trigger audit_log_append_only;
 
--- The caller's own level, or null when they are not an admin or their account's finished
--- authenticators are anything but the approved one. Says nothing about others.
+-- The caller's own level, or null when they are not an admin. Also null unless the approved
+-- authenticator is the only finished one on the account and is the one that raised this
+-- session to two-step: Supabase clears sessions.factor_id when a factor is removed, so
+-- adding another one, using it and removing it again opens nothing. Ending a session ends
+-- its admin access at once. Says nothing about others.
 create or replace function app.my_admin_level() returns text
   language sql stable security definer
   set search_path = ''
@@ -140,6 +143,13 @@ create or replace function app.my_admin_level() returns text
         select array_agg(f.id) from auth.mfa_factors f
         where f.user_id = a.user_id and f.status::text = 'verified'
       ) = array[a.authenticator_id]
+      and exists (
+        select 1 from auth.sessions s
+        where s.id = nullif(current_setting('app.session_id', true), '')::uuid
+          and s.user_id = a.user_id
+          and s.aal::text = 'aal2'
+          and s.factor_id = a.authenticator_id
+      )
   $$;
 
 -- As in 0021, and with the approved authenticator only.

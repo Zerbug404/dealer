@@ -54,6 +54,12 @@ export default async function setup() {
       user_id uuid not null references auth.users (id) on delete cascade,
       status text not null
     );
+    create table if not exists auth.sessions (
+      id uuid primary key default gen_random_uuid(),
+      user_id uuid not null references auth.users (id) on delete cascade,
+      aal text,
+      factor_id uuid
+    );
     -- Supabase's auth.uid(): the user id from the request's token.
     create or replace function auth.uid() returns uuid language sql stable as
       $fn$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $fn$;

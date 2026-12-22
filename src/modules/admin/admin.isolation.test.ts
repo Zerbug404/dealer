@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { eq, sql, type SQL } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -25,7 +26,7 @@ import { getBusinessForAdmin, listAuditLog, listBusinesses } from "./queries";
 // two-step sign-in, reach businesses, and only through the app.admin_* functions.
 
 const session = vi.hoisted(() => ({
-  current: null as { id: string; email: string; twoStep: boolean } | null,
+  current: null as { id: string; email: string; sessionId: string; twoStep: boolean } | null,
 }));
 vi.mock("@/lib/auth", () => ({ getAdminSession: async () => session.current }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
@@ -35,8 +36,7 @@ const setStatus = async (input: unknown) =>
 
 async function createAdmin(name = "Platform admin") {
   const user = await createUser(name);
-  await makeAdmin(user.id);
-  return { id: user.id, email: `${user.id}@example.test`, twoStep: true };
+  return { ...(await makeAdmin(user.id)), email: `${user.id}@example.test` };
 }
 
 const statusOf = async (businessId: string) =>
@@ -132,7 +132,9 @@ describe("who can use the admin functions", () => {
       (who: AdminSession) => listAuditLog(who),
     ]) {
       await expect(read({ ...staff, twoStep: false })).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(read({ id: a.userId, twoStep: true })).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        read({ id: a.userId, sessionId: randomUUID(), twoStep: true }),
+      ).rejects.toBeInstanceOf(NotFoundError);
     }
   });
 
@@ -175,7 +177,7 @@ describe("who can use the admin functions", () => {
       ForbiddenError,
     );
     await expect(
-      withAdmin({ id: a.userId, twoStep: true }, async () => "ran"),
+      withAdmin({ id: a.userId, sessionId: randomUUID(), twoStep: true }, async () => "ran"),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 });
@@ -184,8 +186,9 @@ describe("an admin who also owns a business", () => {
   const ownName = () =>
     asMember(a, async ({ tx }) => (await tx.select().from(businesses)).map((row) => row.name));
 
+  let owner: Awaited<ReturnType<typeof makeAdmin>>;
   beforeEach(async () => {
-    await makeAdmin(a.userId);
+    owner = await makeAdmin(a.userId);
   });
 
   it("keeps the two roles apart", async () => {
@@ -200,23 +203,21 @@ describe("an admin who also owns a business", () => {
       asMember({ businessId: other.businessId, userId: a.userId }, async () => "ran"),
     ).rejects.toBeInstanceOf(NotFoundError);
     // As an admin: the admin functions, with a code only.
-    await expect(listBusinesses({ id: a.userId, twoStep: false }, {})).rejects.toBeInstanceOf(
+    await expect(listBusinesses({ ...owner, twoStep: false }, {})).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    const found = await listBusinesses({ id: a.userId, twoStep: true }, { search: other.slug });
+    const found = await listBusinesses(owner, { search: other.slug });
     expect(found.rows.map((row) => row.id)).toEqual([other.businessId]);
   });
 
   it("keeps the business when the admin role ends", async () => {
     await admin().execute(sql`delete from platform_admins where user_id = ${a.userId}`);
     expect(await ownName()).toEqual(["Asha Imports"]);
-    await expect(listBusinesses({ id: a.userId, twoStep: true }, {})).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(listBusinesses(owner, {})).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("keeps the admin role while their own business is suspended", async () => {
-    session.current = { id: a.userId, email: "asha@example.com", twoStep: true };
+    session.current = owner;
     const change = (status: string) =>
       setStatus({ businessId: a.businessId, status, reason: "Test" });
     expect(await change("suspended")).toEqual({ ok: true, changed: true });
@@ -330,7 +331,7 @@ describe("setBusinessStatusAction", () => {
     for (const current of [
       null,
       { ...staff, twoStep: false },
-      { id: a.userId, email: "", twoStep: true },
+      { id: a.userId, email: "", sessionId: randomUUID(), twoStep: true },
     ]) {
       session.current = current;
       expect(await setStatus(input)).toMatchObject({ ok: false });

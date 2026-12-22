@@ -10,7 +10,7 @@ vi.mock("./supabase/server", () => ({
 }));
 
 const claims = (extra: object) => ({
-  data: { claims: { sub: "user-1", email: "a@example.test", ...extra } },
+  data: { claims: { sub: "user-1", email: "a@example.test", session_id: "session-1", ...extra } },
   error: null,
 });
 
@@ -21,10 +21,23 @@ beforeEach(() => {
 it("counts a session as two-step only at assurance level aal2", async () => {
   const amr = [{ method: "totp", timestamp: Date.now() / 1000 }];
   token.result = claims({ aal: "aal2", amr });
-  expect(await getAdminSession()).toEqual({ id: "user-1", email: "a@example.test", twoStep: true });
+  expect(await getAdminSession()).toEqual({
+    id: "user-1",
+    email: "a@example.test",
+    sessionId: "session-1",
+    twoStep: true,
+  });
   for (const aal of ["aal1", undefined, null, true, "AAL2", ["aal2"], "aal3"]) {
     token.result = claims({ aal, amr });
     expect((await getAdminSession())?.twoStep).toBe(false);
+  }
+});
+
+it("does not count a token that names no session", async () => {
+  const amr = [{ method: "totp", timestamp: Date.now() / 1000 }];
+  for (const session_id of [undefined, null, "", 1]) {
+    token.result = claims({ aal: "aal2", amr, session_id });
+    expect(await getAdminSession()).toMatchObject({ sessionId: "", twoStep: false });
   }
 });
 

@@ -74,8 +74,11 @@ export async function withUser<T>(userId: string, fn: (context: UserContext) => 
   });
 }
 
-/** A signed-in person and whether they entered an authenticator code this session. */
-export type AdminSession = { id: string; twoStep: boolean };
+/**
+ * A signed-in person, their Supabase session, and whether they entered an authenticator
+ * code in it. The database checks which authenticator that was.
+ */
+export type AdminSession = { id: string; sessionId: string; twoStep: boolean };
 
 /** A super admin may do everything; a restricted admin may only look (decision 0014). */
 export type AdminLevel = "super" | "restricted";
@@ -92,7 +95,9 @@ export async function withAdmin<T>(
   fn: (context: AdminContext) => Promise<T>,
 ) {
   if (session.twoStep !== true) throw new ForbiddenError("Two-step sign-in required");
+  if (!uuidPattern.test(session.sessionId)) throw new NotFoundError();
   return withUser(session.id, async (context) => {
+    await context.tx.execute(sql`select set_config('app.session_id', ${session.sessionId}, true)`);
     const [row] = await context.tx.execute<{ level: AdminLevel | null }>(
       sql`select app.my_admin_level() as level`,
     );

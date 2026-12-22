@@ -8,7 +8,7 @@ import { getBusinessForAdmin, listBusinesses } from "./queries";
 // Admin levels, founder protection and the access log (migration 0025, decision 0014).
 
 const session = vi.hoisted(() => ({
-  current: null as { id: string; email: string; twoStep: boolean } | null,
+  current: null as { id: string; email: string; sessionId: string; twoStep: boolean } | null,
 }));
 vi.mock("@/lib/auth", () => ({ getAdminSession: async () => session.current }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
@@ -17,8 +17,7 @@ const run = (statement: ReturnType<typeof sql>) => admin().execute(statement);
 
 async function createAdmin(level: "super" | "restricted") {
   const user = await createUser(`${level} admin`);
-  await makeAdmin(user.id, level);
-  return { id: user.id, email: "", twoStep: true };
+  return makeAdmin(user.id, level);
 }
 
 const logOf = async (userId: string) => [
@@ -64,9 +63,10 @@ describe("a restricted admin", () => {
 describe("the approved authenticator", () => {
   const factor = (userId: string, status = "verified") =>
     run(sql`insert into auth.mfa_factors (user_id, status) values (${userId}, ${status})`);
-  const call = (who: { id: string }) =>
+  const call = (who: { id: string; sessionId?: string }) =>
     withUser(who.id, async ({ tx }) => {
-      await tx.execute(sql`select set_config('app.two_step', 'on', true)`);
+      await tx.execute(sql`select set_config('app.two_step', 'on', true),
+        set_config('app.session_id', ${who.sessionId ?? ""}, true)`);
       return tx.execute(sql`select * from app.admin_businesses('', null, 1, 0)`);
     });
 
@@ -93,6 +93,40 @@ describe("the approved authenticator", () => {
     for (const who of [removed, unapproved]) {
       await expectDatabaseError(call(who), /authenticator not approved/);
     }
+  });
+
+  it("must be the one that this session used", async () => {
+    const boss = await createAdmin("super");
+    await expect(call(boss)).resolves.toBeDefined();
+    // Another authenticator was added, used and removed again: Supabase leaves its id until
+    // it is removed, then clears it and lowers the session.
+    for (const change of [
+      sql`factor_id = gen_random_uuid()`,
+      sql`factor_id = null`,
+      sql`aal = 'aal1'`,
+      sql`aal = null`,
+    ]) {
+      await run(sql`update auth.sessions set aal = 'aal2',
+        factor_id = (select authenticator_id from platform_admins where user_id = ${boss.id})
+        where id = ${boss.sessionId}`);
+      await expect(call(boss)).resolves.toBeDefined();
+      await run(sql`update auth.sessions set ${change} where id = ${boss.sessionId}`);
+      await expectDatabaseError(call(boss), /authenticator not approved/);
+      await expect(listBusinesses(boss, {})).rejects.toBeInstanceOf(NotFoundError);
+    }
+  });
+
+  it("refuses a session that ended, is missing or belongs to someone else", async () => {
+    const boss = await createAdmin("super");
+    const other = await createAdmin("super");
+    for (const sessionId of [other.sessionId, "", undefined]) {
+      await expectDatabaseError(call({ id: boss.id, sessionId }), /authenticator not approved/);
+    }
+    await expect(listBusinesses({ ...boss, sessionId: "none" }, {})).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    await run(sql`delete from auth.sessions where id = ${boss.sessionId}`);
+    await expect(listBusinesses(boss, {})).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("is logged when it changes", async () => {
