@@ -47,7 +47,9 @@ for (const [label, viewport] of [
     await expect.poll(async () => (await countStoreEvents(slug)).visit ?? 0).toBe(1);
     const products = guest.locator("main").filter({ visible: true });
     await products.getByRole("button", { name: "Add Desk lamp to cart" }).click();
-    await expect(guest.getByRole("link", { name: /^Cart, 1 item/ })).toBeVisible();
+    await expect(
+      guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 item/ }),
+    ).toBeVisible();
 
     // A product with options opens its page to choose.
     await products.getByRole("link", { name: "Choose options for Polo shirt" }).click();
@@ -57,7 +59,9 @@ for (const [label, viewport] of [
     await expect(guest.getByText("Quantity 3")).toBeVisible();
     await guest.getByRole("button", { name: "Add to cart" }).click();
     await expect(guest.getByText("3 × Polo shirt, Size: M added to your cart.")).toBeVisible();
-    await expect(guest.getByRole("link", { name: /^Cart, 2 items/ })).toBeVisible();
+    await expect(
+      guest.getByRole("banner").getByRole("link", { name: /^Cart, 2 items/ }),
+    ).toBeVisible();
     await guest.getByRole("link", { name: "View cart" }).click();
 
     const cart = guest.locator("main").filter({ visible: true });
@@ -103,7 +107,9 @@ test("the cart drops products the store stopped selling", async ({
   const guest = await guestContext.newPage();
   await guest.goto(`/${slug}/products`);
   await guest.getByRole("button", { name: "Add Old lamp to cart" }).click();
-  await expect(guest.getByRole("link", { name: /^Cart, 1 item/ })).toBeVisible();
+  await expect(
+    guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 item/ }),
+  ).toBeVisible();
 
   // The seller hides it; the next cart view leaves it out and says so.
   await hideProduct(slug, "Old lamp");

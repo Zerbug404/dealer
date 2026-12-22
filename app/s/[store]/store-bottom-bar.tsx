@@ -1,0 +1,41 @@
+"use client";
+
+import { House, LayoutGrid, ShoppingCart, UserRound } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { publicStorePath, storePath } from "@/lib/store-path";
+import { cartItemCount } from "@/modules/storefront/cart-store";
+import { BottomBar, BottomBarLink } from "@/ui/bottom-bar";
+import { useStoreCart } from "./store-cart";
+
+/**
+ * The store's main pages, within thumb reach on phones and tablets. Checkout leaves it out:
+ * its own step button sits there.
+ */
+export function StoreBottomBar() {
+  const { lines, ready, slug } = useStoreCart();
+  const pathname = publicStorePath(usePathname());
+  const base = storePath(slug);
+  if (pathname.startsWith(`${base}/checkout`)) return null;
+  const count = ready ? cartItemCount(lines) : 0;
+  return (
+    <BottomBar label="Store shortcuts">
+      <BottomBarLink href={base} icon={House} label="Home" active={pathname === base} />
+      <BottomBarLink
+        href={`${base}/categories`}
+        icon={LayoutGrid}
+        label="Categories"
+        active={pathname.startsWith(`${base}/categories`)}
+      />
+      <BottomBarLink
+        href={`${base}/cart`}
+        icon={ShoppingCart}
+        label="Cart"
+        count={count}
+        countLabel={count === 1 ? "1 item" : `${count.toLocaleString("en-US")} items`}
+        active={pathname.startsWith(`${base}/cart`)}
+      />
+      {/* The buyer's own workspace, with their purchases; signs them in first if needed. */}
+      <BottomBarLink href="/w" icon={UserRound} label="Account" prefetch={false} />
+    </BottomBar>
+  );
+}
