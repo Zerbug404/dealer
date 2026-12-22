@@ -159,6 +159,16 @@ for (const [label, viewport] of [
     await expect(seller.getByText("Unpaid", { exact: true })).toBeVisible();
     await expect(seller.getByText("LKR 2,400.00").first()).toBeVisible();
     await expectAccessible(seller);
+    // Download PDF: a private, uncached PDF file named after the bill.
+    const pdfHref = await seller.getByRole("link", { name: "Download PDF" }).getAttribute("href");
+    const pdf = await seller.request.get(pdfHref!);
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+    expect(pdf.headers()["cache-control"]).toBe("private, no-store");
+    expect(pdf.headers()["content-disposition"]).toMatch(
+      /^attachment; filename="bill-[A-Z]{2}-B00001\.pdf"$/,
+    );
+    expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
     const billed = sellerContext.waitForEvent("page");
     await seller.getByRole("button", { name: "Send on WhatsApp" }).click();
     const billChat = await billed;
