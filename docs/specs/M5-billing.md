@@ -1,6 +1,6 @@
 # M5 Billing and overview
 
-Weeks 10 to 11 · Status: planned
+Weeks 10 to 11 · Status: done
 
 ## Goal
 

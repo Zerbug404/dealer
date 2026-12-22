@@ -15,5 +15,5 @@ Milestones (about 12 weeks):
 | M2 Storefront | [M2-storefront.md](M2-storefront.md) | Done |
 | M3 Price lists and trade access | [M3-pricing.md](M3-pricing.md) | Done |
 | M4 Checkout, WhatsApp, orders | [M4-orders.md](M4-orders.md) | Done |
-| M5 Billing and overview | [M5-billing.md](M5-billing.md) | Planned |
+| M5 Billing and overview | [M5-billing.md](M5-billing.md) | Done |
 | M6 Admin and launch checks | [M6-launch.md](M6-launch.md) | Planned |
