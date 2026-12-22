@@ -4,7 +4,11 @@ import { Suspense } from "react";
 import { formatDateTime } from "@/lib/time";
 import { businessTypeLabels, type BusinessType } from "@/modules/accounts/business-types";
 import { formatWhatsapp } from "@/modules/accounts/rules";
-import { countGuests, guestPageSize, listOrderCustomers } from "@/modules/orders/order-customers";
+import {
+  countOrderCustomers,
+  guestPageSize,
+  listOrderCustomers,
+} from "@/modules/orders/order-customers";
 import { listPriceLists } from "@/modules/pricing/price-lists";
 import { nextTradeRequestAt } from "@/modules/pricing/rules";
 import {
@@ -34,12 +38,17 @@ async function Customers({
   const { role, business, user } = await loadWorkspace(slug);
   // Trade access is owner work (docs/glossary.md); the page does not exist for staff.
   if (role !== "owner") notFound();
-  const [tradeCounts, guests] = await Promise.all([
+  const [tradeCounts, { guests, any }] = await Promise.all([
     countCustomers(business.id, user.id),
-    countGuests(business.id, user.id),
+    countOrderCustomers(business.id, user.id),
   ]);
   const header = (tab: "approved" | "guests" | "ended") => (
-    <CustomersHeader slug={business.slug} tab={tab} counts={{ ...tradeCounts, guests }} />
+    <CustomersHeader
+      slug={business.slug}
+      tab={tab}
+      counts={{ ...tradeCounts, guests }}
+      canExport={any || tradeCounts.approved > 0}
+    />
   );
   if (show === "guests") {
     const rows = await listOrderCustomers(business.id, user.id, {
@@ -119,7 +128,11 @@ function CustomersSkeleton() {
         <Skeleton className="h-9 w-40" />
         <Skeleton className="h-5 w-96 max-w-full" />
       </div>
-      <Skeleton className="h-touch w-80 max-w-full rounded-md" />
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-touch w-28 rounded-md" />
+        <Skeleton className="h-touch w-24 rounded-md" />
+        <Skeleton className="h-touch w-48 rounded-md" />
+      </div>
       <Skeleton className="h-72 w-full max-w-3xl rounded-lg" />
     </div>
   );

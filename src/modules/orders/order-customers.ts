@@ -74,16 +74,21 @@ export function listOrderCustomers(
   );
 }
 
-/** How many guests have ordered, counted by WhatsApp number. */
-export function countGuests(businessId: string, userId: string): Promise<number> {
+/** How many guests have ordered, by WhatsApp number, and whether anyone has at all. */
+export function countOrderCustomers(
+  businessId: string,
+  userId: string,
+): Promise<{ guests: number; any: boolean }> {
   return withBusiness(
     businessId,
     userId,
     async ({ tx }) => {
-      const [row] = await tx.execute<{ guests: number }>(sql`
-        select count(distinct o.customer_phone)::int as guests from orders o
-        where o.business_id = ${businessId} and o.source = 'guest' and o.customer_phone <> ''`);
-      return Number(row?.guests ?? 0);
+      const [row] = await tx.execute<{ guests: number; any: boolean }>(sql`
+        select count(distinct o.customer_phone) filter (where o.source = 'guest')::int as guests,
+          count(*) > 0 as any
+        from orders o
+        where o.business_id = ${businessId} and o.customer_phone <> ''`);
+      return { guests: Number(row?.guests ?? 0), any: row?.any === true };
     },
     { requireRole: "owner" },
   );

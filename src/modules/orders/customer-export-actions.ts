@@ -43,9 +43,14 @@ export async function exportCustomersAction(slug: unknown): Promise<CustomerExpo
     const [details, ordered, approved] = await Promise.all([
       getBusinessDetails(business.id, user.id),
       listOrderCustomers(business.id, user.id, { limit: maxExportCustomers + 1 }),
-      listCustomers(business.id, user.id, "approved"),
+      listCustomers(business.id, user.id, "approved", maxExportCustomers + 1),
     ]);
-    if (ordered.length > maxExportCustomers) {
+    const seen = new Set(ordered.map((customer) => customer.buyerBusinessId));
+    const waiting = approved.filter((buyer) => !seen.has(buyer.buyerBusinessId));
+    if (
+      approved.length > maxExportCustomers ||
+      ordered.length + waiting.length > maxExportCustomers
+    ) {
       return {
         ok: false,
         error: `Export works for up to ${maxExportCustomers.toLocaleString("en-US")} customers.`,
@@ -53,7 +58,6 @@ export async function exportCustomersAction(slug: unknown): Promise<CustomerExpo
     }
     const timeZone = details?.timeZone ?? "Asia/Colombo";
     const trade = new Map(approved.map((buyer) => [buyer.buyerBusinessId, buyer]));
-    const seen = new Set(ordered.map((customer) => customer.buyerBusinessId));
     return {
       ok: true,
       headers,
@@ -73,19 +77,17 @@ export async function exportCustomersAction(slug: unknown): Promise<CustomerExpo
             formatDateTime(customer.lastOrderAt, timeZone),
           ];
         }),
-        ...approved
-          .filter((buyer) => !seen.has(buyer.buyerBusinessId))
-          .map((buyer) => [
-            buyer.buyerName,
-            buyer.buyerName,
-            "Business",
-            "",
-            "",
-            buyer.priceListName ?? "",
-            "0",
-            "",
-            "",
-          ]),
+        ...waiting.map((buyer) => [
+          buyer.buyerName,
+          buyer.buyerName,
+          "Business",
+          "",
+          "",
+          buyer.priceListName ?? "",
+          "0",
+          "",
+          "",
+        ]),
       ],
     };
   } catch (error) {

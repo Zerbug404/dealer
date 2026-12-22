@@ -4,7 +4,7 @@ import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import { order, type Business } from "@/test/orders";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { exportCustomersAction } from "./customer-export-actions";
-import { countGuests, listOrderCustomers } from "./order-customers";
+import { countOrderCustomers, listOrderCustomers } from "./order-customers";
 
 // Guests and the customers export (docs/specs/M6-launch.md, ticket 7): owners only, and
 // only their own business's customers.
@@ -53,7 +53,7 @@ it("counts one guest per number, under the details of the newest order", async (
     ["Nimal Perera", "94770000001", 1],
   ]);
   expect(guests[0]).toMatchObject({ shopName: "Nimal Stores", address: "12 Main Street, Kandy" });
-  expect(await countGuests(a.businessId, a.userId)).toBe(2);
+  expect(await countOrderCustomers(a.businessId, a.userId)).toEqual({ guests: 2, any: true });
 });
 
 it("exports guests, buying businesses and trade buyers who have not ordered", async () => {
@@ -87,7 +87,7 @@ it("exports guests, buying businesses and trade buyers who have not ordered", as
 it("refuses staff, other businesses and signed-out people", async () => {
   await order(a);
   const staff = await addMember(a.businessId, "staff");
-  await expect(countGuests(a.businessId, staff)).rejects.toThrow(ForbiddenError);
+  await expect(countOrderCustomers(a.businessId, staff)).rejects.toThrow(ForbiddenError);
   await expect(listOrderCustomers(a.businessId, staff, { limit: 5 })).rejects.toThrow(
     ForbiddenError,
   );

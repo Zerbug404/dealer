@@ -43,7 +43,7 @@ export function GuestList({
                 className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
               >
                 <div className="flex min-w-0 flex-col gap-1">
-                  <h3 className="text-body-lg font-semibold break-words text-text">{guest.name}</h3>
+                  <h2 className="text-body-lg font-semibold break-words text-text">{guest.name}</h2>
                   {guest.shopName ? (
                     <p className="text-body break-words text-text-secondary">{guest.shopName}</p>
                   ) : null}
@@ -73,9 +73,9 @@ export function GuestList({
             ))}
           </ul>
           {total > guests.length ? (
-            <p className="border-t border-border pt-4 text-small text-text-secondary">
-              Showing the {guests.length} guests with the newest orders. Export customers for all{" "}
-              {total.toLocaleString("en-US")}.
+            <p className="mt-5 border-t border-border pt-4 text-small text-text-secondary">
+              Showing the {guests.length} guests with the newest orders, of{" "}
+              {total.toLocaleString("en-US")}. Search finds the others by name or phone.
             </p>
           ) : null}
         </CardBody>

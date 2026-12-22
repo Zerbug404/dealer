@@ -33,6 +33,7 @@ export function listCustomers(
   businessId: string,
   userId: string,
   filter: CustomerFilter,
+  limit = customerPageSize,
 ): Promise<CustomerRow[]> {
   const statuses = filter === "approved" ? sql`('approved')` : sql`('declined', 'revoked')`;
   const order =
@@ -59,7 +60,7 @@ export function listCustomers(
         left join price_lists l on l.business_id = t.business_id and l.id = t.price_list_id
         where t.business_id = ${businessId} and t.status in ${statuses}
         order by ${order}
-        limit ${customerPageSize}
+        limit ${limit}
       `);
       return rows.map((row) => ({
         id: row.id,

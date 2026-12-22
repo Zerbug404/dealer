@@ -35,7 +35,7 @@ type Result = { ok: true } | { ok: false; error: string };
 function Heading({ customer }: { customer: CustomerItem }) {
   return (
     <div className="flex flex-col gap-1">
-      <h3 className="text-body-lg font-semibold break-words text-text">{customer.buyerName}</h3>
+      <h2 className="text-body-lg font-semibold break-words text-text">{customer.buyerName}</h2>
       {customer.buyerDetails ? (
         <p className="text-body text-text-secondary">{customer.buyerDetails}</p>
       ) : null}

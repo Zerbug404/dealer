@@ -12,10 +12,13 @@ export function CustomersHeader({
   slug,
   tab,
   counts,
+  canExport,
 }: {
   slug: string;
   tab: CustomersTab;
   counts: Record<CustomersTab, number>;
+  /** There is someone to export. */
+  canExport: boolean;
 }) {
   const base = `/w/${slug}/customers`;
   const tabs = [
@@ -32,7 +35,7 @@ export function CustomersHeader({
             Businesses that buy at your trade prices, and guests who ordered from your store.
           </p>
         </div>
-        {counts.approved + counts.guests > 0 ? (
+        {canExport ? (
           <ExportButton
             label="Export customers"
             fileName={`${slug}-customers.csv`}
@@ -64,7 +67,7 @@ export function CustomersHeader({
                       active ? "text-brand-700" : "text-text-secondary",
                     )}
                   >
-                    {counts[item.key]}
+                    {counts[item.key].toLocaleString("en-US")}
                   </span>
                 </Link>
               </li>
