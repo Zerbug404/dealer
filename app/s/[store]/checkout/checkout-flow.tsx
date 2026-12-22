@@ -1,0 +1,695 @@
+"use client";
+
+import { Check, ShoppingCart } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/money";
+import { placeOrderAction, type PlaceOrderResult } from "@/modules/orders/submit-actions";
+import { deliveryFee } from "@/modules/orders/rules";
+import type { CartView } from "@/modules/storefront/cart";
+import { loadCartAction } from "@/modules/storefront/cart-actions";
+import { cartSubtotal } from "@/modules/storefront/cart-store";
+import { Badge } from "@/ui/badge";
+import { Button, buttonClasses } from "@/ui/button";
+import { Card, CardBody } from "@/ui/card";
+import { EmptyState } from "@/ui/empty-state";
+import { Field } from "@/ui/field";
+import { Input, Textarea } from "@/ui/input";
+import { WhatsAppMark } from "@/ui/whatsapp-mark";
+import { CartSkeleton } from "../cart/cart-view";
+import { useStoreCart } from "../store-cart";
+
+export type CheckoutPrefill = {
+  name: string;
+  phone: string;
+  shopName: string;
+  /** The business a signed-in buyer orders for. */
+  buyingAs: string | null;
+};
+
+type Details = {
+  name: string;
+  phone: string;
+  shopName: string;
+  method: "pickup" | "delivery";
+  address: string;
+  note: string;
+};
+type FieldName = "name" | "phone" | "shopName" | "address" | "note";
+type Step = "details" | "review" | "sent";
+type Sent = Extract<PlaceOrderResult, { ok: true }> & {
+  /** WhatsApp opened with the message when the order was saved. */
+  opened: boolean;
+};
+
+const steps = ["Cart", "Details", "Review", "Submit"] as const;
+
+const refusalText: Record<string, string> = {
+  changed: "Prices changed since you opened checkout. Check the new total and send again.",
+  unavailable: "Something in your order is no longer available. Check your order and send again.",
+  quantity: "A quantity no longer fits the store's minimum or pack size. Check your order.",
+  method: "The store changed how it takes orders. Choose pickup or delivery again.",
+  limited: "Too many orders were sent just now. Wait a few minutes and try again.",
+  refused: "This store is not taking orders now.",
+  "own-store": "You work for this store, so you can’t order from it.",
+  invalid: "Check your details and send again.",
+};
+
+export function CheckoutFlow({
+  slug,
+  storeName,
+  prefill,
+}: {
+  slug: string;
+  storeName: string;
+  prefill: CheckoutPrefill | null;
+}) {
+  const { lines, ready, update } = useStoreCart();
+  const [cart, setCart] = useState<CartView | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [step, setStep] = useState<Step>("details");
+  const [details, setDetails] = useState<Details>({
+    name: prefill?.name ?? "",
+    phone: prefill?.phone ?? "",
+    shopName: prefill?.shopName ?? "",
+    method: "pickup",
+    address: "",
+    note: "",
+  });
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const alert = useRef<HTMLParagraphElement>(null);
+  // A field to focus after the step changes, instead of the step's heading.
+  const focusField = useRef<string | null>(null);
+  const started = useRef(false);
+
+  const refresh = useCallback(async () => {
+    const result = await loadCartAction(slug, lines).catch(() => null);
+    if (!result?.ok) {
+      setLoadFailed(true);
+      return null;
+    }
+    setLoadFailed(false);
+    setCart(result.cart);
+    return result.cart;
+  }, [slug, lines]);
+
+  const key = JSON.stringify(lines);
+  useEffect(() => {
+    if (!ready || lines.length === 0 || sent) return;
+    const timer = window.setTimeout(() => void refresh(), 0);
+    return () => window.clearTimeout(timer);
+    // `key` stands for the lines.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, ready]);
+
+  // Counts that checkout opened, once, for the store's analytics. Nothing personal.
+  useEffect(() => {
+    if (started.current || typeof navigator.sendBeacon !== "function") return;
+    started.current = true;
+    navigator.sendBeacon(
+      `/s/${slug}/events`,
+      new Blob([JSON.stringify({ event: "checkout_started" })], { type: "application/json" }),
+    );
+  }, [slug]);
+
+  // Each step starts at its heading, for keyboard and screen reader users.
+  useEffect(() => {
+    const field = focusField.current ? document.getElementById(focusField.current) : null;
+    focusField.current = null;
+    (field ?? heading.current)?.focus();
+  }, [step]);
+
+  // A refusal shows above the form; bring it into view where the buyer is.
+  useEffect(() => {
+    if (!problem) return;
+    alert.current?.focus();
+    alert.current?.scrollIntoView({ block: "center" });
+  }, [problem]);
+
+  if (sent) return <SentView sent={sent} slug={slug} storeName={storeName} heading={heading} />;
+  if (!ready || (!cart && !loadFailed && lines.length > 0)) return <CartSkeleton />;
+  if (lines.length === 0) {
+    return (
+      <Card>
+        <CardBody>
+          <EmptyState
+            icon={ShoppingCart}
+            title="Your cart is empty"
+            description={`Add products from ${storeName} before checking out.`}
+            action={
+              <Link href={`/s/${slug}/products`} className={buttonClasses({ size: "lg" })}>
+                Browse products
+              </Link>
+            }
+          />
+        </CardBody>
+      </Card>
+    );
+  }
+  if (loadFailed || !cart) {
+    return (
+      <Card>
+        <CardBody className="flex flex-col items-start gap-3">
+          <p role="alert" className="text-body-lg text-text">
+            Checkout could not be loaded.
+          </p>
+          <Button variant="secondary" size="lg" onClick={() => void refresh()}>
+            Try again
+          </Button>
+        </CardBody>
+      </Card>
+    );
+  }
+
+  // Pickup is the default; a store without pickup takes delivery orders only.
+  const method: Details["method"] = cart.checkout.pickup ? details.method : "delivery";
+  const order = { ...details, method };
+  const subtotal = cartSubtotal(cart.lines);
+  const fee =
+    method === "delivery"
+      ? deliveryFee(subtotal, {
+          fee: cart.checkout.deliveryFee,
+          freeOver: cart.checkout.freeDeliveryOver,
+        })
+      : 0;
+  const total = subtotal + fee;
+  const set = (field: keyof Details, value: string) => {
+    setDetails((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+  };
+
+  const toReview = () => {
+    const found: Partial<Record<FieldName, string>> = {};
+    if (!details.name.trim()) found.name = "Enter your name.";
+    if (details.phone.replace(/\D/g, "").length < 9) {
+      found.phone = "Enter a WhatsApp number, for example 077 123 4567.";
+    }
+    if (method === "delivery" && !details.address.trim()) {
+      found.address = "Enter the delivery address.";
+    }
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) {
+      document.getElementById(`checkout-${first}`)?.focus();
+      return;
+    }
+    setProblem(null);
+    setStep("review");
+  };
+
+  const send = async () => {
+    if (sending) return;
+    setSending(true);
+    setProblem(null);
+    // Opened now, while the tap still counts, so the browser does not block it.
+    const whatsapp = window.open("", "_blank");
+    if (whatsapp) {
+      whatsapp.opener = null;
+      whatsapp.document.title = "Saving your order";
+    }
+    const result = await placeOrderAction({
+      slug,
+      lines: cart.lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity })),
+      details: order,
+      expectedTotal: total,
+    }).catch(() => null);
+    setSending(false);
+    if (result?.ok) {
+      const opened = Boolean(whatsapp && result.whatsappUrl);
+      if (whatsapp && result.whatsappUrl) whatsapp.location.href = result.whatsappUrl;
+      else whatsapp?.close();
+      update(() => []);
+      setSent({ ...result, opened });
+      setStep("sent");
+      return;
+    }
+    whatsapp?.close();
+    if (!result) {
+      setProblem("The order could not be sent. Check your connection and try again.");
+      return;
+    }
+    if (result.reason === "invalid" && result.field) {
+      setErrors({ [result.field]: result.message ?? "Check this field." });
+      focusField.current = `checkout-${result.field}`;
+      if (step === "details") document.getElementById(focusField.current)?.focus();
+      setStep("details");
+      return;
+    }
+    setProblem(refusalText[result.reason] ?? refusalText.invalid!);
+    if (["changed", "unavailable", "quantity"].includes(result.reason)) await refresh();
+    if (result.reason === "method") {
+      focusField.current = "checkout-method-0";
+      setStep("details");
+    }
+  };
+
+  const action =
+    step === "details" ? (
+      <Button size="lg" className="w-full" onClick={toReview}>
+        Review order
+      </Button>
+    ) : (
+      <div className="flex flex-col gap-2 pb-4 sm:pb-0">
+        <Button
+          size="lg"
+          className="w-full aria-disabled:opacity-50"
+          onClick={() => void send()}
+          aria-disabled={sending}
+        >
+          <WhatsAppMark />
+          {sending ? "Sending" : "Send order on WhatsApp"}
+        </Button>
+        <p className="text-small text-text-secondary">
+          Your order is saved in DEALER before WhatsApp opens.
+        </p>
+      </div>
+    );
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Stepper current={step === "details" ? 1 : 2} slug={slug} />
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="flex flex-col gap-4 lg:col-span-2">
+          {problem ? (
+            <p
+              ref={alert}
+              tabIndex={-1}
+              role="alert"
+              className="rounded-md bg-danger-bg px-4 py-3 text-body text-text outline-none"
+            >
+              {problem}
+            </p>
+          ) : null}
+          {step === "details" ? (
+            <Card>
+              <CardBody className="flex flex-col gap-5">
+                <h3
+                  ref={heading}
+                  tabIndex={-1}
+                  className="text-title-sm font-semibold text-text outline-none"
+                >
+                  Your details
+                </h3>
+                {prefill?.buyingAs ? (
+                  <p className="text-body text-text-secondary">
+                    Ordering for <span className="font-medium text-text">{prefill.buyingAs}</span>
+                  </p>
+                ) : null}
+                <Field id="checkout-name" label="Full name" error={errors.name}>
+                  <Input
+                    value={details.name}
+                    onChange={(event) => set("name", event.target.value)}
+                    autoComplete="name"
+                    maxLength={120}
+                    className="sm:h-touch"
+                  />
+                </Field>
+                <Field
+                  id="checkout-phone"
+                  label="WhatsApp number"
+                  hint={`${storeName} replies on this number.`}
+                  error={errors.phone}
+                >
+                  <Input
+                    value={details.phone}
+                    onChange={(event) => set("phone", event.target.value)}
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    maxLength={30}
+                    className="sm:h-touch"
+                  />
+                </Field>
+                <Field id="checkout-shopName" label="Shop name (optional)" error={errors.shopName}>
+                  <Input
+                    value={details.shopName}
+                    onChange={(event) => set("shopName", event.target.value)}
+                    autoComplete="organization"
+                    maxLength={120}
+                    className="sm:h-touch"
+                  />
+                </Field>
+                <MethodChoice
+                  cart={cart}
+                  storeName={storeName}
+                  method={method}
+                  onChange={(method) => set("method", method)}
+                />
+                {method === "delivery" ? (
+                  <Field id="checkout-address" label="Delivery address" error={errors.address}>
+                    <Textarea
+                      value={details.address}
+                      onChange={(event) => set("address", event.target.value)}
+                      autoComplete="street-address"
+                      rows={3}
+                      maxLength={500}
+                    />
+                  </Field>
+                ) : null}
+                <Field id="checkout-note" label="Note for the store (optional)" error={errors.note}>
+                  <Textarea
+                    value={details.note}
+                    onChange={(event) => set("note", event.target.value)}
+                    rows={3}
+                    maxLength={500}
+                  />
+                </Field>
+              </CardBody>
+            </Card>
+          ) : (
+            <Review
+              cart={cart}
+              details={order}
+              storeName={storeName}
+              heading={heading}
+              onEdit={() => setStep("details")}
+            />
+          )}
+        </div>
+        <Totals
+          cart={cart}
+          subtotal={subtotal}
+          fee={fee}
+          total={total}
+          method={method}
+          action={<div className="hidden sm:block">{action}</div>}
+        />
+      </div>
+      {/* On phones the action stays in reach at the bottom, above the footer. */}
+      <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-border bg-surface px-4 pt-4 pb-safe-bottom sm:hidden">
+        <div
+          aria-hidden
+          className="flex justify-between text-body-lg font-semibold text-text tabular-nums"
+        >
+          <span>Total</span>
+          <span>{formatMoney(total)}</span>
+        </div>
+        {action}
+      </div>
+    </div>
+  );
+}
+
+function Stepper({ current, slug }: { current: number; slug: string }) {
+  return (
+    <ol
+      aria-label="Checkout steps"
+      className="grid grid-cols-4 gap-2 text-small sm:flex sm:items-center sm:gap-4 sm:text-body"
+    >
+      {steps.map((label, index) => {
+        const done = index < current;
+        const here = index === current;
+        const marker = (
+          <span
+            className={cn(
+              "flex size-6 items-center justify-center rounded-full text-small font-medium tabular-nums",
+              done || here ? "bg-accent text-text-on-brand" : "bg-muted text-text-secondary",
+            )}
+            aria-hidden
+          >
+            {done ? <Check className="size-4" strokeWidth={2} /> : index + 1}
+          </span>
+        );
+        return (
+          <li
+            key={label}
+            aria-current={here ? "step" : undefined}
+            className={cn(
+              "flex flex-col items-center gap-1 text-center sm:flex-row sm:gap-2",
+              here ? "font-medium text-text" : "text-text-secondary",
+            )}
+          >
+            {index === 0 ? (
+              <Link
+                href={`/s/${slug}/cart`}
+                className="inline-flex min-h-touch flex-col items-center gap-1 underline-offset-4 hover:underline sm:flex-row sm:gap-2"
+              >
+                {marker}
+                {label}
+                <span className="sr-only"> (done, edit cart)</span>
+              </Link>
+            ) : (
+              <>
+                {marker}
+                {label}
+                {done ? <span className="sr-only"> (done)</span> : null}
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function MethodChoice({
+  cart,
+  storeName,
+  method,
+  onChange,
+}: {
+  cart: CartView;
+  storeName: string;
+  method: Details["method"];
+  onChange: (method: Details["method"]) => void;
+}) {
+  const { checkout } = cart;
+  const options = [
+    checkout.pickup
+      ? { value: "pickup" as const, label: "Pickup", text: `Collect from ${storeName}.` }
+      : null,
+    checkout.delivery
+      ? {
+          value: "delivery" as const,
+          label: "Delivery",
+          text:
+            checkout.deliveryFee === 0
+              ? "Free delivery."
+              : checkout.freeDeliveryOver === null
+                ? `${formatMoney(checkout.deliveryFee)} delivery fee.`
+                : `${formatMoney(checkout.deliveryFee)} delivery fee, free from ${formatMoney(checkout.freeDeliveryOver)}.`,
+        }
+      : null,
+  ].filter((option) => option !== null);
+  if (options.length === 1) {
+    const only = options[0]!;
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="text-body font-medium text-text">{only.label}</p>
+        <p className="text-small text-text-secondary">{only.text}</p>
+      </div>
+    );
+  }
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="mb-1 text-body font-medium text-text">Pickup or delivery</legend>
+      {options.map((option, index) => (
+        <label
+          key={option.value}
+          className="flex min-h-touch cursor-pointer items-start gap-3 py-2"
+        >
+          <input
+            type="radio"
+            id={`checkout-method-${index}`}
+            name="checkout-method"
+            value={option.value}
+            checked={method === option.value}
+            onChange={() => onChange(option.value)}
+            className="mt-0.5 size-5 shrink-0 cursor-pointer accent-accent"
+          />
+          <span className="flex flex-col">
+            <span className="text-body-lg text-text sm:text-body">{option.label}</span>
+            <span className="text-small text-text-secondary">{option.text}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function Review({
+  cart,
+  details,
+  storeName,
+  heading,
+  onEdit,
+}: {
+  cart: CartView;
+  details: Details;
+  storeName: string;
+  heading: React.RefObject<HTMLHeadingElement | null>;
+  onEdit: () => void;
+}) {
+  return (
+    <Card>
+      <CardBody className="flex flex-col gap-5">
+        <h3
+          ref={heading}
+          tabIndex={-1}
+          className="text-title-sm font-semibold text-text outline-none"
+        >
+          Review your order
+        </h3>
+        <p className="text-body text-text-secondary">
+          This is sent to {storeName} as an order request on WhatsApp.
+        </p>
+        <ul className="flex flex-col divide-y divide-border">
+          {cart.lines.map((line) => (
+            <li
+              key={line.variantId}
+              className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
+            >
+              <div className="flex min-w-0 flex-col">
+                <span className="text-body-lg text-text sm:text-body">{line.productName}</span>
+                {line.variantLabel ? (
+                  <span className="text-small text-text-secondary">{line.variantLabel}</span>
+                ) : null}
+                <span className="text-small text-text-secondary tabular-nums">
+                  {line.quantity.toLocaleString("en-US")} × {formatMoney(line.unitPrice)}
+                </span>
+              </div>
+              <span className="text-body-lg font-medium text-text tabular-nums sm:text-body">
+                {formatMoney(line.lineTotal)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
+          <div className="flex items-center justify-between gap-4">
+            <h4 className="text-body font-semibold text-text">Your details</h4>
+            <Button variant="ghost" size="lg" className="-mr-5" onClick={onEdit}>
+              Edit details
+            </Button>
+          </div>
+          <dl className="flex flex-col gap-2 text-body">
+            <Detail term="Name">{details.name}</Detail>
+            <Detail term="WhatsApp">{details.phone}</Detail>
+            {details.shopName ? <Detail term="Shop">{details.shopName}</Detail> : null}
+            <Detail term={details.method === "delivery" ? "Deliver to" : "Pickup"}>
+              {details.method === "delivery" ? details.address : `From ${storeName}`}
+            </Detail>
+            {details.note ? <Detail term="Note">{details.note}</Detail> : null}
+          </dl>
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
+function Detail({ term, children }: { term: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col sm:flex-row sm:gap-4">
+      <dt className="shrink-0 text-text-secondary sm:w-28">{term}</dt>
+      <dd className="whitespace-pre-line text-text">{children}</dd>
+    </div>
+  );
+}
+
+function Totals({
+  cart,
+  subtotal,
+  fee,
+  total,
+  method,
+  action,
+}: {
+  cart: CartView;
+  subtotal: number;
+  fee: number;
+  total: number;
+  method: Details["method"];
+  /** The step's one primary action: fixed to the bottom on phones. */
+  action: React.ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby="checkout-summary"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-accent-tint p-4 sm:p-5 lg:sticky lg:top-6"
+    >
+      <h3 id="checkout-summary" className="text-title-sm font-semibold text-text">
+        Order summary
+      </h3>
+      {cart.label ? (
+        <Badge tone="neutral" className="self-start">
+          {cart.label}
+        </Badge>
+      ) : null}
+      <dl className="flex flex-col gap-2 text-body tabular-nums">
+        <div className="flex justify-between gap-4">
+          <dt className="text-text-secondary">
+            Subtotal ({cart.lines.length === 1 ? "1 item" : `${cart.lines.length} items`})
+          </dt>
+          <dd className="text-text">{formatMoney(subtotal)}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-text-secondary">{method === "delivery" ? "Delivery" : "Pickup"}</dt>
+          <dd className="text-text">{fee === 0 ? "Free" : formatMoney(fee)}</dd>
+        </div>
+        <div className="flex justify-between gap-4 border-t border-border-strong pt-2">
+          <dt className="font-semibold text-text">Total</dt>
+          <dd aria-live="polite" className="font-semibold text-text">
+            {formatMoney(total)}
+          </dd>
+        </div>
+      </dl>
+      {action}
+    </section>
+  );
+}
+
+function SentView({
+  sent,
+  slug,
+  storeName,
+  heading,
+}: {
+  sent: Sent;
+  slug: string;
+  storeName: string;
+  heading: React.RefObject<HTMLHeadingElement | null>;
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      <Stepper current={3} slug={slug} />
+      <Card>
+        <CardBody className="flex flex-col items-start gap-4">
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            className="text-title-sm font-semibold text-text outline-none"
+          >
+            Order <span className="font-mono">{sent.number}</span> is saved
+          </h3>
+          <p className="max-w-prose text-body-lg text-text">
+            {!sent.whatsappUrl
+              ? `${storeName} sees your order in DEALER and confirms it there. The order page shows its status.`
+              : sent.opened
+                ? `Send the message in WhatsApp so ${storeName} sees your order. ${storeName} confirms it there, and the order page shows its status.`
+                : `WhatsApp did not open. Open it to send the order to ${storeName}. The order page shows its status.`}
+          </p>
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            {sent.whatsappUrl ? (
+              <a
+                href={sent.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonClasses({ size: "lg" })}
+              >
+                <WhatsAppMark />
+                {sent.opened ? "Open WhatsApp again" : "Open WhatsApp"}
+              </a>
+            ) : null}
+            <a href={sent.link} className={buttonClasses({ variant: "secondary", size: "lg" })}>
+              View order
+            </a>
+          </div>
+        </CardBody>
+      </Card>
+    </div>
+  );
+}

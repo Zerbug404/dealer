@@ -189,3 +189,18 @@ export async function hideProduct(slug: string, name: string) {
     await sql.end();
   }
 }
+
+/** The store's saved orders, newest last, for checking that checkout saved one. */
+export async function storeOrders(slug: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to read orders.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    return await sql<{ number: number; customer_name: string; total: number; status: string }[]>`
+      select o.number::int, o.customer_name, o.total::int, o.status from orders o
+      join businesses b on b.id = o.business_id
+      where b.slug = ${slug} order by o.number`;
+  } finally {
+    await sql.end();
+  }
+}

@@ -99,6 +99,7 @@ describe("loadStoreCart", () => {
       delivery: true,
       deliveryFee: 40_000,
       freeDeliveryOver: 1_000_000,
+      messageTemplate: null,
     });
   });
 

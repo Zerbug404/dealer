@@ -9,8 +9,8 @@ export type BeaconVisit = {
   /** The session from the cookie, or null when there is none yet (a new visit). */
   sessionId: string | null;
   productId: string | null;
-  /** An add to cart rather than a page shown. */
-  addToCart?: boolean;
+  /** A cart or checkout action rather than a page shown. */
+  action?: "add_to_cart" | "checkout_started";
   /** The signed-in person, if any. Members of the store's own business are not counted. */
   userId: string | null;
 };
@@ -28,14 +28,19 @@ export async function recordStorePage(visit: BeaconVisit): Promise<string | null
     if (memberships.some((business) => business.slug === slug)) return null;
   }
   let sessionId = visit.sessionId;
-  if (visit.addToCart) {
+  if (visit.action) {
     // Counted only within a visit already counted, so it never starts one.
-    if (!sessionId || !visit.productId) return null;
-    const recorded = await recordStoreEvent(slug, {
-      sessionId,
-      kind: "add_to_cart",
-      productId: visit.productId,
-    });
+    if (!sessionId) return null;
+    let recorded = false;
+    if (visit.action === "checkout_started") {
+      recorded = await recordStoreEvent(slug, { sessionId, kind: "checkout_started" });
+    } else if (visit.productId) {
+      recorded = await recordStoreEvent(slug, {
+        sessionId,
+        kind: "add_to_cart",
+        productId: visit.productId,
+      });
+    }
     return recorded ? sessionId : null;
   }
   if (sessionId) {

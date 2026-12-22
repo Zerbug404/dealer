@@ -204,7 +204,7 @@ export function CartView({
             ))}
           </ul>
         </section>
-        <Summary cart={cart} subtotal={subtotal} storeName={storeName} />
+        <Summary cart={cart} subtotal={subtotal} storeName={storeName} slug={slug} />
       </div>
     );
   }
@@ -319,10 +319,12 @@ function Summary({
   cart,
   subtotal,
   storeName,
+  slug,
 }: {
   cart: Cart;
   subtotal: number;
   storeName: string;
+  slug: string;
 }) {
   const { checkout } = cart;
   const rule = { fee: checkout.deliveryFee, freeOver: checkout.freeDeliveryOver };
@@ -360,6 +362,12 @@ function Summary({
           </p>
         ) : null}
       </div>
+      <Link
+        href={`/s/${slug}/checkout`}
+        className={buttonClasses({ size: "lg", className: "w-full" })}
+      >
+        Check out
+      </Link>
     </section>
   );
 }

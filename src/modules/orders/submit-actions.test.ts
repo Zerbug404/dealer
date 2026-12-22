@@ -1,0 +1,237 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { priceLists } from "@/modules/pricing/schema";
+import { admin, createBusiness, createUser } from "@/test/tenancy";
+import { placeOrderAction, type PlaceOrderInput } from "./submit-actions";
+
+// Checkout's server action (docs/specs/M4-orders.md, ticket 5): the order is saved
+// with server prices before WhatsApp opens; a person orders only for their own
+// business; malformed details are refused field by field.
+
+const session = vi.hoisted(() => ({
+  userId: null as string | null,
+  buyingAs: undefined as string | undefined,
+  storeSession: undefined as string | undefined,
+}));
+vi.mock("@/lib/auth", () => ({
+  getCurrentUser: async () =>
+    session.userId ? { id: session.userId, email: "person@example.test" } : null,
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => {
+      if (name === "dealer-buying-as" && session.buyingAs) return { value: session.buyingAs };
+      if (name === "dealer_store_session" && session.storeSession) {
+        return { value: session.storeSession };
+      }
+      return undefined;
+    },
+  }),
+  headers: async () => new Headers(),
+}));
+vi.mock("react", async (original) => ({
+  ...(await original<typeof import("react")>()),
+  cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+}));
+
+beforeAll(() => {
+  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://www.dealer.test");
+});
+beforeEach(() => {
+  session.userId = null;
+  session.buyingAs = undefined;
+  session.storeSession = undefined;
+});
+
+async function store(settings: Record<string, unknown> = {}, whatsapp = "+94771234567") {
+  const seller = await createBusiness({ name: "Lanka Lighting" });
+  await admin().execute(sql`update businesses
+    set whatsapp = ${whatsapp},
+      settings = jsonb_build_object('checkout', ${JSON.stringify(settings)}::jsonb)
+    where id = ${seller.businessId}`);
+  const lists = await admin()
+    .insert(priceLists)
+    .values([
+      { businessId: seller.businessId, name: "Retail", label: "Retail", isRetail: true },
+      {
+        businessId: seller.businessId,
+        name: "Wholesale",
+        label: "Wholesale price",
+        percentOffBp: 2000,
+      },
+    ])
+    .returning();
+  const productId = randomUUID();
+  const variantId = randomUUID();
+  await admin().execute(sql`insert into products (id, business_id, name)
+    values (${productId}, ${seller.businessId}, 'Lamp')`);
+  await admin()
+    .execute(sql`insert into product_variants (id, business_id, product_id, sku, retail_price)
+    values (${variantId}, ${seller.businessId}, ${productId}, ${`L-${variantId.slice(0, 6)}`}, 100000)`);
+  return { ...seller, wholesaleId: lists[1]!.id, variantId };
+}
+
+const details = {
+  name: "Nimal Perera",
+  phone: "077 123 4567",
+  shopName: "",
+  method: "pickup" as const,
+  address: "",
+  note: "",
+};
+
+function order(slug: string, variantId: string, extra: Partial<PlaceOrderInput> = {}) {
+  return placeOrderAction({
+    slug,
+    lines: [{ variantId, quantity: 2 }],
+    details,
+    expectedTotal: 200000,
+    ...extra,
+  });
+}
+
+async function saved(businessId: string) {
+  return admin().execute<{
+    number_prefix: string;
+    number: string;
+    customer_phone: string;
+    buyer_business_id: string | null;
+    total: string;
+    session_id: string;
+  }>(sql`select number_prefix, number, customer_phone, buyer_business_id, total, session_id
+         from orders where business_id = ${businessId}`);
+}
+
+describe("placeOrderAction", () => {
+  it("lets a signed-in person without a business order for themselves", async () => {
+    const s = await store();
+    const person = await createUser();
+    session.userId = person.id;
+    expect((await order(s.slug, s.variantId)).ok).toBe(true);
+    const [row] = await admin().execute<{
+      buyer_business_id: string | null;
+      buyer_user_id: string;
+    }>(
+      sql`select buyer_business_id, buyer_user_id from orders where business_id = ${s.businessId}`,
+    );
+    expect(row).toEqual({ buyer_business_id: null, buyer_user_id: person.id });
+  });
+
+  it("stops a session after 10 submits an hour, and replaces a malformed session", async () => {
+    const s = await store();
+    session.storeSession = randomUUID();
+    for (let count = 0; count < 10; count += 1) {
+      expect((await order(s.slug, s.variantId, { expectedTotal: 1 })).ok).toBe(false);
+    }
+    expect(await order(s.slug, s.variantId)).toEqual({ ok: false, reason: "limited" });
+    session.storeSession = "not-a-session";
+    expect((await order(s.slug, s.variantId)).ok).toBe(true);
+    const [row] = await saved(s.businessId);
+    expect(row!.session_id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("saves a guest's order at Retail and returns the WhatsApp message with the link", async () => {
+    const s = await store({ orderPrefix: "LL" });
+    session.storeSession = randomUUID();
+    const result = await order(s.slug, s.variantId);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.number).toBe("LL-00001");
+    expect(result.link).toMatch(/^https:\/\/www\.dealer\.test\/o\/[A-Za-z0-9_-]{43}$/);
+    const message = decodeURIComponent(result.whatsappUrl!.split("?text=")[1]!);
+    expect(result.whatsappUrl).toMatch(/^https:\/\/wa\.me\/94771234567\?text=/);
+    expect(message).toBe(
+      `Hello Lanka Lighting, I'd like to place order LL-00001: 1 item, total Rs 2,000. Order details: ${result.link}`,
+    );
+    const [row] = await saved(s.businessId);
+    expect(row).toMatchObject({
+      customer_phone: "94771234567",
+      buyer_business_id: null,
+      total: "200000",
+      session_id: session.storeSession,
+    });
+  });
+
+  it("uses the store's own message, and gives no WhatsApp link without a number", async () => {
+    const s = await store(
+      { messageTemplate: "Order {number} from {store}: {items} lines, {total}. {link}" },
+      "",
+    );
+    const result = await order(s.slug, s.variantId);
+    expect(result.ok && result.whatsappUrl).toBeNull();
+    const t = await store({ messageTemplate: "Order {number}, {items}, {total}: {link}" });
+    const withNumber = await order(t.slug, t.variantId);
+    expect(
+      withNumber.ok && decodeURIComponent(withNumber.whatsappUrl!.split("?text=")[1]!),
+    ).toMatch(/^Order LA-00001, 1 item, Rs 2,000: https:\/\/www\.dealer\.test\/o\//);
+  });
+
+  it("orders for the person's own business at its approved price, never a forged one", async () => {
+    const s = await store();
+    const buyer = await createBusiness({ name: "Kandy Traders" });
+    const other = await createBusiness({ name: "Galle Hardware" });
+    await admin().execute(sql`insert into trade_access
+        (business_id, buyer_business_id, status, price_list_id, decided_at)
+      values (${s.businessId}, ${buyer.businessId}, 'approved', ${s.wholesaleId}, now())`);
+    session.userId = buyer.userId;
+    // A "buying as" cookie naming someone else's business is ignored.
+    session.buyingAs = other.businessId;
+    expect((await order(s.slug, s.variantId)).ok).toBe(false);
+    const result = await order(s.slug, s.variantId, { expectedTotal: 160000 });
+    expect(result.ok).toBe(true);
+    const rows = await saved(s.businessId);
+    expect(rows.map((row) => [row.buyer_business_id, row.total])).toEqual([
+      [buyer.businessId, "160000"],
+    ]);
+  });
+
+  it("refuses members of the store, changed totals and bad details", async () => {
+    const s = await store();
+    session.userId = s.userId;
+    expect(await order(s.slug, s.variantId)).toEqual({ ok: false, reason: "own-store" });
+    session.userId = null;
+    expect(await order(s.slug, s.variantId, { expectedTotal: 100000 })).toEqual({
+      ok: false,
+      reason: "changed",
+    });
+    expect(
+      await order(s.slug, s.variantId, { details: { ...details, phone: "12" } }),
+    ).toMatchObject({
+      ok: false,
+      reason: "invalid",
+      field: "phone",
+    });
+    expect(
+      await order(s.slug, s.variantId, { details: { ...details, method: "delivery" } }),
+    ).toMatchObject({ ok: false, reason: "invalid", field: "address" });
+    expect(await order(s.slug, s.variantId, { details: { ...details, name: " " } })).toMatchObject({
+      ok: false,
+      field: "name",
+    });
+    // Delivery is off at this store.
+    expect(
+      await order(s.slug, s.variantId, {
+        details: { ...details, method: "delivery", address: "12 Main Street" },
+      }),
+    ).toEqual({ ok: false, reason: "method" });
+    expect(
+      await order(s.slug, s.variantId, { details: { ...details, name: "Nimal\u202Eevil" } }),
+    ).toMatchObject({ ok: false, reason: "invalid", field: "name" });
+    expect(
+      await order(s.slug, s.variantId, {
+        details: { ...details, note: "Line one\nLine two\u0007" },
+      }),
+    ).toMatchObject({ ok: false, reason: "invalid", field: "note" });
+    expect(
+      await order(s.slug, s.variantId, {
+        lines: [
+          { variantId: s.variantId, quantity: 1 },
+          { variantId: s.variantId.toUpperCase(), quantity: 1 },
+        ],
+      }),
+    ).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await order("no-such-store", s.variantId)).toEqual({ ok: false, reason: "refused" });
+    expect(await saved(s.businessId)).toHaveLength(0);
+  });
+});

@@ -199,8 +199,11 @@ describe("WhatsApp messages", () => {
     expect(checkoutMessage("Order {number} {total}", values)).toBe(
       checkoutMessage(defaultMessageTemplate, values),
     );
+    expect(checkoutMessage("{items}: {number} {total} {link}", { ...values, items: 1 })).toMatch(
+      /^1 item: /,
+    );
     expect(checkoutMessage("Ayubowan! {number} / {items} / {total} / {link}", values)).toBe(
-      "Ayubowan! HA-00042 / 3 / Rs 12,990.50 / https://www.dealer.lk/o/abc",
+      "Ayubowan! HA-00042 / 3 items / Rs 12,990.50 / https://www.dealer.lk/o/abc",
     );
   });
 
