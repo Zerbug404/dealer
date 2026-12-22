@@ -21,7 +21,7 @@ If a project has tables that belong to other roles (the old dealer-lk does; prod
 
 ## What a backup leaves out
 
-- The `dealer_app` password. After a real restore, set a new one and put it in Vercel.
+- The `dealer_app` password. After a real restore, set a new one and put it in Vercel (`docs/app-password.md`).
 - Supabase settings: Google sign-in, redirect addresses, email sign-up.
 - Supabase's own migration list. Ours, `migrations.applied`, is included.
 
