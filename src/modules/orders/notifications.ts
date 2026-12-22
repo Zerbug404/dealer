@@ -8,6 +8,9 @@ import { withGuest } from "@/lib/tenancy";
 import { getSettingsSection, saveSettingsSection } from "@/modules/accounts/businesses";
 import { formatOrderNumber } from "./rules";
 
+/** One counter for every email the platform sends in a day. */
+export const allEmailsKey = rateLimitKey("all-emails-day");
+
 /** Whether members get an email for each new order. On unless an owner turned it off. */
 export async function getOrderEmailSetting(businessId: string, userId: string): Promise<boolean> {
   const { value } = await getSettingsSection(businessId, userId, "notifications");
@@ -75,6 +78,15 @@ export async function sendNewOrderEmail(token: string, origin: string): Promise<
     // Past the limit only the email is skipped; the orders are all in the list.
     const key = rateLimitKey("new-order-email", row.store_slug);
     if (!(await hitRateLimit(key, rateLimits.newOrderEmail))) return false;
+    // The store's own share first, so a store past it stops using up everyone's.
+    const count = row.recipients.length;
+    const storeDay = rateLimitKey("store-emails-day", row.store_slug);
+    if (!(await hitRateLimit(storeDay, rateLimits.storeEmailsPerDay, count))) return false;
+    if (!(await hitRateLimit(allEmailsKey, rateLimits.allEmailsPerDay, count))) {
+      // In the logs, because this is the sign that a bigger email plan is needed.
+      console.warn("New-order email skipped: today's email limit is used up");
+      return false;
+    }
     return await sendEmail({
       to: row.recipients,
       ...newOrderEmailText({
