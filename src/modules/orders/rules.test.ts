@@ -234,3 +234,14 @@ describe("buyerMessage", () => {
     ).toBe("Hello Lanka Lighting, about my order LL-00004: https://www.dealer.lk/o/abc");
   });
 });
+
+describe("cleanReason", () => {
+  it("keeps line breaks and drops control and direction characters", () => {
+    expect(cleanReason("  Out\u202e of\u0000 stock\r\nuntil May ")).toBe("Out of stock\nuntil May");
+    expect(cleanReason(" \u0007 ")).toBeNull();
+    expect(cleanReason("A\u0085B\u200fC\u061cD")).toBe("ABCD");
+    // Sinhala conjuncts keep their zero-width joiner.
+    expect(cleanReason("ශ්\u200dරී")).toBe("ශ්\u200dරී");
+    expect(cleanReason("x".repeat(501))).toBeNull();
+  });
+});

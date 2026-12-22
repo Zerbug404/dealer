@@ -86,5 +86,38 @@ for (const [label, viewport] of [
       guest.getByRole("heading", { name: "This order link is not valid" }),
     ).toBeVisible();
     await guestContext.close();
+
+    // The seller opens the order from the inbox and confirms it (ticket 8).
+    await page.setViewportSize(viewport);
+    await page.goto(`/w/${slug}/orders`);
+    // Desktop rows label the link "Open order {number}"; phone cards name it by
+    // their whole content, which includes the number.
+    await page
+      .getByRole("link", { name: /[A-Z]{2}-00001/ })
+      .filter({ visible: true })
+      .click();
+    const panel = page.getByRole("dialog", { name: /^Order [A-Z]{2}-00001$/ });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText("Pending", { exact: true })).toBeVisible();
+    await expect(panel.getByText("Price list: Retail")).toBeVisible();
+    await expect(panel.getByText("Approved buyer")).toHaveCount(0);
+    await expectAccessible(page);
+    // Edit while pending: two lamps and a discount; the prices stay as ordered.
+    await panel.getByRole("button", { name: "Edit items" }).click();
+    await panel.getByLabel("Quantity of Desk lamp").fill("2");
+    await panel.getByLabel("Discount (Rs)").fill("100");
+    await expect(panel.getByText("Rs 1,880", { exact: true })).toBeVisible();
+    await expectAccessible(page);
+    await panel.getByRole("button", { name: "Save changes" }).click();
+    await expect(panel.getByRole("button", { name: "Edit items" })).toBeVisible();
+    expect((await storeOrders(slug))[0]!.total).toBe(188_000);
+    await panel.getByRole("button", { name: "Confirm order" }).click();
+    await expect(panel.getByText("Confirmed", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Send on WhatsApp" })).toBeVisible();
+    expect((await storeOrders(slug))[0]!.status).toBe("confirmed");
+    // An order id that is not this business's shows no order.
+    await page.goto(`/w/${slug}/orders?order=00000000-0000-4000-8000-000000000000`);
+    await expect(page.getByRole("dialog", { name: "Order not found" })).toBeVisible();
+    await expectAccessible(page);
   });
 }
