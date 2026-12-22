@@ -1,20 +1,22 @@
 "use client";
 
-import { Printer } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { shareOrderAction } from "@/modules/orders/panel-actions";
-import { Button } from "@/ui/button";
+import { Button, buttonClasses } from "@/ui/button";
 import { useToast } from "@/ui/toast";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 
-/** Print, and send the bill to the buyer on WhatsApp while its order can be shared. */
+/** Download, print, and send the bill on WhatsApp while its order can be shared. */
 export function BillActions({
   slug,
+  billId,
   orderId,
   canShare,
 }: {
   slug: string;
+  billId: string;
   orderId: string;
   canShare: boolean;
 }) {
@@ -42,6 +44,14 @@ export function BillActions({
 
   return (
     <div className="flex flex-col-reverse gap-3 sm:flex-row">
+      <a
+        href={`/w/${slug}/bills/${billId}/pdf`}
+        download
+        className={buttonClasses({ variant: "secondary" })}
+      >
+        <Download aria-hidden className="size-4" strokeWidth={1.5} />
+        Download PDF
+      </a>
       <Button variant="secondary" onClick={() => window.print()}>
         <Printer aria-hidden className="size-4" strokeWidth={1.5} />
         Print

@@ -18,6 +18,13 @@ const nextConfig: NextConfig = {
   // adds a little. Stay under Vercel's 4.5 MB request limit.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   partialPrefetching: true,
+  // Bill PDFs (src/modules/billing/pdf) render on the server with embedded Geist and
+  // colours read from the design tokens.
+  serverExternalPackages: ["@react-pdf/renderer"],
+  outputFileTracingIncludes: {
+    "/w/[business]/bills/[id]/pdf": ["./assets/fonts/**", "./app/globals.css"],
+    "/o/[token]/bill/pdf": ["./assets/fonts/**", "./app/globals.css"],
+  },
   images: {
     // Google profile pictures (only these URLs are stored, see migration 0002), logos and product photos.
     remotePatterns: [
