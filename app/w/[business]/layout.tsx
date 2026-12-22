@@ -1,11 +1,9 @@
 import { Suspense } from "react";
 import { logoUrl } from "@/lib/storage";
 import { businessTypeLabels } from "@/modules/accounts/business-types";
-import { countPendingOrders } from "@/modules/orders/orders-list";
-import { countOpenTradeRequests } from "@/modules/pricing/trade-requests";
 import { Skeleton } from "@/ui/skeleton";
 import { SuspendedNotice } from "./suspended-notice";
-import { loadSuspension, loadWorkspace } from "./workspace";
+import { loadSuspension, loadWaiting, loadWorkspace } from "./workspace";
 import { WorkspaceShell } from "./workspace-shell";
 
 async function Frame({
@@ -19,10 +17,7 @@ async function Frame({
   const suspension = await loadSuspension(slug);
   if (suspension) return <SuspendedNotice {...suspension} />;
   const { user, role, business, businesses } = await loadWorkspace(slug);
-  const [openTradeRequests, pendingOrders] = await Promise.all([
-    role === "owner" ? countOpenTradeRequests(business.id, user.id) : 0,
-    countPendingOrders(business.id, user.id),
-  ]);
+  const waiting = await loadWaiting(slug);
   const subtitle = [businessTypeLabels[business.businessType], business.city]
     .filter(Boolean)
     .join(" · ");
@@ -37,8 +32,9 @@ async function Frame({
         logoUrl: logoUrl(business.logoPath),
       }}
       businesses={businesses}
-      openTradeRequests={openTradeRequests}
-      pendingOrders={pendingOrders}
+      openTradeRequests={waiting.tradeRequests}
+      pendingOrders={waiting.pendingOrders}
+      waiting={waiting.items}
     >
       {children}
     </WorkspaceShell>

@@ -27,4 +27,6 @@ test("a new store's orders inbox is empty and reachable from the sidebar", async
   await expect(page).toHaveURL(/q=HL-1/);
   await expect(page.getByRole("heading", { name: "No orders match" })).toBeVisible();
   await expectAccessible(page);
+  await page.getByRole("button", { name: "Notifications. Nothing needs you right now" }).click();
+  await expect(page.getByText("Nothing needs you right now.")).toBeVisible();
 });
