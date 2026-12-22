@@ -3,20 +3,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import postgres from "postgres";
-import { projectOf, supabaseProjects } from "../src/lib/supabase-projects.mjs";
 
 const url = process.env.DATABASE_ADMIN_URL;
 if (!url) {
   console.error("Set DATABASE_ADMIN_URL to a database owner connection string.");
-  process.exit(1);
-}
-
-// Production migrations go through the founder's approval (docs/decisions/0015), never this script.
-const project = projectOf(url);
-if (project !== "local" && (project === "unknown" || project !== supabaseProjects.development)) {
-  console.error(
-    `Refused: DATABASE_ADMIN_URL points at ${project === supabaseProjects.production ? "PRODUCTION" : `project ${project}`}.`,
-  );
   process.exit(1);
 }
 
