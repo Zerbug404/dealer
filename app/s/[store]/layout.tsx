@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { loadStore } from "@/modules/storefront/queries";
 import { Skeleton } from "@/ui/skeleton";
 import { StoreBeacon } from "./store-beacon";
+import { StoreBottomBar } from "./store-bottom-bar";
 import { StoreCartProvider } from "./store-cart";
 import { StoreHeader } from "./store-header";
 
@@ -66,6 +67,7 @@ async function StoreFrame({
           {children}
         </main>
         <StoreFooter />
+        <StoreBottomBar />
       </div>
     </StoreCartProvider>
   );

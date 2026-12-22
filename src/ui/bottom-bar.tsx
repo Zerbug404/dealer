@@ -34,6 +34,9 @@ type BottomBarLinkProps = ItemProps & {
   count?: number;
   /** What the count means, for screen readers ("3 pending orders"). */
   countLabel?: string;
+  prefetch?: false;
+  /** Store pages use slightly larger icons than the workspace. */
+  iconSize?: "md" | "lg";
 };
 
 export function BottomBarLink({
@@ -43,12 +46,23 @@ export function BottomBarLink({
   active,
   count = 0,
   countLabel,
+  prefetch,
+  iconSize = "md",
 }: BottomBarLinkProps) {
   return (
     <li className="min-w-0 flex-1">
-      <Link href={href} aria-current={active ? "page" : undefined} className={itemClasses(active)}>
+      <Link
+        href={href}
+        prefetch={prefetch}
+        aria-current={active ? "page" : undefined}
+        className={itemClasses(active)}
+      >
         <span className="relative">
-          <Icon aria-hidden className="size-5" strokeWidth={1.5} />
+          <Icon
+            aria-hidden
+            className={iconSize === "lg" ? "size-5.5" : "size-5"}
+            strokeWidth={1.5}
+          />
           {count > 0 ? (
             <span
               aria-hidden
