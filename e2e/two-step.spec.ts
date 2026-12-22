@@ -33,7 +33,7 @@ test("a person sets up an authenticator app and enters a code in a new session",
   await expect(page.getByText(/That code did not match/)).toBeVisible();
   await page.getByLabel("6-digit code").fill(totp(key));
   await page.getByRole("button", { name: "Turn on two-step sign-in" }).click();
-  await expect(page).toHaveURL(/\/terms$/);
+  await expect(page).toHaveURL(`${baseURL}/terms`);
   await page.goto("/account/two-step");
   await expect(page.getByText("you entered your code for this session")).toBeVisible();
   await first.close();
@@ -60,6 +60,6 @@ test("a person sets up an authenticator app and enters a code in a new session",
   // The next code: the app never accepts one that was already used.
   await again.getByLabel("6-digit code").fill(totp(key, Date.now() + 30_000));
   await again.getByRole("button", { name: "Continue" }).click();
-  await expect(again).toHaveURL(/\/terms$/);
+  await expect(again).toHaveURL(`${baseURL}/terms`);
   await second.close();
 });
