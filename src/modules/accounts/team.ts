@@ -136,7 +136,11 @@ export function revokeInvitation(businessId: string, userId: string, invitationI
   );
 }
 
-/** Removes a staff member. Owners only; owners cannot be removed. */
+/**
+ * Removes a staff member. Owners only; owners cannot be removed. Every unused invite
+ * link stops working too: someone who opened one while they were a member did not use it
+ * up, so they could join again with it, even as an owner.
+ */
 export function removeStaff(businessId: string, userId: string, memberUserId: string) {
   return withBusiness(
     businessId,
@@ -153,6 +157,16 @@ export function removeStaff(businessId: string, userId: string, memberUserId: st
         )
         .returning({ id: memberships.id });
       if (removed.length === 0) throw new NotFoundError();
+      await tx
+        .update(invitations)
+        .set({ revokedAt: sql`now()` })
+        .where(
+          and(
+            eq(invitations.businessId, businessId),
+            isNull(invitations.acceptedAt),
+            isNull(invitations.revokedAt),
+          ),
+        );
     },
     { requireRole: "owner" },
   );

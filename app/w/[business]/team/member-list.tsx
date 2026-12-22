@@ -57,7 +57,7 @@ function RemoveButton({ slug, member }: { slug: string; member: MemberRow }) {
       </DialogTrigger>
       <DialogContent
         title={`Remove ${member.name}?`}
-        description="They lose access to this business straight away. You can invite them again later."
+        description="They lose access to this business straight away. Unused invite links stop working too, so nobody can join with an old one. You can create new links at any time."
         footer={
           <>
             <DialogClose asChild>
