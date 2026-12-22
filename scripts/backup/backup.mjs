@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { isProjectId, supabaseProjects } from "../../src/lib/supabase-projects.ts";
+import { isProjectId, supabaseProjects } from "../../src/lib/supabase-projects.mjs";
 import { differences, readManifest, requireDocker, supabase } from "./supabase.mjs";
 
 /** `target` is [] for the local stack (tests) or a --remote flag with a project id. */
