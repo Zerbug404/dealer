@@ -3,6 +3,8 @@ import { sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { priceLists } from "@/modules/pricing/schema";
 import { admin, createBusiness, createUser } from "@/test/tenancy";
+import { checkoutSettingsInput } from "./checkout-settings";
+import { defaultMessageTemplate } from "./rules";
 import { placeOrderAction, type PlaceOrderInput } from "./submit-actions";
 
 // Checkout's server action (docs/specs/M4-orders.md, ticket 5): the order is saved
@@ -123,6 +125,21 @@ async function saved(businessId: string) {
          from orders where business_id = ${businessId}`);
 }
 
+const sample = `Hello {store},
+I would like to place the following order.
+
+*ORDER SUMMARY*
+
+Order Reference: {number}
+Items: {items}
+Order Total: {total}
+
+*View Order Details:*
+{link}
+
+Please confirm product availability and order fulfilment arrangements.
+Thank you.`;
+
 describe("placeOrderAction", () => {
   it("saves a guest's order only after the Turnstile check passes", async () => {
     const s = await store();
@@ -217,6 +234,33 @@ describe("placeOrderAction", () => {
     expect(
       withNumber.ok && decodeURIComponent(withNumber.whatsappUrl!.split("?text=")[1]!),
     ).toMatch(/^Order LA-00001, 1 item, Rs 2,000: https:\/\/www\.dealer\.test\/o\//);
+  });
+
+  it.each([
+    ["customised", sample],
+    ["default", defaultMessageTemplate],
+  ])("sends the %s message with its formatting intact", async (_, messageTemplate) => {
+    // Through the owner's save, the database and the link, as in the app.
+    const settings = checkoutSettingsInput.parse({
+      orderPrefix: "LL",
+      pickup: true,
+      delivery: false,
+      deliveryFee: "",
+      freeDeliveryOver: "",
+      messageTemplate,
+    });
+    const s = await store(settings);
+    const result = await order(s.slug, s.variantId);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const expected = messageTemplate
+      .replace("{store}", "Lanka Lighting")
+      .replace("{number}", "LL-00001")
+      .replace("{items}", "1 item")
+      .replace("{total}", "Rs 2,000")
+      .replace("{link}", result.link);
+    expect(new URL(result.whatsappUrl!).searchParams.get("text")).toBe(expected);
+    expect(result.whatsappUrl!.match(/%0A/g)?.length ?? 0).toBe(expected.split("\n").length - 1);
   });
 
   it("orders for the person's own business at its approved price, never a forged one", async () => {

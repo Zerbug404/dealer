@@ -245,6 +245,17 @@ export const defaultMessageTemplate =
 
 export const maxTemplateLength = 500;
 
+/**
+ * A template as it is saved, previewed and sent: line breaks, blank lines and spaces
+ * stay as the owner typed them. Only the ends are trimmed, and tabs become spaces.
+ */
+export function cleanTemplate(text: string): string {
+  return text
+    .replace(/\r\n?|[\u2028\u2029]/g, "\n")
+    .replace(/[^\S\n]/g, " ")
+    .trim();
+}
+
 /** True when a template has every required part and fits. */
 export function isValidTemplate(template: string): boolean {
   return (
