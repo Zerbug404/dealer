@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { order, type Business } from "@/test/orders";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { saveOrderEmailAction } from "./notification-actions";
@@ -50,7 +51,9 @@ describe("sendNewOrderEmail", () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]!.to).toEqual([address(a.userId), address(staff)].sort());
     expect(requests[0]!.subject).toBe("New order TB-00001 for Test business");
-    expect(requests[0]!.text).toContain("Customer: Nimal Perera\nItems: 2\nTotal: Rs 2,039.96");
+    expect(requests[0]!.text).toContain(
+      "Customer (as they typed it): Nimal Perera\nItems: 2\nTotal: Rs 2,039.96",
+    );
     expect(requests[0]!.text).toContain(
       `${origin}/w/${a.slug}/orders?status=all&order=${placed.id}`,
     );
@@ -71,6 +74,19 @@ describe("sendNewOrderEmail", () => {
       expect(await sendNewOrderEmail(token, origin)).toBe(false);
     }
     expect(requests).toEqual([]);
+  });
+
+  it("stops at the hourly limit for that business only", async () => {
+    const key = rateLimitKey("new-order-email", a.slug);
+    await Promise.all(
+      Array.from({ length: rateLimits.newOrderEmail.max }, () =>
+        hitRateLimit(key, rateLimits.newOrderEmail),
+      ),
+    );
+    const limited = await order(a, { status: "pending" });
+    expect(await sendNewOrderEmail(limited.token, origin)).toBe(false);
+    const other = await order(b, { status: "pending" });
+    expect(await sendNewOrderEmail(other.token, origin)).toBe(true);
   });
 
   it("sends nothing without email set up", async () => {

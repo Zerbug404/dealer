@@ -89,6 +89,7 @@ function SettingsSkeleton() {
       <Skeleton className="h-80 w-full max-w-3xl rounded-lg sm:h-52" />
       <Skeleton className="h-96 w-full max-w-3xl rounded-lg" />
       <Skeleton className="h-96 w-full max-w-3xl rounded-lg" />
+      {emailConfigured() ? <Skeleton className="h-40 w-full max-w-3xl rounded-lg" /> : null}
     </div>
   );
 }

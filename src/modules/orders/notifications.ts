@@ -3,6 +3,7 @@
 import { sql } from "drizzle-orm";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { formatMoney } from "@/lib/money";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { withGuest } from "@/lib/tenancy";
 import { getSettingsSection, saveSettingsSection } from "@/modules/accounts/businesses";
 import { formatOrderNumber } from "./rules";
@@ -36,7 +37,7 @@ export function newOrderEmailText(order: NewOrder): { subject: string; text: str
       `${order.storeName} has a new order.`,
       "",
       `Order: ${order.number}`,
-      `Customer: ${order.customerName}`,
+      `Customer (as they typed it): ${order.customerName}`,
       `Items: ${order.items}`,
       `Total: ${formatMoney(order.total)}`,
       "",
@@ -71,6 +72,9 @@ export async function sendNewOrderEmail(token: string, origin: string): Promise<
       tx.execute<Row>(sql`select * from app.new_order_email(${token})`),
     );
     if (!row) return false;
+    // Past the limit only the email is skipped; the orders are all in the list.
+    const key = rateLimitKey("new-order-email", row.store_slug);
+    if (!(await hitRateLimit(key, rateLimits.newOrderEmail))) return false;
     return await sendEmail({
       to: row.recipients,
       ...newOrderEmailText({

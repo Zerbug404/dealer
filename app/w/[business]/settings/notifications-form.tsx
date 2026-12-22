@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { saveOrderEmailAction } from "@/modules/orders/notification-actions";
-import { Checkbox } from "@/ui/checkbox";
+import { Switch } from "@/ui/switch";
 import { useToast } from "@/ui/toast";
 
-/** The new-order email, saved as soon as it is ticked or unticked. Owners. */
+/** The new-order email, saved as soon as it is switched. Owners. */
 export function NotificationsForm({ slug, initial }: { slug: string; initial: boolean }) {
   const [on, setOn] = useState(initial);
   const [error, setError] = useState<string>();
@@ -29,13 +29,12 @@ export function NotificationsForm({ slug, initial }: { slug: string; initial: bo
 
   return (
     <div className="flex flex-col gap-3">
-      <Checkbox
-        id="notifications-orderEmail"
+      <Switch
         label="Email new orders"
         description="Everyone in your team gets an email with the order number, customer, total and a link."
         checked={on}
-        aria-busy={pending || undefined}
-        onChange={(event) => change(event.target.checked)}
+        busy={pending}
+        onCheckedChange={change}
       />
       {error ? (
         <p role="alert" className="rounded-sm bg-danger-bg px-3 py-2 text-small text-danger">
