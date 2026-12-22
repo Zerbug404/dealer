@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/money";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { withGuest } from "@/lib/tenancy";
 import { getSettingsSection, saveSettingsSection } from "@/modules/accounts/businesses";
+import { writeEmail, type EmailContent } from "@/ui/email/layout";
 import { formatOrderNumber } from "./rules";
 
 /** One counter for every email the platform sends in a day. */
@@ -31,24 +32,36 @@ export type NewOrder = {
   link: string;
 };
 
+/**
+ * A space after dots and before "//", so mail apps never turn a typed name such as
+ * `evil.example/login` into a link inside a DEALER email. `S.Perera` reads `S. Perera`.
+ */
+function unlinked(name: string): string {
+  return name.replace(/([.\u3002\uff0e\uff61])(?=[^\s.])/g, "$1 ").replaceAll("//", "/ /");
+}
+
 /** The email's words: the order total is the only price (M6 rules), and no notes. */
-export function newOrderEmailText(order: NewOrder): { subject: string; text: string } {
+export function newOrderEmail(order: NewOrder): EmailContent {
+  const total = formatMoney(order.total);
+  const items = `${order.items} ${order.items === 1 ? "item" : "items"}`;
   return {
     // Not the customer's name: anyone can type anything there.
     subject: `New order ${order.number} for ${order.storeName}`,
-    text: [
-      `${order.storeName} has a new order.`,
-      "",
-      `Order: ${order.number}`,
-      `Customer (as they typed it): ${order.customerName}`,
-      `Items: ${order.items}`,
-      `Total: ${formatMoney(order.total)}`,
-      "",
-      "Open the order to confirm or decline it:",
-      order.link,
-      "",
-      "An owner can turn these emails off in Settings.",
-    ].join("\n"),
+    preview: `${items}, ${total}. Open it to confirm or decline.`,
+    heading: `New order for ${order.storeName}`,
+    blocks: [
+      {
+        type: "summary",
+        rows: [
+          { label: "Order", value: order.number, kind: "code" },
+          { label: "Customer", detail: "As they typed it", value: unlinked(order.customerName) },
+          { label: "Items", value: String(order.items) },
+        ],
+        total: { label: "Total", value: total },
+      },
+      { type: "button", label: "Open order", href: order.link },
+    ],
+    reason: `You got this email because you are a member of ${order.storeName} on DEALER. An owner can turn these emails off in Settings.`,
   };
 }
 
@@ -89,14 +102,18 @@ export async function sendNewOrderEmail(token: string, origin: string): Promise<
     }
     return await sendEmail({
       to: row.recipients,
-      ...newOrderEmailText({
-        number: formatOrderNumber(row.number_prefix, Number(row.number)),
-        storeName: row.store_name,
-        customerName: row.customer_name,
-        items: Number(row.item_count),
-        total: Number(row.total),
-        link: `${origin}/w/${row.store_slug}/orders?status=all&order=${row.order_id}`,
-      }),
+      sender: "orders",
+      ...writeEmail(
+        newOrderEmail({
+          number: formatOrderNumber(row.number_prefix, Number(row.number)),
+          storeName: row.store_name,
+          customerName: row.customer_name,
+          items: Number(row.item_count),
+          total: Number(row.total),
+          link: `${origin}/w/${row.store_slug}/orders?status=all&order=${row.order_id}`,
+        }),
+        origin,
+      ),
       idempotencyKey: `new-order/${row.order_id}`,
     });
   } catch (error) {

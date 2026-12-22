@@ -19,6 +19,43 @@ Preview: `pnpm dev`, then open `/dev/emails` (development builds only). Screensh
 4. Never put a secret, an internal note, or a trade price the reader may not see in an email. Text typed by strangers stays out of the subject and preview.
 5. Test the words, who gets it, and who does not.
 
+6. Send it with `sendEmail` from `src/lib/email.ts`, after the work it reports is saved. A new kind of email gets a line in `senders` there. Count its recipients against `allEmailsKey` (`src/modules/orders/notifications.ts`): Resend's free plan allows 100 a day for the whole platform. When security emails are built, give them a share of their own and lower the order emails' limit to match, so a flood of orders cannot hold back a security warning.
+
+## Who emails come from
+
+Machines send from `notify.dealer.lk` through Resend. People write from `dealer.lk` through Hostinger. Keeping them on separate names means neither service's DNS records touch the other's, and trouble with one does not hurt delivery of the other.
+
+| Kind | From | Replies go to |
+| --- | --- | --- |
+| New orders (built) | `DEALER Orders <orders@notify.dealer.lk>` | The contact address at Hostinger |
+| Account security (later) | `DEALER Security <security@notify.dealer.lk>` | The contact address |
+| Bills and subscriptions (later) | `DEALER Billing <billing@notify.dealer.lk>` | The contact address, or the seller for a seller's bill |
+| Support and business conversations | A mailbox on `dealer.lk` | The same mailbox |
+
+Replies go to `NEXT_PUBLIC_CONTACT_EMAIL`. Until it is set, emails carry no reply address or help link, and a reply would bounce; set it before turning emails on.
+
+## DNS, at the company that manages dealer.lk
+
+Copy the exact values from each service's own screen; the ones below show what to expect.
+
+| For | Name | Records |
+| --- | --- | --- |
+| Hostinger mailboxes | `dealer.lk` | Two MX, one SPF (`v=spf1 include:_spf.mail.hostinger.com ~all`), three DKIM CNAMEs named `hostingermail-a`, `-b` and `-c._domainkey` |
+| Resend | `notify.dealer.lk` and names under it | One MX and one SPF (TXT) on `send.notify.dealer.lk`, one DKIM (TXT) on `resend._domainkey.notify.dealer.lk` |
+| Both | `_dmarc.dealer.lk` | One DMARC record. Start with `v=DMARC1; p=none; rua=mailto:` and a mailbox that exists |
+
+- Keep one SPF record on `dealer.lk`, and do not add Resend to it. Two SPF records on one name break both.
+- DMARC on `dealer.lk` also covers `notify.dealer.lk`. After two weeks of reports showing that both services pass, move it to `p=quarantine`, then `p=reject`. That stops others from sending as DEALER.
+
+## Turning it on
+
+1. Create the contact mailbox at Hostinger and set `NEXT_PUBLIC_CONTACT_EMAIL` in Vercel.
+2. Create the Resend account with two-step sign-in, add the domain `notify.dealer.lk`, add its records, and wait for "Verified".
+3. Leave open and click tracking off for the domain: it rewrites links and records what people do.
+4. Create an API key with sending access only, limited to that domain. Put it straight into Vercel as `RESEND_API_KEY`, for Production only, never in a chat or a file.
+5. Set `EMAIL_DOMAIN` to `notify.dealer.lk` for Production only, and redeploy.
+6. Place a test order, then check the email in Gmail, Outlook and Apple Mail, light and dark. In Gmail, "Show original" must say PASS for SPF, DKIM and DMARC.
+
 ## Mail apps
 
 | Mail app | What it gets |

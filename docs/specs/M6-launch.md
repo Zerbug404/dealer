@@ -46,7 +46,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 3. **Module `admin`** (`queries.ts`, `actions.ts`, `rules.ts`): calls only the definer functions, through a `withAdmin(userId, fn)` helper in `src/lib/tenancy.ts` that checks `aal2` and sets `app.user_id`.
 4. **MFA:** Supabase Auth TOTP (`supabase.auth.mfa` enroll, challenge, verify), already in the Supabase client; no new dependency.
 5. **Migration 0022, data protection and email setting (needs approval):** `app.delete_guest_order_details(phone)` and `app.delete_guest_bill_details(phone)` (owners of the current business only), with tests that an owner of A using a phone number on B's orders changes nothing of B's, and that staff are refused, `order_activity.kind` gains `customer_deleted`, a customers export function for guests and trade buyers.
-6. **Email, with migration 0023 (needs approval):** `app.new_order_email(token)`, which gives the server the recipients of one just-placed order; the Resend HTTP API called with `fetch` (no new dependency), from `src/lib/email.ts`, after the order is saved, using `after()`. Settings: `businesses.settings.notifications.orderEmail`. Environment: `RESEND_API_KEY`, `EMAIL_FROM` (for example `DEALER <orders@dealer.lk>`); without the key nothing is sent.
+6. **Email, with migration 0023 (needs approval):** `app.new_order_email(token)`, which gives the server the recipients of one just-placed order; the Resend HTTP API called with `fetch` (no new dependency), from `src/lib/email.ts`, after the order is saved, using `after()`. Settings: `businesses.settings.notifications.orderEmail`. Environment: `RESEND_API_KEY`, `EMAIL_DOMAIN` (`notify.dealer.lk`); without them nothing is sent. Design, senders and DNS: `docs/email.md`.
 7. **Store address:** `proxy.ts` rewrites `/{slug}/...` to `/s/{slug}/...` for slugs that are not reserved, `/s/{slug}/...` redirects with 308, and links are built by one `storePath(slug)` helper.
 8. **Launch checks** (no new screens): `pnpm audit --prod` in CI failing on high severity; a full security review of the codebase with the `security-reviewer` agent; Lighthouse on the storefront home, product list and product page at phone size; axe and screenshots of every screen at 360, 768 and 1,440 px; a backup restore test into a separate local database; Sentry; uptime alerts; README check (a new developer runs the project locally in 30 minutes).
 
@@ -91,7 +91,7 @@ Migrations 0020 to 0024 are applied to `dealer-dev`. Still open:
 ## Needed from the founder for M6
 
 - Which Google account becomes the first platform admin (I add that one row after your yes).
-- Email: a Resend account, the `dealer.lk` sending domain verified in its DNS settings, and `RESEND_API_KEY` and `EMAIL_FROM` added in Vercel.
+- Email: a Resend account, the `notify.dealer.lk` sending domain verified in its DNS settings, and `RESEND_API_KEY` and `EMAIL_DOMAIN` added in Vercel (steps in `docs/email.md`).
 - Errors: a Sentry project and its DSN in Vercel (deferred since M0).
 - Backups: the Supabase Free plan has no automatic backups. Pro includes daily backups kept for 7 days; point-in-time recovery is a paid add-on (about USD 100 a month). The MVP plan asks for point-in-time recovery. Recommended: move to Pro before the first real business, and add point-in-time recovery when order volume makes losing a day unacceptable. This is the founder's call.
 - Uptime: an uptime monitor for `www.dealer.lk` (for example the free tier of a monitoring service) with alerts to you.
