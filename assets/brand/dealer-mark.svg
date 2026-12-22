@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="DEALER">
+  <!-- Traced from the logo in docs/design/references/1-business-overview.png. Replace both
+       this file and public/email/dealer-mark.png when the original artwork is available. -->
+  <rect width="120" height="120" rx="26" fill="#103B32"/>
+  <path fill="#FFFFFF" d="M35 27H57.5Q64.5 36 66.5 47H50V73H67Q64 84 56.5 93H35A8 8 0 0 1 27 85V35A8 8 0 0 1 35 27Z"/>
+  <path fill="#0FB45C" d="M60 27H67.5C82 27 93 40 93.500 58.200H76.500C75.300 51.500 70 47 69.200 47Q67 36 60 27ZM59 93H67.500C82 93 93 80 93.500 61.800H76.500C75.300 68.500 70 73 69.700 73Q67 84 59 93Z"/>
+</svg>
