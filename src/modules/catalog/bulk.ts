@@ -74,36 +74,36 @@ async function selectedProducts(
   return rows.map((row) => row.id);
 }
 
-/** The variants of these products, ordered as a person reads the list. */
-function variantsOf(tx: Transaction, businessId: string, productIds: string[]) {
-  return tx
+/**
+ * The variants of these products, ordered as a person reads the list. Two reads instead
+ * of a join: right after a large import, Postgres thinks there are few products and
+ * joins by comparing each with every variant (store-speed.test.ts).
+ */
+async function variantsOf(tx: Transaction, businessId: string, productIds: string[]) {
+  const items = await tx
+    .select({ id: products.id, name: products.name, optionNames: products.optionNames })
+    .from(products)
+    .where(and(eq(products.businessId, businessId), inArray(products.id, productIds)))
+    .orderBy(asc(sql`lower(${products.name})`), asc(products.id));
+  const variants = await tx
     .select({
       id: productVariants.id,
+      productId: productVariants.productId,
       retailPrice: productVariants.retailPrice,
       options: productVariants.options,
-      product: products.name,
-      optionNames: products.optionNames,
     })
     .from(productVariants)
-    .innerJoin(
-      products,
-      and(
-        eq(products.businessId, productVariants.businessId),
-        eq(products.id, productVariants.productId),
-      ),
-    )
     .where(
       and(
         eq(productVariants.businessId, businessId),
         inArray(productVariants.productId, productIds),
       ),
     )
-    .orderBy(
-      asc(sql`lower(${products.name})`),
-      asc(products.id),
-      asc(productVariants.position),
-      asc(productVariants.id),
-    );
+    .orderBy(asc(productVariants.position), asc(productVariants.id));
+  const byProduct = Map.groupBy(variants, (variant) => variant.productId);
+  return items.flatMap(({ id, name, optionNames }) =>
+    (byProduct.get(id) ?? []).map((variant) => ({ ...variant, product: name, optionNames })),
+  );
 }
 
 function listChange(change: ListBulkChange) {
