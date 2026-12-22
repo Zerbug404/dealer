@@ -44,7 +44,7 @@ for (const width of [360, 1440]) {
     const key = await page.getByText(/^[A-Z2-7]{16,}$/).innerText();
     await page.getByLabel("6-digit code").fill(totp(key));
     await page.getByRole("button", { name: "Turn on two-step sign-in" }).click();
-    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page).toHaveURL(`${baseURL}/admin`);
 
     // Find the business by its store address and suspend it, with a reason.
     await page.getByRole("searchbox", { name: "Search" }).fill(slug);
