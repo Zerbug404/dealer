@@ -45,7 +45,7 @@ import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Select } from "@/ui/select";
 import { StatCard } from "@/ui/stat-card";
 import type { SavedImages } from "@/modules/catalog/import-save";
-import { addProductImageFromLinkAction } from "@/modules/catalog/image-link-actions";
+import { addPhotosFromLinksAction } from "@/modules/catalog/image-link-actions";
 import { addLinkedPhotos, type PhotoSummary } from "@/modules/catalog/linked-photos";
 import { PhotoProgress, PhotoResults } from "./photo-links";
 
@@ -745,7 +745,7 @@ export function ImportWizard({ slug, listNames }: { slug: string; listNames: str
     let photos: PhotoSummary | undefined;
     if (linked.length > 0) {
       photos = await addLinkedPhotos(
-        (productId, link) => addProductImageFromLinkAction(slug, productId, link),
+        (batch) => addPhotosFromLinksAction(slug, batch),
         linked,
         (photoDone, photoTotal) => {
           if (run.current === id) {
