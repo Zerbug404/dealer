@@ -247,6 +247,20 @@ export async function addPlatformAdmin(userId: string) {
   }
 }
 
+/** Approves the one authenticator the admin has set up, as the founder's steps in 0014 do. */
+export async function approveAuthenticator(userId: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to approve an authenticator.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update platform_admins set authenticator_id =
+      (select id from auth.mfa_factors where user_id = ${userId} and status = 'verified')
+      where user_id = ${userId}`;
+  } finally {
+    await sql.end();
+  }
+}
+
 /** Saves one guest order at the store through checkout's own function; returns its link token. */
 export async function seedGuestOrder(slug: string, product: string): Promise<string> {
   const url = process.env.DATABASE_ADMIN_URL;

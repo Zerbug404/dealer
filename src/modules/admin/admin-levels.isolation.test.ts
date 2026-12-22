@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { withAdmin } from "@/lib/tenancy";
-import { admin, createBusiness, createUser, expectDatabaseError } from "@/test/tenancy";
+import { NotFoundError, withAdmin, withUser } from "@/lib/tenancy";
+import { admin, createBusiness, createUser, expectDatabaseError, makeAdmin } from "@/test/tenancy";
 import { setBusinessStatusAction } from "./actions";
 import { getBusinessForAdmin, listBusinesses } from "./queries";
 
@@ -17,7 +17,7 @@ const run = (statement: ReturnType<typeof sql>) => admin().execute(statement);
 
 async function createAdmin(level: "super" | "restricted") {
   const user = await createUser(`${level} admin`);
-  await run(sql`insert into platform_admins (user_id, level) values (${user.id}, ${level})`);
+  await makeAdmin(user.id, level);
   return { id: user.id, email: "", twoStep: true };
 }
 
@@ -56,8 +56,54 @@ describe("a restricted admin", () => {
   it("is what someone becomes when no level is given", async () => {
     const user = await createUser();
     await run(sql`insert into platform_admins (user_id) values (${user.id})`);
-    const level = await withAdmin({ id: user.id, twoStep: true }, async (context) => context.level);
-    expect(level).toBe("restricted");
+    const [row] = await run(sql`select level from platform_admins where user_id = ${user.id}`);
+    expect(row).toEqual({ level: "restricted" });
+  });
+});
+
+describe("the approved authenticator", () => {
+  const factor = (userId: string, status = "verified") =>
+    run(sql`insert into auth.mfa_factors (user_id, status) values (${userId}, ${status})`);
+  const call = (who: { id: string }) =>
+    withUser(who.id, async ({ tx }) => {
+      await tx.execute(sql`select set_config('app.two_step', 'on', true)`);
+      return tx.execute(sql`select * from app.admin_businesses('', null, 1, 0)`);
+    });
+
+  it("refuses an admin whose account got another one, added or swapped", async () => {
+    const added = await createAdmin("super");
+    await factor(added.id, "unverified");
+    await expect(listBusinesses(added, {})).resolves.toBeDefined();
+    await factor(added.id);
+    const swapped = await createAdmin("super");
+    await run(sql`delete from auth.mfa_factors where user_id = ${swapped.id}`);
+    await factor(swapped.id);
+    for (const who of [added, swapped]) {
+      await expect(listBusinesses(who, {})).rejects.toBeInstanceOf(NotFoundError);
+      await expectDatabaseError(call(who), /authenticator not approved/);
+    }
+  });
+
+  it("refuses an admin with none, or with none approved", async () => {
+    const removed = await createAdmin("super");
+    await run(sql`delete from auth.mfa_factors where user_id = ${removed.id}`);
+    const unapproved = await createUser();
+    await run(sql`insert into platform_admins (user_id, level) values (${unapproved.id}, 'super')`);
+    await factor(unapproved.id);
+    for (const who of [removed, unapproved]) {
+      await expectDatabaseError(call(who), /authenticator not approved/);
+    }
+  });
+
+  it("is logged when it changes", async () => {
+    const staff = await createAdmin("restricted");
+    await run(
+      sql`update platform_admins set authenticator_id = gen_random_uuid() where user_id = ${staff.id}`,
+    );
+    expect((await logOf(staff.id)).map((row) => row.change)).toEqual([
+      "added",
+      "authenticator_changed",
+    ]);
   });
 });
 
@@ -68,7 +114,9 @@ describe("the founder", () => {
   beforeEach(async () => {
     await run(sql`alter table platform_admins disable trigger platform_admins_protect_founder`);
     await run(sql`delete from platform_admins where is_founder`);
-    await run(sql`alter table platform_admins enable trigger platform_admins_protect_founder`);
+    await run(
+      sql`alter table platform_admins enable always trigger platform_admins_protect_founder`,
+    );
     founder = await createUser("Founder");
     await run(
       sql`insert into platform_admins (user_id, level, is_founder) values (${founder.id}, 'super', true)`,
@@ -91,6 +139,14 @@ describe("the founder", () => {
       /cannot move to another person/,
     );
     await expectDatabaseError(run(sql`truncate platform_admins`), /cannot be emptied/);
+    // Replica mode skips ordinary triggers.
+    await expectDatabaseError(
+      admin().transaction(async (tx) => {
+        await tx.execute(sql`set local session_replication_role = replica`);
+        await tx.execute(sql`delete from platform_admins where user_id = ${founder.id}`);
+      }),
+      /founder cannot be removed or demoted/,
+    );
     const rows = await run(
       sql`select level, is_founder from platform_admins where user_id = ${founder.id}`,
     );
@@ -139,10 +195,11 @@ describe("the access log", () => {
         set_config('app.admin_change_reason', ' Support team ', true)`);
       await tx.execute(sql`insert into platform_admins (user_id) values (${added.id})`);
     });
-    const [row] = await withAdmin(boss, ({ tx }) =>
-      tx.execute(sql`select * from app.admin_access_log(1, 0)`),
+    // Other test files add admins at the same time, so look for this one.
+    const rows = await withAdmin(boss, ({ tx }) =>
+      tx.execute(sql`select * from app.admin_access_log(100, 0)`),
     );
-    expect(row).toMatchObject({
+    expect(rows.find((row) => row.subject_name === "New admin")).toMatchObject({
       subject_name: "New admin",
       change: "added",
       new_level: "restricted",
@@ -161,4 +218,12 @@ describe("the access log", () => {
       await expectDatabaseError(run(statement), /admin_access_log is append-only/);
     }
   });
+});
+
+it("keeps every Supabase API role away from the admin tables, service_role included", async () => {
+  const rows = await run(sql`
+    select role, name from unnest(array['anon', 'authenticated', 'service_role', 'dealer_app']) role,
+      unnest(array['platform_admins', 'audit_log', 'admin_access_log']) name
+    where has_table_privilege(role, 'public.' || name, 'select, insert, update, delete, truncate')`);
+  expect([...rows]).toEqual([]);
 });

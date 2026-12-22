@@ -4,13 +4,27 @@
 -- Every admin has a level: 'super' may do everything, 'restricted' may only look. One
 -- super admin can be marked as the founder, whom the database refuses to remove or
 -- demote. Every change to platform_admins is logged by a trigger, also when it is made
--- by hand. The app still cannot change platform_admins: appointing admins from a screen
--- comes later, as definer functions that call app.require_super_admin().
+-- by hand. An admin gets in only with the one authenticator approved for them, so a stolen
+-- session can't add its own. The app still cannot change platform_admins: appointing admins
+-- from a screen comes later, as definer functions that call app.require_super_admin().
+
+-- No database had an admin when this was written. One added since would lose suspending and
+-- need an approved authenticator, so stop and decide by hand instead of demoting in silence.
+do $$
+begin
+  if exists (select 1 from platform_admins) then
+    raise exception 'platform_admins is not empty: choose each admin''s level and authenticator first';
+  end if;
+end
+$$;
 
 -- The least access unless a level is given.
 alter table platform_admins
   add column level text not null default 'restricted' check (level in ('super', 'restricted')),
   add column is_founder boolean not null default false,
+  -- The Supabase Auth factor (auth.mfa_factors.id) approved for this admin. Without it,
+  -- or with any other finished factor on the account, the admin functions refuse them.
+  add column authenticator_id uuid,
   add constraint platform_admins_founder_is_super check (not is_founder or level = 'super');
 create unique index platform_admins_one_founder on platform_admins (is_founder) where is_founder;
 
@@ -19,7 +33,7 @@ create unique index platform_admins_one_founder on platform_admins (is_founder) 
 create table admin_access_log (
   id uuid primary key default gen_random_uuid(),
   subject_user_id uuid not null references users (id),
-  change text not null check (change in ('added', 'changed', 'removed')),
+  change text not null check (change in ('added', 'changed', 'authenticator_changed', 'removed')),
   old_level text check (old_level in ('super', 'restricted')),
   new_level text check (new_level in ('super', 'restricted')),
   -- Whether the person was the founder after the change.
@@ -79,14 +93,21 @@ create or replace function app.log_admin_access() returns trigger
   set search_path = ''
   as $$
   begin
-    if tg_op = 'UPDATE' and new.level = old.level and new.is_founder = old.is_founder then
+    if tg_op = 'UPDATE' and new.level = old.level and new.is_founder = old.is_founder
+      and new.authenticator_id is not distinct from old.authenticator_id
+    then
       return null;
     end if;
     insert into public.admin_access_log (
       subject_user_id, change, old_level, new_level, is_founder, actor_user_id, database_role, reason
     ) values (
       case tg_op when 'DELETE' then old.user_id else new.user_id end,
-      case tg_op when 'INSERT' then 'added' when 'DELETE' then 'removed' else 'changed' end,
+      case
+        when tg_op = 'INSERT' then 'added'
+        when tg_op = 'DELETE' then 'removed'
+        when new.level = old.level and new.is_founder = old.is_founder then 'authenticator_changed'
+        else 'changed'
+      end,
       case tg_op when 'INSERT' then null else old.level end,
       case tg_op when 'DELETE' then null else new.level end,
       case tg_op when 'DELETE' then false else new.is_founder end,
@@ -99,11 +120,46 @@ create or replace function app.log_admin_access() returns trigger
 create trigger platform_admins_log after insert or update or delete on platform_admins
   for each row execute function app.log_admin_access();
 
--- The caller's own level, or null when they are not an admin. Says nothing about others.
+-- Replica mode (session_replication_role) skips ordinary triggers; these always run.
+alter table platform_admins enable always trigger platform_admins_protect_founder;
+alter table platform_admins enable always trigger platform_admins_no_truncate;
+alter table platform_admins enable always trigger platform_admins_log;
+alter table admin_access_log enable always trigger admin_access_log_append_only;
+alter table audit_log enable always trigger audit_log_append_only;
+
+-- The caller's own level, or null when they are not an admin or their account's finished
+-- authenticators are anything but the approved one. Says nothing about others.
 create or replace function app.my_admin_level() returns text
   language sql stable security definer
   set search_path = ''
-  as $$ select a.level from public.platform_admins a where a.user_id = app.current_user_id() $$;
+  as $$
+    select a.level from public.platform_admins a
+    where a.user_id = app.current_user_id()
+      and a.authenticator_id is not null
+      and (
+        select array_agg(f.id) from auth.mfa_factors f
+        where f.user_id = a.user_id and f.status::text = 'verified'
+      ) = array[a.authenticator_id]
+  $$;
+
+-- As in 0021, and with the approved authenticator only.
+create or replace function app.require_platform_admin() returns void
+  language plpgsql stable security definer
+  set search_path = ''
+  as $$
+  begin
+    if not app.is_platform_admin() then
+      raise exception 'not a platform admin' using errcode = '42501';
+    end if;
+    -- Set by withAdmin after it checks the session. Catches code that forgets to.
+    if current_setting('app.two_step', true) is distinct from 'on' then
+      raise exception 'two-step sign-in required' using errcode = '42501';
+    end if;
+    if app.my_admin_level() is null then
+      raise exception 'authenticator not approved' using errcode = '42501';
+    end if;
+  end
+  $$;
 
 -- For everything that changes something. Internal.
 create or replace function app.require_super_admin() returns void
@@ -176,7 +232,8 @@ declare
   fn text;
   other_role text;
   internal constant text[] := array[
-    'app.protect_founder()', 'app.log_admin_access()', 'app.require_super_admin()'
+    'app.protect_founder()', 'app.log_admin_access()', 'app.require_super_admin()',
+    'app.require_platform_admin()'
   ];
   callable constant text[] := array[
     'app.my_admin_level()', 'app.admin_access_log(integer, integer)',
@@ -187,9 +244,13 @@ begin
   foreach fn in array internal || callable loop
     execute format('revoke execute on function %s from public', fn);
   end loop;
-  foreach other_role in array array['anon', 'authenticated'] loop
+  foreach other_role in array array['anon', 'authenticated', 'service_role'] loop
     if exists (select 1 from pg_roles where rolname = other_role) then
-      execute format('revoke all on public.admin_access_log from %I', other_role);
+      -- Supabase gives service_role every table by default: 0021 missed that.
+      execute format(
+        'revoke all on public.platform_admins, public.audit_log, public.admin_access_log from %I',
+        other_role
+      );
       foreach fn in array internal || callable loop
         execute format('revoke execute on function %s from %I', fn, other_role);
       end loop;

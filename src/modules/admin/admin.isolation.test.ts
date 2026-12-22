@@ -17,6 +17,7 @@ import {
   createBusiness,
   createUser,
   expectDatabaseError,
+  makeAdmin,
 } from "@/test/tenancy";
 import { getBusinessForAdmin, listAuditLog, listBusinesses } from "./queries";
 
@@ -34,9 +35,7 @@ const setStatus = async (input: unknown) =>
 
 async function createAdmin(name = "Platform admin") {
   const user = await createUser(name);
-  await admin().execute(
-    sql`insert into platform_admins (user_id, level) values (${user.id}, 'super')`,
-  );
+  await makeAdmin(user.id);
   return { id: user.id, email: `${user.id}@example.test`, twoStep: true };
 }
 
@@ -145,7 +144,8 @@ describe("who can use the admin functions", () => {
   it("closes every function to the Supabase API roles, and the internal ones to the app", async () => {
     const rows = await admin().execute<{ name: string; api: boolean; app: boolean }>(sql`
       select p.proname as name,
-        has_function_privilege('anon', p.oid, 'execute')
+        has_function_privilege('service_role', p.oid, 'execute')
+          or has_function_privilege('anon', p.oid, 'execute')
           or has_function_privilege('authenticated', p.oid, 'execute') as api,
         has_function_privilege('dealer_app', p.oid, 'execute') as app
       from pg_proc p
@@ -185,9 +185,7 @@ describe("an admin who also owns a business", () => {
     asMember(a, async ({ tx }) => (await tx.select().from(businesses)).map((row) => row.name));
 
   beforeEach(async () => {
-    await admin().execute(
-      sql`insert into platform_admins (user_id, level) values (${a.userId}, 'super')`,
-    );
+    await makeAdmin(a.userId);
   });
 
   it("keeps the two roles apart", async () => {

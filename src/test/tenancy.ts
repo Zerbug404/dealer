@@ -27,6 +27,16 @@ export async function createUser(name = "Test user") {
   return { id, name };
 }
 
+/** Makes the person a platform admin with one approved authenticator, as 0014 describes. */
+export async function makeAdmin(userId: string, level: "super" | "restricted" = "super") {
+  await admin().execute(sql`
+    with factor as (
+      insert into auth.mfa_factors (user_id, status) values (${userId}, 'verified') returning id
+    )
+    insert into platform_admins (user_id, level, authenticator_id)
+    select ${userId}, ${level}, id from factor`);
+}
+
 /** A business with one member (an owner unless `role` says otherwise). */
 export async function createBusiness({ role = "owner" as Role, name = "Test business" } = {}) {
   const user = await createUser(`${name} ${role}`);
