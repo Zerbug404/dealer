@@ -156,9 +156,32 @@ for (const [label, viewport] of [
     await expect(
       seller.getByRole("heading", { name: /^Bill [A-Z]{2}-B00001/, level: 1 }),
     ).toBeVisible();
-    await expect(seller.getByText("Unpaid", { exact: true })).toBeVisible();
+    await expect(seller.getByText("Unpaid", { exact: true }).first()).toBeVisible();
     await expect(seller.getByText("LKR 2,400.00").first()).toBeVisible();
     await expectAccessible(seller);
+    // Download PDF: a private, uncached PDF file named after the bill.
+    const pdfHref = await seller.getByRole("link", { name: "Download PDF" }).getAttribute("href");
+    const pdf = await seller.request.get(pdfHref!);
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+    expect(pdf.headers()["cache-control"]).toBe("private, no-store");
+    expect(pdf.headers()["content-disposition"]).toMatch(
+      /^attachment; filename="bill-[A-Z]{2}-B00001\.pdf"$/,
+    );
+    expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+    // A member of another business never gets it, under either business's address,
+    // and neither does a signed-out request.
+    const billId = pdfHref!.split("/")[4]!;
+    for (const path of [pdfHref!, `/w/${buyerSlug}/bills/${billId}/pdf`]) {
+      const refused = await buyer.request.get(path, { maxRedirects: 0 });
+      expect(refused.status()).toBe(404);
+      expect(refused.headers()["content-type"]).not.toBe("application/pdf");
+    }
+    const signedOut = await browser.newContext();
+    const anonymous = await signedOut.request.get(pdfHref!, { maxRedirects: 0 });
+    expect(anonymous.headers()["content-type"]).not.toBe("application/pdf");
+    expect(anonymous.status()).not.toBe(200);
+    await signedOut.close();
     const billed = sellerContext.waitForEvent("page");
     await seller.getByRole("button", { name: "Send on WhatsApp" }).click();
     const billChat = await billed;
@@ -200,6 +223,23 @@ for (const [label, viewport] of [
       seller.getByRole("link", { name: /B00001/ }).filter({ visible: true }),
     ).toHaveCount(1);
     await expectAccessible(seller);
+
+    // The buyer opens the bill from the order link: read-only, paid, with its PDF.
+    const orderPath = message.match(/\/o\/[A-Za-z0-9_-]{43}$/)![0];
+    await buyer.goto(orderPath);
+    await buyer.getByRole("link", { name: "View bill" }).click();
+    await expect(
+      buyer.getByRole("heading", { name: /^Bill [A-Z]{2}-B00001/, level: 1 }),
+    ).toBeVisible();
+    await expect(buyer.getByText("Paid", { exact: true }).first()).toBeVisible();
+    await expect(buyer.getByText("LKR 2,400.00").first()).toBeVisible();
+    await expect(buyer.getByRole("button", { name: "Record payment" })).toHaveCount(0);
+    await expectAccessible(buyer);
+    const buyerPdf = await buyer.request.get(`${orderPath}/bill/pdf`);
+    expect(buyerPdf.status()).toBe(200);
+    expect(buyerPdf.headers()["cache-control"]).toBe("private, no-store");
+    const wrongPath = `${orderPath.slice(0, -1)}${orderPath.endsWith("A") ? "B" : "A"}`;
+    expect((await buyer.request.get(`${wrongPath}/bill/pdf`)).status()).toBe(404);
 
     // Every step is counted, and nothing the seller did in the workspace is.
     await expect
