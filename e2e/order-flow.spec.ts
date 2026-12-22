@@ -151,6 +151,24 @@ for (const [label, viewport] of [
     await expect(buyer.getByText("Confirmed", { exact: true })).toBeVisible();
     await expect(buyer.getByText("Rs 2,400", { exact: true }).first()).toBeVisible();
 
+    // The seller bills the order; the bill copies it and the share names the bill.
+    await seller.getByRole("button", { name: "Generate bill" }).click();
+    await expect(
+      seller.getByRole("heading", { name: /^Bill [A-Z]{2}-B00001/, level: 1 }),
+    ).toBeVisible();
+    await expect(seller.getByText("Unpaid", { exact: true })).toBeVisible();
+    await expect(seller.getByText("LKR 2,400.00").first()).toBeVisible();
+    await expectAccessible(seller);
+    const billed = sellerContext.waitForEvent("page");
+    await seller.getByRole("button", { name: "Send on WhatsApp" }).click();
+    const billChat = await billed;
+    await expect.poll(() => billChat.url()).toMatch(/^https:\/\/wa\.me\/94777654321\?text=/);
+    expect(decodeURIComponent(new URL(billChat.url()).searchParams.get("text") ?? "")).toMatch(
+      /^Hello from Flow Traders\. Your order [A-Z]{2}-00002 is confirmed\. Bill [A-Z]{2}-B00001, total Rs 2,400\. Order details: /,
+    );
+    await seller.getByRole("link", { name: /^Order [A-Z]{2}-00002/ }).click();
+    await expect(panel.getByRole("link", { name: "View bill" })).toBeVisible();
+
     // Every step is counted, and nothing the seller did in the workspace is.
     await expect
       .poll(() => countStoreEvents(store))

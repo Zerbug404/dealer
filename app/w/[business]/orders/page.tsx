@@ -1,4 +1,4 @@
-import { formatBillNumber } from "@/modules/billing/rules";
+import { billLabelWords, formatBillNumber, paymentStatusLabels } from "@/modules/billing/rules";
 import { Building2, ChevronLeft, ChevronRight, ClipboardList, Search, User } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,6 +15,8 @@ import {
 } from "@/modules/orders/list-query";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import { listMembers } from "@/modules/accounts/team";
+import { billForOrder } from "@/modules/billing/bills";
+import { getBillingSettings } from "@/modules/billing/settings";
 import { getOrderDetail, type OrderDetail } from "@/modules/orders/order-detail";
 import { listOrders, type OrderListRow } from "@/modules/orders/orders-list";
 import { orderStatusLabels } from "@/modules/orders/rules";
@@ -158,9 +160,11 @@ async function Panel({
   timeZone: string;
   closeHref: string;
 }) {
-  const [order, members] = await Promise.all([
+  const [order, members, bill, billing] = await Promise.all([
     getOrderDetail(businessId, userId, orderId),
     listMembers(businessId, userId),
+    billForOrder(businessId, userId, orderId),
+    getBillingSettings(businessId, userId),
   ]);
   if (!order) return <OrderPanelNotFound closeHref={closeHref} />;
   const names = new Map(members.map((member) => [member.userId, member.name]));
@@ -191,6 +195,16 @@ async function Panel({
           : null,
     lines: order.lines,
     activity: activityEntries(order, names, timeZone),
+    bill: bill
+      ? {
+          id: bill.id,
+          number: bill.number,
+          status: paymentStatusLabels[bill.paymentStatus],
+          voided: bill.voided,
+        }
+      : null,
+    // A bill keeps the name it was issued with; a new one uses the current setting.
+    billName: billLabelWords[bill?.label ?? billing.invoiceLabel],
   };
   return <OrderPanel key={order.id} slug={slug} order={panel} closeHref={closeHref} />;
 }

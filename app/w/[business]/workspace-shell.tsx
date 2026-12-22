@@ -284,7 +284,7 @@ export function WorkspaceShell({
   const close = () => setMenuOpen(false);
   return (
     <div className="flex flex-1">
-      <aside className="hidden w-sidebar shrink-0 lg:block">
+      <aside className="hidden w-sidebar shrink-0 lg:block print:hidden">
         <div className="fixed inset-y-0 left-0 w-sidebar overflow-y-auto bg-brand-900">
           <SidebarContents
             business={business}
@@ -296,7 +296,7 @@ export function WorkspaceShell({
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 lg:px-6 print:hidden">
           <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
             <DialogTrigger
               aria-label="Open menu"
@@ -322,7 +322,7 @@ export function WorkspaceShell({
             <UserMenu user={user} role={role} />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-content flex-1 px-4 py-6 lg:px-6 lg:py-8">
+        <main className="mx-auto w-full max-w-content flex-1 px-4 py-6 lg:px-6 lg:py-8 print:max-w-none print:p-0">
           <ToastProvider>{children}</ToastProvider>
         </main>
       </div>
