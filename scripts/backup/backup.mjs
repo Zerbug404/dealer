@@ -18,9 +18,13 @@ export function backup(target, folder, cwd = folder) {
   console.log("Saving the structure and data...");
   supabase(["db", "dump", ...target, "--role-only", "--file", at("roles.sql")], { cwd });
   supabase(["db", "dump", ...target, "--file", at("schema.sql")], { cwd });
-  supabase(["db", "dump", ...target, "--data-only", "--use-copy", "--file", at("data.sql")], {
-    cwd,
-  });
+  // Two tables of a Supabase feature we don't use, which its own guide leaves out: a restore
+  // is not allowed to write to them.
+  const skip = ["--exclude", "storage.buckets_vectors", "--exclude", "storage.vector_indexes"];
+  supabase(
+    ["db", "dump", ...target, "--data-only", "--use-copy", ...skip, "--file", at("data.sql")],
+    { cwd },
+  );
   writeFileSync(join(folder, "extras.sql"), before.extras.map((line) => `${line};\n`).join(""));
 
   console.log(`Saving ${before.files.length} uploaded files...`);
