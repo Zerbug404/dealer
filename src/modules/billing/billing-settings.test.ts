@@ -88,3 +88,11 @@ describe("saving billing settings", () => {
     );
   });
 });
+
+describe("hidden characters", () => {
+  it("refuses separators, private use and lone surrogates", () => {
+    for (const footer of ["a\u2028b", "a\u2029b", "a\uE000b", "a\uD800b"]) {
+      expect(billingSettingsInput.safeParse({ ...input, footer }).success).toBe(false);
+    }
+  });
+});

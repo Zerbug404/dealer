@@ -60,7 +60,8 @@ const cleanText = (max: number, message: string, { multiline = false } = {}) =>
         .string()
         .max(max, message)
         .refine(
-          (text) => !/[\p{Cf}]|[\u0000-\u0009\u000B-\u001F\u007F]/u.test(text),
+          (text) =>
+            !/[\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]|[\u0000-\u0009\u000B-\u001F\u007F]/u.test(text),
           "Remove special characters.",
         ),
     );
