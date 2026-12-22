@@ -2,9 +2,11 @@
 
 import { Button } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
+import { useCrashReport } from "@/ui/use-crash-report";
 
 /** Shown when the workspace or a page in it fails to load. */
-export default function WorkspaceError({ retry }: { error: Error; retry: () => void }) {
+export default function WorkspaceError({ error, retry }: { error: Error; retry: () => void }) {
+  useCrashReport(error);
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16">
       <Card className="w-full max-w-sm">
