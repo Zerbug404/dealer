@@ -68,6 +68,7 @@ export function cleanEvent(event: ErrorEvent, reference?: unknown): ErrorEvent {
   // The route as written in the code ("/o/[token]"), never the address that was opened.
   const next = event.contexts?.nextjs;
   const route = typeof next?.router_path === "string" ? next.router_path : undefined;
+  const where = event.tags?.where;
   return {
     type: undefined,
     event_id: event.event_id,
@@ -81,6 +82,8 @@ export function cleanEvent(event: ErrorEvent, reference?: unknown): ErrorEvent {
     transaction: route,
     tags: {
       ...(route ? { route } : {}),
+      // Our own words for what failed, from logFailure.
+      ...(typeof where === "string" ? { where: cleanMessage(where) } : {}),
       ...(typeof reference === "string" && /^[\w@;-]{1,40}$/.test(reference) ? { reference } : {}),
     },
   };

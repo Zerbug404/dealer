@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { importFields, priceListHeader } from "./import-rules";
 import { listPriceLists } from "@/modules/pricing/price-lists";
@@ -90,9 +91,7 @@ export async function exportProductsAction(
       totals: page.totals,
     };
   } catch (error) {
-    console.error("exportProductsAction failed", {
-      name: error instanceof Error ? error.name : typeof error,
-    });
+    logFailure("exportProductsAction failed", error);
     return { ok: false, error: "The export did not finish. Try again." };
   }
 }

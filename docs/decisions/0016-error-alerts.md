@@ -7,6 +7,7 @@ Date: 2026-12-22. Status: accepted (the founder approved the package).
 Server and browser errors are sent to Sentry with its official package, `@sentry/nextjs`. Without `SENTRY_DSN` (server) or `NEXT_PUBLIC_SENTRY_DSN` (browser) that part is off and nothing of the package is loaded.
 
 - **Server:** `instrumentation.ts` reports every error Next gives to `onRequestError` (pages, routes, server actions) and promises nobody handled.
+- **Caught errors:** an action that catches an unexpected error and answers with a message calls `logFailure`, which logs it and sends an alert with the name of the action. Expected answers, such as "not found", are not errors and are not reported.
 - **Browser:** error pages call `useCrashReport`. The package is downloaded only after a page has crashed, because the store home page is close to its speed limit. An error that happened on the server is not reported twice. Errors in a click that do not break the page are not reported.
 - **Errors only:** no tracing, session replay, page addresses, clicks or request data.
 
