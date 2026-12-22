@@ -3,15 +3,35 @@ import { cache } from "react";
 import { requireUser } from "@/lib/auth";
 import { getBusinessDetails, getMyProfile, listMyBusinesses } from "@/modules/accounts/businesses";
 
+const loadMemberships = cache((userId: string) => listMyBusinesses(userId));
+
+/**
+ * The business in the URL when it is suspended and the signed-in person is a member,
+ * with an active business they can open instead; otherwise null. The layout shows a
+ * notice in place of every page.
+ */
+export const loadSuspension = cache(async (slug: string) => {
+  const user = await requireUser(`/w/${encodeURIComponent(slug)}`);
+  const memberships = await loadMemberships(user.id);
+  const membership = memberships.find((item) => item.slug === slug);
+  if (membership?.status !== "suspended") return null;
+  const other = memberships.find((item) => item.status === "active");
+  return {
+    name: membership.name,
+    otherBusiness: other ? { slug: other.slug, name: other.name } : null,
+  };
+});
+
 /**
  * The signed-in person, their businesses and the one in the URL, loaded once per
  * request and shared by the layout and the page. Anyone who is not a member, or
- * a suspended business, gets the 404 page.
+ * a suspended business, gets the 404 page (the layout replaces it with a notice for
+ * members of a suspended one).
  */
 export const loadWorkspace = cache(async (slug: string) => {
   const user = await requireUser(`/w/${encodeURIComponent(slug)}`);
   const [memberships, profile] = await Promise.all([
-    listMyBusinesses(user.id),
+    loadMemberships(user.id),
     getMyProfile(user.id),
   ]);
   const businesses = memberships.filter((item) => item.status === "active");

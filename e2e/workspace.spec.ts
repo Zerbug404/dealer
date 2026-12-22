@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./support/axe";
+import { setBusinessStatus } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
 import { createBusiness, uniqueSlug } from "./support/workspace";
 
@@ -44,5 +46,29 @@ test("another business's workspace shows not found", async ({ browser, baseURL }
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expect(page.getByText("Other Imports")).toHaveCount(0);
   }
+  await context.close();
+});
+
+test("a suspended business shows only a notice, and opens again when restored", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 800 } });
+  const page = await context.newPage();
+  await signIn(context, await createUser("Sunil Dias"), baseURL!);
+  const slug = uniqueSlug("sunil");
+  await createBusiness(page, "Sunil Traders", slug);
+
+  await setBusinessStatus(slug, "suspended");
+  for (const path of ["/w", `/w/${slug}`, `/w/${slug}/products`, `/w/${slug}/settings`]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "This business is suspended" })).toBeVisible();
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+  }
+  await expectAccessible(page);
+
+  await setBusinessStatus(slug, "active");
+  await page.goto(`/w/${slug}/products`);
+  await expect(page.getByRole("heading", { name: "Products", level: 1 })).toBeVisible();
   await context.close();
 });

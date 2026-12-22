@@ -8,7 +8,7 @@ export function StatusPage({
   children,
 }: {
   title: string;
-  description: string;
+  description: React.ReactNode;
   /** An error reference people can quote to support. */
   reference?: string;
   children: React.ReactNode;
@@ -19,7 +19,7 @@ export function StatusPage({
         <CardBody className="flex flex-col gap-5">
           <div className="flex flex-col gap-1">
             <h1 className="text-title-sm font-semibold text-text">{title}</h1>
-            <p className="text-body text-text-secondary">{description}</p>
+            <p className="text-body break-words text-text-secondary">{description}</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">{children}</div>
           {reference ? (

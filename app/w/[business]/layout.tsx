@@ -4,7 +4,8 @@ import { businessTypeLabels } from "@/modules/accounts/business-types";
 import { countPendingOrders } from "@/modules/orders/orders-list";
 import { countOpenTradeRequests } from "@/modules/pricing/trade-requests";
 import { Skeleton } from "@/ui/skeleton";
-import { loadWorkspace } from "./workspace";
+import { SuspendedNotice } from "./suspended-notice";
+import { loadSuspension, loadWorkspace } from "./workspace";
 import { WorkspaceShell } from "./workspace-shell";
 
 async function Frame({
@@ -15,6 +16,8 @@ async function Frame({
   children: React.ReactNode;
 }) {
   const { business: slug } = await params;
+  const suspension = await loadSuspension(slug);
+  if (suspension) return <SuspendedNotice {...suspension} />;
   const { user, role, business, businesses } = await loadWorkspace(slug);
   const [openTradeRequests, pendingOrders] = await Promise.all([
     role === "owner" ? countOpenTradeRequests(business.id, user.id) : 0,
