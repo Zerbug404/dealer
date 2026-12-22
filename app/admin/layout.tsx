@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { signOut } from "@/modules/accounts/auth-actions";
 import { Badge } from "@/ui/badge";
+import { Logo } from "@/ui/logo";
 import { Skeleton } from "@/ui/skeleton";
 import { ToastProvider } from "@/ui/toast";
 import { loadAdminLevel } from "./admin";
@@ -24,9 +25,7 @@ async function Frame({ children }: { children: React.ReactNode }) {
       <header className="border-b border-border bg-surface">
         <div className="mx-auto w-full max-w-content px-4 lg:px-6">
           <div className="flex h-16 items-center gap-2">
-            <span className="text-title-sm font-semibold tracking-tight text-brand-900">
-              DEALER
-            </span>
+            <Logo compact className="text-brand-900" />
             <Badge>Admin</Badge>
             <div className="-mr-2 ml-auto flex items-center">
               <Link href="/w" className={headerAction}>

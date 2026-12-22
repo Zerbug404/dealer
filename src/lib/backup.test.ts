@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { differences } from "../../scripts/backup/supabase.mjs";
+import { differences, shellLine } from "../../scripts/backup/supabase.mjs";
 
 const saved = {
   tables: {
@@ -31,4 +31,18 @@ describe("comparing a restored database with its backup", () => {
       "1 access rules or functions are new, such as: grant orders anon SELECT",
     ]);
   });
+});
+
+describe("running the Supabase tool through the Windows shell", () => {
+  test("keeps the words these scripts use", () => {
+    const words = ["npx", "supabase@3.7.0", "ss:///logos", "--remote=abcdefghijklmnopqrst"];
+    expect(shellLine(words)).toBe(words.join(" "));
+  });
+
+  test.each(["two words", "a&b", "a|b", '"a"', "%PATH%", "a>b", "a^b", ""])(
+    "refuses %j",
+    (word) => {
+      expect(() => shellLine(["npx", word])).toThrow();
+    },
+  );
 });
