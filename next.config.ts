@@ -1,4 +1,8 @@
 import type { NextConfig } from "next";
+import { assertIsolated } from "./src/lib/supabase-projects.mjs";
+
+// A build or dev server set up for the wrong database stops here, before it serves anything.
+assertIsolated();
 
 // Business logos, product images and store banners in Supabase Storage (see src/lib/storage.ts).
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
