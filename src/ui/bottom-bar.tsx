@@ -67,15 +67,19 @@ export function BottomBarLink({
   );
 }
 
-/** An item that opens something instead of a page. Works as a dialog trigger. */
+/**
+ * An item that opens something instead of a page. Works as a dialog trigger.
+ * `active` marks it when the current page is one of those it leads to.
+ */
 export function BottomBarButton({
   icon: Icon,
   label,
+  active,
   ...props
-}: ItemProps & Omit<ComponentProps<"button">, "className" | "children">) {
+}: ItemProps & { active?: boolean } & Omit<ComponentProps<"button">, "className" | "children">) {
   return (
     <li className="min-w-0 flex-1">
-      <button type="button" {...props} className={itemClasses()}>
+      <button type="button" {...props} className={itemClasses(active)}>
         <Icon aria-hidden className="size-5" strokeWidth={1.5} />
         <span>{label}</span>
       </button>
