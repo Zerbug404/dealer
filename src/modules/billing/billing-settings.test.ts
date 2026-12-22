@@ -96,3 +96,10 @@ describe("hidden characters", () => {
     }
   });
 });
+
+describe("Sinhala text", () => {
+  it("keeps the zero-width joiner Sinhala needs", () => {
+    const footer = "\u0DC1\u0DCA\u200D\u0DBB\u0DD3 \u0DBD\u0D82\u0D9A\u0DCF";
+    expect(billingSettingsInput.parse({ ...input, footer }).footer).toBe(footer);
+  });
+});

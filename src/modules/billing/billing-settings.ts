@@ -60,8 +60,11 @@ const cleanText = (max: number, message: string, { multiline = false } = {}) =>
         .string()
         .max(max, message)
         .refine(
+          // Format characters are refused, except the zero-width joiners Sinhala needs.
           (text) =>
-            !/[\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]|[\u0000-\u0009\u000B-\u001F\u007F]/u.test(text),
+            !/(?![\u200C\u200D])[\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]|[\u0000-\u0009\u000B-\u001F\u007F]/u.test(
+              text,
+            ),
           "Remove special characters.",
         ),
     );
