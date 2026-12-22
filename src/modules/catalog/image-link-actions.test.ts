@@ -87,7 +87,7 @@ describe("addProductImageFromLinkAction", () => {
     const a = await createBusiness();
     const b = await createBusiness();
     // As if the business had used up this minute, and the next if the test crosses into it.
-    await admin().execute(sql`insert into rate_limits (key, window_start, window_seconds, hits)
+    await admin().execute(sql`insert into rate_limits (key, window_start, window_seconds, count)
       select ${`image-link:business:${a.businessId}`},
         to_timestamp(floor(extract(epoch from now()) / 60) * 60 + n * 60), 60, 240
       from generate_series(0, 1) n`);
