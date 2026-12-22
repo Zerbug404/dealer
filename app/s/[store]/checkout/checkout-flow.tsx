@@ -248,7 +248,10 @@ export function CheckoutFlow({
     }
     whatsapp?.close();
     if (!result) {
-      setProblem("The order could not be sent. Check your connection and try again.");
+      // The reply was lost, not always the order: sending again could save it twice.
+      setProblem(
+        "The connection was lost, so your order may already be saved. Ask the store before you send it again, or it could be ordered twice.",
+      );
       return;
     }
     if (result.reason === "invalid" && result.field) {
