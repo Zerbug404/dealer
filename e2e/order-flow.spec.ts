@@ -201,6 +201,16 @@ for (const [label, viewport] of [
     ).toHaveCount(1);
     await expectAccessible(seller);
 
+    // The Overview counts the confirmed sale and lists the order.
+    await seller.goto(`/w/${store}?range=7`);
+    await expect(seller.getByRole("link", { name: "7 days" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(seller.getByText("Sales", { exact: true })).toBeVisible();
+    await expect(seller.getByRole("heading", { name: "Recent orders" })).toBeVisible();
+    await expectAccessible(seller);
+
     // Every step is counted, and nothing the seller did in the workspace is.
     await expect
       .poll(() => countStoreEvents(store))

@@ -181,6 +181,12 @@ export default function ComponentCatalogue() {
           <StatCard icon={Package} label="Products" value="2,847" />
           <StatCard icon={TriangleAlert} label="Low stock" value="235" tone="warning" />
           <StatCard icon={PackageOpen} label="Out of stock" value="12" tone="danger" />
+          <StatCard
+            icon={Package}
+            label="Orders"
+            value="48"
+            change={{ percent: -8, against: "vs previous 30 days" }}
+          />
         </div>
       </Section>
 
