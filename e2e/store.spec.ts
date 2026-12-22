@@ -215,7 +215,12 @@ test("the bottom bar opens the store's main pages on a phone", async ({
   await expect(bar).toHaveCount(0);
 
   // Guests can read how their details are used before they give them.
-  await expect(guest.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  for (const [name, href] of [
+    [/^Terms/, "/terms"],
+    [/^Privacy/, "/privacy"],
+  ] as const) {
+    await expect(guest.getByRole("link", { name })).toHaveAttribute("href", href);
+  }
 
   // Account asks a guest to sign in.
   await guest.goto(`/${slug}`);

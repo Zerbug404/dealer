@@ -30,6 +30,19 @@ function StoreUnavailable() {
   );
 }
 
+function LegalLink({ href, children }: { href: "/terms" | "/privacy"; children: string }) {
+  return (
+    <Link
+      href={href}
+      target="_blank"
+      className="inline-flex min-h-touch min-w-touch items-center justify-center underline-offset-4 hover:text-text hover:underline"
+    >
+      {children}
+      <span className="sr-only">(opens in a new tab)</span>
+    </Link>
+  );
+}
+
 function StoreFooter() {
   return (
     <footer className="border-t border-border bg-surface">
@@ -43,13 +56,11 @@ function StoreFooter() {
             DEALER
           </Link>
         </p>
-        {/* Guests give their name and number at checkout. */}
-        <Link
-          href="/privacy"
-          className="inline-flex min-h-touch min-w-touch items-center justify-end underline-offset-4 hover:text-text hover:underline"
-        >
-          Privacy
-        </Link>
+        {/* Guests give their details at checkout. A new tab keeps what they typed there. */}
+        <p className="flex gap-4">
+          <LegalLink href="/terms">Terms</LegalLink>
+          <LegalLink href="/privacy">Privacy</LegalLink>
+        </p>
       </div>
     </footer>
   );

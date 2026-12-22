@@ -40,8 +40,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong className="font-medium">When you visit a store:</strong> counts of visits,
-            product views and carts, under a random number that changes after 30 minutes without
-            activity. We do not store your name, number or internet address with them.
+            product views, carts, checkouts and orders, under a random number that changes after 30
+            minutes without activity. We do not store your name, number or internet address with
+            them. If you order, the order keeps the same random number so it can be counted with the
+            visit. Stores cannot see that number.
           </li>
         </LegalList>
       </LegalSection>
@@ -53,7 +55,9 @@ export default function PrivacyPage() {
           <li>a cookie that remembers which of your businesses you are buying for;</li>
           <li>a cookie with the random number for a store&apos;s visit counts;</li>
           <li>
-            your browser&apos;s own storage for your cart. It stays on your device until you order.
+            your browser&apos;s own storage for your cart, and for some display and import choices
+            in the workspace. We read the cart to show current prices, and save it only when you
+            order.
           </li>
         </LegalList>
       </LegalSection>
@@ -63,7 +67,9 @@ export default function PrivacyPage() {
           <li>to sign you in and show you only the businesses you belong to;</li>
           <li>to show your business&apos;s details to its team;</li>
           <li>to pass your order to the store, and show you its progress and bill;</li>
-          <li>to tell a store&apos;s team about new orders and requests;</li>
+          <li>
+            to tell a store&apos;s team about new orders, and its owners about trade price requests;
+          </li>
           <li>to show a store how many visits and orders it gets;</li>
           <li>to keep the service secure and fix problems.</li>
         </LegalList>
@@ -79,8 +85,14 @@ export default function PrivacyPage() {
             Cloudflare, to check at checkout that a guest is a person. It sees your internet address
             and details of your browser;
           </li>
-          <li>Resend, for emails to a store&apos;s team about new orders;</li>
-          <li>Sentry, for reports when something breaks, without names, numbers or addresses.</li>
+          <li>
+            Resend, for emails to a store&apos;s team about new orders, which include the
+            customer&apos;s name and the order total;
+          </li>
+          <li>
+            Sentry, for reports when something breaks. We remove personal details from them before
+            they are sent.
+          </li>
         </LegalList>
         <p>
           These services are outside Sri Lanka: Supabase stores data in Singapore, and the others
@@ -108,12 +120,12 @@ export default function PrivacyPage() {
             responsible for how they use them to deliver and stay in touch.
           </li>
           <li>
-            Anyone with the link to an order can open it, so share that link only with people who
-            should see it.
+            Anyone with the link to an order can see it, with your name, number, delivery address
+            and bill, so share it only with people who should see them.
           </li>
           <li>
-            A store you ask for trade prices sees your business&apos;s name, type and city, and your
-            message.
+            The owners of a store you ask for trade prices see your business&apos;s name, type and
+            city, and your message.
           </li>
           <li>
             A few DEALER staff can see business details and team members to help or to suspend a
@@ -128,7 +140,8 @@ export default function PrivacyPage() {
           the business is active, because a business must keep its records of sales. A store&apos;s
           owner can remove a guest&apos;s details from its orders and bills: they are replaced with
           &quot;Deleted customer&quot; and the totals stay. Ask the store, or ask us at the contact
-          address below, and we will remove or replace your personal data the same way.
+          address below. For an order placed for a business, or for your account, ask us at the same
+          address.{" "}
         </p>
       </LegalSection>
 
