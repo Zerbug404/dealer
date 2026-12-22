@@ -33,17 +33,22 @@ with app_schemas as (
   select 'trigger ' || pg_get_triggerdef(t.oid) from pg_trigger t join pg_proc p on p.oid = t.tgfoid
     join app_schemas s on s.oid = p.pronamespace where not t.tgisinternal
   union all
-  select 'constraint ' || c.conrelid::regclass || ' ' || c.conname || ' ' || pg_get_constraintdef(c.oid)
+  select 'constraint ' || c.conrelid::regclass || ' ' || c.conname || ' ' || pg_get_constraintdef(c.oid, true)
     from pg_constraint c join app_tables t on t.oid = c.conrelid
   union all
   select 'rls ' || t.name || c.relrowsecurity || c.relforcerowsecurity from app_tables t join pg_class c on c.oid = t.oid
   union all
-  select 'grant ' || t.name || ' ' || a.grantee::regrole || a.privilege_type
-    from app_tables t join pg_class c on c.oid = t.oid cross join lateral aclexplode(c.relacl) a where a.grantee <> 0
+  select 'grant ' || t.name || ' ' || case a.grantee when 0 then 'public' else a.grantee::regrole::text end || ' ' || a.privilege_type
+    from app_tables t join pg_class c on c.oid = t.oid
+    cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
   union all
-  select 'column grant ' || t.name || '.' || att.attname || ' ' || a.grantee::regrole || a.privilege_type
+  select 'schema grant ' || n.nspname || ' ' || case a.grantee when 0 then 'public' else a.grantee::regrole::text end || ' ' || a.privilege_type
+    from pg_namespace n join app_schemas s on s.oid = n.oid
+    cross join lateral aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) a
+  union all
+  select 'column grant ' || t.name || '.' || att.attname || ' ' || case a.grantee when 0 then 'public' else a.grantee::regrole::text end || ' ' || a.privilege_type
     from app_tables t join pg_attribute att on att.attrelid = t.oid and att.attnum > 0 and not att.attisdropped
-    cross join lateral aclexplode(att.attacl) a where a.grantee <> 0
+    cross join lateral aclexplode(att.attacl) a
   union all
   select 'execute ' || p.oid::regprocedure || ' ' || case a.grantee when 0 then 'public' else a.grantee::regrole::text end
     from pg_proc p join app_schemas s on s.oid = p.pronamespace
