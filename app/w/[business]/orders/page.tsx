@@ -22,6 +22,7 @@ import { formatWhatsapp } from "@/modules/accounts/rules";
 import { listMembers } from "@/modules/accounts/team";
 import { billForOrder } from "@/modules/billing/bills";
 import { getBillingSettings } from "@/modules/billing/settings";
+import { listOrderCustomers } from "@/modules/orders/order-customers";
 import { getOrderDetail, type OrderDetail } from "@/modules/orders/order-detail";
 import { listOrders, type OrderListRow } from "@/modules/orders/orders-list";
 import { orderStatusLabels } from "@/modules/orders/rules";
@@ -155,6 +156,7 @@ function activityEntries(
 async function Panel({
   businessId,
   userId,
+  isOwner,
   slug,
   orderId,
   timeZone,
@@ -162,6 +164,7 @@ async function Panel({
 }: {
   businessId: string;
   userId: string;
+  isOwner: boolean;
   slug: string;
   orderId: string;
   timeZone: string;
@@ -174,6 +177,15 @@ async function Panel({
     getBillingSettings(businessId, userId),
   ]);
   if (!order) return <OrderPanelNotFound closeHref={closeHref} />;
+  // Only an owner may delete a guest's details, and only while there are some.
+  const [guest] =
+    isOwner && order.source === "guest" && order.customerPhone
+      ? await listOrderCustomers(businessId, userId, {
+          guestsOnly: true,
+          phone: order.customerPhone,
+          limit: 1,
+        })
+      : [];
   const names = new Map(members.map((member) => [member.userId, member.name]));
   const panel: PanelOrder = {
     id: order.id,
@@ -182,6 +194,7 @@ async function Panel({
     placed: formatDateTime(order.submittedAt, timeZone),
     source: order.source,
     approvedBuyer: order.trade,
+    guest: guest ? { orders: guest.orders, openOrders: guest.openOrders } : null,
     customerName: order.customerName,
     customerPhone: order.customerPhone,
     customerWhatsapp: order.customerPhone ? formatWhatsapp(`+${order.customerPhone}`) : null,
@@ -432,7 +445,7 @@ async function Orders({
   searchParams: PageProps<"/w/[business]/orders">["searchParams"];
 }) {
   const [{ business: slug }, raw] = await Promise.all([params, searchParams]);
-  const { business, user } = await loadWorkspace(slug);
+  const { business, user, role } = await loadWorkspace(slug);
   const query = parseOrderListQuery(raw);
   const { rows, total, counts } = await listOrders(business.id, user.id, query, business.timeZone);
   const base = `/w/${business.slug}/orders`;
@@ -500,6 +513,7 @@ async function Orders({
             <Panel
               businessId={business.id}
               userId={user.id}
+              isOwner={role === "owner"}
               slug={business.slug}
               orderId={orderId}
               timeZone={business.timeZone}

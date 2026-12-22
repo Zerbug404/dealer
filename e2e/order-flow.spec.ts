@@ -365,6 +365,21 @@ for (const [label, viewport] of [
         order_submitted: 2,
         order_confirmed: 1,
       });
+
+    // The guest asks to be forgotten: their order stays, without saying who placed it.
+    await seller.goto(`/w/${store}/customers?show=guests`);
+    const guests = seller.getByRole("list", { name: "Guests" });
+    await guests.getByRole("button", { name: "Delete details of Nimal Perera" }).click();
+    const forget = seller.getByRole("dialog", { name: "Delete customer details?" });
+    await expect(forget.getByText("1 order is still open.", { exact: false })).toBeVisible();
+    await expectAccessible(seller);
+    await forget.getByRole("button", { name: "Delete details" }).click();
+    await expect(seller.getByText("Details deleted from 1 order")).toBeVisible();
+    await expect(seller.getByRole("heading", { name: "No guests yet" })).toBeVisible();
+    await seller.goto(`/w/${store}/orders?status=all&q=00001`);
+    await expect(
+      seller.getByText("Deleted customer").filter({ visible: true }).first(),
+    ).toBeVisible();
     await sellerContext.close();
     await buyerContext.close();
   });

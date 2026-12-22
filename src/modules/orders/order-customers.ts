@@ -15,6 +15,8 @@ export type OrderCustomer = {
   /** Where their newest delivery went; null when they only picked up. */
   address: string | null;
   orders: number;
+  /** Pending and confirmed orders. */
+  openOrders: number;
   firstOrderAt: Date;
   lastOrderAt: Date;
 };
@@ -26,7 +28,11 @@ export const guestPageSize = 200;
 export function listOrderCustomers(
   businessId: string,
   userId: string,
-  { guestsOnly = false, limit }: { guestsOnly?: boolean; limit: number },
+  {
+    guestsOnly = false,
+    phone,
+    limit,
+  }: { guestsOnly?: boolean; /** Digits: only this number. */ phone?: string; limit: number },
 ): Promise<OrderCustomer[]> {
   return withBusiness(
     businessId,
@@ -40,6 +46,7 @@ export function listOrderCustomers(
         phone: string;
         address: string | null;
         orders: number;
+        open_orders: number;
         first_order_at: string | Date;
         last_order_at: string | Date;
       }>(sql`
@@ -50,10 +57,12 @@ export function listOrderCustomers(
           (array_agg(o.delivery_address order by o.submitted_at desc)
             filter (where o.delivery_address is not null))[1] as address,
           count(*)::int as orders,
+          count(*) filter (where o.status in ('pending', 'confirmed'))::int as open_orders,
           min(o.submitted_at) as first_order_at, max(o.submitted_at) as last_order_at
         from orders o
         where o.business_id = ${businessId} and o.customer_phone <> ''
           ${guestsOnly ? sql`and o.source = 'guest'` : sql``}
+          ${phone ? sql`and o.customer_phone = ${phone}` : sql``}
         group by o.source, o.buyer_business_id,
           case when o.buyer_business_id is null then o.customer_phone end
         order by last_order_at desc, phone
@@ -66,6 +75,7 @@ export function listOrderCustomers(
         phone: row.phone,
         address: row.address,
         orders: Number(row.orders),
+        openOrders: Number(row.open_orders),
         firstOrderAt: new Date(row.first_order_at),
         lastOrderAt: new Date(row.last_order_at),
       }));
