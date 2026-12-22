@@ -1,10 +1,21 @@
 // Catalog reads for store pages (M2). They run only inside withStore, where the store
 // policies already limit rows to the store's active products; the filters here repeat
 // that so the intent is plain and a policy mistake cannot widen a result.
-import { and, asc, count, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { StoreContext } from "@/lib/tenancy";
 import { likePattern, variantLabel } from "./rules";
 import { categories, products, productVariants } from "./schema";
+
+/**
+ * True for a product (its business and id columns) that has a variant. `offset 0` makes
+ * Postgres look the variant up once per product. Without it, right after a large import,
+ * it thinks the store is nearly empty and compares every product with every variant:
+ * over 20 seconds a page for 3,000 products (store-speed.test.ts).
+ */
+function hasVariant(businessId: SQLWrapper, productId: SQLWrapper): SQL {
+  return sql`exists (select 1 from product_variants v
+    where v.business_id = ${businessId} and v.product_id = ${productId} offset 0)`;
+}
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,8 +28,7 @@ export async function countStoreProducts({ tx, storeId }: StoreContext): Promise
       and(
         eq(products.businessId, storeId),
         eq(products.status, "active"),
-        sql`exists (select 1 from product_variants v
-          where v.business_id = ${products.businessId} and v.product_id = ${products.id})`,
+        hasVariant(products.businessId, products.id),
       ),
     );
   return row?.total ?? 0;
@@ -188,8 +198,7 @@ export async function listStoreCategories({ tx, storeId }: StoreContext): Promis
         eq(categories.businessId, storeId),
         sql`exists (select 1 from products p where p.business_id = ${categories.businessId}
           and p.category_id = ${categories.id} and p.status = 'active'
-          and exists (select 1 from product_variants v
-            where v.business_id = p.business_id and v.product_id = p.id))`,
+          and ${hasVariant(sql`p.business_id`, sql`p.id`)})`,
       ),
     )
     .orderBy(asc(categories.position), asc(categories.name));
@@ -212,8 +221,7 @@ export async function listStoreCategoryTiles({
     from categories c
     join products p on p.business_id = c.business_id and p.category_id = c.id
       and p.status = 'active'
-      and exists (select 1 from product_variants v
-        where v.business_id = p.business_id and v.product_id = p.id)
+      and ${hasVariant(sql`p.business_id`, sql`p.id`)}
     where c.business_id = ${storeId}
     group by c.id
     order by c.position, c.name`);
@@ -230,8 +238,7 @@ export async function listStoreBrands({ tx, storeId }: StoreContext): Promise<st
   const rows = await tx.execute<{ brand: string }>(sql`
     select min(p.brand collate "C") as brand from products p
     where p.business_id = ${storeId} and p.status = 'active' and p.brand <> ''
-      and exists (select 1 from product_variants v
-        where v.business_id = p.business_id and v.product_id = p.id)
+      and ${hasVariant(sql`p.business_id`, sql`p.id`)}
     group by lower(p.brand) order by lower(p.brand) limit 200`);
   return rows.map((row) => row.brand);
 }

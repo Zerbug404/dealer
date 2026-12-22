@@ -20,7 +20,7 @@ import {
 
 export type TeamResult = { ok: true } | { ok: false; error: string };
 export type InviteResult =
-  | { ok: true; link: string; role: (typeof roles)[number]; expiresAt: string }
+  | { ok: true; id: string; link: string; role: (typeof roles)[number]; expiresAt: string }
   | { ok: false; error: string };
 
 const slugInput = z.string().min(1).max(60);
@@ -54,6 +54,7 @@ export async function createInviteAction(slug: string, role: string): Promise<In
     revalidatePath(`/w/${input.data.slug}/team`);
     return {
       ok: true,
+      id: invite.id,
       link: `${await siteOrigin()}/invite/${invite.token}`,
       role: invite.role,
       expiresAt: invite.expiresAt.toISOString(),

@@ -42,6 +42,7 @@ async function Team({ params }: { params: PageProps<"/w/[business]/team">["param
               slug={business.slug}
               businessName={business.name}
               timeZone={business.timeZone}
+              liveLinkIds={pending.map((link) => link.id)}
             />
           </CardBody>
         </Card>

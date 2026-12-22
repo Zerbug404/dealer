@@ -62,6 +62,8 @@ export type PanelOrder = {
   id: string;
   number: string;
   status: OrderStatus;
+  /** Sent back with a change, which is refused when the order is newer than this. */
+  version: string;
   placed: string;
   source: "guest" | "business";
   /** An approved trade list priced the order (stored on the order). */
@@ -252,7 +254,9 @@ export function OrderPanel({
 
   const move = (to: Move) =>
     run(to, async () => {
-      const result = await moveOrderAction(slug, order.id, to, reason).catch(() => null);
+      const result = await moveOrderAction(slug, order.id, to, reason, order.version).catch(
+        () => null,
+      );
       if (conflicted(result)) return;
       if (!result?.ok) {
         const error = result?.error ?? "The order could not be saved. Try again.";
@@ -641,6 +645,7 @@ export function OrderPanel({
                 slug={slug}
                 orderId={order.id}
                 orderNumber={order.number}
+                version={order.version}
                 lines={order.lines}
                 deliveryFee={order.method === "delivery" ? order.deliveryFee : 0}
                 discount={order.discount}

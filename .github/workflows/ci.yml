@@ -67,6 +67,9 @@ jobs:
       DATABASE_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       DATABASE_URL: postgresql://dealer_app:dealer_app@127.0.0.1:54322/postgres
     steps:
+      # The local Supabase listens here. Without this the runner sometimes hands one of these
+      # ports to an outgoing connection first, and Supabase cannot start.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
