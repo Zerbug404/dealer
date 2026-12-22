@@ -20,8 +20,8 @@ export function CartButton() {
       className={buttonClasses({ variant: "secondary", size: "lg", className: "shrink-0 px-3" })}
     >
       <ShoppingCart aria-hidden strokeWidth={1.5} />
-      <span className="sr-only">Cart</span>
-      <span className="sr-only">{count === 1 ? ", 1 item" : `, ${count} items`}</span>
+      {/* One text node: separate hidden spans can read as "Cart , 1 item". */}
+      <span className="sr-only">{count === 1 ? "Cart, 1 item" : `Cart, ${count} items`}</span>
       {count > 0 ? (
         <span
           aria-hidden
