@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { admin, createBusiness } from "@/test/tenancy";
 import { order } from "@/test/orders";
 import { issueBill } from "./bills";
-import { listBills } from "./bills-list";
+import { countOpenBills, listBills } from "./bills-list";
 import { parseBillListQuery } from "./list-query";
 import { recordPayment } from "./payments";
 
@@ -49,6 +49,8 @@ describe("listBills", () => {
     expect(all.rows[0]).toMatchObject({ voided: true, balance: 0, customerName: "Nimal Perera" });
     expect(all.rows[2]).toMatchObject({ status: "part_paid", balance: 203_996 - 100 });
 
+    expect(await countOpenBills(a.businessId, a.userId)).toBe(2);
+
     const unpaidTab = await listBills(a.businessId, a.userId, parseBillListQuery({}));
     expect(unpaidTab.rows.map((row) => row.id)).toEqual([unpaid.billId]);
     expect(unpaidTab.rows[0]!.orderNumber).toMatch(/^TB-\d{5}$/);
@@ -83,6 +85,7 @@ describe("listBills", () => {
       total: 0,
       counts: { unpaid: 0, part_paid: 0, paid: 0, all: 0 },
     });
+    expect(await countOpenBills(a.businessId, a.userId)).toBe(0);
     await expect(
       listBills(b.businessId, a.userId, parseBillListQuery({ status: "all" })),
     ).rejects.toThrow();

@@ -1,7 +1,7 @@
 // The seller's bills list (docs/specs/M5-billing.md, ticket 6): payment tabs with
 // counts and search. Bills copy the order number and buyer, so nothing here reads
 // another module's tables. Void bills are owed nothing, so they show under All only.
-import { and, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { withBusiness } from "@/lib/tenancy";
 import { likePattern } from "@/modules/catalog/rules";
 import { formatOrderNumber } from "@/modules/orders/rules";
@@ -105,5 +105,22 @@ export function listBills(
       total: counts[query.tab],
       counts,
     };
+  });
+}
+
+/** Bills still owed money (unpaid or part paid, not void), for the Overview. */
+export function countOpenBills(businessId: string, userId: string): Promise<number> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const [row] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(bills)
+      .where(
+        and(
+          eq(bills.businessId, businessId),
+          isNull(bills.voidedAt),
+          ne(bills.paymentStatus, "paid"),
+        ),
+      );
+    return Number(row?.count ?? 0);
   });
 }
