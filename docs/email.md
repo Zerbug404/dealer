@@ -1,0 +1,83 @@
+# Email
+
+Every automated email DEALER sends is built from one design system in `src/ui/email/`. No module writes its own HTML.
+
+| File | What it holds |
+| --- | --- |
+| `tokens.ts` | Colours, light and dark. A test keeps the light ones equal to `app/globals.css` |
+| `blocks.ts` | The building blocks: `text`, `section`, `button`, `code`, `summary`, `alert` |
+| `layout.ts` | `writeEmail(content, origin)`: header, card, safety notice, footer, HTML and plain text |
+| `samples.ts` | Examples for the preview and the tests |
+
+Preview: `pnpm dev`, then open `/dev/emails` (development builds only). Screenshots: `docs/design/email/`.
+
+## Adding an email
+
+1. In the module that owns the event, write a function that returns `EmailContent`: subject, preview line, heading, blocks and the reason the person got it. Pass plain text only; the blocks escape it.
+2. One `button` at most. A `summary` for facts and totals, an `alert` only when something needs attention.
+3. For codes and account changes, set `security`: what to do if the reader did not expect it.
+4. Never put a secret, an internal note, or a trade price the reader may not see in an email. Text typed by strangers stays out of the subject and preview.
+5. Test the words, who gets it, and who does not.
+
+6. Send it with `sendEmail` from `src/lib/email.ts`, after the work it reports is saved. A new kind of email gets a line in `senders` there. Count its recipients against `allEmailsKey` (`src/modules/orders/notifications.ts`): Resend's free plan allows 100 a day for the whole platform. When security emails are built, give them a share of their own and lower the order emails' limit to match, so a flood of orders cannot hold back a security warning.
+
+## Who emails come from
+
+Machines send from `notify.dealer.lk` through Resend. People write from `dealer.lk` through Hostinger. Keeping them on separate names means neither service's DNS records touch the other's, and trouble with one does not hurt delivery of the other.
+
+| Kind | From | Replies go to |
+| --- | --- | --- |
+| New orders (built) | `DEALER Orders <orders@notify.dealer.lk>` | The contact address at Hostinger |
+| Account security (later) | `DEALER Security <security@notify.dealer.lk>` | The contact address |
+| Bills and subscriptions (later) | `DEALER Billing <billing@notify.dealer.lk>` | The contact address, or the seller for a seller's bill |
+| Support and business conversations | A mailbox on `dealer.lk` | The same mailbox |
+
+Replies go to `NEXT_PUBLIC_CONTACT_EMAIL`. Until it is set, emails carry no reply address or help link, and a reply would bounce; set it before turning emails on.
+
+## DNS, at the company that manages dealer.lk
+
+Copy the exact values from each service's own screen; the ones below show what to expect.
+
+| For | Name | Records |
+| --- | --- | --- |
+| Hostinger mailboxes | `dealer.lk` | Two MX, one SPF (`v=spf1 include:_spf.mail.hostinger.com ~all`), three DKIM CNAMEs named `hostingermail-a`, `-b` and `-c._domainkey` |
+| Resend | `notify.dealer.lk` and names under it | One MX and one SPF (TXT) on `send.notify.dealer.lk`, one DKIM (TXT) on `resend._domainkey.notify.dealer.lk` |
+| Both | `_dmarc.dealer.lk` | One DMARC record. Start with `v=DMARC1; p=none; rua=mailto:` and a mailbox that exists |
+
+- Keep one SPF record on `dealer.lk`, and do not add Resend to it. Two SPF records on one name break both.
+- DMARC on `dealer.lk` also covers `notify.dealer.lk`. After two weeks of reports showing that both services pass, move it to `p=quarantine`, then `p=reject`. That stops others from sending as DEALER.
+
+## Turning it on
+
+1. Create the contact mailbox at Hostinger and set `NEXT_PUBLIC_CONTACT_EMAIL` in Vercel.
+2. Create the Resend account with two-step sign-in, add the domain `notify.dealer.lk`, add its records, and wait for "Verified".
+3. Leave open and click tracking off for the domain: it rewrites links and records what people do.
+4. Create an API key with sending access only, limited to that domain. Put it straight into Vercel as `RESEND_API_KEY`, for Production only, never in a chat or a file.
+5. Set `EMAIL_DOMAIN` to `notify.dealer.lk` for Production only, and redeploy.
+6. Place a test order, then check the email in Gmail, Outlook and Apple Mail, light and dark. In Gmail, "Show original" must say PASS for SPF, DKIM and DMARC.
+
+## Mail apps
+
+| Mail app | What it gets |
+| --- | --- |
+| Apple Mail (Mac, iPhone, iPad) | Light and dark versions as designed |
+| Outlook.com and Outlook phone apps | Light as designed. Dark: our colours where the app allows them, its own otherwise |
+| Outlook on Windows | Tables and Arial, square corners. Dark: the app changes the colours itself |
+| Gmail | Light as designed. Dark: the app changes the colours itself and gives senders no control |
+
+The logo sits on its own dark green tile, so it stays readable whatever an app does to the background. Images may be blocked: nothing depends on them, and the name DEALER is text.
+
+These are checked in a browser and by tests. Real Gmail, Outlook and Apple Mail need one test send each once Resend is connected.
+
+The logo is served from `/dealer-mark.png`. Sent emails keep pointing there, so never move or delete that file. It is traced from the founder's reference screen (`assets/brand/dealer-mark.svg`) until the original artwork is available.
+
+## What is sent, and what comes later
+
+| Email | When |
+| --- | --- |
+| New order, to the seller's members | Built (`src/modules/orders/notifications.ts`) |
+| Account security: two-step sign-in changed, admin access changed | First after launch |
+| Team invitations | After launch. Links are shared by hand today (decision 0007) |
+| Order confirmed and bill, to buyers | When buyers' email addresses are collected. Guests give only a WhatsApp number today |
+| Subscription receipts and reminders | With paid plans |
+| Verification codes | Only if sign-in ever needs them. Sign-in is with Google, so none are sent |

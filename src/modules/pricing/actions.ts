@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { maxPriceLists, priceListInput } from "./input";
@@ -68,11 +69,7 @@ function failed(error: unknown, where: string, message: string): PriceListResult
     return { ok: false, error: "Only an owner can change price lists." };
   }
   if (error instanceof NotFoundError) return listNotFound;
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  console.error(where, {
-    name: error instanceof Error ? error.name : typeof error,
-    code: (cause as { code?: string } | undefined)?.code,
-  });
+  logFailure(where, error);
   return { ok: false, error: message };
 }
 

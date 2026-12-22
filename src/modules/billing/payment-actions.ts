@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { NotFoundError } from "@/lib/tenancy";
 import { isoDate } from "@/lib/time";
 import { getBusinessDetails, listMyBusinesses } from "@/modules/accounts/businesses";
@@ -68,11 +69,7 @@ async function finish(
     }
   } catch (error) {
     if (error instanceof NotFoundError) return notFound;
-    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-    console.error(where, {
-      name: error instanceof Error ? error.name : typeof error,
-      code: (cause as { code?: string } | undefined)?.code,
-    });
+    logFailure(where, error);
     return { ok: false, error: "The payment was not saved. Try again." };
   }
   // The bill page, the order panel and their activity show the payment.

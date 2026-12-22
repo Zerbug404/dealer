@@ -49,7 +49,10 @@ for (const [label, viewport] of [
     // The title streams in after the page content on client navigation.
     await expect(guest).toHaveTitle(/^About · /);
     await expectAccessible(guest);
-    await guest.getByRole("link", { name: "Categories" }).click();
+    await guest
+      .getByRole("navigation", { name: "Store", exact: true })
+      .getByRole("link", { name: "Categories" })
+      .click();
     await expect(guest.getByRole("heading", { name: "No categories yet" })).toBeVisible();
     await guestContext.close();
   });
@@ -179,3 +182,49 @@ for (const [label, viewport] of [
     await guestContext.close();
   });
 }
+
+test("the bottom bar opens the store's main pages on a phone", async ({
+  browser,
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Bar Owner"), baseURL!);
+  const slug = uniqueSlug("bar");
+  await createBusiness(page, "Bar Traders", slug);
+  await seedProducts(slug, [{ name: "Bar cable", sku: "BAR-1", price: 99_000 }]);
+
+  const guestContext = await browser.newContext({ viewport: { width: 360, height: 780 } });
+  const guest = await guestContext.newPage();
+  await guest.goto(`/${slug}`);
+  const bar = guest.getByRole("navigation", { name: "Store shortcuts" });
+  await expect(bar.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  await bar.getByRole("link", { name: "Categories" }).click();
+  await expect(guest).toHaveURL(new RegExp(`/${slug}/categories$`));
+  await bar.getByRole("link", { name: "Home" }).click();
+  await guest
+    .getByRole("button", { name: /^Add Bar cable/ })
+    .first()
+    .click();
+  await bar.getByRole("link", { name: "Cart, 1 item" }).click();
+  await expect(guest).toHaveURL(new RegExp(`/${slug}/cart$`));
+
+  // Checkout keeps the bottom of the screen for its own button.
+  await guest.goto(`/${slug}/checkout`);
+  await expect(guest.getByRole("heading", { name: "Your details" })).toBeVisible();
+  await expect(bar).toHaveCount(0);
+
+  // Guests can read how their details are used before they give them.
+  for (const [name, href] of [
+    [/^Terms/, "/terms"],
+    [/^Privacy/, "/privacy"],
+  ] as const) {
+    await expect(guest.getByRole("link", { name })).toHaveAttribute("href", href);
+  }
+
+  // Account asks a guest to sign in.
+  await guest.goto(`/${slug}`);
+  await bar.getByRole("link", { name: "Account" }).click();
+  await expect(guest).toHaveURL(/\/sign-in/);
+  await guestContext.close();
+});

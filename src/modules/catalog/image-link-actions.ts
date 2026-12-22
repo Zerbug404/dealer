@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { toProductWebp, UnreadableImageError } from "@/lib/images";
+import { logFailure } from "@/lib/log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { fetchRemoteImage, isFetchableUrl, RemoteImageError } from "@/lib/remote-image";
 import {
   checkImageRoom,
   imageTarget,
   type ImagesResult,
-  logImageFailure,
   productNotFound,
   storeProductImage,
 } from "./image-storage";
@@ -80,7 +80,7 @@ export async function addProductImageFromLinkAction(
     if (error instanceof UnreadableImageError) {
       return { ok: false, error: "This link is not a PNG, JPG, WebP or GIF image." };
     }
-    logImageFailure("image link failed", error);
+    logFailure("image link failed", error);
     return { ok: false, error: "The image could not be added. Try again." };
   }
   if (!webp) return { ok: false, error: busyMessage };

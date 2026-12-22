@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { saveCheckoutSettings } from "./checkout";
@@ -54,11 +55,7 @@ export async function saveCheckoutSettingsAction(
       return { ok: false, error: "Only an owner can change checkout settings." };
     }
     if (error instanceof NotFoundError) return { ok: false, error: "This business was not found." };
-    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-    console.error("saveCheckoutSettingsAction failed", {
-      name: error instanceof Error ? error.name : typeof error,
-      code: (cause as { code?: string } | undefined)?.code,
-    });
+    logFailure("saveCheckoutSettingsAction failed", error);
     return { ok: false, error: "The checkout settings were not saved. Try again." };
   }
   revalidatePath(`/w/${business.slug}`, "layout");

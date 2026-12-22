@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { NotFoundError } from "@/lib/tenancy";
 import { maxCents, PriceTooHighError } from "@/lib/money";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
@@ -27,14 +28,6 @@ export type DeleteResult = { ok: true } | { ok: false; error: string };
 
 const slugInput = z.string().min(1).max(60);
 const notFound = { ok: false as const, error: "This product was not found. Reload the page." };
-
-function logFailure(where: string, error: unknown) {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  console.error(where, {
-    name: error instanceof Error ? error.name : typeof error,
-    code: (cause as { code?: string } | undefined)?.code,
-  });
-}
 
 /** The active business behind a store address, among the signed-in person's own. */
 async function myBusiness(userId: string, slug: unknown) {

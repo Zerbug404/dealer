@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { isStoreSlug, storePath } from "@/lib/store-path";
 import { storeIsOpen } from "@/lib/tenancy";
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/s/[stor
     }
     return response;
   } catch (error) {
-    console.error("store event failed", { name: error instanceof Error ? error.name : "unknown" });
+    logFailure("store event failed", error);
     return done();
   }
 }

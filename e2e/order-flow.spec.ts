@@ -62,7 +62,10 @@ async function placeOrder(
   await expect.poll(async () => (await countStoreEvents(store)).product_view).toBe(visits);
   await page.goto(`/${store}/products`);
   await page.getByRole("button", { name: "Add Desk lamp to cart" }).click();
-  await page.getByRole("link", { name: /^Cart, 1 item/ }).click();
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: /^Cart, 1 item/ })
+    .click();
   await page.getByRole("link", { name: "Check out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your details" })).toBeVisible();
   if (orderingFor) await expect(page.getByText("Ordering for")).toContainText(orderingFor);
