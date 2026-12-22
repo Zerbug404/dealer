@@ -1,14 +1,21 @@
 import { cn } from "@/lib/cn";
 
 /** The DEALER wordmark in the current text colour. Drawn from assets/brand/wordmark-flat.svg. */
-export function Logo({ className }: { className?: string }) {
+export function Logo({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  /** Slightly smaller on phones, for a header that also holds actions. */
+  compact?: boolean;
+}) {
   return (
     <svg
       role="img"
       aria-label="DEALER"
       viewBox="0 0 1746 378"
       fill="currentColor"
-      className={cn("h-6 w-auto shrink-0", className)}
+      className={cn("w-auto shrink-0", compact ? "h-5 sm:h-6" : "h-6", className)}
     >
       <path
         fillRule="evenodd"

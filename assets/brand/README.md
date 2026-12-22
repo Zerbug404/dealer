@@ -14,3 +14,5 @@ The official DEALER logo is the three-layer symbol and the custom "Dealer" wordm
 - Sent emails load `/dealer-mark.png`. Replace its contents if the logo changes, but never move or delete it.
 - The teal shades in the flat and gradient files are references, not product colours.
 - A store shows its own logo and accent colour, never this one.
+
+Screens with the logo in place: `docs/design/brand/` (1,440 px and 360 px).
