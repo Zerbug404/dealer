@@ -1,6 +1,7 @@
 import { Resolver } from "node:dns/promises";
 import https from "node:https";
 import { BlockList, isIP } from "node:net";
+import { looksLikeAcceptedImage } from "./images";
 
 // Fetches an image from a link a business put in an import file (M1 ticket 8).
 // The link is untrusted, so the request may only reach the public internet:
@@ -8,12 +9,16 @@ import { BlockList, isIP } from "node:net";
 // - the host is resolved once, every address is checked, and the request connects
 //   to the checked address, so a second DNS answer cannot swap in a private one;
 // - redirects are followed by hand, at most 3, and each hop is checked the same way;
-// - 10 seconds in all (DNS included), and at most 10 MB, counted while the body streams in.
+// - 10 seconds in all (DNS included), and at most 10 MB, counted while the body streams in;
+// - anything that does not start like an image is dropped at its first bytes, so a link to
+//   some other large file costs its site almost nothing.
 // The caller still decodes the bytes (sharp) before anything is stored.
 
 export const remoteImageMaxBytes = 10 * 1024 * 1024;
 const timeoutMs = 10_000;
 const maxRedirects = 3;
+// Enough to tell every accepted format apart (WebP needs the most).
+const signatureBytes = 12;
 const maxUrlLength = 2048;
 
 /** Why a link could not be fetched. The message is safe to show to the business. */
@@ -223,6 +228,7 @@ function requestOnce(
         }
         const chunks: Buffer[] = [];
         let size = 0;
+        let checked = false;
         response.on("data", (chunk: Buffer) => {
           size += chunk.length;
           if (size > remoteImageMaxBytes) {
@@ -231,6 +237,13 @@ function requestOnce(
             return;
           }
           chunks.push(chunk);
+          if (!checked && size >= signatureBytes) {
+            checked = true;
+            if (!looksLikeAcceptedImage(Buffer.concat(chunks), "link")) {
+              response.destroy();
+              fail("This link is not a PNG, JPG, WebP or GIF image.");
+            }
+          }
         });
         response.on("end", () => resolve({ kind: "image", bytes: Buffer.concat(chunks) }));
         response.on("error", () => fail("The image download stopped. Try again."));
