@@ -49,7 +49,7 @@ describe("listBills", () => {
     expect(all.rows[0]).toMatchObject({ voided: true, balance: 0, customerName: "Nimal Perera" });
     expect(all.rows[2]).toMatchObject({ status: "part_paid", balance: 203_996 - 100 });
 
-    expect(await countOpenBills(a.businessId, a.userId)).toBe(2);
+    expect(await countOpenBills(a.businessId, a.userId)).toEqual({ unpaid: 1, partPaid: 1 });
 
     const unpaidTab = await listBills(a.businessId, a.userId, parseBillListQuery({}));
     expect(unpaidTab.rows.map((row) => row.id)).toEqual([unpaid.billId]);
@@ -85,7 +85,7 @@ describe("listBills", () => {
       total: 0,
       counts: { unpaid: 0, part_paid: 0, paid: 0, all: 0 },
     });
-    expect(await countOpenBills(a.businessId, a.userId)).toBe(0);
+    expect(await countOpenBills(a.businessId, a.userId)).toEqual({ unpaid: 0, partPaid: 0 });
     await expect(
       listBills(b.businessId, a.userId, parseBillListQuery({ status: "all" })),
     ).rejects.toThrow();

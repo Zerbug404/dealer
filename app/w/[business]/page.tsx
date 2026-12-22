@@ -26,15 +26,12 @@ import {
 } from "@/lib/ranges";
 import { formatDate, greeting } from "@/lib/time";
 import { countEvents, eventsByDay } from "@/modules/analytics/queries";
-import { countOpenBills } from "@/modules/billing/bills-list";
-import { countPendingOrders } from "@/modules/orders/orders-list";
 import {
   dailyOrderTotals,
   orderTotals,
   recentOrders,
   topSellingProducts,
 } from "@/modules/orders/overview";
-import { countOpenTradeRequests } from "@/modules/pricing/trade-requests";
 import { Badge } from "@/ui/badge";
 import { DailyChart } from "@/ui/chart";
 import { StatCard } from "@/ui/stat-card";
@@ -51,7 +48,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { storeDomain } from "@/lib/site";
 import { getCheckoutSettings } from "@/modules/orders/checkout";
 import { RangePicker } from "./range-picker";
-import { loadWorkspace } from "./workspace";
+import { loadWaiting, loadWorkspace } from "./workspace";
 
 export const metadata: Metadata = { title: "Overview · DEALER" };
 
@@ -190,30 +187,27 @@ async function Overview({
   const chart = parseChart(raw.chart);
   const range = { days, timeZone: business.timeZone };
   const owner = role === "owner";
-  const [totals, visits, products, recent, top, pending, openBills, ownerData, daily] =
-    await Promise.all([
-      orderTotals(business.id, user.id, range),
-      countEvents(business.id, user.id, "visit", range),
-      productTotals(business.id, user.id),
-      recentOrders(business.id, user.id),
-      topSellingProducts(business.id, user.id, range),
-      countPendingOrders(business.id, user.id),
-      countOpenBills(business.id, user.id),
-      owner
-        ? Promise.all([
-            listMembers(business.id, user.id),
-            getStorefrontSettings(business.id, user.id),
-            hasTradePriceList(business.id, user.id),
-            getCheckoutSettings(business.id, user.id),
-            countOpenTradeRequests(business.id, user.id),
-          ])
-        : null,
-      chart === "visits"
-        ? eventsByDay(business.id, user.id, "visit", range)
-        : dailyOrderTotals(business.id, user.id, range).then(
-            (byDay) => new Map([...byDay].map(([day, value]) => [day, value[chart]])),
-          ),
-    ]);
+  const [totals, visits, products, recent, top, waiting, ownerData, daily] = await Promise.all([
+    orderTotals(business.id, user.id, range),
+    countEvents(business.id, user.id, "visit", range),
+    productTotals(business.id, user.id),
+    recentOrders(business.id, user.id),
+    topSellingProducts(business.id, user.id, range),
+    loadWaiting(slug),
+    owner
+      ? Promise.all([
+          listMembers(business.id, user.id),
+          getStorefrontSettings(business.id, user.id),
+          hasTradePriceList(business.id, user.id),
+          getCheckoutSettings(business.id, user.id),
+        ])
+      : null,
+    chart === "visits"
+      ? eventsByDay(business.id, user.id, "visit", range)
+      : dailyOrderTotals(business.id, user.id, range).then(
+          (byDay) => new Map([...byDay].map(([day, value]) => [day, value[chart]])),
+        ),
+  ]);
   const points = rangeDates(range).map((date) => ({ date, value: daily.get(date) ?? 0 }));
   // The first given name, skipping a title such as "Mr" or "Dr".
   const names = user.name.includes("@") ? [] : user.name.split(/\s+/);
@@ -265,22 +259,8 @@ async function Overview({
       ]
     : [];
   const stepsLeft = steps.filter((step) => !step.done).length;
-  const tradeRequests = ownerData?.[4] ?? 0;
   const actions: ActionItem[] = [
-    ...(pending > 0
-      ? [{ label: plural(pending, "pending order", "pending orders"), href: `${base}/orders` }]
-      : []),
-    ...(tradeRequests > 0
-      ? [
-          {
-            label: plural(tradeRequests, "trade request", "trade requests"),
-            href: `${base}/trade-requests`,
-          },
-        ]
-      : []),
-    ...(openBills > 0
-      ? [{ label: plural(openBills, "unpaid bill", "unpaid bills"), href: `${base}/bills` }]
-      : []),
+    ...waiting.items,
     ...(stepsLeft > 0 && totals.anyOrders
       ? [{ label: plural(stepsLeft, "setup step left", "setup steps left"), href: "#setup" }]
       : []),
