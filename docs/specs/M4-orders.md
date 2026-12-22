@@ -69,7 +69,7 @@ Staff can work orders (edit, confirm, decline, complete, cancel, notes) but cann
 6. Buyer order page `/o/{token}` and Purchases.
 7. Orders list: tabs, counts, search, filters, CSV export, sidebar pill.
 8. Order panel: details, edit while pending, discount, notes and activity, confirm, decline, complete, cancel, Send on WhatsApp.
-9. Turnstile on guest checkout: guests pass Cloudflare's check before the order is saved; signed-in buyers skip it. Without `TURNSTILE_SECRET_KEY`, production refuses guest orders.
+9. Turnstile on guest checkout: guests pass Cloudflare's check before the order is saved; signed-in buyers skip it. Without `TURNSTILE_SECRET_KEY`, production refuses guest orders. Checked on the live site by the founder on 2026-12-22: the challenge passed, the order was saved and WhatsApp opened.
 10. End-to-end flow at 360 px and 1,440 px: guest and approved buyer order, seller edits, confirms and shares; page-data checks; analytics events.
 
 ## Acceptance criteria

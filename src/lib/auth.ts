@@ -22,3 +22,21 @@ export async function requireUser(next?: string): Promise<CurrentUser> {
   if (!user) redirect(signInPath(next));
   return user;
 }
+
+/**
+ * The signed-in user and whether this session passed two-step sign-in (Supabase
+ * assurance level aal2, from the verified token). For platform admin pages and
+ * actions, with `withAdmin`.
+ */
+export async function getAdminSession(): Promise<(CurrentUser & { twoStep: boolean }) | null> {
+  await io();
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub) return null;
+  return {
+    id: claims.sub,
+    email: typeof claims.email === "string" ? claims.email : "",
+    twoStep: claims.aal === "aal2",
+  };
+}
