@@ -5,6 +5,7 @@ import { signInWithGoogle } from "@/modules/accounts/auth-actions";
 import { Button } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { GoogleMark } from "@/ui/google-mark";
+import { Logo } from "@/ui/logo";
 import Link from "next/link";
 
 // The address can carry ?next=/invite/{token}, so keep it out of referrers and search engines.
@@ -48,6 +49,7 @@ export default function SignInPage(props: PageProps<"/sign-in">) {
     <main className="flex flex-1 items-center justify-center px-4 py-16">
       <Card className="w-full max-w-sm">
         <CardBody className="flex flex-col gap-6">
+          <Logo className="self-start text-brand-900" />
           <div className="flex flex-col gap-1">
             <h1 className="text-title-sm font-semibold">Sign in to DEALER</h1>
             <p className="text-body text-text-secondary">
