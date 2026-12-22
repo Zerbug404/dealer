@@ -2,6 +2,7 @@ import { Shapes } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { productImageUrl } from "@/lib/storage";
+import { storePath } from "@/lib/store-path";
 import { Skeleton } from "@/ui/skeleton";
 import { productCountLabel, storeProductSearch } from "@/modules/storefront/rules";
 import type { StoreCategoryTile } from "@/modules/catalog/store";
@@ -15,7 +16,7 @@ export function CategoryTiles({ slug, tiles }: { slug: string; tiles: StoreCateg
         return (
           <li key={tile.slug} className="flex">
             <Link
-              href={`/s/${slug}/products${storeProductSearch({ category: tile.slug })}`}
+              href={storePath(slug, `/products${storeProductSearch({ category: tile.slug })}`)}
               className="flex w-full flex-col items-start gap-2 rounded-lg border border-border bg-surface p-3 hover:border-border-strong sm:flex-row sm:items-center sm:gap-3"
             >
               <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-accent-tint text-accent">

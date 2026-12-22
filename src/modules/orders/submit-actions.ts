@@ -5,7 +5,8 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { siteOrigin } from "@/lib/site-origin";
 import { maxTurnstileTokenLength, verifyTurnstile } from "@/lib/turnstile";
-import { NotFoundError, storeSlugPattern, withStore } from "@/lib/tenancy";
+import { storeSlugPattern } from "@/lib/store-path";
+import { NotFoundError, withStore } from "@/lib/tenancy";
 import { buyerBusinessesFor, pickBuyer, rememberedBuyer } from "@/modules/pricing/buying-as";
 import { loadStore } from "@/modules/storefront/queries";
 import { readStoreSession, storeSessionCookie, whatsappChatLink } from "@/modules/storefront/rules";
@@ -140,7 +141,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
         throw error;
       }),
   ]);
-  // Checkout lives under /s/{slug}, the cookie's path, so this is this store's session.
+  // Checkout lives under /{slug}, the cookie's path, so this is this store's session.
   // The store's visit session groups the order with the visit for analytics and limits
   // repeated submits. It never identifies the buyer.
   const sessionId =

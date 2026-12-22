@@ -61,7 +61,7 @@ const bannerAlt = z
   );
 
 // A banner may link somewhere: a web address (https only) or a path on this site
-// such as /s/{store}/products. Nothing else (no javascript:, mailto:, http: or
+// such as /{store}/products. Nothing else (no javascript:, mailto:, http: or
 // protocol-relative //host links), and never a user name or password in the address.
 const sitePathPattern = /^\/(?![/\\])[^\s\\]*$/;
 
@@ -83,7 +83,7 @@ const bannerLink = z
   .transform((text) => text.trim())
   .refine(
     (text) => text === "" || (!/[\p{Cc}\p{Cf}]/u.test(text) && isBannerLink(text)),
-    "Use a web address that starts with https://, or a page of your store such as /s/your-store/products.",
+    "Use a web address that starts with https://, or a page of your store such as /your-store/products.",
   )
   // Web addresses are kept in their normal form, as the browser would read them.
   .transform((text) => (text.startsWith("https://") ? new URL(text).href : text))

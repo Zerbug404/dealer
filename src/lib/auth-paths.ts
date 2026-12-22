@@ -1,3 +1,5 @@
+import { storeRoute } from "./store-path";
+
 /** Where to go after signing in. Only same-site paths are allowed, so `next` cannot redirect elsewhere. */
 export function safeNextPath(next: string | null | undefined, fallback = "/w"): string {
   if (!next) return fallback;
@@ -26,9 +28,9 @@ export function isWorkspacePath(pathname: string): boolean {
 
 /**
  * A store page to return to after creating a business (for example a store's
- * trade prices page), or null. Only same-site paths under /s/ are kept.
+ * trade prices page), or null. Only paths of a store on this site are kept.
  */
 export function storeReturnPath(next: string | null | undefined): string | null {
   const path = safeNextPath(next, "");
-  return path.startsWith("/s/") ? path : null;
+  return storeRoute(path.split(/[?#]/)[0]!) ? path : null;
 }

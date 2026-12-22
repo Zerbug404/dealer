@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Role } from "@/modules/accounts/schema";
 import { appDatabase, type Transaction } from "./db";
+import { isStoreSlug } from "./store-path";
 
 /** The business does not exist or the user is not a member. Shown as a 404 page. */
 export class NotFoundError extends Error {
@@ -99,11 +100,9 @@ export async function withGuest<T>(fn: (context: { tx: Transaction }) => Promise
 export type StoreContext = { tx: Transaction; storeId: string };
 
 // Lowercase letters and digits in groups joined by single hyphens.
-export const storeSlugPattern = /^[a-z0-9]+(?:[-][a-z0-9]+)*$/;
-
 async function enterStore(tx: Transaction, slug: string): Promise<string> {
   const normalized = slug.toLowerCase();
-  if (normalized.length > 60 || !storeSlugPattern.test(normalized)) throw new NotFoundError();
+  if (!isStoreSlug(normalized)) throw new NotFoundError();
   const rows = await tx.execute<{ id: string | null }>(
     sql`select app.store_id_for_slug(${normalized}) as id`,
   );
@@ -111,11 +110,6 @@ async function enterStore(tx: Transaction, slug: string): Promise<string> {
   if (!storeId) throw new NotFoundError();
   await tx.execute(sql`select set_config('app.store_id', ${storeId}, true)`);
   return storeId;
-}
-
-/** True when the slug could name a store (lowercase, at most 60 characters). */
-export function isStoreSlug(slug: string) {
-  return slug.length <= 60 && storeSlugPattern.test(slug);
 }
 
 /** True when the slug names an active store. Reads nothing else. */

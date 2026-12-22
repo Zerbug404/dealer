@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { signInPath } from "@/lib/auth-paths";
+import { storePath } from "@/lib/store-path";
 import { formatDate } from "@/lib/time";
 import { buyerBusinessesFor, pickBuyer, rememberedBuyer } from "@/modules/pricing/buying-as";
 import { nextTradeRequestAt } from "@/modules/pricing/rules";
@@ -108,7 +109,7 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
   const { store: slug } = await params;
   const store = await loadStore(slug);
   if (!store) return null;
-  const here = `/s/${store.slug}/trade`;
+  const here = storePath(store.slug, "/trade");
 
   const user = await getCurrentUser();
   if (!user) {

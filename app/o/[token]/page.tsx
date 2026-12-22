@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { formatMoney } from "@/lib/money";
 import { siteOrigin } from "@/lib/site-origin";
+import { storePath } from "@/lib/store-path";
 import { formatDateTime } from "@/lib/time";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import { getBillByToken } from "@/modules/billing/bill-link";
@@ -94,7 +95,7 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
     <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 py-6 sm:py-8 lg:px-6">
       <div className="flex flex-col gap-3">
         <Link
-          href={`/s/${order.storeSlug}`}
+          href={storePath(order.storeSlug)}
           className="inline-flex min-h-touch items-center self-start text-body font-medium text-accent underline-offset-4 hover:underline"
         >
           {order.storeName}

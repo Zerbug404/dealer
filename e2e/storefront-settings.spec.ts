@@ -42,7 +42,7 @@ test("an owner styles the store and buyers see it", async ({ page, context, brow
 
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
-  await guest.goto(`/s/${slug}`);
+  await guest.goto(`/${slug}`);
   await expect(guest.getByText("Open on Sundays")).toBeVisible();
   await expect(guest.locator('[data-accent="blue"]')).toHaveCount(1);
   await expect(guest.getByRole("heading", { name: "New arrivals" })).toBeVisible();
@@ -76,7 +76,7 @@ test("an owner adds a banner with a link and can hide it again", async ({
 
   await page.getByLabel("Banner 1 description").fill("Summer sale on lamps");
   // A link needs button text before the page saves.
-  await page.getByLabel("Banner 1 link").fill(`/s/${slug}/products`);
+  await page.getByLabel("Banner 1 link").fill(`/${slug}/products`);
   await page.getByLabel("Show banners on the store home").check();
   await page.getByRole("button", { name: "Save storefront" }).click();
   await expect(page.getByText("Check the link and button text for banner 1.")).toBeVisible();
@@ -96,10 +96,10 @@ test("an owner adds a banner with a link and can hide it again", async ({
 
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
-  await guest.goto(`/s/${slug}`);
+  await guest.goto(`/${slug}`);
   const banners = guest.getByRole("region", { name: "Store banners" });
   const link = banners.getByRole("link", { name: /Shop lamps/ });
-  await expect(link).toHaveAttribute("href", `/s/${slug}/products`);
+  await expect(link).toHaveAttribute("href", `/${slug}/products`);
   await expect(banners.locator('source[media="(max-width: 639px)"]')).toHaveCount(1);
 
   // Turning banners off keeps the banner but shows nothing on the store.

@@ -301,12 +301,12 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
                         <Field
                           id={`banner-link-${index}`}
                           label={`Banner ${number} link`}
-                          hint={`Optional. A page of your store, such as /s/${slug}/products, or an https:// address.`}
+                          hint={`Optional. A page of your store, such as /${slug}/products, or an https:// address.`}
                           error={errors.link}
                           className="sm:col-span-2"
                         >
                           <Input
-                            // Text, not type="url": a store path like /s/acme/products is allowed.
+                            // Text, not type="url": a store path like /acme/products is allowed.
                             inputMode="url"
                             autoComplete="off"
                             value={slide.link}

@@ -7,7 +7,7 @@
 | Owner | Full control of a business: settings, prices, staff, orders. |
 | Staff | Can manage products and orders; cannot change settings, price lists, trade access or staff. |
 | Platform admin | DEALER staff who can find, suspend and restore businesses. Every action is audited. |
-| Storefront / store | The public pages of a business at `/s/{slug}` (later `/{slug}`). |
+| Storefront / store | The public pages of a business at `/{slug}`. |
 | Buyer | Anyone ordering from a store: a guest, or a signed-in user acting for their own business. |
 | Guest | A buyer who is not signed in. Identified on an order by name and WhatsApp number. |
 | Product | An item a business sells. Has at least one variant. |

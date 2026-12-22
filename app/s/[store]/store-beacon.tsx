@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { storePath } from "@/lib/store-path";
 
 const productPath = /^\/s\/[^/]+\/products\/([0-9a-f-]{36})$/i;
 
@@ -17,7 +18,7 @@ export function StoreBeacon({ slug }: { slug: string }) {
     const body = new Blob([JSON.stringify(productId ? { productId } : {})], {
       type: "application/json",
     });
-    navigator.sendBeacon(`/s/${slug}/events`, body);
+    navigator.sendBeacon(storePath(slug, "/events"), body);
   }, [slug, pathname]);
   return null;
 }

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { storePath } from "@/lib/store-path";
 import { getStorefrontSettings } from "@/modules/accounts/businesses";
 import { buttonClasses } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
@@ -35,7 +36,7 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
           </p>
         </div>
         <a
-          href={`/s/${business.slug}`}
+          href={storePath(business.slug)}
           target="_blank"
           rel="noopener noreferrer"
           className={buttonClasses({ variant: "secondary" })}

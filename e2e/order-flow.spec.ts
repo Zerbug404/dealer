@@ -50,7 +50,7 @@ async function placeOrder(
   phone: string,
   orderingFor?: string,
 ) {
-  await page.goto(`/s/${store}/products`);
+  await page.goto(`/${store}/products`);
   // An add to cart counts only after the session's visit is recorded.
   await expect.poll(async () => (await countStoreEvents(store)).visit).toBe(visits);
   // Each buyer looks at the lamp first, so the funnel has product views.
@@ -60,7 +60,7 @@ async function placeOrder(
     .click();
   await expect(page.getByRole("heading", { level: 2, name: "Desk lamp" })).toBeVisible();
   await expect.poll(async () => (await countStoreEvents(store)).product_view).toBe(visits);
-  await page.goto(`/s/${store}/products`);
+  await page.goto(`/${store}/products`);
   await page.getByRole("button", { name: "Add Desk lamp to cart" }).click();
   await page.getByRole("link", { name: /^Cart, 1 item/ }).click();
   await page.getByRole("link", { name: "Check out", exact: true }).click();
@@ -115,7 +115,7 @@ for (const [label, viewport] of [
     const guest = await guestContext.newPage();
     const received: Promise<string>[] = [];
     guest.on("response", (response) => {
-      if (new URL(response.url()).pathname.startsWith(`/s/${store}`)) {
+      if (new URL(response.url()).pathname.startsWith(`/${store}`)) {
         received.push(response.text().catch(() => ""));
       }
     });

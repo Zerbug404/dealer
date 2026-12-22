@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
+import { publicStorePath, storePath } from "@/lib/store-path";
 
 /** Store tabs. Only pages that exist are listed. */
 export function StoreNav({ slug, offersTrade }: { slug: string; offersTrade: boolean }) {
-  const pathname = usePathname();
+  const pathname = publicStorePath(usePathname());
   const list = useRef<HTMLUListElement>(null);
-  const base = `/s/${slug}`;
+  const base = storePath(slug);
   // On narrow screens the tabs scroll sideways; keep the current one in view.
   useEffect(() => {
     list.current
@@ -17,21 +18,21 @@ export function StoreNav({ slug, offersTrade }: { slug: string; offersTrade: boo
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [pathname]);
   const items = [
-    { href: base, label: "Home", active: pathname.toLowerCase() === base },
+    { href: base, label: "Home", active: pathname === base },
     {
       href: `${base}/products`,
       label: "Products",
-      active: pathname.toLowerCase().startsWith(`${base}/products`),
+      active: pathname.startsWith(`${base}/products`),
     },
     {
       href: `${base}/categories`,
       label: "Categories",
-      active: pathname.toLowerCase().startsWith(`${base}/categories`),
+      active: pathname.startsWith(`${base}/categories`),
     },
     {
       href: `${base}/about`,
       label: "About",
-      active: pathname.toLowerCase().startsWith(`${base}/about`),
+      active: pathname.startsWith(`${base}/about`),
     },
     // Only stores with a price list besides Retail offer trade prices.
     ...(offersTrade
@@ -39,7 +40,7 @@ export function StoreNav({ slug, offersTrade }: { slug: string; offersTrade: boo
           {
             href: `${base}/trade`,
             label: "Trade prices",
-            active: pathname.toLowerCase().startsWith(`${base}/trade`),
+            active: pathname.startsWith(`${base}/trade`),
           },
         ]
       : []),
