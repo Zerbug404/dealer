@@ -41,6 +41,7 @@ describe("issuing a bill", () => {
       number: "LA-B00001",
       label: "bill",
       total: bill!.total,
+      paidTotal: 0,
       paymentStatus: "unpaid",
       voided: false,
     });

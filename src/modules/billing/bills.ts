@@ -152,6 +152,7 @@ export async function billForOrder(businessId: string, userId: string, orderId: 
         prefix: bills.numberPrefix,
         label: bills.label,
         total: bills.total,
+        paidTotal: bills.paidTotal,
         paymentStatus: bills.paymentStatus,
         voidedAt: bills.voidedAt,
       })
@@ -163,6 +164,7 @@ export async function billForOrder(businessId: string, userId: string, orderId: 
       number: formatBillNumber(row.prefix, row.number),
       label: row.label,
       total: row.total,
+      paidTotal: row.paidTotal,
       paymentStatus: row.paymentStatus,
       voided: row.voidedAt !== null,
     };
