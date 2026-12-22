@@ -1,7 +1,15 @@
 // Proves that a backup restores: node scripts/backup/restore-test.mjs [folder]
 // Restores into a new, throwaway database on this computer, compares every table with the
 // backup, then deletes the throwaway database. It never connects to a hosted project.
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { differences, docker, readManifest, requireDocker, supabase } from "./supabase.mjs";
@@ -86,9 +94,11 @@ if (process.argv[1] === import.meta.filename) {
   try {
     const latest = () =>
       readdirSync(root)
+        .filter((name) => existsSync(join(root, name, "manifest.json")))
         .sort((a, b) => a.slice(20).localeCompare(b.slice(20)))
         .at(-1);
-    const folder = process.argv[2] ?? join(root, latest() ?? "");
+    const folder = process.argv[2] ?? (existsSync(root) && latest() && join(root, latest()));
+    if (!folder) throw new Error("There is no finished backup yet. Run backup.mjs first.");
     console.log(`Testing ${folder}`);
     const found = restoreTest(folder);
     if (found.length > 0) throw new Error(`The restored copy is different:\n${found.join("\n")}`);

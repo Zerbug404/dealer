@@ -1,7 +1,7 @@
 // Backs up a hosted Supabase project to this computer: node scripts/backup/backup.mjs production
 // Read-only for the project. The files hold customer details: they go to a private folder
 // in your home folder, never into this repository. See docs/backups.md.
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isProjectId, supabaseProjects } from "../../src/lib/supabase-projects.mjs";
@@ -68,7 +68,7 @@ if (process.argv[1] === import.meta.filename) {
     console.error("Say which project: node scripts/backup/backup.mjs production");
     process.exit(1);
   }
-  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
   const folder = process.argv[3] ?? join(homedir(), "dealer-backups", `${id}-${stamp}`);
   try {
     const manifest = local ? backup([], folder, process.cwd()) : backup([`--remote=${id}`], folder);
@@ -81,6 +81,8 @@ if (process.argv[1] === import.meta.filename) {
       `Folder: ${folder}\nNext, prove that it restores:\n  node scripts/backup/restore-test.mjs`,
     );
   } catch (error) {
+    // Half a backup is customer data that nobody can use. A folder you named is left alone.
+    if (!process.argv[3]) rmSync(folder, { recursive: true, force: true });
     console.error(`\nNo usable backup was made. ${error.message}`);
     process.exit(1);
   }
