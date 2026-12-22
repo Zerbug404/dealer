@@ -15,7 +15,7 @@ The end-to-end tests run both scripts on every pull request (`e2e/backup.spec.ts
 
 ## Restoring for real
 
-Into a new project, in the order `restore-test.mjs` uses: `roles.sql`, `prepare.sql`, `schema.sql`, `data.sql`, `extras.sql`, then upload `files`. Never skip `prepare.sql`: a new Supabase project gives its public API roles access to every new table, and the other files do not take that back.
+Into a new project, in the order `restore-test.mjs` uses: `roles.sql`, `prepare.sql`, `schema.sql`, `data.sql`, `extras.sql`, then upload `files`. Before `data.sql`, run `set session_replication_role = replica;` in the same session, so no trigger changes what goes in. `data.sql` itself pauses the triggers that run even then (the admin access log) and turns them back on. Never skip `prepare.sql`: a new Supabase project gives its public API roles access to every new table, and the other files do not take that back.
 
 ## What a backup leaves out
 
