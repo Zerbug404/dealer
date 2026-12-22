@@ -241,6 +241,16 @@ for (const [label, viewport] of [
     const wrongPath = `${orderPath.slice(0, -1)}${orderPath.endsWith("A") ? "B" : "A"}`;
     expect((await buyer.request.get(`${wrongPath}/bill/pdf`)).status()).toBe(404);
 
+    // The Overview counts the confirmed sale and lists the order.
+    await seller.goto(`/w/${store}?range=7`);
+    await expect(seller.getByRole("link", { name: "7 days" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(seller.getByText("Sales", { exact: true })).toBeVisible();
+    await expect(seller.getByRole("heading", { name: "Recent orders" })).toBeVisible();
+    await expectAccessible(seller);
+
     // Every step is counted, and nothing the seller did in the workspace is.
     await expect
       .poll(() => countStoreEvents(store))
