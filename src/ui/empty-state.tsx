@@ -18,7 +18,7 @@ export function EmptyState({ icon: Icon, title, description, action, className }
         <Icon aria-hidden className="size-6" strokeWidth={1.5} />
       </div>
       <div className="flex max-w-sm flex-col gap-1">
-        <h3 className="text-title-sm font-semibold text-text">{title}</h3>
+        <h2 className="text-title-sm font-semibold text-text">{title}</h2>
         <p className="text-body text-text-secondary">{description}</p>
       </div>
       {action}
