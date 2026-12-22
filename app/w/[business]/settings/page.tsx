@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { storeDomain } from "@/lib/site";
 import { logoUrl } from "@/lib/storage";
 import { formatWhatsapp } from "@/modules/accounts/rules";
+import { getBillingSettings } from "@/modules/billing/settings";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { loadWorkspace } from "../workspace";
+import { BillingForm } from "./billing-form";
 import { DetailsForm } from "./details-form";
 import { LogoForm } from "./logo-form";
 
@@ -14,9 +16,10 @@ export const metadata: Metadata = { title: "Settings · DEALER" };
 
 async function Settings({ params }: { params: PageProps<"/w/[business]/settings">["params"] }) {
   const { business: slug } = await params;
-  const { role, business } = await loadWorkspace(slug);
+  const { role, business, user } = await loadWorkspace(slug);
   // Staff cannot change settings (docs/glossary.md), so the page does not exist for them.
   if (role !== "owner") notFound();
+  const billing = await getBillingSettings(business.id, user.id);
 
   return (
     <div className="flex flex-col gap-6">
@@ -51,6 +54,15 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
           />
         </CardBody>
       </Card>
+      <Card className="max-w-3xl">
+        <CardHeader
+          title="Billing"
+          description="Bills show your legal name (or business name), address and WhatsApp number from the details above."
+        />
+        <CardBody>
+          <BillingForm slug={business.slug} initial={billing} />
+        </CardBody>
+      </Card>
     </div>
   );
 }
@@ -60,6 +72,7 @@ function SettingsSkeleton() {
     <div className="flex flex-col gap-6" aria-busy="true">
       <Skeleton className="h-9 w-40" />
       <Skeleton className="h-80 w-full max-w-3xl rounded-lg sm:h-52" />
+      <Skeleton className="h-96 w-full max-w-3xl rounded-lg" />
       <Skeleton className="h-96 w-full max-w-3xl rounded-lg" />
     </div>
   );
