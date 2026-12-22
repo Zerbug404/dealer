@@ -39,10 +39,10 @@ test("an import file is matched, previewed and saved", async ({ page, context, b
 
   await page.getByRole("button", { name: "Check rows" }).click();
   const totals = page.getByRole("list", { name: "Preview totals" });
-  await expect(totals).toContainText("1New");
-  await expect(totals).toContainText("1Updated");
-  await expect(totals).toContainText("1No change");
-  await expect(totals).toContainText("2Errors");
+  await expect(totals).toContainText("New1");
+  await expect(totals).toContainText("Updated1");
+  await expect(totals).toContainText("No change1");
+  await expect(totals).toContainText("Errors2");
   await expect(page.getByText("SKU PWB-20000 is already used on row 2.")).toBeVisible();
   await expect(page.getByText("Add a Retail price for this new product.")).toBeVisible();
   await expectAccessible(page);
@@ -53,7 +53,7 @@ test("an import file is matched, previewed and saved", async ({ page, context, b
 
   await page.getByRole("button", { name: "Import 2 rows" }).click();
   await expect(page.getByText("Import finished. 1 added, 1 updated.")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Import totals" })).toContainText("2Errors");
+  await expect(page.getByRole("list", { name: "Import totals" })).toContainText("Errors2");
   await expectAccessible(page);
 
   await page.getByRole("link", { name: "View products" }).click();
