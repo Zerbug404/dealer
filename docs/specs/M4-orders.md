@@ -1,6 +1,6 @@
 # M4 Checkout, WhatsApp and orders
 
-Weeks 8 to 10 · Status: planned
+Weeks 8 to 10 · Status: done, except ticket 9 (Turnstile, waiting for Cloudflare keys)
 
 ## Goal
 
