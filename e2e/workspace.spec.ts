@@ -72,3 +72,31 @@ test("a suspended business shows only a notice, and opens again when restored", 
   await expect(page.getByRole("heading", { name: "Products", level: 1 })).toBeVisible();
   await context.close();
 });
+
+test("the bottom bar moves between the main pages on a phone", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 800 } });
+  const page = await context.newPage();
+  await signIn(context, await createUser("Ruwan Peiris"), baseURL!);
+  const slug = uniqueSlug("ruwan");
+  await createBusiness(page, "Ruwan Traders", slug);
+
+  const bar = page.getByRole("navigation", { name: "Main" });
+  await expect(bar.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  for (const [name, path] of [
+    ["Products", "products"],
+    ["Orders", "orders"],
+  ] as const) {
+    await bar.getByRole("link", { name }).click();
+    await expect(page).toHaveURL(new RegExp(`/w/${slug}/${path}$`));
+    await expect(bar.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
+  }
+  await expectAccessible(page);
+
+  // More holds every other page and closes once one is picked.
+  await bar.getByRole("button", { name: "More" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await menu.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(new RegExp(`/w/${slug}/settings$`));
+  await expect(menu).toHaveCount(0);
+  await context.close();
+});

@@ -62,7 +62,7 @@ Weights: 400 regular, 500 medium, 600 semibold. No 700+.
 - Radius (px): `sm` 6 (inputs, badges) · `md` 8 (buttons) · `lg` 12 (cards, panels) · `xl` 16 (banners) · `full`.
 - Aspect ratios: `banner` 3:1 (store banners on desktop), `banner-phone` 2:1 (store banners on phones).
 - Elevation: cards have a 1 px `border`, no shadow. Menus, popovers and the order side panel use `0 8px 24px rgb(16 24 40 / 0.08)`.
-- Layout: sidebar 264 px; content max 1,440 px; gutters 24 px desktop, 16 px phone; breakpoints 640, 1,024, 1,280 px.
+- Layout: sidebar 264 px; phone bottom bar 56 px; content max 1,440 px; gutters 24 px desktop, 16 px phone; breakpoints 640, 1,024, 1,280 px.
 - Motion: 150 ms ease-out for hover and press; 200 ms for panels and menus; disabled under `prefers-reduced-motion`.
 - Icons: Lucide, 1.5 px stroke, 20 px in workspace, 22 px on storefronts.
 

@@ -80,6 +80,7 @@
   --container-content: 90rem;
   --spacing-sidebar: 16.5rem;
   --spacing-touch: 2.75rem;
+  --spacing-bottom-bar: 3.5rem;
   --spacing-safe-bottom: env(safe-area-inset-bottom);
 
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
@@ -126,6 +127,12 @@
 }
 
 @layer base {
+  /* Moving focus down a phone page never leaves the focused control behind the bar. */
+  @media (width < 64rem) {
+    html:has([data-bottom-bar]) {
+      scroll-padding-bottom: calc(var(--spacing-bottom-bar) + var(--spacing-safe-bottom) + 1rem);
+    }
+  }
   [data-accent="green"] {
     --color-accent: #087f4f;
     --color-accent-strong: #06683f;
