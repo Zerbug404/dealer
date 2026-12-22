@@ -123,6 +123,20 @@ function activityEntries(
         };
       case "shared":
         return { id: entry.id, text: `Sent on WhatsApp${by}`, detail: null, when };
+      case "bill": {
+        const number =
+          typeof details.prefix === "string" && typeof details.number === "number"
+            ? ` ${details.prefix}-B${String(details.number).padStart(5, "0")}`
+            : "";
+        return { id: entry.id, text: `Bill${number} issued${by}`, detail: null, when };
+      }
+      case "payment":
+      case "payment_voided": {
+        const amount =
+          typeof details.amount === "number" ? ` of ${formatMoney(details.amount)}` : "";
+        const verb = entry.kind === "payment" ? "recorded" : "voided";
+        return { id: entry.id, text: `Payment${amount} ${verb}${by}`, detail: reason, when };
+      }
     }
   });
 }

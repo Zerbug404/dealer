@@ -34,6 +34,10 @@ export const orderActivityKinds = [
   "completed",
   "cancelled",
   "shared",
+  // Written by the database for bills and payments (migration 0019).
+  "bill",
+  "payment",
+  "payment_voided",
 ] as const;
 export type OrderActivityKind = (typeof orderActivityKinds)[number];
 
