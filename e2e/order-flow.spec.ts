@@ -11,7 +11,28 @@ import { createBusiness, uniqueSlug } from "./support/workspace";
 
 // The whole M4 flow (docs/specs/M4-orders.md, ticket 10): a guest and an approved
 // buyer order, the seller edits, confirms and shares, and the store's analytics count
-// each step. Rs 1,000 at the Wholesale list's 20 % off is Rs 800.
+// each step. M5 (docs/specs/M5-billing.md, ticket 10) adds the bill, its payments and
+// every Overview and Analytics number for this session. Rs 1,000 at the Wholesale list's 20 % off is Rs 800.
+
+/** The value under a stat card's label on the Overview (the sidebar has "Orders" with a count too). */
+function stat(page: Page, label: string) {
+  return page
+    .getByRole("main")
+    .locator(`xpath=//span[normalize-space()='${label}']/following-sibling::span[1]`)
+    .filter({ visible: true });
+}
+
+/** An amount in a bill's totals, by its label (the order panel stays mounted, hidden). */
+function billAmount(page: Page, label: string) {
+  return page
+    .locator(`xpath=//dt[normalize-space()='${label}']/following-sibling::dd[1]`)
+    .filter({ visible: true });
+}
+
+/** A row of a list, such as a funnel step or a ranked product, by how its text starts. */
+function row(page: Page, start: string) {
+  return page.getByRole("listitem").filter({ hasText: new RegExp(`^${start}`) });
+}
 
 /** WhatsApp itself is not opened in tests; the address it would open is checked. */
 async function stubWhatsApp(context: BrowserContext) {
@@ -32,6 +53,14 @@ async function placeOrder(
   await page.goto(`/s/${store}/products`);
   // An add to cart counts only after the session's visit is recorded.
   await expect.poll(async () => (await countStoreEvents(store)).visit).toBe(visits);
+  // Each buyer looks at the lamp first, so the funnel has product views.
+  await page
+    .getByRole("region", { name: "All products" })
+    .getByRole("link", { name: "Desk lamp", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { level: 2, name: "Desk lamp" })).toBeVisible();
+  await expect.poll(async () => (await countStoreEvents(store)).product_view).toBe(visits);
+  await page.goto(`/s/${store}/products`);
   await page.getByRole("button", { name: "Add Desk lamp to cart" }).click();
   await page.getByRole("link", { name: /^Cart, 1 item/ }).click();
   await page.getByRole("link", { name: "Check out", exact: true }).click();
@@ -62,7 +91,7 @@ for (const [label, viewport] of [
     browser,
     baseURL,
   }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(120_000);
     const sellerContext = await browser.newContext({ viewport });
     await stubWhatsApp(sellerContext);
     const seller = await sellerContext.newPage();
@@ -214,6 +243,16 @@ for (const [label, viewport] of [
     await expect(panel.getByText(/^Payment of Rs 1,400 recorded/)).toBeVisible();
     await expect(panel.getByText(/^Payment of Rs 1,000 recorded/)).toBeVisible();
 
+    // The bill now reads paid in full.
+    await panel.getByRole("tab", { name: "Items" }).click();
+    await panel.getByRole("link", { name: "View bill" }).click();
+    await expect(
+      seller.getByRole("heading", { name: /^Bill [A-Z]{2}-B00001/, level: 1 }),
+    ).toBeVisible();
+    await expect(billAmount(seller, "Total")).toHaveText("LKR 2,400.00");
+    await expect(billAmount(seller, "Paid")).toHaveText("LKR 2,400.00");
+    await expect(billAmount(seller, "Balance")).toHaveText("LKR 0.00");
+
     // The paid bill is listed under Paid in Bills.
     await seller.goto(`/w/${store}/bills?status=paid`);
     await expect(seller.getByRole("link", { name: "Paid 1" })).toHaveAttribute(
@@ -253,13 +292,47 @@ for (const [label, viewport] of [
     await expect(
       seller.getByRole("link", { name: "Sales", exact: true }).filter({ visible: true }),
     ).toHaveAttribute("aria-current", "page");
+    // Sales count confirmed orders only; Orders counts both submitted.
+    await expect(stat(seller, "Sales")).toHaveText("Rs 2,400");
+    await expect(stat(seller, "Orders")).toHaveText("2");
+    await expect(stat(seller, "Active products")).toHaveText("1");
+    await expect(stat(seller, "Store visits")).toHaveText("2");
     await expect(seller.getByRole("heading", { name: "Recent orders" })).toBeVisible();
+    await expect(
+      seller
+        .getByText(/^[A-Z]{2}-00001$/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    await expect(
+      seller
+        .getByText(/^[A-Z]{2}-00002$/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    await expect(row(seller, "1\\s*Desk lamp")).toHaveText(/^1\s*Desk lamp\s*3 units\s*Rs 2,400$/);
     await expectAccessible(seller);
 
     // Analytics shows the funnel with the confirmed order counted.
     await seller.goto(`/w/${store}/analytics?range=7`);
     await expect(seller.getByRole("heading", { name: "Analytics", level: 1 })).toBeVisible();
     await expect(seller.getByRole("heading", { name: "Store funnel" })).toBeVisible();
+    const steps: [string, string | null, number][] = [
+      ["Store visits", null, 2],
+      ["Product views", "100%", 2],
+      ["Added to cart", "100%", 2],
+      ["Checkout started", "100%", 2],
+      ["Orders submitted", "100%", 2],
+      ["Orders confirmed", "50%", 1],
+    ];
+    for (const [label, rate, value] of steps) {
+      await expect(row(seller, label)).toHaveText(
+        new RegExp(`^${label}\\s*${rate ? `${rate} of the step before\\s*` : ""}${value}$`),
+      );
+    }
+    await expect(row(seller, "1\\s*Desk lamp\\s*2 views")).toHaveCount(1);
+    await expect(row(seller, "1\\s*Desk lamp\\s*2 adds")).toHaveCount(1);
+    await expect(row(seller, "1\\s*Desk lamp\\s*Rs 2,400")).toHaveCount(1);
     await expectAccessible(seller);
 
     // Every step is counted, and nothing the seller did in the workspace is.
@@ -267,6 +340,7 @@ for (const [label, viewport] of [
       .poll(() => countStoreEvents(store))
       .toEqual({
         visit: 2,
+        product_view: 2,
         add_to_cart: 2,
         checkout_started: 2,
         order_submitted: 2,
