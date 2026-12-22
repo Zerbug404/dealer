@@ -6,21 +6,27 @@ import { join } from "node:path";
 /** The version CI uses too (.github/workflows/ci.yml). npx downloads it on first use. */
 const cli = "supabase@3.7.0";
 
-function run(command, args, options) {
-  // npx is a .cmd file on Windows, which needs a shell. Every argument here is a fixed
-  // word, a project id or a file name inside `cwd`, so nothing needs quoting.
-  const shell = process.platform === "win32";
-  return spawnSync(command, args, {
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    shell,
-    ...options,
-  });
+/**
+ * npx is a .cmd file on Windows, which only a shell can start. A shell reads one line of
+ * text, so this builds it, and refuses anything the shell could read as more than a word.
+ */
+export function shellLine(words) {
+  for (const word of words) {
+    if (!/^[\w@.:/=-]+$/.test(word)) throw new Error(`"${word}" can't be used in a command.`);
+  }
+  return words.join(" ");
+}
+
+function npx(args, options) {
+  const settings = { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, ...options };
+  return process.platform === "win32"
+    ? spawnSync(shellLine(["npx", ...args]), { ...settings, shell: true })
+    : spawnSync("npx", args, settings);
 }
 
 /** Runs a Supabase command in `cwd` and returns what it printed. Throws when it fails. */
 export function supabase(args, { cwd, quiet = false } = {}) {
-  const result = run("npx", ["--yes", cli, ...args, "--agent", "no"], {
+  const result = npx(["--yes", cli, ...args, "--agent", "no"], {
     cwd,
     stdio: ["inherit", "pipe", quiet ? "pipe" : "inherit"],
   });
