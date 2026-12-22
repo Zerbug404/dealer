@@ -86,6 +86,11 @@ export async function recordPaymentAction(slug: unknown, input: unknown): Promis
   if (!business) return notFound;
   const parsed = paymentInput.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
+  // No payments dated after today in the business's own time zone.
+  const { timeZone } = await getBusinessDetails(business.id, user.id);
+  if (parsed.data.paidOn > isoDate(new Date(), timeZone)) {
+    return { ok: false, field: "paidOn", error: "Enter a date from 2000 up to today." };
+  }
   return finish(
     business.slug,
     () => recordPayment(business.id, user.id, parsed.data),
