@@ -1,74 +1,106 @@
-import { describe, expect, it } from "vitest";
-import { addLinkedPhotos, type AddPhoto } from "./linked-photos";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  addLinkedPhotos,
+  type LinkedPhoto,
+  linksPerCall,
+  type PhotosResult,
+} from "./linked-photos";
 
 const products = [
   { productId: "p1", imageUrls: ["https://a.example/1.jpg", "https://a.example/2.jpg"] },
   { productId: "p2", imageUrls: ["https://a.example/3.jpg"] },
 ];
+const allAdded = async (photos: LinkedPhoto[]): Promise<PhotosResult> => ({
+  ok: true,
+  results: photos.map(() => ({ ok: true })),
+});
+const never = () => false;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("addLinkedPhotos", () => {
-  it("adds every link in order, reports progress and collects failures", async () => {
-    const calls: string[] = [];
-    const add: AddPhoto = async (productId, link) => {
-      calls.push(`${productId} ${link}`);
-      return link.endsWith("2.jpg")
-        ? { ok: false, error: "No image was found at this link." }
-        : { ok: true };
-    };
+  it("sends the links in order, a few per call, and reports progress", async () => {
+    const links = Array.from({ length: linksPerCall + 3 }, (_, n) => `https://a.example/${n}.jpg`);
+    const calls: string[][] = [];
     const progress: string[] = [];
     const summary = await addLinkedPhotos(
-      add,
-      products,
+      (photos) => {
+        calls.push(photos.map((photo) => photo.link));
+        return allAdded(photos);
+      },
+      links.map((link, n) => ({ productId: `p${n}`, imageUrls: [link] })),
       (done, total) => progress.push(`${done}/${total}`),
-      () => false,
+      never,
     );
-    expect(calls).toEqual([
-      "p1 https://a.example/1.jpg",
-      "p1 https://a.example/2.jpg",
-      "p2 https://a.example/3.jpg",
-    ]);
-    expect(progress).toEqual(["0/3", "1/3", "2/3", "3/3"]);
+    expect(calls).toEqual([links.slice(0, linksPerCall), links.slice(linksPerCall)]);
+    expect(progress).toEqual(["0/11", "8/11", "11/11"]);
+    expect(summary).toEqual({ added: 11, failures: [] });
+  });
+
+  it("collects the links that failed, each with its reason", async () => {
+    const summary = await addLinkedPhotos(
+      async () => ({
+        ok: true,
+        results: [{ ok: true }, { ok: false, error: "No image was found." }, { ok: true }],
+      }),
+      products,
+      () => {},
+      never,
+    );
     expect(summary).toEqual({
       added: 2,
-      failures: [{ link: "https://a.example/2.jpg", message: "No image was found at this link." }],
+      failures: [{ link: "https://a.example/2.jpg", message: "No image was found." }],
     });
   });
 
-  it("retries a link while another download for the business is running", async () => {
+  it("waits while other photos download, for up to the length of a limit", async () => {
+    vi.useFakeTimers();
     let tries = 0;
-    const add: AddPhoto = async () => {
-      tries += 1;
-      return tries < 2
-        ? { ok: false, error: "Another image is downloading. Try again in a moment." }
-        : { ok: true };
-    };
-    const summary = await addLinkedPhotos(
-      add,
-      [products[1]!],
+    const adding = addLinkedPhotos(
+      async (photos) => {
+        tries += 1;
+        return tries <= 31 ? { ok: false, busy: true, error: "Busy." } : allAdded(photos);
+      },
+      products,
       () => {},
-      () => false,
+      never,
     );
-    expect(summary).toEqual({ added: 1, failures: [] });
-    expect(tries).toBe(2);
+    await vi.advanceTimersByTimeAsync(62_000);
+    expect(await adding).toEqual({ added: 3, failures: [] });
+    expect(tries).toBe(32);
   });
 
-  it("treats a failed request as a failure and stops when cancelled", async () => {
+  it("stops waiting when it never frees up, or when cancelled", async () => {
+    vi.useFakeTimers();
     let cancelled = false;
-    const add: AddPhoto = async () => {
-      cancelled = true;
-      throw new Error("offline");
-    };
-    const summary = await addLinkedPhotos(
-      add,
+    const busy = async () => ({ ok: false as const, busy: true as const, error: "Busy." });
+    const waiting = addLinkedPhotos(busy, products, () => {}, never);
+    const stopped = addLinkedPhotos(
+      busy,
       products,
       () => {},
       () => cancelled,
     );
-    expect(summary).toEqual({
-      added: 0,
-      failures: [
-        { link: "https://a.example/1.jpg", message: "The photo was not added. Try again." },
-      ],
-    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    cancelled = true;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect((await waiting).failures).toHaveLength(3);
+    expect(await stopped).toEqual({ added: 0, failures: [] });
+  });
+
+  it("treats a failed request as a failure of its links", async () => {
+    const summary = await addLinkedPhotos(
+      async () => {
+        throw new Error("offline");
+      },
+      [products[1]!],
+      () => {},
+      never,
+    );
+    expect(summary.failures).toEqual([
+      { link: "https://a.example/3.jpg", message: "The photo was not added. Try again." },
+    ]);
   });
 });

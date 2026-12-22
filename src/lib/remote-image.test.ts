@@ -92,6 +92,7 @@ const png = Buffer.from(
 let dir: string;
 let server: https.Server;
 let cert: string;
+let videoSent = 0;
 let port: number;
 
 beforeAll(async () => {
@@ -151,11 +152,13 @@ beforeAll(async () => {
         response.writeHead(200, { "content-length": String(remoteImageMaxBytes + 1) });
         return response.end();
       }
-      if (path === "/streamed-huge") {
+      if (path === "/streamed-huge" || path === "/video") {
         // No length header: the limit must hold while reading.
-        response.writeHead(200, { "content-type": "image/png" });
-        const chunk = Buffer.alloc(1024 * 1024);
         let sent = 0;
+        response.writeHead(200, { "content-type": "image/png" });
+        if (path === "/streamed-huge") response.write(png.subarray(0, 12));
+        else response.once("close", () => (videoSent = sent));
+        const chunk = Buffer.alloc(1024 * 1024);
         const write = () => {
           while (sent <= remoteImageMaxBytes) {
             sent += chunk.length;
@@ -214,6 +217,12 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 describe("fetchRemoteImage", () => {
+  it("drops anything that is not an image at its first bytes", async () => {
+    expect(await refusal(fetcher()("https://images.test/video"))).toMatch(/not a PNG/);
+    await expect.poll(() => videoSent).toBeGreaterThan(0);
+    expect(videoSent).toBeLessThan(remoteImageMaxBytes);
+  });
+
   it("downloads an image", async () => {
     expect(await fetcher()("https://images.test/photo.png")).toEqual(png);
   });
