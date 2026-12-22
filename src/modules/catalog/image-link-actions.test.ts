@@ -3,17 +3,18 @@ import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { businesses } from "@/modules/accounts/schema";
-import { addProductImageFromLinkAction } from "./image-link-actions";
+import { addPhotosFromLinksAction } from "./image-link-actions";
 import { products } from "./schema";
 
 const session = vi.hoisted(() => ({ userId: null as string | null }));
 const storage = vi.hoisted(() => ({
   files: new Set<string>(),
   lastBody: null as Uint8Array | null,
+  widths: new Map<string, Promise<number>>(),
 }));
 const remote = vi.hoisted(() => ({
   fetched: [] as string[],
-  answer: null as null | (() => Promise<Buffer>),
+  answer: null as null | ((link: string) => Promise<Buffer>),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -24,6 +25,12 @@ vi.mock("@/lib/supabase/server", () => ({
         upload: async (path: string, body: Uint8Array) => {
           storage.files.add(path);
           storage.lastBody = body;
+          storage.widths.set(
+            path,
+            sharp(body)
+              .metadata()
+              .then((meta) => meta.width),
+          );
           return { error: null };
         },
         remove: async (paths: string[]) => {
@@ -46,7 +53,7 @@ vi.mock("@/lib/remote-image", async (original) => ({
   ...(await original<typeof import("@/lib/remote-image")>()),
   fetchRemoteImage: async (link: string) => {
     remote.fetched.push(link);
-    return remote.answer!();
+    return remote.answer!(link);
   },
 }));
 
@@ -56,7 +63,17 @@ const gif = await sharp({
   .gif()
   .toBuffer();
 const link = "https://cdn.example.com/photos/cable.gif";
-const refused = { ok: false, error: "This product was not found. Reload the page." };
+const notFound = { ok: false, error: "This product was not found. Reload the page." };
+const noBusiness = { ok: false, error: "This business was not found. Reload the page." };
+
+/** Sends links for one product and returns the answer for each, or the refusal of them all. */
+async function add(slug: string, productId: string, ...links: string[]) {
+  const answer = await addPhotosFromLinksAction(
+    slug,
+    links.map((item) => ({ productId, link: item })),
+  );
+  return answer.ok ? answer.results : answer;
+}
 
 async function productOf(businessId: string) {
   const [row] = await admin()
@@ -82,123 +99,149 @@ beforeEach(() => {
   remote.answer = async () => gif;
 });
 
-describe("addProductImageFromLinkAction", () => {
+describe("addPhotosFromLinksAction", () => {
   it("stops a business that asks for too many, before downloading, and no other", async () => {
     const a = await createBusiness();
     const b = await createBusiness();
     // As if the business had used up this minute, and the next if the test crosses into it.
     await admin().execute(sql`insert into rate_limits (key, window_start, window_seconds, count)
       select ${`image-link:business:${a.businessId}`},
-        to_timestamp(floor(extract(epoch from now()) / 60) * 60 + n * 60), 60, 240
+        to_timestamp(floor(extract(epoch from now()) / 60) * 60 + n * 60), 60, 899
       from generate_series(0, 1) n`);
     session.userId = a.userId;
-    expect(
-      await addProductImageFromLinkAction(a.slug, await productOf(a.businessId), link),
-    ).toEqual({ ok: false, error: "Too many images at once. Try again in a minute." });
+    // Each link counts: one is left, and two are asked for.
+    expect(await add(a.slug, await productOf(a.businessId), link, link)).toEqual({
+      ok: false,
+      busy: true,
+      error: "Too many photos at once. Try again in a minute.",
+    });
     expect(remote.fetched).toEqual([]);
     session.userId = b.userId;
-    expect(
-      await addProductImageFromLinkAction(b.slug, await productOf(b.businessId), link),
-    ).toMatchObject({ ok: true });
+    expect(await add(b.slug, await productOf(b.businessId), link)).toEqual([{ ok: true }]);
   });
 
-  it("lets staff add an image from a link, stored as WebP", async () => {
+  it("lets staff add images from links, stored as WebP", async () => {
     const a = await createBusiness();
     session.userId = await addMember(a.businessId, "staff");
     const product = await productOf(a.businessId);
-    const result = await addProductImageFromLinkAction(a.slug, product, link);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.images[0]).toMatch(
-      new RegExp(`^${a.businessId}/${product}/[0-9a-f-]{36}\\.webp$`),
-    );
-    expect(await storedImages(product)).toEqual(result.images);
+    expect(await add(a.slug, product, link)).toEqual([{ ok: true }]);
+    const images = await storedImages(product);
+    expect(images).toHaveLength(1);
+    expect(images![0]).toMatch(new RegExp(`^${a.businessId}/${product}/[0-9a-f-]{36}\\.webp$`));
     expect((await sharp(storage.lastBody!).metadata()).format).toBe("webp");
     expect(remote.fetched).toEqual([link]);
+  });
+
+  it("downloads the links together but keeps each product's photos in order", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const product = await productOf(a.businessId);
+    const sizes = [30, 20, 10];
+    const waiting: (() => void)[] = [];
+    remote.answer = async (href) => {
+      const width = Number(new URL(href).searchParams.get("w"));
+      await new Promise<void>((resolve) => waiting.push(resolve));
+      return sharp({ create: { width, height: 10, channels: 3, background: "red" } })
+        .png()
+        .toBuffer();
+    };
+    const adding = add(a.slug, product, ...sizes.map((w) => `${link}?w=${w}`));
+    await expect.poll(() => waiting.length).toBe(3);
+    // The last link answers first.
+    for (const release of waiting.toReversed()) {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(await adding).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+    const widths = (await storedImages(product))!.map((path) => storage.widths.get(path));
+    expect(await Promise.all(widths)).toEqual(sizes);
   });
 
   it("refuses links that are not public https addresses without fetching them", async () => {
     const a = await createBusiness();
     session.userId = a.userId;
-    const product = await productOf(a.businessId);
-    for (const bad of [
+    const bad = [
       "http://cdn.example.com/a.jpg",
       "https://127.0.0.1/a.jpg",
       "https://printer.local/a.jpg",
       "https://cdn.example.com:8443/a.jpg",
       "not a link",
       `https://cdn.example.com/${"a".repeat(2100)}`,
-    ]) {
-      expect(await addProductImageFromLinkAction(a.slug, product, bad)).toEqual({
-        ok: false,
-        error: "Image links must be full https:// web addresses.",
-      });
-    }
+    ];
+    expect(await add(a.slug, await productOf(a.businessId), ...bad)).toEqual(
+      bad.map(() => ({ ok: false, error: "Image links must be full https:// web addresses." })),
+    );
     expect(remote.fetched).toEqual([]);
   });
 
-  it("explains download failures and content that is not an image", async () => {
+  it("explains each failure and still adds the other photos", async () => {
     const a = await createBusiness();
     session.userId = a.userId;
     const product = await productOf(a.businessId);
     const { RemoteImageError } = await import("@/lib/remote-image");
-    remote.answer = async () => {
-      throw new RemoteImageError("This link points to a private address.");
+    remote.answer = async (href) => {
+      if (href.endsWith("?private")) throw new RemoteImageError("This link cannot be used.");
+      return href.endsWith("?page") ? Buffer.from("<html>not an image</html>") : gif;
     };
-    expect(await addProductImageFromLinkAction(a.slug, product, link)).toEqual({
-      ok: false,
-      error: "This link points to a private address.",
-    });
-    remote.answer = async () => Buffer.from("<html>not an image</html>");
-    expect(await addProductImageFromLinkAction(a.slug, product, link)).toEqual({
-      ok: false,
-      error: "This link is not a PNG, JPG, WebP or GIF image.",
-    });
-    expect(await storedImages(product)).toEqual([]);
-    expect(storage.files.size).toBe(0);
+    expect(await add(a.slug, product, `${link}?private`, `${link}?page`, link)).toEqual([
+      { ok: false, error: "This link cannot be used." },
+      { ok: false, error: "This link is not a PNG, JPG, WebP or GIF image." },
+      { ok: true },
+    ]);
+    expect(await storedImages(product)).toHaveLength(1);
+    expect(storage.files.size).toBe(1);
   });
 
-  it("stops at 8 images without downloading more", async () => {
+  it("stops at 8 images without downloading more, and takes at most 8 links", async () => {
     const a = await createBusiness();
     session.userId = a.userId;
     const product = await productOf(a.businessId);
-    for (let index = 0; index < 8; index += 1) {
-      expect((await addProductImageFromLinkAction(a.slug, product, link)).ok).toBe(true);
-    }
-    expect(await addProductImageFromLinkAction(a.slug, product, link)).toEqual({
-      ok: false,
-      error: "A product can have up to 8 images.",
-    });
+    const eight = Array.from({ length: 8 }, () => link);
+    expect(await add(a.slug, product, ...eight, link)).toMatchObject({ ok: false });
+    expect(await add(a.slug, product)).toMatchObject({ ok: false });
+    expect(remote.fetched).toEqual([]);
+    expect(await add(a.slug, product, ...eight)).toEqual(eight.map(() => ({ ok: true })));
+    expect(await add(a.slug, product, link)).toEqual([
+      { ok: false, error: "A product can have up to 8 images." },
+    ]);
     expect(remote.fetched).toHaveLength(8);
+    expect(await storedImages(product)).toHaveLength(8);
   });
 
-  it("downloads one image per business at a time", async () => {
+  it("answers one call per business at a time", async () => {
     const a = await createBusiness();
     session.userId = a.userId;
     const product = await productOf(a.businessId);
     let release!: () => void;
     remote.answer = () => new Promise((resolve) => (release = () => resolve(gif)));
-    const first = addProductImageFromLinkAction(a.slug, product, link);
+    const first = add(a.slug, product, link);
     await expect.poll(() => remote.fetched.length).toBe(1);
-    expect(await addProductImageFromLinkAction(a.slug, product, link)).toEqual({
+    expect(await add(a.slug, product, link)).toEqual({
       ok: false,
-      error: "Another image is downloading. Try again in a moment.",
+      busy: true,
+      error: "Other photos are downloading. Try again in a moment.",
     });
     release();
-    expect((await first).ok).toBe(true);
+    expect(await first).toEqual([{ ok: true }]);
     remote.answer = async () => gif;
-    expect((await addProductImageFromLinkAction(a.slug, product, link)).ok).toBe(true);
+    expect(await add(a.slug, product, link)).toEqual([{ ok: true }]);
   });
 
   it("never fetches for or changes another business's product", async () => {
     const a = await createBusiness({ name: "A" });
     const b = await createBusiness({ name: "B" });
-    const product = await productOf(a.businessId);
+    const [ofA, ofB] = [await productOf(a.businessId), await productOf(b.businessId)];
     session.userId = b.userId;
-    expect(await addProductImageFromLinkAction(b.slug, product, link)).toEqual(refused);
-    expect(await addProductImageFromLinkAction(a.slug, product, link)).toEqual(refused);
-    expect(remote.fetched).toEqual([]);
-    expect(await storedImages(product)).toEqual([]);
+    expect(
+      await addPhotosFromLinksAction(b.slug, [
+        { productId: ofA, link: `${link}?a` },
+        { productId: ofB, link },
+        { productId: "not an id", link: `${link}?c` },
+      ]),
+    ).toEqual({ ok: true, results: [notFound, { ok: true }, notFound] });
+    expect(await add(a.slug, ofA, link)).toEqual(noBusiness);
+    expect(remote.fetched).toEqual([link]);
+    expect(await storedImages(ofA)).toEqual([]);
   });
 
   it("refuses a suspended business and signed-out requests", async () => {
@@ -209,11 +252,9 @@ describe("addProductImageFromLinkAction", () => {
       .update(businesses)
       .set({ status: "suspended" })
       .where(eq(businesses.id, a.businessId));
-    expect(await addProductImageFromLinkAction(a.slug, product, link)).toEqual(refused);
+    expect(await add(a.slug, product, link)).toEqual(noBusiness);
     session.userId = null;
-    await expect(addProductImageFromLinkAction(a.slug, product, link)).rejects.toThrow(
-      "redirect:/sign-in",
-    );
+    await expect(add(a.slug, product, link)).rejects.toThrow("redirect:/sign-in");
     expect(remote.fetched).toEqual([]);
   });
 });

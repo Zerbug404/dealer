@@ -6,76 +6,59 @@ import { toProductWebp, UnreadableImageError } from "@/lib/images";
 import { logFailure } from "@/lib/log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { fetchRemoteImage, isFetchableUrl, RemoteImageError } from "@/lib/remote-image";
-import {
-  checkImageRoom,
-  imageTarget,
-  type ImagesResult,
-  productNotFound,
-  storeProductImage,
-} from "./image-storage";
+import { imageBusiness, productNotFound, storeProductImage, tooManyImages } from "./image-storage";
+import { countProductImages } from "./images";
 import { isAllowedImageUrl } from "./import-rules";
+import {
+  type LinkedPhoto,
+  linksPerCall,
+  type PhotoResult,
+  type PhotosResult,
+} from "./linked-photos";
+import { maxImagesPerProduct } from "./rules";
 
-// Image links from an import file (M1 ticket 8). After an import saves, the
-// browser sends each product's links here one at a time and shows progress.
-// The server downloads the link with the guards in src/lib/remote-image.ts,
-// converts it with sharp and stores it like an upload. Owners and staff.
+// Image links from an import file (M1 ticket 8). After an import saves, the browser sends
+// the links here a few at a time and shows progress. Next.js runs one action of a page at
+// a time, so the links of one call are what downloads together. The server downloads each
+// link with the guards in src/lib/remote-image.ts, converts it with sharp and stores it
+// like an upload. Owners and staff.
 
 const linkInput = z.url({ protocol: /^https$/ }).max(2048);
+const photosInput = z
+  .array(z.object({ productId: z.string().max(100), link: z.string().max(10_000) }))
+  .min(1)
+  .max(linksPerCall);
 
-function usableLink(link: unknown): string | null {
+function usableLink(link: string): string | null {
   const parsed = linkInput.safeParse(link);
   if (!parsed.success) return null;
   const url = new URL(parsed.data);
   return isAllowedImageUrl(url) && isFetchableUrl(url) ? url.href : null;
 }
 
-// Each download can hold 10 MB and a decode of up to 4,096 x 4,096 pixels, so this
-// server instance runs at most 2 at once, and 1 per business. All instances together
-// share a limit per business (decision 0010).
-const maxRunning = 2;
+// Each download can hold 10 MB, so this server instance answers at most 2 calls at once
+// (160 MB), and 1 per business. All instances together share a limit per business
+// (decision 0010).
+const maxCalls = 2;
 const running = new Set<string>();
-let runningCount = 0;
 
-async function withDownloadSlot<T>(businessId: string, fn: () => Promise<T>): Promise<T | null> {
-  if (runningCount >= maxRunning || running.has(businessId)) return null;
-  runningCount += 1;
-  running.add(businessId);
-  try {
-    return await fn();
-  } finally {
-    runningCount -= 1;
-    running.delete(businessId);
-  }
+// A decode can take 64 MB, so conversions wait for each other across calls, whatever has
+// downloaded.
+let lastConversion: Promise<unknown> = Promise.resolve();
+
+function convert(bytes: Uint8Array): Promise<Buffer> {
+  const conversion = lastConversion.then(() => toProductWebp(bytes, "link"));
+  lastConversion = conversion.catch(() => undefined);
+  return conversion;
 }
 
-class TooManyLinksError extends Error {}
+type Converted = { ok: true; webp: Buffer } | { ok: false; error: string };
 
-const busyMessage = "Another image is downloading. Try again in a moment.";
-
-/** Downloads one image link and adds it at the end of the product's images. */
-export async function addProductImageFromLinkAction(
-  slug: string,
-  productId: string,
-  link: string,
-): Promise<ImagesResult> {
-  const found = await imageTarget(slug, productId);
-  if (!found) return productNotFound;
-  const href = usableLink(link);
-  if (!href) return { ok: false, error: "Image links must be full https:// web addresses." };
-  const full = await checkImageRoom(found);
-  if (full) return full;
-
-  let webp: Buffer | null;
+/** Never rejects: what went wrong with a link is its result. */
+async function download(href: string): Promise<Converted> {
   try {
-    webp = await withDownloadSlot(found.business.id, async () => {
-      const limit = rateLimitKey("image-link", "business", found.business.id);
-      if (!(await hitRateLimit(limit, rateLimits.imageLinks))) throw new TooManyLinksError();
-      return toProductWebp(new Uint8Array(await fetchRemoteImage(href)), "link");
-    });
+    return { ok: true, webp: await convert(new Uint8Array(await fetchRemoteImage(href))) };
   } catch (error) {
-    if (error instanceof TooManyLinksError) {
-      return { ok: false, error: "Too many images at once. Try again in a minute." };
-    }
     if (error instanceof RemoteImageError) return { ok: false, error: error.message };
     if (error instanceof UnreadableImageError) {
       return { ok: false, error: "This link is not a PNG, JPG, WebP or GIF image." };
@@ -83,8 +66,69 @@ export async function addProductImageFromLinkAction(
     logFailure("image link failed", error);
     return { ok: false, error: "The image could not be added. Try again." };
   }
-  if (!webp) return { ok: false, error: busyMessage };
-  const result = await storeProductImage(found, webp);
-  if (result.ok) revalidatePath(`/w/${found.business.slug}/products`);
-  return result;
+}
+
+type Found = NonNullable<Awaited<ReturnType<typeof imageBusiness>>>;
+
+async function addPhotos(found: Found, photos: LinkedPhoto[]): Promise<PhotoResult[]> {
+  const counts = await countProductImages(
+    found.business.id,
+    found.user.id,
+    photos.map((photo) => photo.productId),
+  );
+  // The photos of one product are stored one after another, in the order of the file (the
+  // first is the cover); different products do not wait for each other.
+  const stored = new Map<string, Promise<unknown>>();
+  return Promise.all(
+    photos.map(async ({ productId, link }): Promise<PhotoResult> => {
+      const count = counts.get(productId);
+      if (count === undefined) return productNotFound;
+      const href = usableLink(link);
+      if (!href) return { ok: false, error: "Image links must be full https:// web addresses." };
+      if (count >= maxImagesPerProduct) return tooManyImages;
+      const downloading = download(href);
+      const before = stored.get(productId);
+      const storing = (async (): Promise<PhotoResult> => {
+        const [image] = await Promise.all([downloading, before]);
+        if (!image.ok) return image;
+        const result = await storeProductImage({ ...found, productId }, image.webp);
+        return result.ok ? { ok: true } : result;
+      })();
+      stored.set(
+        productId,
+        storing.catch(() => undefined),
+      );
+      return storing;
+    }),
+  );
+}
+
+/** Downloads up to 8 image links and adds each at the end of its product's images. */
+export async function addPhotosFromLinksAction(
+  slug: string,
+  photos: LinkedPhoto[],
+): Promise<PhotosResult> {
+  const found = await imageBusiness(slug);
+  if (!found) return { ok: false, error: "This business was not found. Reload the page." };
+  const parsed = photosInput.safeParse(photos);
+  if (!parsed.success) return { ok: false, error: "The photos were not added. Try again." };
+  const businessId = found.business.id;
+  if (running.size >= maxCalls || running.has(businessId)) {
+    return { ok: false, busy: true, error: "Other photos are downloading. Try again in a moment." };
+  }
+  running.add(businessId);
+  try {
+    const limit = rateLimitKey("image-link", "business", businessId);
+    if (!(await hitRateLimit(limit, rateLimits.imageLinks, parsed.data.length))) {
+      return { ok: false, busy: true, error: "Too many photos at once. Try again in a minute." };
+    }
+    const results = await addPhotos(found, parsed.data);
+    if (results.some((result) => result.ok)) revalidatePath(`/w/${found.business.slug}/products`);
+    return { ok: true, results };
+  } catch (error) {
+    logFailure("addPhotosFromLinksAction failed", error);
+    return { ok: false, error: "The photos were not added. Try again." };
+  } finally {
+    running.delete(businessId);
+  }
 }

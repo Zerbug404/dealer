@@ -21,8 +21,8 @@ export const rateLimits = {
   // Per signed-in buyer, who skips the Turnstile check: well under what one store takes
   // from everyone (300 an hour, migration 0017), so one person cannot close a checkout.
   buyerOrders: { max: 30, seconds: 3_600 },
-  // Per business: more than an import asks for one link at a time, but not a loop.
-  imageLinks: { max: 240, seconds: 60 },
+  // Per business, counted per link: more than an import downloads, but not a loop.
+  imageLinks: { max: 900, seconds: 60 },
   // Per business: a flood of orders must not flood its members or use up the email plan.
   newOrderEmail: { max: 30, seconds: 3_600 },
   // Counted per recipient, as Resend's free plan does: 100 a day in all, from midnight UTC,
