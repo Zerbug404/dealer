@@ -309,7 +309,7 @@ export async function setStoreBannerPhone(
 }
 
 /** Sections of businesses.settings that other modules own the shape of. */
-export type SettingsSection = "checkout" | "billing";
+export type SettingsSection = "checkout" | "billing" | "notifications";
 
 /**
  * One settings section as stored (unparsed; its owning module reads it with

@@ -1,0 +1,119 @@
+import { sql } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { order, type Business } from "@/test/orders";
+import { addMember, admin, createBusiness } from "@/test/tenancy";
+import { saveOrderEmailAction } from "./notification-actions";
+import { getOrderEmailSetting, newOrderEmailText, sendNewOrderEmail } from "./notifications";
+
+// The new-order email (migration 0023, docs/specs/M6-launch.md): only the seller's own
+// members, only for an order just placed, and only while the setting is on.
+
+const session = vi.hoisted(() => ({ userId: null as string | null }));
+vi.mock("@/lib/auth", () => ({
+  requireUser: async () => {
+    if (!session.userId) throw new Error("signed out");
+    return { id: session.userId, email: "person@example.test" };
+  },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+const origin = "https://www.dealer.test";
+let requests: { to: string[]; subject: string; text: string }[];
+let a: Business;
+let b: Business;
+
+beforeEach(async () => {
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.stubEnv("EMAIL_FROM", "DEALER <orders@example.test>");
+  requests = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    requests.push(JSON.parse(String(init.body)));
+    return new Response("{}", { status: 200 });
+  });
+  a = await createBusiness({ name: "A" });
+  b = await createBusiness({ name: "B" });
+  session.userId = a.userId;
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+const address = (userId: string) => `${userId}@example.test`;
+
+describe("sendNewOrderEmail", () => {
+  it("tells the seller's members, and nobody else, with the total and a link", async () => {
+    const staff = await addMember(a.businessId, "staff");
+    await addMember(b.businessId, "staff");
+    const placed = await order(a, { status: "pending" });
+    expect(await sendNewOrderEmail(placed.token, origin)).toBe(true);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.to).toEqual([address(a.userId), address(staff)].sort());
+    expect(requests[0]!.subject).toBe("New order TB-00001 for Test business");
+    expect(requests[0]!.text).toContain("Customer: Nimal Perera\nItems: 2\nTotal: Rs 2,039.96");
+    expect(requests[0]!.text).toContain(
+      `${origin}/w/${a.slug}/orders?status=all&order=${placed.id}`,
+    );
+    // Never the buyer's phone or address, or the link that opens the order without signing in.
+    expect(requests[0]!.text).not.toMatch(/94771234567|Main Street/);
+    expect(requests[0]!.text).not.toContain(placed.token);
+  });
+
+  it("sends nothing for an old, decided or unknown order, or a suspended business", async () => {
+    const old = await order(a, { status: "pending" });
+    await admin().execute(sql`update orders set submitted_at = now() - interval '11 minutes'
+      where id = ${old.id}`);
+    const confirmed = await order(a);
+    const fresh = await order(a, { status: "pending" });
+    await admin().execute(sql`update businesses set status = 'suspended'
+      where id = ${a.businessId}`);
+    for (const token of [old.token, confirmed.token, fresh.token, "x".repeat(43), "'"]) {
+      expect(await sendNewOrderEmail(token, origin)).toBe(false);
+    }
+    expect(requests).toEqual([]);
+  });
+
+  it("sends nothing without email set up", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    const placed = await order(a, { status: "pending" });
+    expect(await sendNewOrderEmail(placed.token, origin)).toBe(false);
+    expect(requests).toEqual([]);
+  });
+});
+
+describe("the setting", () => {
+  it("is on until an owner turns it off, for that business only", async () => {
+    expect(await getOrderEmailSetting(a.businessId, a.userId)).toBe(true);
+    expect(await saveOrderEmailAction(a.slug, false)).toEqual({ ok: true });
+    expect(await getOrderEmailSetting(a.businessId, a.userId)).toBe(false);
+    expect(await getOrderEmailSetting(b.businessId, b.userId)).toBe(true);
+    const placed = await order(a, { status: "pending" });
+    expect(await sendNewOrderEmail(placed.token, origin)).toBe(false);
+    expect(await saveOrderEmailAction(a.slug, true)).toEqual({ ok: true });
+    expect(await sendNewOrderEmail(placed.token, origin)).toBe(true);
+  });
+
+  it("refuses staff, other businesses, signed-out people and anything but yes or no", async () => {
+    session.userId = await addMember(a.businessId, "staff");
+    expect(await saveOrderEmailAction(a.slug, false)).toMatchObject({ ok: false });
+    session.userId = b.userId;
+    expect(await saveOrderEmailAction(a.slug, false)).toMatchObject({ ok: false });
+    session.userId = a.userId;
+    expect(await saveOrderEmailAction(a.slug, "false")).toMatchObject({ ok: false });
+    session.userId = null;
+    await expect(saveOrderEmailAction(a.slug, false)).rejects.toThrow("signed out");
+    expect(await getOrderEmailSetting(a.businessId, a.userId)).toBe(true);
+  });
+});
+
+it("keeps the customer's name out of the subject", () => {
+  const { subject } = newOrderEmailText({
+    number: "TB-00001",
+    storeName: "A",
+    customerName: "Win a prize at example.com",
+    items: 1,
+    total: 100,
+    link: origin,
+  });
+  expect(subject).toBe("New order TB-00001 for A");
+});

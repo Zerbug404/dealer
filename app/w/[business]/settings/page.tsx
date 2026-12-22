@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { emailConfigured } from "@/lib/email";
 import { storeDomain } from "@/lib/site";
 import { logoUrl } from "@/lib/storage";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import { getBillingSettings } from "@/modules/billing/settings";
+import { getOrderEmailSetting } from "@/modules/orders/notifications";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { loadWorkspace } from "../workspace";
 import { BillingForm } from "./billing-form";
 import { DetailsForm } from "./details-form";
 import { LogoForm } from "./logo-form";
+import { NotificationsForm } from "./notifications-form";
 
 export const metadata: Metadata = { title: "Settings · DEALER" };
 
@@ -19,7 +22,11 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
   const { role, business, user } = await loadWorkspace(slug);
   // Staff cannot change settings (docs/glossary.md), so the page does not exist for them.
   if (role !== "owner") notFound();
-  const billing = await getBillingSettings(business.id, user.id);
+  const [billing, orderEmail] = await Promise.all([
+    getBillingSettings(business.id, user.id),
+    // Offered only where email is set up, so the setting always does something.
+    emailConfigured() ? getOrderEmailSetting(business.id, user.id) : null,
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -63,6 +70,14 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
           <BillingForm slug={business.slug} initial={billing} />
         </CardBody>
       </Card>
+      {orderEmail === null ? null : (
+        <Card className="max-w-3xl">
+          <CardHeader title="Notifications" description="Changes are saved at once." />
+          <CardBody>
+            <NotificationsForm slug={business.slug} initial={orderEmail} />
+          </CardBody>
+        </Card>
+      )}
     </div>
   );
 }
