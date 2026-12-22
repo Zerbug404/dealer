@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import {
   maxSearchLength,
@@ -30,6 +30,7 @@ type Answer = { text: string; groups: SearchGroup[] } | { text: string; failed: 
 /** Finds products, orders and customers of the business. "/" or Ctrl+K opens it. */
 export function WorkspaceSearch({ slug }: { slug: string }) {
   const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const shortcut =
@@ -60,14 +61,28 @@ export function WorkspaceSearch({ slug }: { slug: string }) {
           /
         </kbd>
       </DialogTrigger>
-      <DialogContent title="Search">
-        <SearchPanel slug={slug} onDone={() => setOpen(false)} />
+      <DialogContent
+        title="Search"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          input.current?.focus();
+        }}
+      >
+        <SearchPanel slug={slug} input={input} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function SearchPanel({ slug, onDone }: { slug: string; onDone: () => void }) {
+function SearchPanel({
+  slug,
+  input,
+  onDone,
+}: {
+  slug: string;
+  input: React.RefObject<HTMLInputElement | null>;
+  onDone: () => void;
+}) {
   const router = useRouter();
   const listId = useId();
   const [text, setText] = useState("");
@@ -141,8 +156,9 @@ function SearchPanel({ slug, onDone }: { slug: string; onDone: () => void }) {
         : "";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 pt-1">
       <Input
+        ref={input}
         type="search"
         role="combobox"
         aria-label="Search products, orders and customers"
