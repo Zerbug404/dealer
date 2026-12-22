@@ -36,7 +36,9 @@ import {
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
 import { SidebarNavLink } from "@/ui/sidebar-nav";
+import type { WaitingItem } from "@/lib/needs-action";
 import { ToastProvider } from "@/ui/toast";
+import { NotificationBell } from "./notification-bell";
 
 export type ShellProps = {
   user: { name: string; email: string | null; avatarUrl: string | null };
@@ -47,6 +49,8 @@ export type ShellProps = {
   openTradeRequests?: number;
   /** Pending orders (shown as a count in the sidebar). */
   pendingOrders?: number;
+  /** What the notification bell lists. */
+  waiting: WaitingItem[];
   children: ReactNode;
 };
 
@@ -56,7 +60,7 @@ function BusinessSwitcher({
   business,
   businesses,
   onNavigate,
-}: Omit<ShellProps, "user" | "role" | "children"> & { onNavigate?: () => void }) {
+}: Omit<ShellProps, "user" | "role" | "waiting" | "children"> & { onNavigate?: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg border border-brand-700 p-3 text-left transition-colors hover:bg-brand-700 focus-visible:outline-text-on-brand">
@@ -104,7 +108,7 @@ function SidebarContents({
   openTradeRequests = 0,
   pendingOrders = 0,
   onNavigate,
-}: Omit<ShellProps, "user" | "children"> & { onNavigate?: () => void }) {
+}: Omit<ShellProps, "user" | "waiting" | "children"> & { onNavigate?: () => void }) {
   const pathname = usePathname();
   const base = `/w/${business.slug}`;
   return (
@@ -298,6 +302,7 @@ export function WorkspaceShell({
   businesses,
   openTradeRequests,
   pendingOrders,
+  waiting,
   children,
 }: ShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -338,7 +343,8 @@ export function WorkspaceShell({
           <span className="min-w-0 flex-1 truncate text-body font-semibold text-text lg:hidden">
             {business.name}
           </span>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <NotificationBell items={waiting} />
             <UserMenu user={user} role={role} />
           </div>
         </header>

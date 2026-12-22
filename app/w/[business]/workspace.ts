@@ -1,6 +1,10 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { requireUser } from "@/lib/auth";
+import { waitingItems } from "@/lib/needs-action";
+import { countOpenBills } from "@/modules/billing/bills-list";
+import { countPendingOrders } from "@/modules/orders/orders-list";
+import { countOpenTradeRequests } from "@/modules/pricing/trade-requests";
 import { getBusinessDetails, getMyProfile, listMyBusinesses } from "@/modules/accounts/businesses";
 
 const loadMemberships = cache((userId: string) => listMyBusinesses(userId));
@@ -52,3 +56,23 @@ export const loadWorkspace = cache(async (slug: string) => {
 });
 
 export type Workspace = Awaited<ReturnType<typeof loadWorkspace>>;
+
+/** What is waiting on the business, shared by the sidebar, the bell and the Overview. */
+export const loadWaiting = cache(async (slug: string) => {
+  const { user, role, business } = await loadWorkspace(slug);
+  const [pendingOrders, tradeRequests, bills] = await Promise.all([
+    countPendingOrders(business.id, user.id),
+    role === "owner" ? countOpenTradeRequests(business.id, user.id) : 0,
+    countOpenBills(business.id, user.id),
+  ]);
+  return {
+    pendingOrders,
+    tradeRequests,
+    items: waitingItems(`/w/${business.slug}`, {
+      pendingOrders,
+      tradeRequests,
+      unpaidBills: bills.unpaid,
+      partPaidBills: bills.partPaid,
+    }),
+  };
+});
