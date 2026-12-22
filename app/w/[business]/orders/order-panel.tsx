@@ -67,7 +67,8 @@ export type PanelOrder = {
   approvedBuyer: boolean;
   customerName: string;
   customerPhone: string;
-  customerWhatsapp: string;
+  /** Null once the customer's details were deleted. */
+  customerWhatsapp: string | null;
   shopName: string | null;
   method: "pickup" | "delivery";
   address: string | null;
@@ -425,7 +426,7 @@ export function OrderPanel({
           {busy === "confirmed" ? "Confirming" : "Confirm order"}
         </Button>
       ) : null}
-      {actions.includes("share") ? (
+      {actions.includes("share") && order.customerWhatsapp ? (
         <Button
           aria-disabled={working || undefined}
           aria-busy={busy === "share" || undefined}
@@ -473,15 +474,17 @@ export function OrderPanel({
             {order.shopName ? (
               <p className="text-small text-text-secondary">{order.shopName}</p>
             ) : null}
-            <a
-              href={`https://wa.me/${order.customerPhone}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-touch items-center gap-2 self-start text-body text-accent underline-offset-4 hover:underline sm:min-h-0"
-            >
-              <WhatsAppMark className="size-4" />
-              {order.customerWhatsapp}
-            </a>
+            {order.customerWhatsapp ? (
+              <a
+                href={`https://wa.me/${order.customerPhone}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-touch items-center gap-2 self-start text-body text-accent underline-offset-4 hover:underline sm:min-h-0"
+              >
+                <WhatsAppMark className="size-4" />
+                {order.customerWhatsapp}
+              </a>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2 text-small text-text-secondary">
               <span>Price list: {order.priceListName}</span>
               {order.approvedBuyer ? <Badge tone="brand">Approved buyer</Badge> : null}
@@ -757,12 +760,14 @@ export function OrderPanel({
           >
             <dl className="flex flex-col gap-4">
               <Row term="Name">{order.customerName}</Row>
-              <Row term="WhatsApp">{order.customerWhatsapp}</Row>
+              {order.customerWhatsapp ? <Row term="WhatsApp">{order.customerWhatsapp}</Row> : null}
               {order.shopName ? <Row term="Shop">{order.shopName}</Row> : null}
               <Row term="Type">{order.source === "business" ? "Business" : "Guest"}</Row>
               <Row term="Price list">{order.priceListName}</Row>
               <Row term={order.method === "delivery" ? "Deliver to" : "Pickup"}>
-                {order.method === "delivery" ? order.address : "From your store"}
+                {order.method === "delivery"
+                  ? (order.address ?? "Address deleted")
+                  : "From your store"}
               </Row>
               {order.note ? <Row term="Buyer's note">{order.note}</Row> : null}
             </dl>

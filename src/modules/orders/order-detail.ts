@@ -396,7 +396,6 @@ export async function addOrderNote(
 export async function recordOrderShared(businessId: string, userId: string, orderId: string) {
   return withBusiness(businessId, userId, async ({ tx }) => {
     const locked = await lockOrder(tx, businessId, orderId);
-    if (!orderActions(locked.status).includes("share")) throw new OrderNotShareableError();
     const [row] = await tx
       .select({
         token: orders.token,
@@ -409,6 +408,10 @@ export async function recordOrderShared(businessId: string, userId: string, orde
       })
       .from(orders)
       .where(and(eq(orders.businessId, businessId), eq(orders.id, orderId)));
+    // No number to send to once the customer's details were deleted.
+    if (!orderActions(locked.status).includes("share") || !row!.phone) {
+      throw new OrderNotShareableError();
+    }
     await insertActivity(tx, [
       {
         businessId,

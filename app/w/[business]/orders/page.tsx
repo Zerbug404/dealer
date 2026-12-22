@@ -145,6 +145,8 @@ function activityEntries(
         const verb = entry.kind === "payment" ? "recorded" : "voided";
         return { id: entry.id, text: `Payment${amount} ${verb}${by}`, detail: reason, when };
       }
+      case "customer_deleted":
+        return { id: entry.id, text: `Customer details deleted${by}`, detail: null, when };
     }
   });
 }
@@ -182,7 +184,7 @@ async function Panel({
     approvedBuyer: order.trade,
     customerName: order.customerName,
     customerPhone: order.customerPhone,
-    customerWhatsapp: formatWhatsapp(`+${order.customerPhone}`),
+    customerWhatsapp: order.customerPhone ? formatWhatsapp(`+${order.customerPhone}`) : null,
     shopName: order.shopName,
     method: order.method,
     address: order.address,
