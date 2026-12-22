@@ -53,7 +53,7 @@ export function writeEmail(content: EmailContent, origin: string): WrittenEmail 
     `<a href="${escapeHtml(href)}" ${look({ text: "text-secondary" }, "text-decoration:underline")}>${escapeHtml(label)}</a>`;
 
   const header = table(
-    `<tr><td width="40"><img src="${escapeHtml(site)}/email/dealer-mark.png" width="32" height="32" alt="" style="display:block;border:0"></td><td ${look({ text: "text" }, "font-size:18px;line-height:32px;font-weight:600")}>DEALER</td></tr>`,
+    `<tr><td width="40"><img src="${escapeHtml(site)}/dealer-mark.png" width="32" height="32" alt="" style="display:block;border:0"></td><td ${look({ text: "text" }, "font-size:18px;line-height:32px;font-weight:600")}>DEALER</td></tr>`,
   );
   const card = `<h1 ${look({ text: "text" }, "margin:0;font-size:24px;line-height:32px;font-weight:600;overflow-wrap:anywhere")}>${escapeHtml(content.heading)}</h1>${blocks
     .map(({ html }) => table(`<tr><td style="padding-top:24px">${html}</td></tr>`))

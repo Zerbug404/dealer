@@ -96,8 +96,8 @@ describe("writeEmail", () => {
   it("frames the content with the logo, reason, safety notice and links", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "help@dealer.test");
     const email = writeEmail(content, `${origin}/`);
-    expect(email.html).toContain(`src="${origin}/email/dealer-mark.png"`);
-    expect(existsSync("public/email/dealer-mark.png")).toBe(true);
+    expect(email.html).toContain(`src="${origin}/dealer-mark.png"`);
+    expect(existsSync("public/dealer-mark.png")).toBe(true);
     expect(email.html).toContain("mailto:help@dealer.test");
     expect(email.text).toBe(
       [

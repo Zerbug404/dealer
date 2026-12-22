@@ -32,7 +32,7 @@ The logo sits on its own dark green tile, so it stays readable whatever an app d
 
 These are checked in a browser and by tests. Real Gmail, Outlook and Apple Mail need one test send each once Resend is connected.
 
-The logo is served from `/email/dealer-mark.png`. Sent emails keep pointing there, so never move or delete that file. It is traced from the founder's reference screen (`assets/brand/dealer-mark.svg`) until the original artwork is available.
+The logo is served from `/dealer-mark.png`. Sent emails keep pointing there, so never move or delete that file. It is traced from the founder's reference screen (`assets/brand/dealer-mark.svg`) until the original artwork is available.
 
 ## What is sent, and what comes later
 
