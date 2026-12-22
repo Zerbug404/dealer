@@ -3,6 +3,7 @@
 // the same length just before. Bounds are computed in SQL so that day edges follow
 // the database's time zone rules.
 import { sql, type SQL } from "drizzle-orm";
+import { isoDate } from "./time";
 
 export const rangeDays = [7, 30, 90] as const;
 export type RangeDays = (typeof rangeDays)[number];
@@ -41,4 +42,19 @@ export function percentChange({ current, previous }: PeriodValue): number | null
   const diff = Math.abs(current - previous);
   const percent = Math.floor((diff * 200 + previous) / (2 * previous));
   return current < previous ? -percent : percent;
+}
+
+/** Every calendar day of the range, oldest first, as "2026-12-22". */
+export function rangeDates({ days, timeZone, now }: DayRange): string[] {
+  const [year, month, day] = isoDate(now ?? new Date(), timeZone)
+    .split("-")
+    .map(Number);
+  return Array.from({ length: days }, (_, index) =>
+    new Date(Date.UTC(year!, month! - 1, day! - (days - 1 - index))).toISOString().slice(0, 10),
+  );
+}
+
+/** The calendar day of a timestamp column in the time zone, as SQL text "2026-12-22". */
+export function localDay(column: SQL | unknown, timeZone: string): SQL<string> {
+  return sql<string>`to_char((${column} at time zone ${timeZone})::date, 'YYYY-MM-DD')`;
 }
