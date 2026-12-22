@@ -4,6 +4,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { withBusiness } from "@/lib/tenancy";
 import { formatBillNumber } from "./rules";
+import { formatOrderNumber } from "@/modules/orders/rules";
 import { billItems, bills, type BillBuyer, type BillLabel, type BillSeller } from "./schema";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -22,6 +23,8 @@ export type Bill = {
   id: string;
   orderId: string;
   number: string;
+  /** The order's number, copied onto the bill at issue. */
+  orderNumber: string;
   label: BillLabel;
   issuedAt: Date;
   seller: BillSeller;
@@ -98,6 +101,8 @@ export async function getBill(
         orderId: bills.orderId,
         number: bills.number,
         prefix: bills.numberPrefix,
+        orderNumber: bills.orderNumber,
+        orderPrefix: bills.orderPrefix,
         label: bills.label,
         issuedAt: bills.issuedAt,
         seller: bills.seller,
@@ -130,10 +135,11 @@ export async function getBill(
       .from(billItems)
       .where(and(eq(billItems.businessId, businessId), eq(billItems.billId, billId)))
       .orderBy(asc(billItems.position));
-    const { prefix, voidedAt, ...rest } = row;
+    const { prefix, voidedAt, orderPrefix, ...rest } = row;
     return {
       ...rest,
       number: formatBillNumber(prefix, row.number),
+      orderNumber: formatOrderNumber(orderPrefix, row.orderNumber),
       currency: row.currency.trim(),
       voided: voidedAt !== null,
       lines,

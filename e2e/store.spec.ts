@@ -148,6 +148,8 @@ for (const [label, viewport] of [
     await expect(guest.getByText("Low stock")).toBeVisible();
     await expect(guest.getByText("Minimum order 6 pieces")).toBeVisible();
     await expect(guest.getByText("Cotton pique.")).toBeVisible();
+    // After a client navigation the title streams in after the content.
+    await expect(guest).toHaveTitle(/^Polo shirt/);
     await expectAccessible(guest);
 
     await guest.getByRole("button", { name: "White", exact: true }).click();
