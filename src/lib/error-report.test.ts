@@ -23,6 +23,17 @@ describe("cleanMessage", () => {
     [`No page at /o/${token}/bill`, "No page at /o/[token]/bill"],
     ["No page at /invite/abc", "No page at /invite/[token]"],
     [`Token ${token} failed`, "Token [id] failed"],
+    ['invalid input syntax for type uuid: "nimal"', 'invalid input syntax for type uuid: "[text]"'],
+    [
+      "Cannot read properties of undefined (reading 'price')",
+      "Cannot read properties of undefined (reading 'price')",
+    ],
+    ["Can't find 'Nimal Perera' or `nimal`", 'Can\'t find "[text]" or "[text]"'],
+    [`Unexpected token 'N', "{"name":"Nimal"" is not valid JSON`, "[text] is not valid JSON"],
+    ["Failed /customers?q=Nimal+Perera&phone=077 now", "Failed /customers now"],
+    ["Key (name)=(Nimal Perera) already exists.", "Key (name)=([text]) already exists."],
+    ["Total Rs 12,990.00 is wrong", "Total Rs [amount] is wrong"],
+    ["Bad number 077 123 (4567)", "Bad number [number])"],
     ["Order 12 has 3 lines", "Order 12 has 3 lines"],
   ])("cleans %j", (text, expected) => {
     expect(cleanMessage(text)).toBe(expected);
@@ -98,6 +109,11 @@ describe("cleanEvent", () => {
         ],
       },
     });
+  });
+
+  it("replaces an error name that is not one", () => {
+    const named = { ...event, exception: { values: [{ type: "Order for Nimal: 077-1" }] } };
+    expect(cleanEvent(named).exception?.values?.[0]?.type).toBe("Error");
   });
 
   it("leaves out a reference that is not one", () => {

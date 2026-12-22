@@ -4,7 +4,7 @@ Date: 2026-12-22. Status: accepted (the founder approved the package).
 
 ## Decision
 
-Server and browser errors are sent to Sentry with its official package, `@sentry/nextjs`. Everything is off until `NEXT_PUBLIC_SENTRY_DSN` is set, and then nothing of the package is loaded.
+Server and browser errors are sent to Sentry with its official package, `@sentry/nextjs`. Without `SENTRY_DSN` (server) or `NEXT_PUBLIC_SENTRY_DSN` (browser) that part is off and nothing of the package is loaded.
 
 - **Server:** `instrumentation.ts` reports every error Next gives to `onRequestError` (pages, routes, server actions) and promises nobody handled.
 - **Browser:** error pages call `useCrashReport`. The package is downloaded only after a page has crashed, because the store home page is close to its speed limit. An error that happened on the server is not reported twice. Errors in a click that do not break the page are not reported.
@@ -19,8 +19,11 @@ A new kind of personal data in messages needs a rule and a test there. Prefer er
 ## Setting it up
 
 1. Create a Sentry project of type Next.js. In its settings, under Security & Privacy, turn on "Prevent Storing of IP Addresses".
-2. In Vercel, add `NEXT_PUBLIC_SENTRY_DSN` for Production only and redeploy. The DSN is not a secret: it only allows sending reports.
-3. Sentry emails its owner about each new kind of error. Change that under Alerts.
+2. In Vercel, add the project's DSN as `SENTRY_DSN` for Production only and redeploy. Server alerts work from then on.
+3. For browser crashes, create a second client key in the project with a low rate limit, set the allowed domain `dealer.lk`, and add its DSN as `NEXT_PUBLIC_SENTRY_DSN`.
+4. Sentry emails its owner about each new kind of error. Change that under Alerts.
+
+A DSN only allows sending reports, but anyone can read the browser one and send made-up reports with it. A separate limited key keeps such a flood from using up the allowance that server alerts need. Treat what a browser alert says as unproven, and do not follow links in one.
 
 ## Consequences
 

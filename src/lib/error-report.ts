@@ -5,26 +5,39 @@ import type { ErrorEvent, Exception, StackFrame } from "@sentry/nextjs";
 
 const maxText = 500;
 
+const secretPath = /\/(o|invite)\/[\w-]+/g;
+// Names of columns and rules, which help to find a fault, always follow one of these.
+const quotedText =
+  /(\b(?:constraint|column|relation|table|function|type|role|reading) )?("[^"\n]*"|(?<!\w)'[^'\n]*'|`[^`\n]*`)/g;
+
 /**
  * An error message without what people typed: the values of a failed database query,
- * quoted text (other than names of columns and rules), emails, long numbers and secret
- * links.
+ * quoted text, web address details, emails, amounts, long numbers and secret links.
  */
 export function cleanMessage(text: string): string {
-  return text
-    .replace(/\bparams:[\s\S]*$/, "params: [removed]")
-    .replace(/[^\s"'<>()]+@[^\s"'<>()]+/g, "[email]")
-    .replace(/"([^"\n]*)"/g, (quoted, inner) => (/^[a-z0-9_]+$/.test(inner) ? quoted : '"[text]"'))
-    .replace(/\/(o|invite)\/[\w-]+/g, "/$1/[token]")
-    .replace(/[\w-]{32,}/g, "[id]")
-    .replace(/\+?\d(?:[\s-]?\d){6,}/g, "[number]")
-    .slice(0, maxText);
+  return (
+    text
+      .replace(/\bparams:[\s\S]*$/, "params: [removed]")
+      // A parse error repeats the start of what it could not read.
+      .replace(/^[\s\S]*(?= is not valid JSON)/, "[text]")
+      .replace(/=\([^\n]*\)/g, "=([text])")
+      .replace(/[^\s"'<>()]+@[^\s"'<>()]+/g, "[email]")
+      .replace(quotedText, (_, before: string | undefined, quoted: string) =>
+        before && /^.\w+.$/.test(quoted) ? before + quoted : `${before ?? ""}"[text]"`,
+      )
+      .replace(/(\/[^\s?#]*)[?#]\S*/g, "$1")
+      .replace(secretPath, "/$1/[token]")
+      .replace(/[\w-]{32,}/g, "[id]")
+      .replace(/\b(Rs|LKR)\.?\s*[\d,.]*\d/g, "$1 [amount]")
+      .replace(/\+?\d(?:[\s().-]*\d){6,}/g, "[number]")
+      .slice(0, maxText)
+  );
 }
 
 /** Where the code was: never the values it held. */
 function cleanFrame(frame: StackFrame): StackFrame {
   return {
-    filename: frame.filename?.split(/[?#]/)[0]?.replace(/\/(o|invite)\/[\w-]+/g, "/$1/[token]"),
+    filename: frame.filename?.split(/[?#]/)[0]?.replace(secretPath, "/$1/[token]"),
     function: frame.function,
     lineno: frame.lineno,
     colno: frame.colno,
@@ -35,7 +48,7 @@ function cleanFrame(frame: StackFrame): StackFrame {
 
 function cleanException(exception: Exception): Exception {
   return {
-    type: exception.type,
+    type: /^[\w.$ ]{1,80}$/.test(exception.type ?? "") ? exception.type : "Error",
     value: exception.value && cleanMessage(exception.value),
     mechanism: exception.mechanism && {
       type: exception.mechanism.type,
