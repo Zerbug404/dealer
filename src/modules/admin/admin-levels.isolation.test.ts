@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NotFoundError, withAdmin, withUser } from "@/lib/tenancy";
+import { ForbiddenError, NotFoundError, withAdmin, withUser } from "@/lib/tenancy";
 import { admin, createBusiness, createUser, expectDatabaseError, makeAdmin } from "@/test/tenancy";
 import { setBusinessStatusAction } from "./actions";
-import { getBusinessForAdmin, listBusinesses } from "./queries";
+import { getAdminLevel, getBusinessForAdmin, listAccessLog, listBusinesses } from "./queries";
 
 // Admin levels, founder protection and the access log (migration 0025, decision 0014).
 
@@ -249,6 +249,32 @@ describe("the access log", () => {
       actor_name: "super admin",
       reason: "Support team",
     });
+  });
+
+  it("is listed for super admins only", async () => {
+    const boss = await createAdmin("super");
+    const staff = await createAdmin("restricted");
+    const { rows, total } = await listAccessLog(boss);
+    expect(total).toBeGreaterThanOrEqual(rows.length);
+    const [logged] = await run(sql`
+      select id from admin_access_log where subject_user_id = ${staff.id}`);
+    expect(rows.find((row) => row.id === logged!.id)).toEqual({
+      id: logged!.id,
+      occurredAt: expect.any(Date),
+      subjectName: "restricted admin",
+      subjectEmail: `${staff.id}@example.test`,
+      change: "added",
+      oldLevel: null,
+      newLevel: "restricted",
+      isFounder: false,
+      actorName: null,
+      actorEmail: null,
+      reason: null,
+    });
+    await expect(listAccessLog(staff)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(listAccessLog({ ...boss, twoStep: false })).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await getAdminLevel(boss)).toBe("super");
+    expect(await getAdminLevel(staff)).toBe("restricted");
   });
 
   it("cannot be changed or emptied, even by the table's owner", async () => {

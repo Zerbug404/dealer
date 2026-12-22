@@ -32,7 +32,7 @@ function Entry({ row }: { row: AuditRow }) {
         >
           <bdi>{row.businessName}</bdi>
         </Link>
-        <span className="text-small text-text-secondary tabular-nums sm:ml-auto">
+        <span className="w-full text-small text-text-secondary tabular-nums sm:ml-auto sm:w-auto">
           {formatDateTime(row.occurredAt, adminTimeZone)}
         </span>
       </div>
