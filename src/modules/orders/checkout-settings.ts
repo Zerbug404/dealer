@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { maxCents, parseMoney } from "@/lib/money";
 import {
+  cleanTemplate,
   defaultMessageTemplate,
   defaultOrderPrefix,
   isValidTemplate,
@@ -91,12 +92,15 @@ export const checkoutSettingsInput = z
     messageTemplate: z
       .string()
       .max(maxTemplateLength * 2, `Keep the message to ${maxTemplateLength} characters.`)
-      .transform((text) => text.replace(/\s+/g, " ").trim())
+      .transform((text) => cleanTemplate(text))
       .pipe(
         z
           .string()
           .max(maxTemplateLength, `Keep the message to ${maxTemplateLength} characters.`)
-          .refine((text) => !/[\p{Cc}\p{Cf}]/u.test(text), "Remove special characters.")
+          .refine(
+            (text) => !/[\p{Cc}\p{Cf}]/u.test(text.replaceAll("\n", "")),
+            "Remove special characters.",
+          )
           .superRefine((text, context) => {
             const missing = messageParts.filter((part) => !text.includes(part));
             if (missing.length === 0) return;

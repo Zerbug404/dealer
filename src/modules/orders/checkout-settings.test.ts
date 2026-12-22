@@ -71,6 +71,15 @@ describe("saving checkout settings", () => {
     ).toMatchObject({ orderPrefix: null, deliveryFee: 0, freeDeliveryOver: null });
   });
 
+  it("keeps the message's line breaks and blank lines", () => {
+    const typed = "*Order*\n\n{number}\n  {items}\n\n\n{total}\n{link}";
+    const save = (messageTemplate: string) =>
+      checkoutSettingsInput.parse({ ...input, messageTemplate }).messageTemplate;
+    expect(save(typed)).toBe(typed);
+    expect(save(`\n ${typed.replaceAll("\n", "\r\n")} \n\n`)).toBe(typed);
+    expect(readCheckoutSettings({ messageTemplate: save(typed) }).messageTemplate).toBe(typed);
+  });
+
   it("explains what is wrong", () => {
     const issue = (value: object) =>
       checkoutSettingsInput.safeParse({ ...input, ...value }).error?.issues[0];

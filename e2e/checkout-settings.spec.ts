@@ -24,3 +24,33 @@ test("an owner sets up checkout from the Overview", async ({ page, context, base
   await expect(page.getByText("Set up checkout, done", { exact: false })).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Set up checkout" })).toHaveCount(0);
 });
+
+test("the order message keeps its line breaks and shows WhatsApp formatting", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Message Owner"), baseURL!);
+  const slug = uniqueSlug("message");
+  await createBusiness(page, "Message Traders", slug);
+  await page.goto(`/w/${slug}/checkout`);
+  const template =
+    "Hello {store},\n\n*ORDER SUMMARY*\nReference: {number}\nItems: {items}\nTotal: {total}\n\n{link}";
+  const editor = page.getByRole("textbox", { name: "Message" });
+  await editor.fill(template);
+
+  const preview = page
+    .getByText("Preview with an example order")
+    .locator("xpath=following-sibling::p");
+  await expect(preview.locator("strong")).toHaveText("ORDER SUMMARY");
+  // innerText follows the line breaks as they are drawn.
+  const drawn = /^Hello Message Traders,\n\nORDER SUMMARY\nReference: .+\nItems: 3 items\nTotal: /;
+  expect(await preview.innerText()).toMatch(drawn);
+  await expectAccessible(page);
+
+  await page.getByRole("button", { name: "Save checkout" }).click();
+  await expect(page.getByText("Checkout saved").first()).toBeVisible();
+  await page.reload();
+  await expect(editor).toHaveValue(template);
+  expect(await preview.innerText()).toMatch(drawn);
+});
