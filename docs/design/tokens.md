@@ -62,7 +62,7 @@ Weights: 400 regular, 500 medium, 600 semibold. No 700+.
 - Radius (px): `sm` 6 (inputs, badges) · `md` 8 (buttons) · `lg` 12 (cards, panels) · `xl` 16 (banners) · `full`.
 - Aspect ratios: `banner` 3:1 (store banners on desktop), `banner-phone` 2:1 (store banners on phones).
 - Elevation: cards have a 1 px `border`, no shadow. Menus, popovers and the order side panel use `0 8px 24px rgb(16 24 40 / 0.08)`.
-- Layout: sidebar 264 px; content max 1,440 px; gutters 24 px desktop, 16 px phone; breakpoints 640, 1,024, 1,280 px.
+- Layout: sidebar 264 px; phone bottom bar 56 px; content max 1,440 px; gutters 24 px desktop, 16 px phone; breakpoints 640, 1,024, 1,280 px.
 - Motion: 150 ms ease-out for hover and press; 200 ms for panels and menus; disabled under `prefers-reduced-motion`.
 - Icons: Lucide, 1.5 px stroke, 20 px in workspace, 22 px on storefronts.
 
@@ -71,6 +71,19 @@ Weights: 400 regular, 500 medium, 600 semibold. No 700+.
 - Money: `Rs 12,990` on screens; `LKR 12,990.00` on bills.
 - Dates: `20 Dec 2026, 10:24 AM` (Asia/Colombo by default).
 - Phone: `+94 77 345 6789`.
+
+## Email
+
+Emails use the same light colours, sizes and spacing (`docs/email.md`), with system fonts because most mail apps do not load Geist. Mail apps that follow the reader's dark setting get these values; the website has no dark mode.
+
+| Token | Dark value in emails |
+| --- | --- |
+| `bg` / `surface` / `muted` / `border` | `#10161C` / `#1A222B` / `#26303B` / `#33404D` |
+| `text` / `text-secondary` | `#EDF0F3` / `#A9B4BF` |
+| `brand-600` (buttons) / `brand-700` (links, success) / `brand-50` | `#087F4F` / `#6FD3A5` / `#17382C` |
+| `warning` / `warning-bg` | `#F6B766` / `#3A2A14` |
+| `danger` / `danger-bg` | `#F59A92` / `#40211F` |
+| `info` / `info-bg` | `#93BBF5` / `#1A2C47` |
 
 ## Status colours
 

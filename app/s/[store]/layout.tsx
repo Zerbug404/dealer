@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { loadStore } from "@/modules/storefront/queries";
 import { Skeleton } from "@/ui/skeleton";
 import { StoreBeacon } from "./store-beacon";
+import { StoreBottomBar } from "./store-bottom-bar";
 import { StoreCartProvider } from "./store-cart";
 import { StoreHeader } from "./store-header";
 
@@ -29,10 +30,23 @@ function StoreUnavailable() {
   );
 }
 
+function LegalLink({ href, children }: { href: "/terms" | "/privacy"; children: string }) {
+  return (
+    <Link
+      href={href}
+      target="_blank"
+      className="inline-flex min-h-touch min-w-touch items-center justify-center underline-offset-4 hover:text-text hover:underline"
+    >
+      {children}
+      <span className="sr-only">(opens in a new tab)</span>
+    </Link>
+  );
+}
+
 function StoreFooter() {
   return (
     <footer className="border-t border-border bg-surface">
-      <div className="mx-auto flex w-full max-w-content px-4 py-2 text-small text-text-secondary lg:px-6">
+      <div className="mx-auto flex w-full max-w-content items-center justify-between gap-4 px-4 py-2 text-small text-text-secondary lg:px-6">
         <p>
           Store on{" "}
           <Link
@@ -41,6 +55,11 @@ function StoreFooter() {
           >
             DEALER
           </Link>
+        </p>
+        {/* Guests give their details at checkout. A new tab keeps what they typed there. */}
+        <p className="flex gap-4">
+          <LegalLink href="/terms">Terms</LegalLink>
+          <LegalLink href="/privacy">Privacy</LegalLink>
         </p>
       </div>
     </footer>
@@ -66,6 +85,7 @@ async function StoreFrame({
           {children}
         </main>
         <StoreFooter />
+        <StoreBottomBar />
       </div>
     </StoreCartProvider>
   );

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { siteOrigin } from "@/lib/site-origin";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "./businesses";
@@ -25,14 +26,6 @@ export type InviteResult =
 const slugInput = z.string().min(1).max(60);
 const idInput = z.uuid();
 const tokenInput = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
-
-function logFailure(where: string, error: unknown) {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  console.error(where, {
-    name: error instanceof Error ? error.name : typeof error,
-    code: (cause as { code?: string } | undefined)?.code,
-  });
-}
 
 /** The active business behind a store address, among the signed-in person's own. */
 async function myBusiness(userId: string, slug: string) {

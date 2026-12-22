@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { approveTradeRequest, declineTradeRequest, UnknownTradeListError } from "./trade-requests";
@@ -39,11 +40,7 @@ function failed(error: unknown, where: string): TradeDecisionResult {
     };
   }
   if (error instanceof NotFoundError) return gone;
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  console.error(where, {
-    name: error instanceof Error ? error.name : typeof error,
-    code: (cause as { code?: string } | undefined)?.code,
-  });
+  logFailure(where, error);
   return { ok: false, error: "The request was not answered. Try again." };
 }
 

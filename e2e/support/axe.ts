@@ -17,9 +17,17 @@ export async function expectAccessible(page: Page) {
           animation.effect?.getComputedTiming().endTime === Infinity,
       ),
   );
+  // The bottom bar covers whatever has scrolled under it, and axe measures a half covered
+  // button as too small, though scrolling uncovers it. Check with the bar at the page's end.
+  const placeBar = (position: string) =>
+    page.locator("[data-bottom-bar]").evaluateAll((bars, value) => {
+      for (const bar of bars as HTMLElement[]) bar.style.position = value;
+    }, position);
+  await placeBar("static");
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
+  await placeBar("");
   const problems = results.violations
     .filter((violation) => violation.impact === "serious" || violation.impact === "critical")
     .map((violation) => ({

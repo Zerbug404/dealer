@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { importBatchInput } from "./import-input";
@@ -24,14 +25,6 @@ async function myBusiness(userId: string, slug: unknown) {
     (item) => item.slug === parsed.data && item.status === "active",
   );
   return business ?? null;
-}
-
-function logFailure(where: string, error: unknown) {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  console.error(where, {
-    name: error instanceof Error ? error.name : typeof error,
-    code: (cause as { code?: string } | undefined)?.code,
-  });
 }
 
 /** What one batch of checked rows would do. Saves nothing. */

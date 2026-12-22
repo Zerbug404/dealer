@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { toProductWebp, UnreadableImageError } from "@/lib/images";
+import { logFailure } from "@/lib/log-failure";
 import { NotFoundError } from "@/lib/tenancy";
 import {
   checkImageRoom,
   imageTarget as target,
   type ImagesResult,
-  logImageFailure as logFailure,
   productNotFound as notFound,
   removeImageFile as removeFile,
   storeProductImage,

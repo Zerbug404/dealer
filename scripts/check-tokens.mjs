@@ -4,6 +4,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const roots = ["app", "src"];
+// Mail apps need fixed colours; a test keeps this file equal to the tokens.
+const rawColoursAllowed = join("src", "ui", "email", "tokens.ts");
 const extensions = /\.(tsx?|jsx?)$/;
 const rules = [
   { pattern: /#[0-9a-fA-F]{3,8}\b/g, message: "raw hex colour" },
@@ -23,6 +25,7 @@ function files(dir) {
 
 const problems = [];
 for (const file of roots.flatMap(files)) {
+  if (file === rawColoursAllowed) continue;
   readFileSync(file, "utf8")
     .split("\n")
     .forEach((line, index) => {
