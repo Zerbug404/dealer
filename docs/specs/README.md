@@ -17,3 +17,5 @@ Milestones (about 12 weeks):
 | M4 Checkout, WhatsApp, orders | [M4-orders.md](M4-orders.md) | Done |
 | M5 Billing and overview | [M5-billing.md](M5-billing.md) | Done |
 | M6 Admin and launch checks | [M6-launch.md](M6-launch.md) | Built, not yet accepted (see its open items) |
+
+After the MVP is accepted: commercial features follow the direction in [decision 0017](../decisions/0017-commercial-foundations.md). None is build scope yet; each needs its own spec and approval.
