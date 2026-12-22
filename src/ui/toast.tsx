@@ -20,7 +20,8 @@ export function useToast(): ShowToast {
 
 let nextId = 1;
 
-export function ToastProvider({ children }: { children: ReactNode }) {
+/** `aboveBar`: the screen has a bottom bar, so on phones messages show above it. */
+export function ToastProvider({ children, aboveBar }: { children: ReactNode; aboveBar?: boolean }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const show = useCallback<ShowToast>((toast) => {
     setToasts((current) => [...current, { ...toast, id: nextId++ }]);
@@ -69,7 +70,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </ToastPrimitive.Root>
           );
         })}
-        <ToastPrimitive.Viewport className="fixed right-0 bottom-0 z-50 flex w-full flex-col gap-3 p-4 outline-none sm:max-w-sm sm:p-6" />
+        <ToastPrimitive.Viewport
+          className={cn(
+            "fixed right-0 bottom-0 z-50 flex w-full flex-col gap-3 p-4 outline-none sm:max-w-sm sm:p-6",
+            aboveBar && "max-lg:bottom-bottom-bar max-lg:mb-safe-bottom",
+          )}
+        />
       </ToastPrimitive.Provider>
     </ToastContext.Provider>
   );

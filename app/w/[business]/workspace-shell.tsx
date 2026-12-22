@@ -26,6 +26,7 @@ import { useRef, useState, type ReactNode } from "react";
 import type { Role } from "@/modules/accounts/schema";
 import { signOut } from "@/modules/accounts/auth-actions";
 import { Avatar } from "@/ui/avatar";
+import { BottomBar, BottomBarButton, BottomBarLink } from "@/ui/bottom-bar";
 import { Dialog, DialogTrigger, NavPanelContent } from "@/ui/dialog";
 import {
   DropdownMenu,
@@ -56,6 +57,10 @@ export type ShellProps = {
 };
 
 const roleLabels: Record<Role, string> = { owner: "Owner", staff: "Staff" };
+
+function pendingLabel(count: number): string {
+  return count === 1 ? "1 pending order" : `${count.toLocaleString("en-US")} pending orders`;
+}
 
 function BusinessSwitcher({
   business,
@@ -144,11 +149,7 @@ function SidebarContents({
               icon={ClipboardList}
               label="Orders"
               count={pendingOrders}
-              countLabel={
-                pendingOrders === 1
-                  ? "1 pending order"
-                  : `${pendingOrders.toLocaleString("en-US")} pending orders`
-              }
+              countLabel={pendingLabel(pendingOrders)}
               active={pathname.startsWith(`${base}/orders`)}
               onNavigate={onNavigate}
             />
@@ -295,17 +296,22 @@ function UserMenu({ user, role }: Pick<ShellProps, "user" | "role">) {
   );
 }
 
-/** Workspace frame: dark sidebar on desktop, a slide-over menu on phones, and a top bar. */
+/**
+ * Workspace frame: dark sidebar on desktop, a bottom bar with a slide-over
+ * menu on phones, and a top bar.
+ */
 export function WorkspaceShell({
   user,
   role,
   business,
   businesses,
   openTradeRequests,
-  pendingOrders,
+  pendingOrders = 0,
   waiting,
   children,
 }: ShellProps) {
+  const pathname = usePathname();
+  const base = `/w/${business.slug}`;
   const [menuOpen, setMenuOpen] = useState(false);
   const close = () => setMenuOpen(false);
   return (
@@ -323,12 +329,38 @@ export function WorkspaceShell({
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 lg:px-6 print:hidden">
+          <span className="min-w-0 flex-1 truncate text-body font-semibold text-text lg:hidden">
+            {business.name}
+          </span>
+          <div className="ml-auto flex items-center gap-1 lg:ml-0 lg:flex-1">
+            <WorkspaceSearch slug={business.slug} />
+            <span aria-hidden className="hidden flex-1 lg:block" />
+            <NotificationBell items={waiting} />
+            <UserMenu user={user} role={role} />
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-content flex-1 px-4 py-6 lg:px-6 lg:py-8 print:max-w-none print:p-0">
+          <ToastProvider aboveBar>{children}</ToastProvider>
+        </main>
+        <BottomBar label="Main">
+          <BottomBarLink href={base} icon={House} label="Overview" active={pathname === base} />
+          <BottomBarLink
+            href={`${base}/products`}
+            icon={Package}
+            label="Products"
+            active={pathname.startsWith(`${base}/products`)}
+          />
+          <BottomBarLink
+            href={`${base}/orders`}
+            icon={ClipboardList}
+            label="Orders"
+            count={pendingOrders}
+            countLabel={pendingLabel(pendingOrders)}
+            active={pathname.startsWith(`${base}/orders`)}
+          />
           <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-            <DialogTrigger
-              aria-label="Open menu"
-              className="flex size-touch items-center justify-center rounded-md text-text transition-colors hover:bg-muted lg:hidden"
-            >
-              <Menu aria-hidden className="size-5" strokeWidth={1.5} />
+            <DialogTrigger asChild>
+              <BottomBarButton icon={Menu} label="More" />
             </DialogTrigger>
             <NavPanelContent title="Menu">
               <SidebarContents
@@ -341,19 +373,7 @@ export function WorkspaceShell({
               />
             </NavPanelContent>
           </Dialog>
-          <span className="min-w-0 flex-1 truncate text-body font-semibold text-text lg:hidden">
-            {business.name}
-          </span>
-          <div className="ml-auto flex items-center gap-1 lg:ml-0 lg:flex-1">
-            <WorkspaceSearch slug={business.slug} />
-            <span aria-hidden className="hidden flex-1 lg:block" />
-            <NotificationBell items={waiting} />
-            <UserMenu user={user} role={role} />
-          </div>
-        </header>
-        <main className="mx-auto w-full max-w-content flex-1 px-4 py-6 lg:px-6 lg:py-8 print:max-w-none print:p-0">
-          <ToastProvider>{children}</ToastProvider>
-        </main>
+        </BottomBar>
       </div>
     </div>
   );

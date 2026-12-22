@@ -47,13 +47,15 @@ function FrameSkeleton() {
       <div className="hidden w-sidebar shrink-0 bg-brand-900 lg:block" />
       <div className="flex flex-1 flex-col">
         <div className="flex h-16 items-center gap-2 border-b border-border bg-surface px-4 lg:px-6">
-          <Skeleton className="size-touch lg:hidden" />
           <Skeleton className="h-5 flex-1 lg:hidden" />
           <Skeleton className="ml-auto h-8 w-40 max-lg:w-16" />
         </div>
         <div className="mx-auto flex w-full max-w-content flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8">
           <Skeleton className="h-9 w-72 max-w-full" />
           <Skeleton className="h-5 w-56" />
+        </div>
+        <div className="sticky bottom-0 mt-auto border-t border-border bg-surface pb-safe-bottom lg:hidden">
+          <div className="h-bottom-bar" />
         </div>
       </div>
     </div>

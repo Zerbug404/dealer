@@ -5,6 +5,7 @@ import { House, Package, PackageOpen, Plus, Settings, TriangleAlert, Upload } fr
 import { Avatar } from "@/ui/avatar";
 import { SidebarNavLink } from "@/ui/sidebar-nav";
 import { Badge } from "@/ui/badge";
+import { BottomBar, BottomBarButton, BottomBarLink } from "@/ui/bottom-bar";
 import { Button } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
@@ -174,6 +175,14 @@ export default function ComponentCatalogue() {
           <SidebarNavLink href="/dev/ui" icon={House} label="Active item" active />
           <SidebarNavLink href="/dev/ui" icon={Settings} label="Other item" />
         </nav>
+      </Section>
+
+      <Section title="Bottom bar (phones and tablets)">
+        <BottomBar label="Example bottom bar">
+          <BottomBarLink href="/dev/ui" icon={House} label="Active item" active />
+          <BottomBarLink href="/dev/ui" icon={Package} label="Count" count={3} />
+          <BottomBarButton icon={Settings} label="Button" />
+        </BottomBar>
       </Section>
 
       <Section title="Stat cards">

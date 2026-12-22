@@ -21,7 +21,7 @@ Sources of truth:
 
 ## Patterns from the reference screens
 
-- **Workspace frame:** `brand-900` sidebar (264 px) with business switcher, nav with counts in `brand-600` pills, active item `brand-600` background with white text; white top bar with search (`/` or Ctrl+K), notification bell, user menu.
+- **Workspace frame:** `brand-900` sidebar (264 px) with business switcher, nav with counts in `brand-600` pills, active item `brand-600` background with white text; white top bar with search (`/` or Ctrl+K), notification bell, user menu. Below 1,024 px the sidebar becomes a white bottom bar: Overview, Products, Orders (with the pending count) and More, which opens the full menu.
 - **Stat cards:** icon in a `brand-50` square, label `text-secondary`, value `value` token, change in `brand-600` (up) or `danger` (down) with "vs previous 30 days". Hide change when there is no previous period.
 - **Tables:** white card, header row `text-secondary` 13 px medium, rows 56 to 64 px tall with image thumb, name + secondary line; numbers right-aligned tabular; status badge; row menu; pagination bottom right.
 - **Storefront:** white header with store logo, name, type, location, product count, WhatsApp Contact button (secondary with WhatsApp icon); tabs Home, Products, Categories, About, Trade Access; search with `brand-600` button; banner `rounded-xl`; category tiles; product cards with image, tag, name, brand, price block, cart button (`brand-600` square).
