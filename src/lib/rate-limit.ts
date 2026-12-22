@@ -25,6 +25,11 @@ export const rateLimits = {
   imageLinks: { max: 240, seconds: 60 },
   // Per business: a flood of orders must not flood its members or use up the email plan.
   newOrderEmail: { max: 30, seconds: 3_600 },
+  // Counted per recipient, as Resend's free plan does: 100 a day in all, from midnight UTC,
+  // which is also where a one-day window starts. One store can use at most about half.
+  // Raise both when the email plan changes.
+  storeEmailsPerDay: { max: 50, seconds: 86_400 },
+  allEmailsPerDay: { max: 95, seconds: 86_400 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */
@@ -39,16 +44,18 @@ export function rateLimitKey(...parts: string[]): string {
 }
 
 /**
- * Counts one hit for `key` and returns true while the current window allows it.
- * One database round trip.
+ * Counts `hits` (one unless given) for `key` and returns true while the current window
+ * allows all of them. One database round trip.
  */
 export async function hitRateLimit(
   key: string,
   limit: { max: number; seconds: number },
+  hits = 1,
 ): Promise<boolean> {
   const rows = await withGuest(({ tx }) =>
     tx.execute<{ allowed: boolean }>(
-      sql`select app.hit_rate_limit(${key}, ${limit.max}::int, ${limit.seconds}::int) as allowed`,
+      sql`select bool_and(app.hit_rate_limit(${key}, ${limit.max}::int, ${limit.seconds}::int))
+        as allowed from generate_series(1, ${hits}::int)`,
     ),
   );
   return rows[0]?.allowed === true;
