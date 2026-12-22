@@ -1,6 +1,6 @@
 // Runs the Supabase command-line tool, always at one version, on Windows, macOS and Linux.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, rmSync } from "node:fs";
+import { copyFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 /** The version CI uses too (.github/workflows/ci.yml). npx downloads it on first use. */
@@ -51,21 +51,53 @@ export function requireDocker() {
   }
 }
 
+/** Runs SQL inside a database container, over its own socket: it needs no network. */
+export function psql(container, args, input) {
+  return docker(
+    [
+      "exec",
+      "-i",
+      container,
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "-X",
+      "-q",
+      ...args,
+    ].concat(["-v", "ON_ERROR_STOP=1", "-f", "-"]),
+    { input },
+  );
+}
+
+function checked(manifest) {
+  if (!manifest) throw new Error("The database did not describe itself.");
+  if (manifest.hiddenByRowSecurity !== 0) {
+    throw new Error("This login cannot see every row, so a backup would be incomplete.");
+  }
+  return manifest;
+}
+
+const manifestSql = join(import.meta.dirname, "manifest.sql");
+
+/** Describes the database in a container (manifest.sql). */
+export function readContainerManifest(container) {
+  const result = psql(container, ["-A", "-t"], readFileSync(manifestSql, "utf8"));
+  if (result.status !== 0) throw new Error("The restored database did not describe itself.");
+  return checked(JSON.parse(result.stdout));
+}
+
 /** Describes a database (manifest.sql). `target` is [] for the local stack in `cwd`, or a --remote flag. */
 export function readManifest(target, cwd) {
   const file = "manifest-query.sql";
-  copyFileSync(join(import.meta.dirname, "manifest.sql"), join(cwd, file));
+  copyFileSync(manifestSql, join(cwd, file));
   try {
     const output = supabase(
       ["db", "query", ...target, "--read-only", "--file", file, "--output-format", "json"],
       { cwd, quiet: true },
     );
-    const manifest = JSON.parse(output)[0]?.manifest;
-    if (!manifest) throw new Error("The database did not describe itself.");
-    if (manifest.hiddenByRowSecurity !== 0) {
-      throw new Error("This login cannot see every row, so a backup would be incomplete.");
-    }
-    return manifest;
+    return checked(JSON.parse(output)[0]?.manifest);
   } finally {
     rmSync(join(cwd, file), { force: true });
   }
