@@ -28,7 +28,8 @@ export type PaymentOutcome =
   | { ok: true }
   | {
       ok: false;
-      reason: "not-found" | "void-bill" | "paid" | "amount" | "date" | "already-void";
+      reason:
+        "not-found" | "void-bill" | "paid" | "amount" | "date" | "already-void" | "balance-changed";
       message?: string;
     };
 
@@ -123,6 +124,8 @@ export function markOrderPaid(
   orderId: string,
   method: PaymentMethod,
   paidOn: string,
+  /** The balance the member was shown; nothing is recorded if it has changed. */
+  expectedBalance: number,
 ): Promise<PaymentOutcome> {
   if (!uuidPattern.test(orderId)) return Promise.resolve({ ok: false, reason: "not-found" });
   return withBusiness(businessId, userId, async ({ tx }) => {
@@ -131,13 +134,18 @@ export function markOrderPaid(
     if (bill.voidedAt) return { ok: false, reason: "void-bill" };
     const balance = balanceOf(bill.paidTotal, bill.total);
     if (balance === 0) return { ok: false, reason: "paid" };
-    return insertPayment(tx, businessId, {
+    if (balance !== expectedBalance) return { ok: false, reason: "balance-changed" };
+    const outcome = await insertPayment(tx, businessId, {
       billId: bill.id,
       amount: balance,
       method,
       paidOn,
       reference: null,
     });
+    // Someone paid meanwhile: the trigger saw a smaller balance.
+    return !outcome.ok && outcome.reason === "amount"
+      ? { ok: false, reason: "balance-changed" }
+      : outcome;
   });
 }
 

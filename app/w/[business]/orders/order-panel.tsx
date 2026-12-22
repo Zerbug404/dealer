@@ -33,6 +33,7 @@ import {
 import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Dialog, SidePanelContent } from "@/ui/dialog";
+import { Field } from "@/ui/field";
 import { Textarea } from "@/ui/input";
 import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
@@ -302,7 +303,9 @@ export function OrderPanel({
 
   const markPaid = () =>
     run("paid", async () => {
-      const result = await markOrderPaidAction(slug, order.id, method).catch(() => null);
+      const result = await markOrderPaidAction(slug, order.id, method, order.bill?.balance).catch(
+        () => null,
+      );
       if (!result?.ok) {
         toast({ tone: "error", title: result?.error ?? "The payment was not saved. Try again." });
         router.refresh();
@@ -311,6 +314,8 @@ export function OrderPanel({
       setPaying(false);
       toast({ tone: "success", title: `${order.billName.title} ${order.bill?.number} paid` });
       router.refresh();
+      // Mark paid is gone once the bill is paid: keep focus in the bill block.
+      requestAnimationFrame(() => document.getElementById("order-view-bill")?.focus());
     });
 
   const canBill = order.status === "confirmed" || order.status === "completed";
@@ -505,6 +510,7 @@ export function OrderPanel({
                   </Button>
                 ) : null}
                 <Link
+                  id="order-view-bill"
                   href={`/w/${slug}/bills/${order.bill.id}`}
                   className={buttonClasses({ variant: "secondary" })}
                 >
@@ -518,15 +524,8 @@ export function OrderPanel({
                     Record the balance of {formatMoney(order.bill.balance)} as paid today.
                   </p>
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                    <div className="flex flex-col gap-2 sm:w-48">
-                      <label
-                        htmlFor="order-paid-method"
-                        className="text-body font-medium text-text"
-                      >
-                        Method
-                      </label>
+                    <Field id="order-paid-method" label="Method" className="sm:w-48">
                       <Select
-                        id="order-paid-method"
                         value={method}
                         onChange={(event) => setMethod(event.target.value as PaymentMethod)}
                         autoFocus
@@ -537,7 +536,7 @@ export function OrderPanel({
                           </option>
                         ))}
                       </Select>
-                    </div>
+                    </Field>
                     <div className="flex flex-col-reverse gap-3 sm:flex-row">
                       <Button
                         variant="ghost"

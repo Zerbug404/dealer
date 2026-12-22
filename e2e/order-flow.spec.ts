@@ -169,8 +169,8 @@ for (const [label, viewport] of [
     // A part payment on the bill page, then the rest with Mark paid on the panel.
     await seller.getByRole("button", { name: "Record payment" }).click();
     const record = seller.getByRole("dialog", { name: "Record payment" });
-    await expect(record.getByLabel("Amount (Rs)")).toHaveValue("2400");
-    await record.getByLabel("Amount (Rs)").fill("1000");
+    await expect(record.getByLabel("Amount (LKR)")).toHaveValue("2400");
+    await record.getByLabel("Amount (LKR)").fill("1000");
     await record.getByLabel("Method").selectOption("bank_transfer");
     await record.getByLabel("Reference (optional)").fill("BOC 123");
     await expectAccessible(seller);

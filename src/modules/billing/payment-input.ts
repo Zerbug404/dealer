@@ -30,7 +30,13 @@ export const paymentInput = z.object({
   paidOn: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the date it was paid.")
-    .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), "Enter a real date."),
+    // A real calendar date (not 30 February) from 2000; the database also refuses
+    // dates after tomorrow.
+    .refine((value) => {
+      const date = new Date(`${value}T00:00:00Z`);
+      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    }, "Enter a real date.")
+    .refine((value) => value >= "2000-01-01", "Enter a date from 2000 up to today."),
   reference: z
     .string()
     .max(maxReferenceLength * 2)

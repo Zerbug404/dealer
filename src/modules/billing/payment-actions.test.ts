@@ -71,12 +71,14 @@ describe("payment actions", () => {
     expect(await voidPaymentAction(slug, { paymentId: first!.id, reason: "Wrong bill" })).toEqual({
       ok: true,
     });
-    expect(await markOrderPaidAction(slug, orderId, "card")).toEqual({ ok: true });
-    expect(await markOrderPaidAction(slug, orderId, "card")).toEqual({
+    const { getBill } = await import("./bills");
+    const bill = (await getBill(business.businessId, session.userId, billId))!;
+    expect(await markOrderPaidAction(slug, orderId, "card", bill.total)).toEqual({ ok: true });
+    expect(await markOrderPaidAction(slug, orderId, "card", bill.total)).toEqual({
       ok: false,
       error: "This bill is already paid.",
     });
-    expect(await markOrderPaidAction(slug, orderId, "crypto")).toMatchObject({
+    expect(await markOrderPaidAction(slug, orderId, "crypto", 100)).toMatchObject({
       ok: false,
       field: "method",
     });
@@ -97,7 +99,7 @@ describe("payment actions", () => {
       ok: false,
       error: "This bill was not found. Reload the page.",
     });
-    expect(await markOrderPaidAction(mine!.slug, theirs.orderId, "cash")).toMatchObject({
+    expect(await markOrderPaidAction(mine!.slug, theirs.orderId, "cash", 100)).toMatchObject({
       ok: false,
     });
     expect(

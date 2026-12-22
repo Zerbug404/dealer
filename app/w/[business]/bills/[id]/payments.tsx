@@ -145,7 +145,11 @@ function RecordPayment({
       >
         <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-5">
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field id={`${formId}-amount`} label="Amount (Rs)" error={fieldError("amount")}>
+            <Field
+              id={`${formId}-amount`}
+              label={`Amount (${currency})`}
+              error={fieldError("amount")}
+            >
               <Input
                 ref={amountRef}
                 value={amount}
@@ -243,7 +247,12 @@ function VoidPayment({
         setOpen(next);
       }}
     >
-      <Button variant="ghost" onClick={() => setOpen(true)} aria-label={`Void ${label}`}>
+      <Button
+        variant="ghost"
+        className="-mr-3"
+        onClick={() => setOpen(true)}
+        aria-label={`Void ${label}`}
+      >
         Void
       </Button>
       <DialogContent
@@ -285,9 +294,14 @@ export function Payments({ slug, billId, currency, balance, today, dates, paymen
       <CardHeader
         title="Payments"
         description={
-          payments.length === 0
-            ? "No payments recorded yet."
-            : `Balance ${formatBillMoney(balance, currency)}`
+          payments.length === 0 ? (
+            "No payments recorded yet."
+          ) : (
+            <>
+              Balance{" "}
+              <span className="whitespace-nowrap">{formatBillMoney(balance, currency)}</span>
+            </>
+          )
         }
         action={
           open && balance > 0 ? (
@@ -301,8 +315,8 @@ export function Payments({ slug, billId, currency, balance, today, dates, paymen
           ) : null
         }
       />
-      {payments.length > 0 ? (
-        <CardBody className="pt-0">
+      <CardBody className={payments.length > 0 ? "pt-2" : "pt-0"}>
+        {payments.length > 0 ? (
           <ul className="flex flex-col divide-y divide-border">
             {payments.map((payment) => {
               const label = `${formatBillMoney(payment.amount, currency)} ${paymentMethodLabels[payment.method].toLowerCase()} on ${dates[payment.paidOn]}`;
@@ -341,8 +355,8 @@ export function Payments({ slug, billId, currency, balance, today, dates, paymen
               );
             })}
           </ul>
-        </CardBody>
-      ) : null}
+        ) : null}
+      </CardBody>
     </Card>
   );
 }

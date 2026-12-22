@@ -74,17 +74,28 @@ describe("payments", () => {
   it("mark an order paid with its whole balance", async () => {
     const { business, orderId, billId } = await billed("Mark Traders");
     await recordPayment(business.businessId, business.userId, cash(billId, 500));
+    const total = (await getBill(business.businessId, business.userId, billId))!.total;
     expect(
-      await markOrderPaid(business.businessId, business.userId, orderId, "bank_transfer", today),
+      await markOrderPaid(business.businessId, business.userId, orderId, "cash", today, total),
+    ).toEqual({ ok: false, reason: "balance-changed" });
+    expect(
+      await markOrderPaid(
+        business.businessId,
+        business.userId,
+        orderId,
+        "bank_transfer",
+        today,
+        total - 500,
+      ),
     ).toEqual({ ok: true });
     const bill = await getBill(business.businessId, business.userId, billId);
     expect(bill).toMatchObject({ paidTotal: bill!.total, paymentStatus: "paid" });
     expect(
-      await markOrderPaid(business.businessId, business.userId, orderId, "cash", today),
+      await markOrderPaid(business.businessId, business.userId, orderId, "cash", today, 1),
     ).toEqual({ ok: false, reason: "paid" });
     const unbilled = await order(business);
     expect(
-      await markOrderPaid(business.businessId, business.userId, unbilled.id, "cash", today),
+      await markOrderPaid(business.businessId, business.userId, unbilled.id, "cash", today, 1),
     ).toEqual({ ok: false, reason: "not-found" });
   });
 
@@ -117,7 +128,7 @@ describe("payments", () => {
       ok: false,
       reason: "not-found",
     });
-    expect(await markOrderPaid(a.businessId, a.userId, orderId, "cash", today)).toEqual({
+    expect(await markOrderPaid(a.businessId, a.userId, orderId, "cash", today, 100)).toEqual({
       ok: false,
       reason: "not-found",
     });
@@ -154,6 +165,12 @@ describe("payment input", () => {
       false,
     );
     expect(paymentInput.safeParse({ ...base, amount: "1", method: "crypto" }).success).toBe(false);
+    expect(paymentInput.safeParse({ ...base, amount: "1", paidOn: "2026-02-30" }).success).toBe(
+      false,
+    );
+    expect(paymentInput.safeParse({ ...base, amount: "1", paidOn: "1999-12-31" }).success).toBe(
+      false,
+    );
     expect(voidInput.safeParse({ paymentId: id, reason: "  " }).success).toBe(false);
   });
 });

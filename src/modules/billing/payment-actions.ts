@@ -26,6 +26,10 @@ const messages: Record<Exclude<PaymentOutcome, { ok: true }>["reason"], PaymentR
   amount: { ok: false, field: "amount", error: "Enter no more than the balance." },
   date: { ok: false, field: "paidOn", error: "Enter a date from 2000 up to today." },
   "already-void": { ok: false, error: "This payment is already void. Reload the page." },
+  "balance-changed": {
+    ok: false,
+    error: "The balance changed meanwhile. It now shows the latest.",
+  },
 };
 
 async function start(slug: unknown) {
@@ -107,18 +111,20 @@ export async function markOrderPaidAction(
   slug: unknown,
   orderId: unknown,
   method: unknown,
+  expectedBalance: unknown,
 ): Promise<PaymentResult> {
   const { user, business } = await start(slug);
   const id = z.uuid().safeParse(orderId);
   const how = z.enum(paymentMethods).safeParse(method);
-  if (!business || !id.success) return notFound;
+  const balance = z.number().int().min(1).safeParse(expectedBalance);
+  if (!business || !id.success || !balance.success) return notFound;
   if (!how.success) return { ok: false, field: "method", error: "Choose how it was paid." };
   return finish(
     business.slug,
     async () => {
       const { timeZone } = await getBusinessDetails(business.id, user.id);
       const today = isoDate(new Date(), timeZone);
-      return markOrderPaid(business.id, user.id, id.data, how.data, today);
+      return markOrderPaid(business.id, user.id, id.data, how.data, today, balance.data);
     },
     "markOrderPaidAction",
   );
