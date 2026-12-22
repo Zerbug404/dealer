@@ -141,7 +141,12 @@ async function BillView({ params }: { params: PageProps<"/w/[business]/bills/[id
               </Badge>
             )}
           </div>
-          <BillActions slug={business.slug} orderId={bill.orderId} canShare={canShare} />
+          <BillActions
+            slug={business.slug}
+            billId={bill.id}
+            orderId={bill.orderId}
+            canShare={canShare}
+          />
         </div>
         {bill.voided ? (
           <p className="max-w-4xl rounded-md bg-muted px-4 py-3 text-body text-text">
