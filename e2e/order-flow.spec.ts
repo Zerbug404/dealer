@@ -1,0 +1,167 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expectAccessible } from "./support/axe";
+import {
+  countStoreEvents,
+  seedProducts,
+  seedTradeAccess,
+  storeOrderPricing,
+} from "./support/catalog";
+import { createUser, signIn } from "./support/supabase";
+import { createBusiness, uniqueSlug } from "./support/workspace";
+
+// The whole M4 flow (docs/specs/M4-orders.md, ticket 10): a guest and an approved
+// buyer order, the seller edits, confirms and shares, and the store's analytics count
+// each step. Rs 1,000 at the Wholesale list's 20 % off is Rs 800.
+
+/** WhatsApp itself is not opened in tests; the address it would open is checked. */
+async function stubWhatsApp(context: BrowserContext) {
+  await context.route("https://wa.me/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<title>WhatsApp</title>" }),
+  );
+}
+
+/** Adds the lamp to the cart and sends the order, as a buyer on the store would. */
+async function placeOrder(
+  page: Page,
+  store: string,
+  visits: number,
+  name: string,
+  phone: string,
+  orderingFor?: string,
+) {
+  await page.goto(`/s/${store}/products`);
+  // An add to cart counts only after the session's visit is recorded.
+  await expect.poll(async () => (await countStoreEvents(store)).visit).toBe(visits);
+  await page.getByRole("button", { name: "Add Desk lamp to cart" }).click();
+  await page.getByRole("link", { name: /^Cart, 1 item/ }).click();
+  await page.getByRole("link", { name: "Check out", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your details" })).toBeVisible();
+  if (orderingFor) await expect(page.getByText("Ordering for")).toContainText(orderingFor);
+  await page.getByLabel("Full name").fill(name);
+  await page.getByLabel("WhatsApp number").fill(phone);
+  await page.getByRole("button", { name: "Review order" }).click();
+  await expect(page.getByRole("heading", { name: "Review your order" })).toBeFocused();
+}
+
+async function send(page: Page) {
+  const whatsapp = page.context().waitForEvent("page");
+  await page.getByRole("button", { name: "Send order on WhatsApp" }).click();
+  await whatsapp;
+  await expect(
+    page.getByRole("heading", { name: /^Order [A-Z]{2}-\d{5} is saved$/ }),
+  ).toBeVisible();
+}
+
+for (const [label, viewport] of [
+  ["phone", { width: 360, height: 780 }],
+  ["desktop", { width: 1440, height: 900 }],
+] as const) {
+  test(`a guest and an approved buyer order; the seller edits, confirms and shares (${label})`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(90_000);
+    const sellerContext = await browser.newContext({ viewport });
+    await stubWhatsApp(sellerContext);
+    const seller = await sellerContext.newPage();
+    await signIn(sellerContext, await createUser("Flow Seller"), baseURL!);
+    const store = uniqueSlug("flow");
+    await createBusiness(seller, "Flow Traders", store);
+    await seedProducts(store, [{ name: "Desk lamp", sku: "LMP-1", price: 100_000 }]);
+
+    const buyerContext = await browser.newContext({ viewport });
+    await stubWhatsApp(buyerContext);
+    const buyer = await buyerContext.newPage();
+    await signIn(buyerContext, await createUser("Flow Buyer"), baseURL!);
+    const buyerSlug = uniqueSlug("flowbuyer");
+    await createBusiness(buyer, "Galle Electric", buyerSlug);
+    await seedTradeAccess(store, buyerSlug, "Wholesale");
+
+    // A guest orders at Retail. No response the guest receives carries the trade list:
+    // not the pages, and not the data behind the cart and checkout.
+    const guestContext = await browser.newContext({ viewport });
+    await stubWhatsApp(guestContext);
+    const guest = await guestContext.newPage();
+    const received: Promise<string>[] = [];
+    guest.on("response", (response) => {
+      if (new URL(response.url()).pathname.startsWith(`/s/${store}`)) {
+        received.push(response.text().catch(() => ""));
+      }
+    });
+    await placeOrder(guest, store, 1, "Nimal Perera", "077 123 4567");
+    await expect(guest.getByText("Rs 1,000", { exact: true }).first()).toBeVisible();
+    await expect(guest.getByText("Wholesale price")).toHaveCount(0);
+    await send(guest);
+    for (const body of await Promise.all(received)) {
+      // "Wholesaler" is the store's business type, so the list name is matched as a word.
+      expect(body).not.toMatch(/\bWholesale\b/);
+      expect(body).not.toMatch(/\b80000\b|Rs 800\b/);
+    }
+    await guestContext.close();
+
+    // The approved buyer orders at their list's price.
+    await placeOrder(buyer, store, 2, "Kamal Silva", "077 765 4321", "Galle Electric");
+    await expect(buyer.getByText("Rs 800", { exact: true }).first()).toBeVisible();
+    await expect(buyer.getByText("Wholesale price").first()).toBeVisible();
+    await expectAccessible(buyer);
+    await send(buyer);
+    expect(await storeOrderPricing(store)).toEqual([
+      { customer_name: "Nimal Perera", price_list_name: "Retail", trade: false, total: 100_000 },
+      { customer_name: "Kamal Silva", price_list_name: "Wholesale", trade: true, total: 80_000 },
+    ]);
+
+    // The seller sees both, opens the buyer's order, edits it at the ordered price,
+    // confirms it and sends it back on WhatsApp.
+    await seller.goto(`/w/${store}/orders`);
+    await expect(
+      seller.getByRole("link", { name: /[A-Z]{2}-00001/ }).filter({ visible: true }),
+    ).toBeVisible();
+    await seller
+      .getByRole("link", { name: /[A-Z]{2}-00002/ })
+      .filter({ visible: true })
+      .click();
+    const panel = seller.getByRole("dialog", { name: /^Order [A-Z]{2}-00002$/ });
+    await expect(panel.getByText("Price list: Wholesale")).toBeVisible();
+    await expect(panel.getByText("Approved buyer")).toBeVisible();
+    await panel.getByRole("button", { name: "Edit items" }).click();
+    await panel.getByLabel("Quantity of Desk lamp").fill("3");
+    await expect(panel.getByText("Rs 2,400", { exact: true }).first()).toBeVisible();
+    await panel.getByRole("button", { name: "Save changes" }).click();
+    await expect(panel.getByRole("button", { name: "Edit items" })).toBeVisible();
+    expect((await storeOrderPricing(store))[1]!.total).toBe(240_000);
+    await panel.getByRole("button", { name: "Confirm order" }).click();
+    await expect(panel.getByText("Confirmed", { exact: true })).toBeVisible();
+    await expectAccessible(seller);
+
+    const whatsapp = sellerContext.waitForEvent("page");
+    await panel.getByRole("button", { name: "Send on WhatsApp" }).click();
+    const chat = await whatsapp;
+    await expect.poll(() => chat.url()).toMatch(/^https:\/\/wa\.me\/94777654321\?text=/);
+    const message = decodeURIComponent(new URL(chat.url()).searchParams.get("text") ?? "");
+    expect(message).toMatch(
+      /^Hello from Flow Traders\. Your order [A-Z]{2}-00002 is confirmed, total Rs 2,400\. Order details: http.+\/o\/[A-Za-z0-9_-]{43}$/,
+    );
+    // The share is in the activity once the panel loads again.
+    await seller.reload();
+    await panel.getByRole("tab", { name: "Notes and activity" }).click();
+    await expect(panel.getByText(/^Sent on WhatsApp/)).toBeVisible();
+
+    // The buyer's link shows the confirmed order with the seller's change.
+    await buyer.goto(message.match(/\/o\/[A-Za-z0-9_-]{43}$/)![0]);
+    await expect(buyer.getByText("Confirmed", { exact: true })).toBeVisible();
+    await expect(buyer.getByText("Rs 2,400", { exact: true }).first()).toBeVisible();
+
+    // Every step is counted, and nothing the seller did in the workspace is.
+    await expect
+      .poll(() => countStoreEvents(store))
+      .toEqual({
+        visit: 2,
+        add_to_cart: 2,
+        checkout_started: 2,
+        order_submitted: 2,
+        order_confirmed: 1,
+      });
+    await sellerContext.close();
+    await buyerContext.close();
+  });
+}

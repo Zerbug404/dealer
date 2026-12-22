@@ -204,3 +204,20 @@ export async function storeOrders(slug: string) {
     await sql.end();
   }
 }
+
+/** How each of the store's orders was priced, oldest first. */
+export async function storeOrderPricing(slug: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to read orders.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    return await sql<
+      { customer_name: string; price_list_name: string; trade: boolean; total: number }[]
+    >`
+      select o.customer_name, o.price_list_name, o.trade, o.total::int from orders o
+      join businesses b on b.id = o.business_id
+      where b.slug = ${slug} order by o.number`;
+  } finally {
+    await sql.end();
+  }
+}
