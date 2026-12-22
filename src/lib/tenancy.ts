@@ -77,6 +77,10 @@ export async function withUser<T>(userId: string, fn: (context: UserContext) => 
 /** A signed-in person and whether they entered an authenticator code this session. */
 export type AdminSession = { id: string; twoStep: boolean };
 
+/** A super admin may do everything; a restricted admin may only look (decision 0014). */
+export type AdminLevel = "super" | "restricted";
+export type AdminContext = UserContext & { level: AdminLevel };
+
 /**
  * Runs `fn` for DEALER staff (docs/decisions/0013). Refuses a session without
  * two-step sign-in, and throws NotFoundError for anyone who is not a platform
@@ -85,16 +89,16 @@ export type AdminSession = { id: string; twoStep: boolean };
  */
 export async function withAdmin<T>(
   session: AdminSession,
-  fn: (context: UserContext) => Promise<T>,
+  fn: (context: AdminContext) => Promise<T>,
 ) {
   if (session.twoStep !== true) throw new ForbiddenError("Two-step sign-in required");
   return withUser(session.id, async (context) => {
-    const [row] = await context.tx.execute<{ admin: boolean }>(
-      sql`select app.is_platform_admin() as admin`,
+    const [row] = await context.tx.execute<{ level: AdminLevel | null }>(
+      sql`select app.my_admin_level() as level`,
     );
-    if (row?.admin !== true) throw new NotFoundError();
+    if (!row?.level) throw new NotFoundError();
     await context.tx.execute(sql`select set_config('app.two_step', 'on', true)`);
-    return fn(context);
+    return fn({ ...context, level: row.level });
   });
 }
 

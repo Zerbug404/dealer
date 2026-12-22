@@ -241,7 +241,7 @@ export async function addPlatformAdmin(userId: string) {
   if (!url) throw new Error("DATABASE_ADMIN_URL must be set to add a platform admin.");
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
-    await sql`insert into platform_admins (user_id) values (${userId})`;
+    await sql`insert into platform_admins (user_id, level) values (${userId}, 'super')`;
   } finally {
     await sql.end();
   }

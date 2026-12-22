@@ -19,12 +19,19 @@ beforeEach(() => {
 });
 
 it("counts a session as two-step only at assurance level aal2", async () => {
-  token.result = claims({ aal: "aal2" });
+  const amr = [{ method: "totp", timestamp: Date.now() / 1000 }];
+  token.result = claims({ aal: "aal2", amr });
   expect(await getAdminSession()).toEqual({ id: "user-1", email: "a@example.test", twoStep: true });
   for (const aal of ["aal1", undefined, null, true, "AAL2", ["aal2"], "aal3"]) {
-    token.result = claims({ aal });
+    token.result = claims({ aal, amr });
     expect((await getAdminSession())?.twoStep).toBe(false);
   }
+});
+
+it("asks for the code again once it is 12 hours old", async () => {
+  const amr = [{ method: "totp", timestamp: Date.now() / 1000 - 12 * 3600 }];
+  token.result = claims({ aal: "aal2", amr });
+  expect(await getAdminSession()).toMatchObject({ id: "user-1", twoStep: false });
 });
 
 it("gives no session without a verified user", async () => {

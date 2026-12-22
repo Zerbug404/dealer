@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { signInPath } from "./auth-paths";
 import { createSupabaseServerClient } from "./supabase/server";
+import { hasRecentCode } from "./two-step-age";
 
 export type CurrentUser = { id: string; email: string };
 
@@ -25,8 +26,8 @@ export async function requireUser(next?: string): Promise<CurrentUser> {
 
 /**
  * The signed-in user and whether this session passed two-step sign-in (Supabase
- * assurance level aal2, from the verified token). For platform admin pages and
- * actions, with `withAdmin`.
+ * assurance level aal2, from the verified token) in the last 12 hours. For platform
+ * admin pages and actions, with `withAdmin`.
  */
 export async function getAdminSession(): Promise<(CurrentUser & { twoStep: boolean }) | null> {
   await io();
@@ -37,6 +38,6 @@ export async function getAdminSession(): Promise<(CurrentUser & { twoStep: boole
   return {
     id: claims.sub,
     email: typeof claims.email === "string" ? claims.email : "",
-    twoStep: claims.aal === "aal2",
+    twoStep: claims.aal === "aal2" && hasRecentCode(claims.amr, Date.now()),
   };
 }

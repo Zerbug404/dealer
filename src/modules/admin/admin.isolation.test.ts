@@ -34,7 +34,9 @@ const setStatus = async (input: unknown) =>
 
 async function createAdmin(name = "Platform admin") {
   const user = await createUser(name);
-  await admin().execute(sql`insert into platform_admins (user_id) values (${user.id})`);
+  await admin().execute(
+    sql`insert into platform_admins (user_id, level) values (${user.id}, 'super')`,
+  );
   return { id: user.id, email: `${user.id}@example.test`, twoStep: true };
 }
 
@@ -69,6 +71,7 @@ describe("who can use the admin functions", () => {
       sql`select app.admin_set_business_status(${businessId}, 'suspended', 'Test')`,
     ],
     ["admin_audit_log", sql`select * from app.admin_audit_log(null, 25, 0)`],
+    ["admin_access_log", sql`select * from app.admin_access_log(25, 0)`],
   ];
 
   it("refuses owners, people with no business and guests in the database", async () => {
@@ -97,7 +100,10 @@ describe("who can use the admin functions", () => {
       sql`insert into platform_admins (user_id) values (${a.userId})`,
       sql`select 1 from audit_log`,
       sql`delete from audit_log`,
+      sql`update platform_admins set level = 'super'`,
+      sql`select 1 from admin_access_log`,
       sql`select app.require_platform_admin()`,
+      sql`select app.require_super_admin()`,
     ]) {
       await expectDatabaseError(
         withAdmin(staff, ({ tx }) => tx.execute(statement)),
@@ -144,15 +150,24 @@ describe("who can use the admin functions", () => {
         has_function_privilege('dealer_app', p.oid, 'execute') as app
       from pg_proc p
       where p.pronamespace = 'app'::regnamespace
-        and (p.proname like 'admin\\_%' or p.proname like '%platform_admin' or p.proname = 'keep_audit_log')`);
-    expect(rows).toHaveLength(10);
+        and (p.proname like 'admin\\_%' or p.proname like '%platform_admin'
+            or p.proname in ('keep_audit_log', 'my_admin_level', 'require_super_admin',
+              'protect_founder', 'log_admin_access'))`);
+    expect(rows).toHaveLength(15);
     expect(rows.filter((row) => row.api)).toEqual([]);
     expect(
       rows
         .filter((row) => !row.app)
         .map((row) => row.name)
         .sort(),
-    ).toEqual(["admin_business_matches", "keep_audit_log", "require_platform_admin"]);
+    ).toEqual([
+      "admin_business_matches",
+      "keep_audit_log",
+      "log_admin_access",
+      "protect_founder",
+      "require_platform_admin",
+      "require_super_admin",
+    ]);
   });
 
   it("needs two-step sign-in and a platform admin", async () => {
@@ -170,7 +185,9 @@ describe("an admin who also owns a business", () => {
     asMember(a, async ({ tx }) => (await tx.select().from(businesses)).map((row) => row.name));
 
   beforeEach(async () => {
-    await admin().execute(sql`insert into platform_admins (user_id) values (${a.userId})`);
+    await admin().execute(
+      sql`insert into platform_admins (user_id, level) values (${a.userId}, 'super')`,
+    );
   });
 
   it("keeps the two roles apart", async () => {

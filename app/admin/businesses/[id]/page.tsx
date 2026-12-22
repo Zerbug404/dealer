@@ -65,7 +65,9 @@ async function BusinessDetail({ params }: Pick<PageProps<"/admin/businesses/[id]
           >
             View audit log
           </Link>
-          <StatusDialog businessId={business.id} name={business.name} status={business.status} />
+          {business.canChangeStatus ? (
+            <StatusDialog businessId={business.id} name={business.name} status={business.status} />
+          ) : null}
         </div>
       </div>
       <Card>
