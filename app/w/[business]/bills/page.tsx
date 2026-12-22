@@ -54,17 +54,19 @@ function Status({ row }: { row: BillListRow }) {
 function BillTable({
   rows,
   base,
+  ordersBase,
   timeZone,
 }: {
   rows: BillListRow[];
   base: string;
+  ordersBase: string;
   timeZone: string;
 }) {
   return (
     <>
       <table className="hidden w-full text-left lg:table">
         <caption className="sr-only">Bills</caption>
-        <thead className="border-b border-border text-small font-medium text-text-secondary">
+        <thead className="border-b border-border bg-surface text-small font-medium text-text-secondary">
           <tr>
             <th scope="col" className="py-3 pr-3 pl-5 font-medium">
               Bill
@@ -101,7 +103,15 @@ function BillTable({
                   {row.number}
                 </Link>
               </td>
-              <td className="px-3 py-2 font-mono text-text-secondary">{row.orderNumber}</td>
+              <td className="px-3 py-2">
+                <Link
+                  href={`${ordersBase}?order=${row.orderId}`}
+                  aria-label={`Open order ${row.orderNumber}`}
+                  className="font-mono text-text-secondary underline-offset-4 hover:underline"
+                >
+                  {row.orderNumber}
+                </Link>
+              </td>
               <td className="max-w-xs px-3 py-2">
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-text">{row.customerName}</span>
@@ -144,6 +154,11 @@ function BillTable({
                 <span className="text-body font-medium text-text tabular-nums">
                   {formatMoney(row.total)}
                 </span>
+                {!row.voided && row.status === "part_paid" ? (
+                  <span className="text-small text-text-secondary tabular-nums">
+                    {formatMoney(row.balance)} due
+                  </span>
+                ) : null}
                 <Status row={row} />
               </span>
             </Link>
@@ -255,7 +270,7 @@ async function Bills({
             <Search aria-hidden strokeWidth={1.5} />
             Search
           </button>
-          {query.search ? (
+          {query.search && rows.length > 0 ? (
             <Link
               href={`${base}${billListHref({ ...query, search: "", page: 1 })}`}
               className={buttonClasses({ variant: "ghost" })}
@@ -271,7 +286,15 @@ async function Bills({
             <EmptyState
               icon={ReceiptText}
               title="No bills match"
-              description="Try a bill number, an order number or a customer's name."
+              description="Try a bill number, an order number, a customer or a shop."
+              action={
+                <Link
+                  href={`${base}${billListHref({ ...query, search: "", page: 1 })}`}
+                  className={buttonClasses({ variant: "secondary" })}
+                >
+                  Clear search
+                </Link>
+              }
             />
           ) : query.page > 1 && total > 0 ? (
             <EmptyState
@@ -300,7 +323,12 @@ async function Bills({
           )
         ) : (
           <>
-            <BillTable rows={rows} base={base} timeZone={business.timeZone} />
+            <BillTable
+              rows={rows}
+              base={base}
+              ordersBase={`/w/${business.slug}/orders`}
+              timeZone={business.timeZone}
+            />
             <div className="flex min-h-touch items-center justify-end gap-2 border-t border-border px-4 py-3 sm:px-5">
               <span className="mr-auto text-body text-text-secondary tabular-nums">
                 Showing {count.format(first)}–{count.format(first + rows.length - 1)} of{" "}
