@@ -221,3 +221,15 @@ export async function storeOrderPricing(slug: string) {
     await sql.end();
   }
 }
+
+/** Suspends or restores a business, as a platform admin will. */
+export async function setBusinessStatus(slug: string, status: "active" | "suspended") {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change a business.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update businesses set status = ${status} where slug = ${slug}`;
+  } finally {
+    await sql.end();
+  }
+}
