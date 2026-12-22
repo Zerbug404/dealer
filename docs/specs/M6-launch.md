@@ -17,6 +17,7 @@ M6 ends with the acceptance check from the MVP plan: **every acceptance criterio
 | Businesses (admin) | `/admin`: search by name, store address or owner email; tabs Active, Suspended, All with counts; table with name, store address, owner, created date, products, orders in the last 30 days, status. |
 | Business detail (admin) | `/admin/businesses/{id}`: details, owner and staff (name, email, role), counts (products, orders, bills), last order date, store link, status with "Suspend business" or "Restore business". Both ask for a reason (required, up to 500 characters) and confirm. No other business data (no prices, orders or customers). |
 | Audit log (admin) | `/admin/audit`: every admin action, newest first: time, admin, action, business, reason. Filter by business. Read-only. |
+| Admin access (super admins) | `/admin/access`: every change to who is an admin, newest first: time, person, change, who made it, reason. Read-only. Restricted admins get the 404 page and no link. |
 | Notification bell (workspace) | In the top bar, with a count: pending orders, trade access requests (owners) and unpaid bills, each linking to its filtered page. Empty: "Nothing needs you right now". Counts come from the same functions as the Overview's needs action strip. |
 | Search (workspace) | In the top bar (`/` or Ctrl+K opens it): products by name or SKU, orders by number or customer name or phone, and customers by name. Up to 5 of each, grouped, keyboard navigable; Enter opens the result. |
 | New-order email (workspace) | When an order is submitted, the business's members get an email: store, order number, customer name, item count, total, and a link to the order. Owners turn it off or on in Settings (on by default). No email is sent when email is not configured. Daily limits, counted per recipient, keep the emails inside Resend's free plan (100 a day for the whole platform): 50 for one store and 95 in all. Past a limit only the email is skipped; the order is in the list and the bell as always. |
@@ -64,6 +65,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 10. Launch checks: dependency audit in CI, security review fixes, speed, accessibility and 768 px pass, README check.
 11. End-to-end flow at 360 px and 1,440 px: an admin with a code suspends a business (its workspace and store close, its order links still open, the audit log shows it), then restores it.
 12. Migration 0026 (needs approval) and the trade request email: `app.trade_request_email(store_slug, buyer_id)` gives the server the owners of a store the caller just asked for trade prices. It names the business that asks, not its message, and links to Trade requests. It goes to at most five owners. One email per request; at most 5 a day from one person, 15 recipients a day for one store and 30 in all, inside the daily limits above. Owners turn it off or on in Settings (`businesses.settings.tradeNotifications.requestEmail`, on by default).
+13. Founder protection (added 2026-12-22, decision 0014): migration 0025 with admin levels, a protected founder and a log of admin access; the code is asked for again after 12 hours; super admins see the access log.
 
 ## Acceptance criteria
 
@@ -77,7 +79,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 
 ## Open before M6 is accepted
 
-Migrations 0020 to 0024 are applied to `dealer-dev`. Still open:
+Migrations 0020 to 0025 are applied to production (the project still named `dealer-dev`). Still open:
 
 - The first platform admin, then one real check of the admin pages on the live site.
 - Compared with the MVP plan and build specification on 2026-12-22. Added since: phone bottom bars, a daily email limit, error alerts, and a privacy policy and terms that cover orders. Still different:

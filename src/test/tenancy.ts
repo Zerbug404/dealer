@@ -27,6 +27,23 @@ export async function createUser(name = "Test user") {
   return { id, name };
 }
 
+/**
+ * Makes the person a platform admin with one approved authenticator, as decision 0014
+ * describes, and gives a session that used it.
+ */
+export async function makeAdmin(userId: string, level: "super" | "restricted" = "super") {
+  const [session] = await admin().execute<{ id: string }>(sql`
+    with factor as (
+      insert into auth.mfa_factors (user_id, status) values (${userId}, 'verified') returning id
+    ), added as (
+      insert into platform_admins (user_id, level, authenticator_id)
+      select ${userId}, ${level}, id from factor
+    )
+    insert into auth.sessions (user_id, aal, factor_id)
+    select ${userId}, 'aal2', id from factor returning id`);
+  return { id: userId, email: "", sessionId: session!.id, twoStep: true };
+}
+
 /** A business with one member (an owner unless `role` says otherwise). */
 export async function createBusiness({ role = "owner" as Role, name = "Test business" } = {}) {
   const user = await createUser(`${name} ${role}`);

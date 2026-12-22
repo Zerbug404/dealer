@@ -4,7 +4,7 @@ import { cache } from "react";
 import { getAdminSession } from "@/lib/auth";
 import { signInPath } from "@/lib/auth-paths";
 import { NotFoundError } from "@/lib/tenancy";
-import { isPlatformAdmin } from "@/modules/admin/queries";
+import { getAdminLevel, isPlatformAdmin } from "@/modules/admin/queries";
 
 /** Admin dates. DEALER's staff work in Sri Lanka. */
 export const adminTimeZone = "Asia/Colombo";
@@ -21,6 +21,9 @@ export const loadAdmin = cache(async () => {
   if (!session.twoStep) redirect("/account/two-step?next=/admin");
   return session;
 });
+
+/** The admin's level, or the 404 page when the database refuses their authenticator. */
+export const loadAdminLevel = cache(async () => orNotFound(getAdminLevel(await loadAdmin())));
 
 /** The page's title, only for admins: anyone else learns nothing from the response. */
 export async function adminTitle(title: string): Promise<Metadata> {

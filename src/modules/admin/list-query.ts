@@ -58,3 +58,11 @@ export function auditHref(query: AuditQuery): string {
   const text = params.toString();
   return text ? `/admin/audit?${text}` : "/admin/audit";
 }
+
+export function parseAccessQuery(params: Params): { page: number } {
+  return { page: pageParam.parse(params.page) };
+}
+
+export function accessHref(page: number): string {
+  return page > 1 ? `/admin/access?page=${page}` : "/admin/access";
+}

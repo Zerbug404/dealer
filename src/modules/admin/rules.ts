@@ -1,5 +1,6 @@
 // Pure rules for platform admin (docs/specs/M6-launch.md, ticket 2).
 import { z } from "zod";
+import type { AdminLevel } from "@/lib/tenancy";
 import { cleanOrderText } from "@/modules/orders/rules";
 
 export const auditActions = ["business_suspended", "business_restored"] as const;
@@ -22,3 +23,28 @@ export const statusChangeInput = z.object({
     .pipe(z.string().min(1, "Enter a reason.").max(maxReasonLength, reasonTooLong)),
 });
 export type StatusChangeInput = z.input<typeof statusChangeInput>;
+
+export type AccessChange = {
+  change: "added" | "changed" | "authenticator_changed" | "removed";
+  oldLevel: AdminLevel | null;
+  newLevel: AdminLevel | null;
+  /** Whether the person was the founder after the change. */
+  isFounder: boolean;
+};
+
+const levelNames: Record<AdminLevel, string> = {
+  super: "super admin",
+  restricted: "restricted admin",
+};
+
+/** One plain sentence for a line of the admin access log (decision 0014). */
+export function describeAccessChange({ change, oldLevel, newLevel, isFounder }: AccessChange) {
+  const before = oldLevel ? levelNames[oldLevel] : "admin";
+  const after = newLevel ? levelNames[newLevel] : "admin";
+  if (change === "added") return `Became a ${after}${isFounder ? " and the founder" : ""}.`;
+  if (change === "removed") return `Is no longer a ${before}.`;
+  if (change === "authenticator_changed") return "Their approved authenticator was changed.";
+  // Level and founder mark can only stay equal here if the founder mark is what changed.
+  if (oldLevel === newLevel) return isFounder ? "Became the founder." : "Is no longer the founder.";
+  return `Changed from ${before} to ${after}${isFounder ? " and became the founder" : ""}.`;
+}

@@ -45,15 +45,18 @@ export async function createUser(name: string): Promise<TestUser> {
   return { id: data.user.id, email, password, name };
 }
 
-/** Signs the user in and puts the session cookies into the browser context. */
-export async function signIn(context: BrowserContext, user: TestUser, baseURL: string) {
+/** A Supabase session kept in cookies, as the app keeps it, with its client. */
+export async function cookieSession(user: TestUser) {
   const { url, publishableKey } = localSupabase();
   const jar = new Map<string, string>();
   const supabase = createServerClient(url, publishableKey, {
     cookies: {
       getAll: () => [...jar].map(([name, value]) => ({ name, value })),
       setAll: (cookies) => {
-        for (const { name, value } of cookies) jar.set(name, value);
+        for (const { name, value } of cookies) {
+          if (value) jar.set(name, value);
+          else jar.delete(name);
+        }
       },
     },
   });
@@ -62,12 +65,22 @@ export async function signIn(context: BrowserContext, user: TestUser, baseURL: s
     password: user.password,
   });
   if (error) throw new Error(`Could not sign in test user: ${error.message}`);
-  // The client writes its cookies after the sign-in event, which runs after the call returns.
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  if (jar.size === 0) throw new Error("Sign-in set no session cookies");
-  await context.addCookies(
-    [...jar].map(([name, value]) => ({ name, value, url: baseURL, sameSite: "Lax" as const })),
-  );
+  /** Puts the session as it is now into a browser. */
+  const addTo = async (context: BrowserContext, baseURL: string) => {
+    // The client writes its cookies after the auth event, which runs after the call returns.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (jar.size === 0) throw new Error("Sign-in set no session cookies");
+    await context.clearCookies();
+    await context.addCookies(
+      [...jar].map(([name, value]) => ({ name, value, url: baseURL, sameSite: "Lax" as const })),
+    );
+  };
+  return { supabase, addTo };
+}
+
+/** Signs the user in and puts the session cookies into the browser context. */
+export async function signIn(context: BrowserContext, user: TestUser, baseURL: string) {
+  await (await cookieSession(user)).addTo(context, baseURL);
 }
 
 /** A direct Supabase session for the user, as someone with their sign-in would have. */

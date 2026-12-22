@@ -241,7 +241,33 @@ export async function addPlatformAdmin(userId: string) {
   if (!url) throw new Error("DATABASE_ADMIN_URL must be set to add a platform admin.");
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
-    await sql`insert into platform_admins (user_id) values (${userId})`;
+    await sql`insert into platform_admins (user_id, level) values (${userId}, 'super')`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Approves the one authenticator the admin has set up, as the founder's steps in 0014 do. */
+export async function approveAuthenticator(userId: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to approve an authenticator.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update platform_admins set authenticator_id =
+      (select id from auth.mfa_factors where user_id = ${userId} and status = 'verified')
+      where user_id = ${userId}`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Changes an admin's level by hand. */
+export async function setAdminLevel(userId: string, level: "super" | "restricted") {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change an admin.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update platform_admins set level = ${level} where user_id = ${userId}`;
   } finally {
     await sql.end();
   }

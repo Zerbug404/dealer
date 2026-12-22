@@ -1,13 +1,24 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
-import { addPlatformAdmin, seedGuestOrder, seedProducts } from "./support/catalog";
+import {
+  addPlatformAdmin,
+  approveAuthenticator,
+  setAdminLevel,
+  seedGuestOrder,
+  seedProducts,
+} from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
 import { totp } from "./support/totp";
 import { createBusiness, uniqueSlug } from "./support/workspace";
 
 // Platform admin (docs/specs/M6-launch.md, tickets 4 and 11).
 
-const pages = ["/admin", "/admin/audit", "/admin/businesses/00000000-0000-4000-8000-000000000000"];
+const pages = [
+  "/admin",
+  "/admin/audit",
+  "/admin/access",
+  "/admin/businesses/00000000-0000-4000-8000-000000000000",
+];
 
 for (const width of [360, 1440]) {
   test(`an admin suspends and restores a business at ${width} px`, async ({ browser, baseURL }) => {
@@ -46,7 +57,10 @@ for (const width of [360, 1440]) {
     const key = await page.getByText(/^[A-Z2-7]{16,}$/).innerText();
     await page.getByLabel("6-digit code").fill(totp(key));
     await page.getByRole("button", { name: "Turn on two-step sign-in" }).click();
-    await expect(page).toHaveURL(`${baseURL}/admin`);
+    // It opens nothing until it is approved.
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await approveAuthenticator(admin.id);
+    await page.goto("/admin");
 
     // Find the business by its store address and suspend it, with a reason.
     await page.getByRole("searchbox", { name: "Search" }).fill(slug);
@@ -103,6 +117,19 @@ for (const width of [360, 1440]) {
     await ownerPage.goto(`/${slug}`);
     await expect(ownerPage.getByRole("heading", { level: 1, name })).toBeVisible();
     await expect(ownerPage.getByText("Phone case").first()).toBeVisible();
+
+    // The access log lists the admin, for super admins only.
+    await page.getByRole("link", { name: "Admin access" }).click();
+    await expect(main.getByRole("heading", { level: 1, name: "Admin access" })).toBeVisible();
+    await expect(main.getByText(admin.email).first()).toBeVisible();
+    await expect(main.getByText("By hand in the database").first()).toBeVisible();
+    await expectAccessible(page);
+    await setAdminLevel(admin.id, "restricted");
+    await page.goto("/admin/access");
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await page.goto("/admin");
+    await expect(main.getByRole("heading", { name: "Businesses" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Admin access" })).toHaveCount(0);
     await context.close();
     await ownerContext.close();
   });

@@ -30,7 +30,9 @@ with app_schemas as (
   union all
   select 'function ' || pg_get_functiondef(p.oid) from pg_proc p join app_schemas s on s.oid = p.pronamespace where p.prokind in ('f', 'p')
   union all
-  select 'trigger ' || pg_get_triggerdef(t.oid) from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+  -- Its mode too, when it isn't the usual one: "A" also runs while others are off (0025).
+  select 'trigger ' || pg_get_triggerdef(t.oid) || case t.tgenabled when 'O' then '' else ' ' || t.tgenabled::text end
+    from pg_trigger t join pg_proc p on p.oid = t.tgfoid
     join app_schemas s on s.oid = p.pronamespace where not t.tgisinternal
   union all
   select 'constraint ' || c.conrelid::regclass || ' ' || c.conname || ' ' || pg_get_constraintdef(c.oid, true)

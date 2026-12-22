@@ -21,12 +21,17 @@ export async function setBusinessStatusAction(
   }
   const { businessId, status, reason } = parsed.data;
   try {
-    const outcome = await withAdmin(session, async ({ tx }) => {
+    const outcome = await withAdmin(session, async ({ tx, level }) => {
+      // The database refuses it too.
+      if (level !== "super") return "restricted";
       const [row] = await tx.execute<{ outcome: "changed" | "unchanged" | "missing" }>(
         sql`select app.admin_set_business_status(${businessId}, ${status}, ${reason}) as outcome`,
       );
       return row?.outcome;
     });
+    if (outcome === "restricted") {
+      return { ok: false, error: "Only a super admin can suspend or restore a business." };
+    }
     if (outcome !== "changed" && outcome !== "unchanged") {
       return { ok: false, error: "This business was not found." };
     }

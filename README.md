@@ -6,7 +6,7 @@ A B2B commerce platform for Sri Lankan importers, wholesalers and distributors: 
 
 ## Run it locally
 
-You need Node.js 22, pnpm 10, Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development). This uses a throwaway database on your machine, never a hosted project.
+You need Node.js 22, pnpm 10, Docker, `psql` (the PostgreSQL client) and the [Supabase CLI](https://supabase.com/docs/guides/local-development). This uses a throwaway database on your machine, never a hosted project.
 
 1. `pnpm install`
 2. `supabase start`, then `supabase status -o env` to see the local URLs and keys.
