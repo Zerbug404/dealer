@@ -302,7 +302,7 @@ begin
   billing := coalesce(seller.settings -> 'billing', '{}'::jsonb);
   checkout := coalesce(seller.settings -> 'checkout', '{}'::jsonb);
 
-  -- The same reading as src/modules/accounts/settings.ts: VAT only when turned on;
+  -- The same reading as src/modules/billing/billing-settings.ts: VAT only when turned on;
   -- a missing or invalid rate means 18 %.
   vat_on := coalesce(billing -> 'vat' -> 'enabled' = 'true'::jsonb, false);
   if vat_on then
