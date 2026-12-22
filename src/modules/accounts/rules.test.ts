@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  businessDetailsInput,
   createBusinessInput,
   formatWhatsapp,
   normaliseWhatsapp,
@@ -107,6 +108,30 @@ describe("createBusinessInput", () => {
       businessType: "wholesaler",
       city: "Colombo",
     });
+  });
+
+  it("refuses hidden characters in names, but not the joiners Sinhala needs", () => {
+    const valid = {
+      name: "Perera Traders",
+      slug: "perera",
+      whatsapp: "0771234567",
+      businessType: "wholesaler",
+      city: "Kandy",
+    };
+    const ok = (change: object) => createBusinessInput.safeParse({ ...valid, ...change }).success;
+    expect(ok({ name: "\u0DC1\u0DCA\u200D\u0DBB\u0DD3 Traders" })).toBe(true);
+    for (const hidden of ["\u202e", "\u200f", "\u2066", "\u200b", "\ufeff", "\u0007", "\u2028"]) {
+      expect(ok({ name: `Perera${hidden}Traders` })).toBe(false);
+      expect(ok({ city: `Kan${hidden}dy` })).toBe(false);
+      expect(
+        businessDetailsInput.safeParse({
+          ...valid,
+          legalName: `Perera${hidden}Ltd`,
+          address: "",
+          description: "",
+        }).success,
+      ).toBe(false);
+    }
   });
 
   it("names each field that is wrong", () => {
