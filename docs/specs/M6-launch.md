@@ -77,7 +77,6 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 ## Open before M6 is accepted
 
 - Migration 0024 (more reserved store names) and its pull request, waiting for approval. Migrations 0020 to 0023 are applied to `dealer-dev`.
-- Pinned versions for the Claude workflows, waiting for approval.
 - The first platform admin, then one real check of the admin pages on the live site.
 - New-order emails: built, but nothing is sent until the Resend account below exists.
 - Error alerts (Sentry): not built yet; the code needs the project and its DSN. Uptime alerts: need the monitor below.
