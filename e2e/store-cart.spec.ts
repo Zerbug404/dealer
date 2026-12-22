@@ -70,8 +70,11 @@ for (const [label, viewport] of [
     const fewer = cart.getByRole("button", { name: "Fewer Polo shirt, Size: M" });
     await fewer.click();
     await expect(cart.getByText("Rs 4,190", { exact: true })).toBeVisible();
-    await fewer.click();
+    // At the minimum (2) the button stays focusable but is marked disabled, and
+    // Playwright does not click aria-disabled buttons; pressing Enter does nothing.
     await expect(fewer).toHaveAttribute("aria-disabled", "true");
+    await fewer.press("Enter");
+    await expect(cart.getByText("Rs 4,190", { exact: true })).toBeVisible();
     await expect(fewer).toBeFocused();
 
     // Removing a line moves focus to the next one; the cart survives a reload.
