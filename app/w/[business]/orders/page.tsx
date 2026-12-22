@@ -1,3 +1,4 @@
+import { formatBillNumber } from "@/modules/billing/rules";
 import { Building2, ChevronLeft, ChevronRight, ClipboardList, Search, User } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -126,7 +127,7 @@ function activityEntries(
       case "bill": {
         const number =
           typeof details.prefix === "string" && typeof details.number === "number"
-            ? ` ${details.prefix}-B${String(details.number).padStart(5, "0")}`
+            ? ` ${formatBillNumber(details.prefix, details.number)}`
             : "";
         return { id: entry.id, text: `Bill${number} issued${by}`, detail: null, when };
       }

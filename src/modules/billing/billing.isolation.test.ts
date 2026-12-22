@@ -5,6 +5,7 @@ import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import { withBusiness, withGuest, withUser } from "@/lib/tenancy";
 import { addMember, admin, createBusiness, expectDatabaseError } from "@/test/tenancy";
+import { billTotals } from "./rules";
 
 // Bills and payments (migration 0019, docs/specs/M5-billing.md): only app.issue_bill
 // writes bills, copying the order at issue; payments never pass the total; members
@@ -226,6 +227,32 @@ describe("app.issue_bill", () => {
     expect((await bill(issued.id)).voided_at).not.toBeNull();
     await expectDatabaseError(pay(a, issued.id, 100), /void bill/);
     expect((await issue(a, (await order(a)).id)).number).toBe(2);
+  });
+});
+
+describe("VAT in the database and in rules.ts", () => {
+  it("agree on every rounding case", async () => {
+    const a = await createBusiness();
+    for (const vatRateBp of [1, 1_250, 1_800, 10_000]) {
+      await admin().execute(
+        sql`update businesses set settings = ${JSON.stringify({
+          billing: { vat: { enabled: true, rateBp: vatRateBp } },
+        })}::jsonb where id = ${a.businessId}`,
+      );
+      for (const [discount, deliveryFee] of [
+        [0, 0],
+        [3, 1],
+        [99_999, 50_000],
+      ] as const) {
+        const issued = await issue(a, (await order(a, { discount, deliveryFee })).id);
+        const stored = await bill(issued.id);
+        const expected = billTotals({ subtotal: 203_996, discount, deliveryFee, vatRateBp });
+        expect({ vat: Number(stored.vat), total: Number(stored.total) }).toEqual({
+          vat: expected.vat,
+          total: expected.total,
+        });
+      }
+    }
   });
 });
 
