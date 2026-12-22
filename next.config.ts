@@ -27,6 +27,19 @@ const nextConfig: NextConfig = {
       ...bannerPattern,
     ],
   },
+  // Order links carry a secret token: never indexed, never sent on as a referrer,
+  // for every response under /o/ (page, data and errors), not only the HTML.
+  async headers() {
+    return [
+      {
+        source: "/o/:token*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

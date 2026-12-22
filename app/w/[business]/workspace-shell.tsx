@@ -12,6 +12,7 @@ import {
   Package,
   Plus,
   Settings,
+  ShoppingBag,
   Store,
   Users,
 } from "lucide-react";
@@ -122,6 +123,15 @@ function SidebarContents({
               icon={Package}
               label="Products"
               active={pathname.startsWith(`${base}/products`)}
+              onNavigate={onNavigate}
+            />
+          </li>
+          <li>
+            <SidebarNavLink
+              href={`${base}/purchases`}
+              icon={ShoppingBag}
+              label="Purchases"
+              active={pathname.startsWith(`${base}/purchases`)}
               onNavigate={onNavigate}
             />
           </li>

@@ -1,0 +1,122 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { priceLists } from "@/modules/pricing/schema";
+import { addMember, admin, createBusiness, createUser } from "@/test/tenancy";
+import { getOrderByToken, listPurchases } from "./order-link";
+import { submitOrder } from "./submit";
+
+// The buyer's order page and Purchases (docs/specs/M4-orders.md, ticket 6): the link
+// shows one order's buyer-safe fields; Purchases lists a business's own orders only.
+
+async function store() {
+  const seller = await createBusiness({ name: "Lanka Lighting" });
+  await admin().execute(sql`update businesses set whatsapp = '+94771234567',
+      time_zone = 'Asia/Dubai', settings = '{"checkout":{"delivery":true,"orderPrefix":"LL"}}'::jsonb where id = ${seller.businessId}`);
+  await admin()
+    .insert(priceLists)
+    .values({ businessId: seller.businessId, name: "Retail", label: "Retail", isRetail: true });
+  const productId = randomUUID();
+  const variantId = randomUUID();
+  await admin().execute(sql`insert into products (id, business_id, name)
+    values (${productId}, ${seller.businessId}, 'Desk lamp')`);
+  await admin()
+    .execute(sql`insert into product_variants (id, business_id, product_id, sku, retail_price)
+    values (${variantId}, ${seller.businessId}, ${productId}, ${`L-${variantId.slice(0, 6)}`}, 100000)`);
+  return { ...seller, variantId };
+}
+
+async function place(
+  s: Awaited<ReturnType<typeof store>>,
+  buyer: { userId: string; businessId: string } | null = null,
+) {
+  const result = await submitOrder({
+    userId: buyer?.userId ?? null,
+    buyerBusinessId: buyer?.businessId ?? null,
+    storeSlug: s.slug,
+    sessionId: randomUUID(),
+    lines: [{ variantId: s.variantId, quantity: 2 }],
+    details: {
+      name: "Nimal Perera",
+      phone: "94771234567",
+      shopName: "",
+      method: "delivery",
+      address: "12 Temple Road, Kandy",
+      note: "",
+    },
+    expectedTotal: 200000,
+  });
+  if (result.outcome !== "created") throw new Error(result.outcome);
+  return result;
+}
+
+describe("getOrderByToken", () => {
+  it("returns the order with its lines, the store's time zone and no internal fields", async () => {
+    const s = await store();
+    const { token } = await place(s);
+    const order = await getOrderByToken(token);
+    expect(order).toMatchObject({
+      number: "LL-00001",
+      status: "pending",
+      storeName: "Lanka Lighting",
+      storeSlug: s.slug,
+      storeWhatsapp: "94771234567",
+      timeZone: "Asia/Dubai",
+      method: "delivery",
+      address: "12 Temple Road, Kandy",
+      priceListLabel: "Retail",
+      subtotal: 200000,
+      total: 200000,
+      reason: null,
+      decidedAt: null,
+      lines: [{ productName: "Desk lamp", quantity: 2, unitPrice: 100000, lineTotal: 200000 }],
+    });
+    expect(Object.keys(order!)).not.toContain("priceListName");
+  });
+
+  it("shows the store's reason and time once an order is declined", async () => {
+    const s = await store();
+    const { token, orderId } = await place(s);
+    await admin().execute(sql`update orders set status = 'declined',
+        decline_reason = 'Out of stock this week' where id = ${orderId}`);
+    const order = await getOrderByToken(token);
+    expect(order?.status).toBe("declined");
+    expect(order?.reason).toBe("Out of stock this week");
+    expect(order?.decidedAt).toBeInstanceOf(Date);
+  });
+
+  it("returns null for a malformed or unknown token", async () => {
+    const s = await store();
+    const { token } = await place(s);
+    const other = `${token.slice(0, 42)}${token.endsWith("A") ? "B" : "A"}`;
+    for (const wrong of [other, token.slice(1), `${token}A`, "", "../x"]) {
+      expect(await getOrderByToken(wrong)).toBeNull();
+    }
+  });
+});
+
+describe("listPurchases", () => {
+  it("lists a business's orders for its members, and nothing for anyone else", async () => {
+    const s = await store();
+    const buyer = await createBusiness({ name: "Galle Electric" });
+    const staffId = await addMember(buyer.businessId, "staff");
+    await place(s, buyer);
+    await place(s, buyer);
+    await place(s); // a guest order at the same store
+
+    const mine = await listPurchases(buyer.userId, buyer.businessId, 1);
+    expect(mine.total).toBe(2);
+    expect(mine.purchases.map((p) => p.number)).toEqual(["LL-00002", "LL-00001"]);
+    expect(mine.purchases[0]).toMatchObject({ storeName: "Lanka Lighting", total: 200000 });
+    expect((await listPurchases(staffId, buyer.businessId, 1)).total).toBe(2);
+
+    // The seller, a stranger and another business's member see nothing.
+    const stranger = await createUser();
+    const other = await createBusiness({ name: "Matara Traders" });
+    for (const userId of [s.userId, stranger.id, other.userId]) {
+      expect(await listPurchases(userId, buyer.businessId, 1)).toEqual({ purchases: [], total: 0 });
+    }
+    // Pages past the end are empty.
+    expect((await listPurchases(buyer.userId, buyer.businessId, 2)).purchases).toEqual([]);
+  });
+});
