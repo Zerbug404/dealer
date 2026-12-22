@@ -31,7 +31,7 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
 }));
 const turnstile = vi.hoisted(() => ({
-  outcome: "passed" as "passed" | "failed" | "unavailable",
+  outcome: "passed" as "passed" | "failed" | "missing" | "unavailable",
   tokens: [] as (string | undefined)[],
 }));
 vi.mock("@/lib/turnstile", () => ({
@@ -126,11 +126,13 @@ describe("placeOrderAction", () => {
     });
     turnstile.outcome = "unavailable";
     expect(await order(s.slug, s.variantId)).toEqual({ ok: false, reason: "check-unavailable" });
+    turnstile.outcome = "missing";
+    expect(await order(s.slug, s.variantId)).toEqual({ ok: false, reason: "check-unavailable" });
     expect(await saved(s.businessId)).toHaveLength(0);
 
     turnstile.outcome = "passed";
     expect((await order(s.slug, s.variantId, { turnstileToken: "good" })).ok).toBe(true);
-    expect(turnstile.tokens).toEqual(["bad", undefined, "good"]);
+    expect(turnstile.tokens).toEqual(["bad", undefined, undefined, "good"]);
     expect(await saved(s.businessId)).toHaveLength(1);
   });
 

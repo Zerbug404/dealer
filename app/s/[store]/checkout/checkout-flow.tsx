@@ -56,7 +56,7 @@ const refusalText: Record<string, string> = {
   "own-store": "You work for this store, so you can’t order from it.",
   invalid: "Check your details and send again.",
   check: "The security check did not pass. Wait for it to finish and send again.",
-  "check-unavailable": "This store can't take orders from guests right now. Try again later.",
+  "check-unavailable": "Guest orders are not available right now. Try again later.",
 };
 
 export function CheckoutFlow({
@@ -88,6 +88,7 @@ export function CheckoutFlow({
   const [sending, setSending] = useState(false);
   const [checkToken, setCheckToken] = useState<string | null>(null);
   const [checkRound, setCheckRound] = useState(0);
+  const [checkNudge, setCheckNudge] = useState(0);
   const [sent, setSent] = useState<Sent | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
@@ -213,7 +214,8 @@ export function CheckoutFlow({
   const send = async () => {
     if (sending) return;
     if (turnstileSiteKey && !checkToken) {
-      setProblem("Wait for the security check to finish, then send.");
+      // The line under the check says what to do; the page scrolls to it.
+      setCheckNudge((nudge) => nudge + 1);
       return;
     }
     setSending(true);
@@ -386,7 +388,12 @@ export function CheckoutFlow({
             />
           )}
           {step === "review" && turnstileSiteKey ? (
-            <TurnstileCheck siteKey={turnstileSiteKey} round={checkRound} onToken={setCheckToken} />
+            <TurnstileCheck
+              siteKey={turnstileSiteKey}
+              round={checkRound}
+              nudge={checkNudge}
+              onToken={setCheckToken}
+            />
           ) : null}
         </div>
         <Totals

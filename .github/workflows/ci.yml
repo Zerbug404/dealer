@@ -61,6 +61,8 @@ jobs:
       # Cloudflare's published Turnstile test keys (always pass); not secrets.
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
       TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+      # The test keys report this host instead of the site's.
+      TURNSTILE_HOSTNAMES: example.com
       DATABASE_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       DATABASE_URL: postgresql://dealer_app:dealer_app@127.0.0.1:54322/postgres
     steps:

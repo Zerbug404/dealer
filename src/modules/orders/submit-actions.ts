@@ -119,8 +119,10 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   // Guests prove they are a person first. Signed-in buyers already did, with Google.
   if (!user) {
     const check = await verifyTurnstile(turnstileToken);
-    if (check !== "passed")
+    // No token means the page had no widget (keys not set up), so guest orders are off.
+    if (check !== "passed") {
       return { ok: false, reason: check === "failed" ? "check" : "check-unavailable" };
+    }
   }
   let buyerBusinessId: string | null = null;
   if (user) {
