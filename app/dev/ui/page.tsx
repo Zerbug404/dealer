@@ -177,7 +177,8 @@ export default function ComponentCatalogue() {
         </nav>
       </Section>
 
-      <Section title="Bottom bar (phones and tablets)">
+      <Section title="Bottom bar">
+        <p className="text-body text-text-secondary">Shown below 1,024 px.</p>
         <BottomBar label="Example bottom bar">
           <BottomBarLink href="/dev/ui" icon={House} label="Active item" active />
           <BottomBarLink href="/dev/ui" icon={Package} label="Count" count={3} />

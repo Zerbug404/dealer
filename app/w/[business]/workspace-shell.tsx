@@ -314,6 +314,11 @@ export function WorkspaceShell({
   const base = `/w/${business.slug}`;
   const [menuOpen, setMenuOpen] = useState(false);
   const close = () => setMenuOpen(false);
+  // Every other page is reached through More, so it shows where you are.
+  const inBar =
+    pathname === base ||
+    pathname.startsWith(`${base}/products`) ||
+    pathname.startsWith(`${base}/orders`);
   return (
     <div className="flex flex-1">
       <aside className="hidden w-sidebar shrink-0 lg:block print:hidden">
@@ -360,7 +365,7 @@ export function WorkspaceShell({
           />
           <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
             <DialogTrigger asChild>
-              <BottomBarButton icon={Menu} label="More" />
+              <BottomBarButton icon={Menu} label="More" active={!inBar} />
             </DialogTrigger>
             <NavPanelContent title="Menu">
               <SidebarContents
