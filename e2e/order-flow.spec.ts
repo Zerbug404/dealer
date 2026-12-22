@@ -156,7 +156,7 @@ for (const [label, viewport] of [
     await expect(
       seller.getByRole("heading", { name: /^Bill [A-Z]{2}-B00001/, level: 1 }),
     ).toBeVisible();
-    await expect(seller.getByText("Unpaid", { exact: true })).toBeVisible();
+    await expect(seller.getByText("Unpaid", { exact: true }).first()).toBeVisible();
     await expect(seller.getByText("LKR 2,400.00").first()).toBeVisible();
     await expectAccessible(seller);
     const billed = sellerContext.waitForEvent("page");
