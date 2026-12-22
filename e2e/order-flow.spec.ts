@@ -144,6 +144,18 @@ for (const [label, viewport] of [
     // The seller sees both, opens the buyer's order, edits it at the ordered price,
     // confirms it and sends it back on WhatsApp.
     await seller.goto(`/w/${store}`);
+    // Search opens from the keyboard and finds the order by its customer.
+    await seller.keyboard.press("/");
+    const search = seller.getByRole("combobox", { name: "Search products, orders and customers" });
+    await search.fill("kamal");
+    await expect(seller.getByRole("option", { name: /[A-Z]{2}-00002/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expectAccessible(seller);
+    await search.press("Enter");
+    await expect(seller.getByRole("dialog", { name: /^Order [A-Z]{2}-00002$/ })).toBeVisible();
+    await seller.goto(`/w/${store}`);
     await seller.getByRole("button", { name: "Notifications, 2 waiting" }).click();
     await seller.getByRole("menuitem", { name: "2 pending orders" }).click();
     await expect(seller).toHaveURL(new RegExp(`/w/${store}/orders$`));
