@@ -58,14 +58,14 @@ export function Pager({
   );
 }
 
-export function ListSkeleton({ label }: { label: string }) {
+export function ListSkeleton({ search }: { search?: boolean }) {
   return (
-    <div className="flex flex-col gap-6" role="status" aria-busy="true" aria-label={label}>
+    <div className="flex flex-col gap-6" role="status" aria-busy="true" aria-label="Loading">
       <div className="flex flex-col gap-2">
         <Skeleton className="h-9 w-40" />
         <Skeleton className="h-5 w-80 max-w-full" />
       </div>
-      <Skeleton className="h-touch w-full max-w-md rounded-md" />
+      {search ? <Skeleton className="h-touch w-full max-w-md rounded-md" /> : null}
       <div className="flex flex-col gap-2">
         <Skeleton className="h-12 w-full rounded-lg" />
         <Skeleton className="h-16 w-full rounded-lg" />

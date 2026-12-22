@@ -1,5 +1,4 @@
 import { ScrollText } from "lucide-react";
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { formatDateTime } from "@/lib/time";
@@ -10,10 +9,10 @@ import { Badge } from "@/ui/badge";
 import { buttonClasses } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
-import { adminTimeZone, loadAdmin, orNotFound } from "../admin";
+import { adminTimeZone, adminTitle, loadAdmin, orNotFound } from "../admin";
 import { ListSkeleton, Pager } from "../list-parts";
 
-export const metadata: Metadata = { title: "Audit log · DEALER admin" };
+export const generateMetadata = () => adminTitle("Audit log");
 
 const actionLabels: Record<AuditAction, string> = {
   business_suspended: "Suspended",
@@ -31,7 +30,7 @@ function Entry({ row }: { row: AuditRow }) {
           href={`/admin/businesses/${row.businessId}`}
           className="min-w-0 truncate text-body font-medium text-accent underline-offset-4 hover:underline"
         >
-          {row.businessName}
+          <bdi>{row.businessName}</bdi>
         </Link>
         <span className="text-small text-text-secondary tabular-nums sm:ml-auto">
           {formatDateTime(row.occurredAt, adminTimeZone)}
@@ -119,7 +118,7 @@ async function AuditLog({ searchParams }: Pick<PageProps<"/admin/audit">, "searc
 
 export default function AuditLogPage({ searchParams }: PageProps<"/admin/audit">) {
   return (
-    <Suspense fallback={<ListSkeleton label="Loading the audit log" />}>
+    <Suspense fallback={<ListSkeleton />}>
       <AuditLog searchParams={searchParams} />
     </Suspense>
   );

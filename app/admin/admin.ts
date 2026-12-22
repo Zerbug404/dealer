@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getAdminSession } from "@/lib/auth";
@@ -20,6 +21,12 @@ export const loadAdmin = cache(async () => {
   if (!session.twoStep) redirect("/account/two-step?next=/admin");
   return session;
 });
+
+/** The page's title, only for admins: anyone else learns nothing from the response. */
+export async function adminTitle(title: string): Promise<Metadata> {
+  await loadAdmin();
+  return { title: `${title} · DEALER admin` };
+}
 
 /** Shows the 404 page when a read finds nothing, or the person stopped being an admin. */
 export async function orNotFound<T>(read: Promise<T>): Promise<T> {

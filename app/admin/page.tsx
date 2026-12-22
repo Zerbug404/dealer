@@ -1,5 +1,4 @@
 import { Building2, Search } from "lucide-react";
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { cn } from "@/lib/cn";
@@ -16,10 +15,10 @@ import { buttonClasses } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { Input } from "@/ui/input";
-import { adminTimeZone, loadAdmin, orNotFound } from "./admin";
+import { adminTimeZone, adminTitle, loadAdmin, orNotFound } from "./admin";
 import { count, ListSkeleton, Pager, StatusBadge } from "./list-parts";
 
-export const metadata: Metadata = { title: "Businesses · DEALER admin" };
+export const generateMetadata = () => adminTitle("Businesses");
 
 const tabLabels: Record<BusinessTab, string> = {
   active: "Active",
@@ -63,7 +62,7 @@ function BusinessTable({ rows }: { rows: AdminBusinessRow[] }) {
                   href={`/admin/businesses/${row.id}`}
                   className="block truncate font-medium text-accent underline-offset-4 hover:underline"
                 >
-                  {row.name}
+                  <bdi>{row.name}</bdi>
                 </Link>
                 <span className="block truncate text-small text-text-secondary">/{row.slug}</span>
               </td>
@@ -95,9 +94,15 @@ function BusinessTable({ rows }: { rows: AdminBusinessRow[] }) {
               className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-bg"
             >
               <span className="flex min-w-0 flex-col gap-1">
-                <span className="truncate text-body font-medium text-text">{row.name}</span>
+                <span className="truncate text-body font-medium text-text">
+                  <bdi>{row.name}</bdi>
+                </span>
+                <span className="truncate text-small text-text-secondary">/{row.slug}</span>
                 <span className="truncate text-small text-text-secondary">
-                  {row.ownerEmail ?? "No owner"}
+                  {row.ownerEmail ? `${row.ownerName} · ${row.ownerEmail}` : "No owner"}
+                </span>
+                <span className="text-small text-text-secondary">
+                  Created {formatDate(row.createdAt, adminTimeZone)}
                 </span>
                 <span className="text-small text-text-secondary tabular-nums">
                   {count.format(row.products)} {row.products === 1 ? "product" : "products"} ·{" "}
@@ -132,7 +137,7 @@ async function Businesses({ searchParams }: Pick<PageProps<"/admin">, "searchPar
       <div className="flex flex-col gap-2">
         <h1 className="text-title font-semibold text-text">Businesses</h1>
         <p className="max-w-prose text-body text-text-secondary">
-          Every business on DEALER, newest first.
+          Find a business to view, suspend or restore it.
         </p>
       </div>
       <nav aria-label="Status">
@@ -256,7 +261,7 @@ async function Businesses({ searchParams }: Pick<PageProps<"/admin">, "searchPar
 
 export default function AdminBusinessesPage({ searchParams }: PageProps<"/admin">) {
   return (
-    <Suspense fallback={<ListSkeleton label="Loading businesses" />}>
+    <Suspense fallback={<ListSkeleton search />}>
       <Businesses searchParams={searchParams} />
     </Suspense>
   );

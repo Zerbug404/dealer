@@ -17,6 +17,9 @@ for (const width of [360, 1440]) {
     const ownerPage = await ownerContext.newPage();
     await ownerPage.goto("/admin");
     await expect(ownerPage).toHaveURL(/\/sign-in\?next=%2Fadmin$/);
+    // Even the raw response says nothing about the admin pages.
+    const raw = await ownerContext.request.get("/admin/audit", { maxRedirects: 0 });
+    expect(await raw.text()).not.toMatch(/audit log|DEALER admin/i);
     await signIn(ownerContext, await createUser("Sunil Dias"), baseURL!);
     const slug = uniqueSlug("admin");
     const name = `Sunil ${slug}`;

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { setBusinessStatusAction } from "@/modules/admin/actions";
 import { maxReasonLength, type BusinessStatus } from "@/modules/admin/rules";
@@ -16,14 +17,14 @@ const copy = {
     done: "Business suspended",
     description:
       "Its store and workspace close at once. Nothing is deleted, and buyers can still open their order links.",
-    hint: "Kept in the audit log. The business does not see it.",
+    hint: "Up to 500 characters. Kept in the audit log; the business does not see it.",
   },
   restore: {
     action: "Restore business",
     busy: "Restoring",
     done: "Business restored",
     description: "Its store and workspace open again with everything as it was.",
-    hint: "Kept in the audit log. The business does not see it.",
+    hint: "Up to 500 characters. Kept in the audit log; the business does not see it.",
   },
 };
 
@@ -41,6 +42,7 @@ export function StatusDialog({
   const text = suspending ? copy.suspend : copy.restore;
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
+  const [needsCode, setNeedsCode] = useState(false);
   const [busy, startTransition] = useTransition();
   const formId = useId();
   const toast = useToast();
@@ -54,6 +56,7 @@ export function StatusDialog({
     event.preventDefault();
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "");
     setError(undefined);
+    setNeedsCode(false);
     startTransition(async () => {
       try {
         const result = await setBusinessStatusAction({
@@ -61,7 +64,10 @@ export function StatusDialog({
           status: suspending ? "suspended" : "active",
           reason,
         });
-        if (!result.ok) return fail(result.error);
+        if (!result.ok) {
+          setNeedsCode(result.needsCode === true);
+          return fail(result.error);
+        }
         setOpen(false);
         toast({
           tone: "success",
@@ -112,6 +118,14 @@ export function StatusDialog({
           <Field id={`${formId}-reason`} label="Reason" hint={text.hint} error={error}>
             <Textarea name="reason" rows={3} maxLength={maxReasonLength} required />
           </Field>
+          {needsCode ? (
+            <Link
+              href={`/account/two-step?next=/admin/businesses/${businessId}`}
+              className="mt-2 inline-flex min-h-touch items-center text-body text-accent underline underline-offset-4"
+            >
+              Enter code
+            </Link>
+          ) : null}
         </form>
       </DialogContent>
     </Dialog>

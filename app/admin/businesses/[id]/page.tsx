@@ -1,7 +1,7 @@
 import { ChevronLeft, ExternalLink } from "lucide-react";
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { businessTypeLabels, type BusinessType } from "@/modules/accounts/business-types";
 import { auditHref } from "@/modules/admin/list-query";
@@ -9,15 +9,25 @@ import { getBusinessForAdmin } from "@/modules/admin/queries";
 import { Badge } from "@/ui/badge";
 import { buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
-import { adminTimeZone, loadAdmin, orNotFound } from "../../admin";
-import { count, ListSkeleton, StatusBadge } from "../../list-parts";
+import { Skeleton } from "@/ui/skeleton";
+import { adminTimeZone, adminTitle, loadAdmin, orNotFound } from "../../admin";
+import { count, StatusBadge } from "../../list-parts";
 import { StatusDialog } from "./status-dialog";
 
-export const metadata: Metadata = { title: "Business · DEALER admin" };
+export const generateMetadata = () => adminTitle("Business");
 
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+function Detail({
+  label,
+  wide,
+  children,
+}: {
+  label: string;
+  /** The whole row on phones. */
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
+    <div className={cn("flex min-w-0 flex-col gap-1", wide && "max-sm:col-span-2")}>
       <dt className="text-small text-text-secondary">{label}</dt>
       <dd className="text-body break-words text-text tabular-nums">{children}</dd>
     </div>
@@ -40,7 +50,9 @@ async function BusinessDetail({ params }: Pick<PageProps<"/admin/businesses/[id]
       </Link>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="text-title font-semibold break-words text-text">{business.name}</h1>
+          <h1 className="text-title font-semibold break-words text-text">
+            <bdi>{business.name}</bdi>
+          </h1>
           <div>
             <StatusBadge status={business.status} />
           </div>
@@ -77,7 +89,7 @@ async function BusinessDetail({ params }: Pick<PageProps<"/admin/businesses/[id]
             <Detail label="Products">{count.format(business.products)}</Detail>
             <Detail label="Orders">{count.format(business.orders)}</Detail>
             <Detail label="Bills">{count.format(business.bills)}</Detail>
-            <Detail label="Last order">
+            <Detail label="Last order" wide>
               {business.lastOrderAt
                 ? formatDateTime(business.lastOrderAt, adminTimeZone)
                 : "No orders yet"}
@@ -108,9 +120,20 @@ async function BusinessDetail({ params }: Pick<PageProps<"/admin/businesses/[id]
   );
 }
 
+function DetailSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" role="status" aria-busy="true" aria-label="Loading">
+      <Skeleton className="h-5 w-24" />
+      <Skeleton className="h-9 w-64 max-w-full" />
+      <Skeleton className="h-48 w-full rounded-lg" />
+      <Skeleton className="h-32 w-full rounded-lg" />
+    </div>
+  );
+}
+
 export default function AdminBusinessPage({ params }: PageProps<"/admin/businesses/[id]">) {
   return (
-    <Suspense fallback={<ListSkeleton label="Loading business" />}>
+    <Suspense fallback={<DetailSkeleton />}>
       <BusinessDetail params={params} />
     </Suspense>
   );
