@@ -14,6 +14,10 @@ export const rateLimits = {
   storeSessionEvents: { max: 120, seconds: 600 },
   // Per member and business: fast typing fits, a loop does not.
   workspaceSearch: { max: 120, seconds: 60 },
+  // Codes and setups one person can send. Supabase also limits them, but by address,
+  // which everyone shares when our server asks.
+  twoStepCode: { max: 10, seconds: 600 },
+  twoStepSetup: { max: 10, seconds: 3_600 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */

@@ -48,5 +48,9 @@
       "enabled": true,
       "enable_confirmations": false,
     },
+    // Two-step sign-in for platform admins (docs/decisions/0013), on by default in hosted projects.
+    "mfa": {
+      "totp": { "enroll_enabled": true, "verify_enabled": true },
+    },
   },
 }

@@ -14,7 +14,9 @@ The tenancy rules allowed the Supabase service role key in "platform admin code 
 - Each admin need is one `security definer` function (`app.admin_businesses`, `app.admin_business_counts`, `app.admin_business`, `app.admin_business_members`, `app.admin_set_business_status`, `app.admin_audit_log`). Each checks that `app.user_id` is a platform admin, returns only the fields its screen shows, and writes `audit_log` in the same transaction when it changes something.
 - `platform_admins` and `audit_log` have RLS on and no grants, so the app role can reach them only through those functions.
 - The server calls admin functions only for sessions at Supabase assurance level `aal2` (TOTP), checked in `withAdmin`. It then sets `app.two_step` for the transaction, and the functions refuse without it, so code that skips `withAdmin` fails.
-- Each admin sets up their authenticator before their `platform_admins` row is added, so a stolen sign-in cannot be the first to enrol one.
+- Each admin sets up their authenticator before their `platform_admins` row is added, so a stolen sign-in cannot be the first to enrol one. Check that they have exactly one authenticator, set up by them, before adding the row.
+- If an admin loses their phone: remove their `platform_admins` row first, then their authenticator in Supabase Auth. Confirm who they are, have them set up a new one, and only then add the row back.
+- Codes are limited to 10 per person in 10 minutes in the app. Someone holding a stolen sign-in could still guess through Supabase's own API, which has its own limit; we accept that for the few admin accounts of the MVP.
 
 ## Consequences
 
