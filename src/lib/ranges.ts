@@ -1,0 +1,42 @@
+// Day ranges for the Overview and Analytics (docs/specs/M5-billing.md): the last 7, 30
+// or 90 days including today, counted in the business's time zone, and the period of
+// the same length just before. Bounds are computed in SQL so that day edges follow
+// the database's time zone rules.
+import { sql, type SQL } from "drizzle-orm";
+
+export const rangeDays = [7, 30, 90] as const;
+export type RangeDays = (typeof rangeDays)[number];
+export const defaultRangeDays: RangeDays = 30;
+
+export type DayRange = { days: RangeDays; timeZone: string; now?: Date };
+
+/** `?range=7` and so on; anything else is the default. */
+export function parseRangeDays(raw: string | string[] | undefined): RangeDays {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return rangeDays.find((days) => String(days) === value) ?? defaultRangeDays;
+}
+
+/** SQL bounds: [from, to) is the range, [previousFrom, from) the period before it. */
+export function rangeBounds({ days, timeZone, now }: DayRange): {
+  from: SQL;
+  to: SQL;
+  previousFrom: SQL;
+} {
+  const today = sql`((${now ? now.toISOString() : sql`now()`})::timestamptz at time zone ${timeZone})::date`;
+  const edge = (offset: number) =>
+    sql`((${today} + ${offset}::int)::timestamp at time zone ${timeZone})`;
+  return { from: edge(1 - days), to: edge(1), previousFrom: edge(1 - 2 * days) };
+}
+
+/** A count or sum for the range and for the period before it. */
+export type PeriodValue = { current: number; previous: number };
+
+/**
+ * Whole-number percentage change against the previous period, or null when the
+ * previous period has nothing to compare with.
+ */
+export function percentChange({ current, previous }: PeriodValue): number | null {
+  if (previous <= 0) return null;
+  const change = ((current - previous) * 100) / previous;
+  return change < 0 ? -Math.round(-change) : Math.round(change);
+}
