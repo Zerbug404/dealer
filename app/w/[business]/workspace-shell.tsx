@@ -39,6 +39,7 @@ import { SidebarNavLink } from "@/ui/sidebar-nav";
 import type { WaitingItem } from "@/lib/needs-action";
 import { ToastProvider } from "@/ui/toast";
 import { NotificationBell } from "./notification-bell";
+import { WorkspaceSearch } from "./workspace-search";
 
 export type ShellProps = {
   user: { name: string; email: string | null; avatarUrl: string | null };
@@ -343,7 +344,9 @@ export function WorkspaceShell({
           <span className="min-w-0 flex-1 truncate text-body font-semibold text-text lg:hidden">
             {business.name}
           </span>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1 lg:ml-0 lg:flex-1">
+            <WorkspaceSearch slug={business.slug} />
+            <span aria-hidden className="hidden flex-1 lg:block" />
             <NotificationBell items={waiting} />
             <UserMenu user={user} role={role} />
           </div>

@@ -273,6 +273,39 @@ export function productNames(
   });
 }
 
+/** Products matching a search by name, brand, SKU or barcode; names that start with it first. */
+export function searchProducts(
+  businessId: string,
+  userId: string,
+  text: string,
+  limit: number,
+): Promise<{ id: string; name: string; sku: string | null; status: ProductStatus }[]> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const pattern = likePattern(text);
+    const rows = await tx.execute<{
+      id: string;
+      name: string;
+      sku: string | null;
+      status: ProductStatus;
+    }>(sql`
+      select p.id, p.name, p.status, v.sku
+      from products p
+      left join lateral (
+        -- The SKU that matched, else the first one.
+        select s.sku, s.sku ilike ${pattern} or s.barcode ilike ${pattern} as matched
+        from product_variants s
+        where s.business_id = p.business_id and s.product_id = p.id
+        order by matched desc nulls last, s.position, s.created_at
+        limit 1
+      ) v on true
+      where p.business_id = ${businessId}
+        and (p.name ilike ${pattern} or p.brand ilike ${pattern} or v.matched)
+      order by p.name ilike ${pattern.slice(1)} desc, p.name, p.id
+      limit ${limit}`);
+    return [...rows];
+  });
+}
+
 export type CategoryOption = { id: string; name: string };
 
 /** Categories in display order, for filters and pickers. */

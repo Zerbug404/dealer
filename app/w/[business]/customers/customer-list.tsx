@@ -198,12 +198,15 @@ function EndedRow({ customer }: { customer: CustomerItem }) {
 export function CustomerList({
   slug,
   filter,
+  showsOne,
   counts,
   lists,
   customers,
 }: {
   slug: string;
   filter: CustomerFilter;
+  /** Only the customer opened from search is listed. */
+  showsOne: boolean;
   counts: { approved: number; ended: number };
   lists: CustomerListOption[];
   customers: CustomerItem[];
@@ -256,6 +259,17 @@ export function CustomerList({
           })}
         </ul>
       </nav>
+      {showsOne ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-body text-text-secondary">Showing the customer you searched for.</p>
+          <Link
+            href={`/w/${slug}/customers`}
+            className="inline-flex min-h-touch items-center text-body font-medium text-accent underline-offset-4 hover:underline"
+          >
+            Show all customers
+          </Link>
+        </div>
+      ) : null}
       <Card className="max-w-3xl">
         {customers.length === 0 ? (
           filter === "approved" ? (

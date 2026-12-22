@@ -23,7 +23,7 @@ test("a new store's orders inbox is empty and reachable from the sidebar", async
   await expect(page.getByRole("heading", { name: "No pending orders" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Export CSV" })).toHaveCount(0);
   await page.getByLabel("Search", { exact: true }).fill("HL-1");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/q=HL-1/);
   await expect(page.getByRole("heading", { name: "No orders match" })).toBeVisible();
   await expectAccessible(page);

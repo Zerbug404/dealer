@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { NotFoundError, withBusiness } from "@/lib/tenancy";
+import { likePattern } from "@/modules/catalog/rules";
 import { priceLists, tradeAccess } from "./schema";
 import { UnknownTradeListError } from "./trade-requests";
 
@@ -68,6 +69,32 @@ export function listCustomers(
         priceListName: row.price_list_name,
         decidedAt: new Date(row.decided_at),
       }));
+    },
+    { requireRole: "owner" },
+  );
+}
+
+/** Approved trade buyers by business name. Owners only. */
+export function searchCustomers(
+  businessId: string,
+  userId: string,
+  text: string,
+  limit: number,
+): Promise<{ id: string; name: string; priceListName: string | null }[]> {
+  return withBusiness(
+    businessId,
+    userId,
+    async ({ tx }) => {
+      const rows = await tx.execute<{ id: string; name: string; priceListName: string | null }>(sql`
+        select t.id, b.name, l.name as "priceListName"
+        from trade_access t
+        join app.trade_buyers() b on b.id = t.buyer_business_id
+        left join price_lists l on l.business_id = t.business_id and l.id = t.price_list_id
+        where t.business_id = ${businessId} and t.status = 'approved'
+          and b.name ilike ${likePattern(text)}
+        order by b.name collate "C", t.id
+        limit ${limit}`);
+      return [...rows];
     },
     { requireRole: "owner" },
   );

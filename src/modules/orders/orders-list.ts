@@ -139,6 +139,58 @@ export async function countPendingOrders(businessId: string, userId: string): Pr
   });
 }
 
+/** The newest orders matching a search by number, customer, shop or phone. */
+export async function searchOrders(
+  businessId: string,
+  userId: string,
+  text: string,
+  limit: number,
+): Promise<{ id: string; number: string; status: OrderStatus; customerName: string }[]> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const rows = await tx
+      .select({
+        id: orders.id,
+        number: orders.number,
+        prefix: orders.numberPrefix,
+        status: orders.status,
+        customerName: orders.customerName,
+      })
+      .from(orders)
+      .where(and(...filterConditions(businessId, { search: text, from: null, to: null }, "UTC")))
+      .orderBy(desc(orders.submittedAt), desc(orders.number))
+      .limit(limit);
+    return rows.map(({ prefix, number, ...row }) => ({
+      ...row,
+      number: formatOrderNumber(prefix, number),
+    }));
+  });
+}
+
+/**
+ * People who ordered, by name or shop: one row per phone number under the name on
+ * their newest order, with how many orders they placed.
+ */
+export async function searchOrderCustomers(
+  businessId: string,
+  userId: string,
+  text: string,
+  limit: number,
+): Promise<{ name: string; phone: string; orders: number }[]> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const pattern = likePattern(text);
+    const rows = await tx.execute<{ name: string; phone: string; orders: number }>(sql`
+      select (array_agg(o.customer_name order by o.submitted_at desc))[1] as name,
+        o.customer_phone as phone, count(*)::int as orders
+      from orders o
+      where o.business_id = ${businessId}
+      group by o.customer_phone
+      having bool_or(o.customer_name ilike ${pattern} or o.shop_name ilike ${pattern})
+      order by max(o.submitted_at) desc, o.customer_phone
+      limit ${limit}`);
+    return rows.map((row) => ({ ...row, orders: Number(row.orders) }));
+  });
+}
+
 export const maxExportOrders = 5000;
 
 /** Every order for the tab and filters, up to the export limit, newest first. */
