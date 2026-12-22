@@ -76,7 +76,8 @@ for (const [label, viewport] of [
     await expect(guest.getByText("Desk lamp")).toBeVisible();
     await expect(guest.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(
-      guest.getByRole("link", { name: "Message Checkout Traders on WhatsApp" }),
+      // Phones show the shorter "Message on WhatsApp".
+      guest.getByRole("link", { name: /^Message (Checkout Traders )?on WhatsApp$/ }),
     ).toHaveAttribute("href", /^https:\/\/wa\.me\/94771234567\?text=/);
     await expectAccessible(guest);
     // A changed link shows nothing about any order.
