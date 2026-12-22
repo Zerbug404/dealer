@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { signOut } from "@/modules/accounts/auth-actions";
 import { Badge } from "@/ui/badge";
@@ -60,10 +61,21 @@ function FrameSkeleton() {
   );
 }
 
+/** Lets page titles wait for the admin check (see adminTitle). */
+async function PerRequest() {
+  await connection();
+  return null;
+}
+
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <Suspense fallback={<FrameSkeleton />}>
-      <Frame>{children}</Frame>
-    </Suspense>
+    <>
+      <Suspense fallback={null}>
+        <PerRequest />
+      </Suspense>
+      <Suspense fallback={<FrameSkeleton />}>
+        <Frame>{children}</Frame>
+      </Suspense>
+    </>
   );
 }
