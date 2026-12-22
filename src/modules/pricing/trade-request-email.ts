@@ -79,10 +79,13 @@ export async function sendTradeRequestEmail(
     const once = rateLimitKey("trade-request-email", request);
     if (!(await hitRateLimit(once, rateLimits.tradeRequestEmail))) return false;
     const count = row.recipients.length;
-    // A share of the day, so a flood of requests cannot hold back the order emails.
-    const tradeDay = rateLimitKey("trade-emails-day");
-    if (!(await hitRateLimit(tradeDay, rateLimits.tradeEmailsPerDay, count))) return false;
-    if (!(await takeEmailAllowance(storeSlug, count))) return false;
+    // A flood of requests, from one person or many, cannot hold back the order emails.
+    const sender = rateLimitKey("trade-emails-sender", userId);
+    if (!(await hitRateLimit(sender, rateLimits.tradeEmailsPerSender))) return false;
+    const store = rateLimitKey("trade-emails-store", storeSlug);
+    if (!(await hitRateLimit(store, rateLimits.tradeEmailsPerStore, count))) return false;
+    const share = { key: rateLimitKey("trade-emails-day"), limit: rateLimits.tradeEmailsPerDay };
+    if (!(await takeEmailAllowance(storeSlug, count, share))) return false;
     return await sendEmail({
       to: row.recipients,
       sender: "trade",

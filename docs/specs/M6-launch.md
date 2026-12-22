@@ -63,7 +63,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 9. Store address `dealer.lk/{store}` with redirects and link updates.
 10. Launch checks: dependency audit in CI, security review fixes, speed, accessibility and 768 px pass, README check.
 11. End-to-end flow at 360 px and 1,440 px: an admin with a code suspends a business (its workspace and store close, its order links still open, the audit log shows it), then restores it.
-12. Migration 0026 (needs approval) and the trade request email: `app.trade_request_email(store_slug, buyer_id)` gives the server the owners of a store the caller just asked for trade prices. It names the business that asks, not its message, and links to Trade requests. One email per request, at most 30 a day in all, inside the daily limits above. Owners turn it off or on in Settings (`businesses.settings.tradeNotifications.requestEmail`, on by default).
+12. Migration 0026 (needs approval) and the trade request email: `app.trade_request_email(store_slug, buyer_id)` gives the server the owners of a store the caller just asked for trade prices. It names the business that asks, not its message, and links to Trade requests. It goes to at most five owners. One email per request; at most 5 a day from one person, 15 recipients a day for one store and 30 in all, inside the daily limits above. Owners turn it off or on in Settings (`businesses.settings.tradeNotifications.requestEmail`, on by default).
 
 ## Acceptance criteria
 

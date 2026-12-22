@@ -21,11 +21,11 @@ create or replace function app.trade_request_email(store_slug text, buyer_id uui
     join public.businesses buyer on buyer.id = t.buyer_business_id
     cross join lateral (
       select array_agg(m.email order by m.email) as emails from (
-        -- Resend takes at most 50 addresses.
-        select distinct u.email from public.memberships ms
+        -- The five longest-standing owners: each address counts towards the daily limits.
+        select u.email from public.memberships ms
         join public.users u on u.id = ms.user_id
         where ms.business_id = t.business_id and ms.role = 'owner' and u.email is not null
-        order by u.email limit 50
+        order by ms.created_at, ms.user_id limit 5
       ) m
     ) r
     where app.setting_business_id() is null

@@ -32,6 +32,10 @@ export const rateLimits = {
   allEmailsPerDay: { max: 95, seconds: 86_400 },
   // At most a third of the platform's day goes to trade requests; the rest is for orders.
   tradeEmailsPerDay: { max: 30, seconds: 86_400 },
+  // Per person, so one account cannot use up that third.
+  tradeEmailsPerSender: { max: 5, seconds: 86_400 },
+  // Per store, counted per recipient, so requests leave most of its 50 for its orders.
+  tradeEmailsPerStore: { max: 15, seconds: 86_400 },
   // Per request, which is emailed once however often its form is sent.
   tradeRequestEmail: { max: 1, seconds: 86_400 },
 } as const;

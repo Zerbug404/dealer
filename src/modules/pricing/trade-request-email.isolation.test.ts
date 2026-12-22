@@ -127,6 +127,39 @@ describe("sendTradeRequestEmail", () => {
     expect(await hitRateLimit(allEmailsKey, rateLimits.allEmailsPerDay, 95)).toBe(true);
   });
 
+  it("stops one person after five emails, and leaves other people's alone", async () => {
+    const stores = await Promise.all(Array.from({ length: 6 }, () => createBusiness()));
+    const sent: boolean[] = [];
+    for (const store of stores) {
+      await ask(buyer, store);
+      sent.push(await send(buyer.userId, store.slug));
+    }
+    expect(sent).toEqual([true, true, true, true, true, false]);
+    const other = await createBusiness();
+    await ask(other, stores[5]);
+    expect(await send(other.userId, stores[5]!.slug, other.businessId)).toBe(true);
+  });
+
+  it("stops at the store's share, before it costs other stores anything", async () => {
+    const key = rateLimitKey("trade-emails-store", seller.slug);
+    const { max } = rateLimits.tradeEmailsPerStore;
+    await hitRateLimit(key, rateLimits.tradeEmailsPerStore, max);
+    await ask();
+    expect(await send()).toBe(false);
+    const counted = await admin().execute(
+      sql`select key from rate_limits where key in (${allEmailsKey}, ${tradeDay})`,
+    );
+    expect(counted).toHaveLength(0);
+  });
+
+  it("emails at most five owners", async () => {
+    for (let more = 0; more < 5; more += 1) await addMember(seller.businessId, "owner");
+    await ask();
+    expect(await send()).toBe(true);
+    expect(requests[0]!.to).toHaveLength(5);
+    expect(requests[0]!.to).toContain(address(seller.userId));
+  });
+
   it("sends nothing without email set up", async () => {
     vi.stubEnv("RESEND_API_KEY", "");
     await ask();
