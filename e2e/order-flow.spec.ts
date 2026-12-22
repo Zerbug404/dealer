@@ -21,9 +21,11 @@ function stat(page: Page, label: string) {
     .filter({ visible: true });
 }
 
-/** An amount in a bill's totals, by its label. */
+/** An amount in a bill's totals, by its label (the order panel stays mounted, hidden). */
 function billAmount(page: Page, label: string) {
-  return page.locator(`xpath=//dt[normalize-space()='${label}']/following-sibling::dd[1]`);
+  return page
+    .locator(`xpath=//dt[normalize-space()='${label}']/following-sibling::dd[1]`)
+    .filter({ visible: true });
 }
 
 /** A row of a list, such as a funnel step or a ranked product, by how its text starts. */
