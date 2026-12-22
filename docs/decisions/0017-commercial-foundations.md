@@ -19,7 +19,7 @@ The MVP has no plans, subscriptions or feature flags (`docs/rules/modules.md`, r
 
 1. DEALER's revenue gets its own module and tables. `bills` and `payments` stay merchant records and are never reused for it.
 2. `businesses.status = 'suspended'` stays for abuse and security. It closes the workspace, so it is never used for late payment.
-3. One agreement per business holds the terms it accepted, copied when agreed. A later change is a new version, not an edit.
+3. One agreement per business holds the terms it accepted, copied when agreed. A later change is a new version, not an edit. (Changed by [decision 0018](0018-buying-and-selling-in-one-business.md): one for buying and one for selling.)
 4. How a business found DEALER, its relationship with DEALER and its payment terms are separate facts, not one status.
 5. Code asks what a business may do, never which plan it is on. Checks run on the server.
 6. Technical safety limits stay in code. Commercial limits are separate and never exceed them. Reaching one stops new additions and never removes existing data.
