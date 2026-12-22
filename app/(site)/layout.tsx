@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Logo } from "@/ui/logo";
 
 const linkClasses =
   "inline-flex min-h-touch items-center rounded-sm text-body text-text-secondary underline-offset-2 hover:text-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
@@ -11,9 +12,9 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
         <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link
             href="/"
-            className="rounded-sm text-title-sm font-semibold tracking-tight text-brand-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            className="inline-flex min-h-touch items-center rounded-sm text-brand-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
           >
-            DEALER
+            <Logo />
           </Link>
           <Link href="/sign-in" className={linkClasses}>
             Sign in
