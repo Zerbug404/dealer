@@ -40,7 +40,7 @@ function Entry({ row }: { row: AccessRow }) {
         <span className="min-w-0 truncate text-body font-medium text-text">
           <bdi>{row.subjectName}</bdi>
         </span>
-        <span className="text-small text-text-secondary tabular-nums sm:ml-auto">
+        <span className="w-full text-small text-text-secondary tabular-nums sm:ml-auto sm:w-auto">
           {formatDateTime(row.occurredAt, adminTimeZone)}
         </span>
       </div>
