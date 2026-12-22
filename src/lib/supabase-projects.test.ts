@@ -4,18 +4,21 @@ import { assertIsolated, projectOf, supabaseProjects } from "./supabase-projects
 const live = supabaseProjects.production;
 const other = "abcdefghijklmnopqrst";
 const pooler = (id: string) =>
-  `postgres://dealer_app.${id}:secret@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres`;
+  `postgres://dealer_app.${id}:password@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres`;
 
 describe("which project an address belongs to", () => {
   test.each([
     [`https://${live}.supabase.co`, live],
-    [`postgres://postgres:secret@db.${live}.supabase.co:5432/postgres`, live],
+    [`postgres://postgres:password@db.${live}.supabase.co:5432/postgres`, live],
     [pooler(live), live],
-    ["postgres://dealer_app:x@localhost:54329/dealer_test", "local"],
+    ["postgres://dealer_app:password@localhost:54329/dealer_test", "local"],
     ["http://127.0.0.1:54321", "local"],
-    ["postgres://dealer_app:x@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres", "unknown"],
+    [
+      "postgres://dealer_app:password@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres",
+      "unknown",
+    ],
     [`https://${live}.supabase.co.example.com`, "unknown"],
-    [`postgres://a.${live}:x@example.com/postgres`, "unknown"],
+    [`postgres://a.${live}:password@example.com/postgres`, "unknown"],
     ["not an address", "unknown"],
   ])("%s", (address, project) => {
     expect(projectOf(address)).toBe(project);
@@ -40,11 +43,15 @@ describe("keeping environments apart", () => {
 
   test("refuses unrecognised and unlisted projects outside production", () => {
     expect(() => assertIsolated({ DATABASE_URL: pooler(other) })).toThrow();
-    expect(() => assertIsolated({ DATABASE_URL: "postgres://a:b@example.com/db" })).toThrow();
+    expect(() =>
+      assertIsolated({ DATABASE_URL: "postgres://a:password@example.com/db" }),
+    ).toThrow();
   });
 
   test("allows local databases and unset addresses outside production", () => {
-    expect(() => assertIsolated({ DATABASE_URL: "postgres://a:b@localhost/db" })).not.toThrow();
+    expect(() =>
+      assertIsolated({ DATABASE_URL: "postgres://a:password@localhost/db" }),
+    ).not.toThrow();
     expect(() => assertIsolated({})).not.toThrow();
   });
 
@@ -55,7 +62,9 @@ describe("keeping environments apart", () => {
     };
     expect(() => assertIsolated({ ...env, DATABASE_URL: pooler(live) })).not.toThrow();
     expect(() => assertIsolated({ ...env, DATABASE_URL: pooler(other) })).toThrow("DATABASE_URL");
-    expect(() => assertIsolated({ ...env, DATABASE_URL: "postgres://a:b@localhost/db" })).toThrow();
+    expect(() =>
+      assertIsolated({ ...env, DATABASE_URL: "postgres://a:password@localhost/db" }),
+    ).toThrow();
   });
 
   test("never prints an address, which can hold a password", () => {
