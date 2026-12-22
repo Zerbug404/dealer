@@ -166,8 +166,28 @@ for (const [label, viewport] of [
     expect(decodeURIComponent(new URL(billChat.url()).searchParams.get("text") ?? "")).toMatch(
       /^Hello from Flow Traders\. Your order [A-Z]{2}-00002 is confirmed\. Bill [A-Z]{2}-B00001, total Rs 2,400\. Order details: /,
     );
+    // A part payment on the bill page, then the rest with Mark paid on the panel.
+    await seller.getByRole("button", { name: "Record payment" }).click();
+    const record = seller.getByRole("dialog", { name: "Record payment" });
+    await expect(record.getByLabel("Amount (LKR)")).toHaveValue("2400");
+    await record.getByLabel("Amount (LKR)").fill("1000");
+    await record.getByLabel("Method").selectOption("bank_transfer");
+    await record.getByLabel("Reference (optional)").fill("BOC 123");
+    await expectAccessible(seller);
+    await record.getByRole("button", { name: "Record payment" }).click();
+    await expect(seller.getByText("Part paid", { exact: true }).first()).toBeVisible();
+    await expect(seller.getByText("Balance LKR 1,400.00")).toBeVisible();
+
     await seller.getByRole("link", { name: /^Order [A-Z]{2}-00002/ }).click();
     await expect(panel.getByRole("link", { name: "View bill" })).toBeVisible();
+    await panel.getByRole("button", { name: "Mark paid" }).click();
+    await expect(panel.getByText("Record the balance of Rs 1,400 as paid today.")).toBeVisible();
+    await panel.getByLabel("Method").selectOption("cash");
+    await panel.getByRole("button", { name: "Mark paid" }).click();
+    await expect(panel.getByText("Paid", { exact: true })).toBeVisible();
+    await panel.getByRole("tab", { name: "Notes and activity" }).click();
+    await expect(panel.getByText(/^Payment of Rs 1,400 recorded/)).toBeVisible();
+    await expect(panel.getByText(/^Payment of Rs 1,000 recorded/)).toBeVisible();
 
     // Every step is counted, and nothing the seller did in the workspace is.
     await expect

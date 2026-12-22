@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { formatBillMoney } from "@/lib/money";
-import { formatDate } from "@/lib/time";
+import { formatDate, isoDate } from "@/lib/time";
+import { listMembers } from "@/modules/accounts/team";
+import { listPayments } from "@/modules/billing/payments";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import { getBill, type Bill } from "@/modules/billing/bills";
 import { billLabelWords, balanceOf, paymentStatusLabels } from "@/modules/billing/rules";
@@ -16,6 +18,7 @@ import { Card, CardBody } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { loadWorkspace } from "../../workspace";
 import { BillActions } from "./bill-actions";
+import { Payments, type ShownPayment } from "./payments";
 
 export const metadata: Metadata = { title: "Bill · DEALER" };
 
@@ -82,7 +85,32 @@ async function BillView({ params }: { params: PageProps<"/w/[business]/bills/[id
   const { user, business } = await loadWorkspace(slug);
   const bill = await getBill(business.id, user.id, id);
   if (!bill) notFound();
-  const order = await getOrderSummary(business.id, user.id, bill.orderId);
+  const [order, payments, members] = await Promise.all([
+    getOrderSummary(business.id, user.id, bill.orderId),
+    listPayments(business.id, user.id, bill.id),
+    listMembers(business.id, user.id),
+  ]);
+  const names = new Map(members.map((member) => [member.userId, member.name]));
+  const nameOf = (id: string | null) => (id ? names.get(id) : undefined) ?? "a former member";
+  const shown: ShownPayment[] = payments.map((payment) => ({
+    id: payment.id,
+    amount: payment.amount,
+    method: payment.method,
+    paidOn: payment.paidOn,
+    reference: payment.reference,
+    recordedBy: nameOf(payment.recordedBy),
+    voided:
+      payment.voidedAt && payment.voidReason
+        ? { by: nameOf(payment.voidedBy), reason: payment.voidReason }
+        : null,
+  }));
+  // Payment dates are calendar dates: shown as stored, not moved by a time zone.
+  const dates = Object.fromEntries(
+    payments.map((payment) => [
+      payment.paidOn,
+      formatDate(new Date(`${payment.paidOn}T00:00:00Z`), "UTC"),
+    ]),
+  );
   const name = billLabelWords[bill.label];
   const balance = balanceOf(bill.paidTotal, bill.total);
   const canShare = !bill.voided && order !== null && orderActions(order.status).includes("share");
@@ -252,6 +280,17 @@ async function BillView({ params }: { params: PageProps<"/w/[business]/bills/[id
           ) : null}
         </CardBody>
       </Card>
+
+      <Payments
+        slug={business.slug}
+        billId={bill.id}
+        currency={bill.currency}
+        balance={balance}
+        today={isoDate(new Date(), business.timeZone)}
+        dates={dates}
+        payments={shown}
+        open={!bill.voided}
+      />
     </div>
   );
 }

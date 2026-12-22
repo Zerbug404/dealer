@@ -15,6 +15,9 @@ import {
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import { issueBillAction } from "@/modules/billing/actions";
+import { markOrderPaidAction } from "@/modules/billing/payment-actions";
+import { paymentMethodLabels } from "@/modules/billing/payment-input";
+import { paymentMethods, type PaymentMethod } from "@/modules/billing/schema";
 import {
   addOrderNoteAction,
   moveOrderAction,
@@ -30,7 +33,9 @@ import {
 import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Dialog, SidePanelContent } from "@/ui/dialog";
+import { Field } from "@/ui/field";
 import { Textarea } from "@/ui/input";
+import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { useToast } from "@/ui/toast";
@@ -76,7 +81,14 @@ export type PanelOrder = {
   lines: PanelLine[];
   activity: PanelActivity[];
   /** The order's bill, once issued. */
-  bill: { id: string; number: string; status: string; voided: boolean } | null;
+  bill: {
+    id: string;
+    number: string;
+    status: string;
+    voided: boolean;
+    /** What is still owed, in cents; Mark paid records it as one payment. */
+    balance: number;
+  } | null;
   /** What the business calls bills: "Bill" or "Invoice", and in a sentence. */
   billName: { title: string; word: string };
 };
@@ -145,7 +157,7 @@ function CopyNumber({ number }: { number: string }) {
 }
 
 type Move = "confirmed" | "declined" | "completed" | "cancelled";
-type Busy = Move | "share" | "note" | "bill" | null;
+type Busy = Move | "share" | "note" | "bill" | "paid" | null;
 
 const movedWords: Record<Move, string> = {
   confirmed: "confirmed",
@@ -174,6 +186,8 @@ export function OrderPanel({
   const [noteError, setNoteError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [editing, setEditing] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>("cash");
   const [pending, startTransition] = useTransition();
   const tabIds = useId();
   const reasonRef = useRef<HTMLTextAreaElement>(null);
@@ -285,6 +299,23 @@ export function OrderPanel({
         return;
       }
       router.push(`/w/${slug}/bills/${result.billId}`);
+    });
+
+  const markPaid = () =>
+    run("paid", async () => {
+      const result = await markOrderPaidAction(slug, order.id, method, order.bill?.balance).catch(
+        () => null,
+      );
+      if (!result?.ok) {
+        toast({ tone: "error", title: result?.error ?? "The payment was not saved. Try again." });
+        router.refresh();
+        return;
+      }
+      setPaying(false);
+      toast({ tone: "success", title: `${order.billName.title} ${order.bill?.number} paid` });
+      router.refresh();
+      // Mark paid is gone once the bill is paid: keep focus in the bill block.
+      requestAnimationFrame(() => document.getElementById("order-view-bill")?.focus());
     });
 
   const canBill = order.status === "confirmed" || order.status === "completed";
@@ -467,13 +498,71 @@ export function OrderPanel({
                   {order.bill.voided ? "Void" : order.bill.status}
                 </p>
               </div>
-              <Link
-                href={`/w/${slug}/bills/${order.bill.id}`}
-                className={buttonClasses({ variant: "secondary" })}
-              >
-                <FileText aria-hidden className="size-4" strokeWidth={1.5} />
-                View {order.billName.word}
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                {!order.bill.voided && order.bill.balance > 0 && !paying ? (
+                  <Button
+                    id="order-mark-paid"
+                    variant="ghost"
+                    aria-disabled={working || undefined}
+                    onClick={() => (working ? null : setPaying(true))}
+                  >
+                    Mark paid
+                  </Button>
+                ) : null}
+                <Link
+                  id="order-view-bill"
+                  href={`/w/${slug}/bills/${order.bill.id}`}
+                  className={buttonClasses({ variant: "secondary" })}
+                >
+                  <FileText aria-hidden className="size-4" strokeWidth={1.5} />
+                  View {order.billName.word}
+                </Link>
+              </div>
+              {paying ? (
+                <div className="flex w-full flex-col gap-3 border-t border-border pt-3">
+                  <p className="text-body text-text">
+                    Record the balance of {formatMoney(order.bill.balance)} as paid today.
+                  </p>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <Field id="order-paid-method" label="Method" className="sm:w-48">
+                      <Select
+                        value={method}
+                        onChange={(event) => setMethod(event.target.value as PaymentMethod)}
+                        autoFocus
+                      >
+                        {paymentMethods.map((item) => (
+                          <option key={item} value={item}>
+                            {paymentMethodLabels[item]}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <div className="flex flex-col-reverse gap-3 sm:flex-row">
+                      <Button
+                        variant="ghost"
+                        aria-disabled={working || undefined}
+                        onClick={() => {
+                          if (working) return;
+                          setPaying(false);
+                          requestAnimationFrame(() =>
+                            document.getElementById("order-mark-paid")?.focus(),
+                          );
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        aria-disabled={working || undefined}
+                        aria-busy={busy === "paid" || undefined}
+                        onClick={markPaid}
+                      >
+                        {busy === "paid" ? "Saving" : "Mark paid"}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : canBill ? (
             <Button

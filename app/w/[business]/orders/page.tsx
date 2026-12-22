@@ -1,4 +1,9 @@
-import { billLabelWords, formatBillNumber, paymentStatusLabels } from "@/modules/billing/rules";
+import {
+  balanceOf,
+  billLabelWords,
+  formatBillNumber,
+  paymentStatusLabels,
+} from "@/modules/billing/rules";
 import { Building2, ChevronLeft, ChevronRight, ClipboardList, Search, User } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -201,6 +206,7 @@ async function Panel({
           number: bill.number,
           status: paymentStatusLabels[bill.paymentStatus],
           voided: bill.voided,
+          balance: balanceOf(bill.paidTotal, bill.total),
         }
       : null,
     // A bill keeps the name it was issued with; a new one uses the current setting.
