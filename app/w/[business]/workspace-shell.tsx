@@ -5,6 +5,7 @@ import {
   Building2,
   Check,
   ClipboardList,
+  ReceiptText,
   ChevronDown,
   ChevronsUpDown,
   Handshake,
@@ -134,6 +135,15 @@ function SidebarContents({
                   : `${pendingOrders.toLocaleString("en-US")} pending orders`
               }
               active={pathname.startsWith(`${base}/orders`)}
+              onNavigate={onNavigate}
+            />
+          </li>
+          <li>
+            <SidebarNavLink
+              href={`${base}/bills`}
+              icon={ReceiptText}
+              label="Bills"
+              active={pathname.startsWith(`${base}/bills`)}
               onNavigate={onNavigate}
             />
           </li>
