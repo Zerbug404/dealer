@@ -32,6 +32,8 @@ export type ShareResult =
 
 const slugInput = z.string().min(1).max(60);
 const idInput = z.uuid();
+/** The order's `updatedAt` on the member's screen, as an ISO time. */
+const seenInput = z.iso.datetime().transform((value) => new Date(value));
 const notFound = { ok: false as const, error: "This order was not found. Reload the page." };
 const conflict = {
   ok: false as const,
@@ -84,21 +86,24 @@ const editErrors: Record<string, string> = {
   "unknown-line": conflict.error,
 };
 
-/** Saves quantities, removed lines and the discount of a pending order. */
+/** Saves quantities, removed lines and the discount of a pending order, as last seen. */
 export async function editOrderAction(
   slug: unknown,
   orderId: unknown,
   input: unknown,
+  seen: unknown,
 ): Promise<PanelResult> {
   const { user, business } = await start(slug);
   const id = idInput.safeParse(orderId);
   const edit = editInput.safeParse(input);
+  const version = seenInput.safeParse(seen);
   if (!business || !id.success) return notFound;
   if (!edit.success) return { ok: false, error: "Check the quantities and the discount." };
   try {
-    const result = await editOrder(business.id, user.id, id.data, edit.data);
+    if (!version.success) return conflict;
+    const result = await editOrder(business.id, user.id, id.data, edit.data, version.data);
     if (!result.ok) {
-      if (result.reason === "not-pending" || result.reason === "unknown-line") return conflict;
+      if (["changed", "not-pending", "unknown-line"].includes(result.reason)) return conflict;
       return { ok: false, error: editErrors[result.reason]! };
     }
   } catch (error) {
@@ -116,12 +121,14 @@ export async function moveOrderAction(
   slug: unknown,
   orderId: unknown,
   to: unknown,
-  reason: unknown = "",
+  reason: unknown,
+  seen: unknown,
 ): Promise<PanelResult> {
   const { user, business } = await start(slug);
   const id = idInput.safeParse(orderId);
   const target = moveInput.safeParse(to);
   const text = reasonInput.safeParse(reason);
+  const version = seenInput.safeParse(seen);
   if (!business || !id.success || !target.success) return notFound;
   if (!text.success) {
     return {
@@ -131,7 +138,15 @@ export async function moveOrderAction(
     };
   }
   try {
-    const result = await moveOrder(business.id, user.id, id.data, target.data, text.data);
+    if (!version.success) return conflict;
+    const result = await moveOrder(
+      business.id,
+      user.id,
+      id.data,
+      target.data,
+      text.data,
+      version.data,
+    );
     if (!result.ok) {
       if (result.reason !== "reason") return conflict;
       return {

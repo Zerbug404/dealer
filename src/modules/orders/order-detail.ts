@@ -63,6 +63,8 @@ export type OrderDetail = {
   declineReason: string | null;
   cancelReason: string | null;
   submittedAt: Date;
+  /** Changes with every edit and status change: see `changedSince`. */
+  updatedAt: Date;
   lines: OrderLine[];
   activity: OrderActivityEntry[];
 };
@@ -106,6 +108,7 @@ const orderColumns = {
   declineReason: orders.declineReason,
   cancelReason: orders.cancelReason,
   submittedAt: orders.submittedAt,
+  updatedAt: orders.updatedAt,
 };
 
 /** The order's lines with the current quantity rules of their products. */
@@ -189,11 +192,21 @@ async function insertActivity(
   }
 }
 
+/** The order was saved after the version on the member's screen, so they may not have seen its totals. */
+function changedSince(order: { updatedAt: Date }, seen: Date | undefined): boolean {
+  return seen !== undefined && order.updatedAt.getTime() !== seen.getTime();
+}
+
 /** Locks the order for a change and returns its status and fee, or throws. */
 async function lockOrder(tx: Transaction, businessId: string, orderId: string) {
   if (!uuidPattern.test(orderId)) throw new OrderNotFoundError();
   const [row] = await tx
-    .select({ status: orders.status, deliveryFee: orders.deliveryFee, discount: orders.discount })
+    .select({
+      status: orders.status,
+      deliveryFee: orders.deliveryFee,
+      discount: orders.discount,
+      updatedAt: orders.updatedAt,
+    })
     .from(orders)
     .where(and(eq(orders.businessId, businessId), eq(orders.id, orderId)))
     .for("update");
@@ -237,22 +250,28 @@ export type EditInput = {
 
 export type EditOutcome =
   | { ok: true }
-  | { ok: false; reason: "not-pending" | "no-lines" | "quantity" | "discount" | "unknown-line" };
+  | {
+      ok: false;
+      reason: "changed" | "not-pending" | "no-lines" | "quantity" | "discount" | "unknown-line";
+    };
 
 /**
  * Changes a pending order's quantities, removes lines and sets its one discount.
  * The seller decides quantities, so any whole number from 1 is allowed (the
  * buyer's minimums and packs apply at checkout). Each change is recorded.
+ * With `seen` (the order's `updatedAt` on screen), a newer version is left alone.
  */
 export async function editOrder(
   businessId: string,
   userId: string,
   orderId: string,
   input: EditInput,
+  seen?: Date,
 ): Promise<EditOutcome> {
   return withBusiness(businessId, userId, async ({ tx }) => {
     const order = await lockOrder(tx, businessId, orderId);
     if (order.status !== "pending") return { ok: false, reason: "not-pending" };
+    if (changedSince(order, seen)) return { ok: false, reason: "changed" };
     const lines = await readLines(tx, businessId, orderId);
     // The product's current minimum and pack size apply to quantities the seller
     // changes; untouched lines accept the quantity they already have.
@@ -346,7 +365,8 @@ export async function editOrder(
   });
 }
 
-export type MoveOutcome = { ok: true } | { ok: false; reason: "not-allowed" | "reason" };
+export type MoveOutcome =
+  { ok: true } | { ok: false; reason: "changed" | "not-allowed" | "reason" };
 
 /** Moves the order to a new status, with the reason a decline or cancel needs. */
 export async function moveOrder(
@@ -355,10 +375,12 @@ export async function moveOrder(
   orderId: string,
   to: OrderStatus,
   reasonText = "",
+  seen?: Date,
 ): Promise<MoveOutcome> {
   return withBusiness(businessId, userId, async ({ tx }) => {
     const order = await lockOrder(tx, businessId, orderId);
     if (!canMove(order.status, to)) return { ok: false, reason: "not-allowed" };
+    if (changedSince(order, seen)) return { ok: false, reason: "changed" };
     const reason = to === "declined" || to === "cancelled" ? cleanReason(reasonText) : null;
     if ((to === "declined" || to === "cancelled") && !reason)
       return { ok: false, reason: "reason" };
