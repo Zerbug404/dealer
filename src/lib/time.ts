@@ -28,3 +28,13 @@ export function formatDateTime(date: Date, timeZone: string): string {
 export function formatDate(date: Date, timeZone: string): string {
   return formatDateTime(date, timeZone).split(",")[0]!;
 }
+
+/** "2026-12-20": the calendar date in the time zone, for date inputs and SQL dates. */
+export function isoDate(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone,
+  }).format(date);
+}
