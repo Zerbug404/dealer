@@ -145,8 +145,12 @@ for (const [label, viewport] of [
     // confirms it and sends it back on WhatsApp.
     await seller.goto(`/w/${store}`);
     // Search opens from the keyboard and finds the order by its customer.
-    await seller.keyboard.press("/");
     const search = seller.getByRole("combobox", { name: "Search products, orders and customers" });
+    // The page listens for the key once its script has started, shortly after it loads.
+    await expect(async () => {
+      await seller.keyboard.press("/");
+      await expect(search).toBeFocused({ timeout: 1_000 });
+    }).toPass();
     await search.fill("kamal");
     await expect(seller.getByRole("option", { name: /[A-Z]{2}-00002/ })).toHaveAttribute(
       "aria-selected",
