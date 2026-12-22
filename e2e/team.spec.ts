@@ -48,5 +48,15 @@ test("an invite link adds staff once, and staff cannot manage the team", async (
   await expect(owner.getByText("Amaya Staff").filter({ visible: true })).toBeVisible();
   await owner.goto(invitePath);
   await expect(owner.getByRole("heading", { name: "This link has been used" })).toBeVisible();
+
+  // Removing staff cancels unused links, and the form stops offering the one just made.
+  await owner.goto(`/w/${slug}/team`);
+  await owner.getByRole("button", { name: "Create invite link" }).click();
+  await expect(owner.getByLabel("Invite link for staff")).toBeVisible();
+  await owner.getByRole("button", { name: /^Remove Amaya Staff/ }).click();
+  await owner.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(owner.getByRole("dialog")).toBeHidden();
+  await expect(owner.getByText("Amaya Staff").filter({ visible: true })).toHaveCount(0);
+  await expect(owner.getByLabel("Invite link for staff")).toHaveCount(0);
   await ownerContext.close();
 });
