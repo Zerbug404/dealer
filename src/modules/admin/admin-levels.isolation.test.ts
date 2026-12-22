@@ -138,6 +138,15 @@ describe("the approved authenticator", () => {
       "added",
       "authenticator_changed",
     ]);
+    // A change of level in the same statement does not hide it.
+    await run(sql`update platform_admins set level = 'super', authenticator_id = null
+      where user_id = ${staff.id}`);
+    expect((await logOf(staff.id)).map((row) => row.change).sort()).toEqual([
+      "added",
+      "authenticator_changed",
+      "authenticator_changed",
+      "changed",
+    ]);
   });
 });
 

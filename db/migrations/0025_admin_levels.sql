@@ -92,28 +92,30 @@ create or replace function app.log_admin_access() returns trigger
   language plpgsql security definer
   set search_path = ''
   as $$
+  declare
+    given_reason constant text := nullif(btrim(current_setting('app.admin_change_reason', true)), '');
   begin
-    if tg_op = 'UPDATE' and new.level = old.level and new.is_founder = old.is_founder
-      and new.authenticator_id is not distinct from old.authenticator_id
-    then
-      return null;
+    if tg_op <> 'UPDATE' or new.level <> old.level or new.is_founder <> old.is_founder then
+      insert into public.admin_access_log (
+        subject_user_id, change, old_level, new_level, is_founder, actor_user_id, database_role, reason
+      ) values (
+        case tg_op when 'DELETE' then old.user_id else new.user_id end,
+        case tg_op when 'INSERT' then 'added' when 'DELETE' then 'removed' else 'changed' end,
+        case tg_op when 'INSERT' then null else old.level end,
+        case tg_op when 'DELETE' then null else new.level end,
+        case tg_op when 'DELETE' then false else new.is_founder end,
+        app.current_user_id(), session_user, given_reason
+      );
     end if;
-    insert into public.admin_access_log (
-      subject_user_id, change, old_level, new_level, is_founder, actor_user_id, database_role, reason
-    ) values (
-      case tg_op when 'DELETE' then old.user_id else new.user_id end,
-      case
-        when tg_op = 'INSERT' then 'added'
-        when tg_op = 'DELETE' then 'removed'
-        when new.level = old.level and new.is_founder = old.is_founder then 'authenticator_changed'
-        else 'changed'
-      end,
-      case tg_op when 'INSERT' then null else old.level end,
-      case tg_op when 'DELETE' then null else new.level end,
-      case tg_op when 'DELETE' then false else new.is_founder end,
-      app.current_user_id(), session_user,
-      nullif(btrim(current_setting('app.admin_change_reason', true)), '')
-    );
+    -- Its own entry, so a change of level in the same statement can't hide it.
+    if tg_op = 'UPDATE' and new.authenticator_id is distinct from old.authenticator_id then
+      insert into public.admin_access_log (
+        subject_user_id, change, old_level, new_level, is_founder, actor_user_id, database_role, reason
+      ) values (
+        new.user_id, 'authenticator_changed', new.level, new.level, new.is_founder,
+        app.current_user_id(), session_user, given_reason
+      );
+    end if;
     return null;
   end
   $$;
