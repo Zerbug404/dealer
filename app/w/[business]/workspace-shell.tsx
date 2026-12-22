@@ -4,6 +4,7 @@ import {
   BadgePercent,
   Building2,
   Check,
+  ChartColumn,
   ClipboardList,
   ReceiptText,
   ChevronDown,
@@ -120,6 +121,15 @@ function SidebarContents({
               icon={House}
               label="Overview"
               active={pathname === base}
+              onNavigate={onNavigate}
+            />
+          </li>
+          <li>
+            <SidebarNavLink
+              href={`${base}/analytics`}
+              icon={ChartColumn}
+              label="Analytics"
+              active={pathname.startsWith(`${base}/analytics`)}
               onNavigate={onNavigate}
             />
           </li>

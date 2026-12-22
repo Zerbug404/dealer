@@ -211,6 +211,12 @@ for (const [label, viewport] of [
     await expect(seller.getByRole("heading", { name: "Recent orders" })).toBeVisible();
     await expectAccessible(seller);
 
+    // Analytics shows the funnel with the confirmed order counted.
+    await seller.goto(`/w/${store}/analytics?range=7`);
+    await expect(seller.getByRole("heading", { name: "Analytics", level: 1 })).toBeVisible();
+    await expect(seller.getByRole("heading", { name: "Store funnel" })).toBeVisible();
+    await expectAccessible(seller);
+
     // Every step is counted, and nothing the seller did in the workspace is.
     await expect
       .poll(() => countStoreEvents(store))
