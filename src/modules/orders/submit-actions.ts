@@ -1,6 +1,7 @@
 "use server";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { siteOrigin } from "@/lib/site-origin";
@@ -10,6 +11,7 @@ import { buyerBusinessesFor, pickBuyer, rememberedBuyer } from "@/modules/pricin
 import { loadStore } from "@/modules/storefront/queries";
 import { readStoreSession, storeSessionCookie, whatsappChatLink } from "@/modules/storefront/rules";
 import { getStoreCheckout } from "./checkout";
+import { sendNewOrderEmail } from "./notifications";
 import {
   checkoutMessage,
   defaultMessageTemplate,
@@ -165,6 +167,8 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
 
   const number = formatOrderNumber(result.prefix, result.number);
   const link = `${origin}/o/${result.token}`;
+  // Once the buyer has their answer, so email never delays or fails an order.
+  after(() => sendNewOrderEmail(result.token, origin));
   const message = checkoutMessage(template ?? defaultMessageTemplate, {
     store: store.name,
     number,

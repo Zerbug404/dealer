@@ -5,22 +5,41 @@ import { cn } from "@/lib/cn";
 
 type SwitchProps = {
   label: string;
+  description?: string;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
+  /** The change is being saved. */
+  busy?: boolean;
   className?: string;
 };
 
 /** An on/off control that applies immediately. Use Checkbox inside forms that are submitted. */
-export function Switch({ label, checked, onCheckedChange, disabled, className }: SwitchProps) {
+export function Switch({
+  label,
+  description,
+  checked,
+  onCheckedChange,
+  disabled,
+  busy,
+  className,
+}: SwitchProps) {
   const id = useId();
   return (
-    <div className={cn("flex min-h-touch items-center gap-3", className)}>
+    <div
+      className={cn(
+        "flex min-h-touch gap-3",
+        description ? "items-start py-3" : "items-center",
+        className,
+      )}
+    >
       <button
         id={id}
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-busy={busy || undefined}
+        aria-describedby={description ? `${id}-description` : undefined}
         disabled={disabled}
         onClick={() => onCheckedChange(!checked)}
         className={cn(
@@ -36,9 +55,16 @@ export function Switch({ label, checked, onCheckedChange, disabled, className }:
           )}
         />
       </button>
-      <label htmlFor={id} className="cursor-pointer text-body text-text">
-        {label}
-      </label>
+      <span className="flex flex-col">
+        <label htmlFor={id} className="cursor-pointer text-body text-text">
+          {label}
+        </label>
+        {description ? (
+          <span id={`${id}-description`} className="text-small text-text-secondary">
+            {description}
+          </span>
+        ) : null}
+      </span>
     </div>
   );
 }
