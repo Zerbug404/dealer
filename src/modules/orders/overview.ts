@@ -2,7 +2,7 @@
 // value of confirmed and completed orders by confirmation date; order counts are by
 // submission date. Everything runs inside withBusiness.
 import { and, desc, eq, sql } from "drizzle-orm";
-import { rangeBounds, type DayRange, type PeriodValue } from "@/lib/ranges";
+import { localDay, rangeBounds, type DayRange, type PeriodValue } from "@/lib/ranges";
 import { withBusiness } from "@/lib/tenancy";
 import { formatOrderNumber, type OrderStatus } from "./rules";
 import { orderItems, orders } from "./schema";
@@ -130,5 +130,55 @@ export function topSellingProducts(
       quantity: Number(row.quantity),
       value: Number(row.value),
     }));
+  });
+}
+
+export type DailyOrderTotals = Map<string, { sales: number; orders: number }>;
+
+/**
+ * Sales by confirmation day and orders by submission day, in the business's time
+ * zone, for the days of the range that have any (see rangeDates for every day).
+ */
+export function dailyOrderTotals(
+  businessId: string,
+  userId: string,
+  range: DayRange,
+): Promise<DailyOrderTotals> {
+  const { from, to } = rangeBounds(range);
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const salesDay = localDay(orders.confirmedAt, range.timeZone);
+    const orderDay = localDay(orders.submittedAt, range.timeZone);
+    const [sales, placed] = await Promise.all([
+      tx
+        .select({ day: salesDay, value: sql<string>`sum(${orders.total})` })
+        .from(orders)
+        .where(
+          and(
+            eq(orders.businessId, businessId),
+            sold,
+            sql`${orders.confirmedAt} >= ${from} and ${orders.confirmedAt} < ${to}`,
+          ),
+        )
+        .groupBy(sql`1`),
+      tx
+        .select({ day: orderDay, value: sql<number>`count(*)::int` })
+        .from(orders)
+        .where(
+          and(
+            eq(orders.businessId, businessId),
+            sql`${orders.submittedAt} >= ${from} and ${orders.submittedAt} < ${to}`,
+          ),
+        )
+        .groupBy(sql`1`),
+    ]);
+    const days: DailyOrderTotals = new Map();
+    const at = (day: string) => {
+      const entry = days.get(day) ?? { sales: 0, orders: 0 };
+      days.set(day, entry);
+      return entry;
+    };
+    for (const row of sales) at(row.day).sales = Number(row.value);
+    for (const row of placed) at(row.day).orders = Number(row.value);
+    return days;
   });
 }

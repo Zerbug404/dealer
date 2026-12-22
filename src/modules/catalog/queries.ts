@@ -256,6 +256,23 @@ export function productTotals(businessId: string, userId: string): Promise<Produ
   });
 }
 
+/** Product names by id, for reports that hold only product ids (Analytics). */
+export function productNames(
+  businessId: string,
+  userId: string,
+  productIds: readonly string[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(productIds)].slice(0, 200);
+  if (ids.length === 0) return Promise.resolve(new Map());
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const rows = await tx
+      .select({ id: products.id, name: products.name })
+      .from(products)
+      .where(and(eq(products.businessId, businessId), inArray(products.id, ids)));
+    return new Map(rows.map((row) => [row.id, row.name]));
+  });
+}
+
 export type CategoryOption = { id: string; name: string };
 
 /** Categories in display order, for filters and pickers. */

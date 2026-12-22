@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { order } from "@/test/orders";
 import { admin, createBusiness } from "@/test/tenancy";
-import { orderTotals, recentOrders, topSellingProducts } from "./overview";
+import { dailyOrderTotals, orderTotals, recentOrders, topSellingProducts } from "./overview";
 
 // The Overview's order numbers (docs/specs/M5-billing.md, ticket 8). "Now" is fixed at
 // 22 Dec 2026, 5:30 PM in Colombo, so the last 7 days start at 16 Dec 00:00 Colombo
@@ -29,6 +29,14 @@ describe("orderTotals", () => {
     const cancelled = await order(a, { status: "cancelled" });
     await at(cancelled.id, "2026-12-20T10:00:00Z", "2026-12-20T11:00:00Z");
 
+    expect(Object.fromEntries(await dailyOrderTotals(a.businessId, a.userId, range))).toEqual({
+      // Confirmed 16 Dec 00:00 Colombo, but submitted 15 Dec 11:30 PM (before the range).
+      "2026-12-16": { sales: total, orders: 0 },
+      // The cancelled order counts as placed, not as a sale.
+      "2026-12-20": { sales: 0, orders: 1 },
+      // 11:59:59 PM on the last day.
+      "2026-12-22": { sales: 0, orders: 1 },
+    });
     expect(await orderTotals(a.businessId, a.userId, range)).toEqual({
       sales: { current: total, previous: total },
       orders: { current: 2, previous: 2 },
@@ -49,6 +57,7 @@ describe("orderTotals", () => {
     await at(theirs.id, "2026-12-20T10:00:00Z", "2026-12-20T11:00:00Z");
     expect((await orderTotals(a.businessId, a.userId, range)).anyOrders).toBe(false);
     expect(await recentOrders(a.businessId, a.userId)).toEqual([]);
+    expect((await dailyOrderTotals(a.businessId, a.userId, range)).size).toBe(0);
     expect(await topSellingProducts(a.businessId, a.userId, range)).toEqual([]);
     await expect(orderTotals(b.businessId, a.userId, range)).rejects.toThrow();
   });
