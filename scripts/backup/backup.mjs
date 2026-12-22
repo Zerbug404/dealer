@@ -7,6 +7,15 @@ import { join } from "node:path";
 import { isProjectId, supabaseProjects } from "../../src/lib/supabase-projects.mjs";
 import { differences, readManifest, requireDocker, supabase } from "./supabase.mjs";
 
+// A new Supabase project gives its public API roles access to every new table and function.
+// The dump does not take that back, so a restore runs this first.
+const prepare = ["tables", "functions", "sequences"]
+  .map(
+    (kind) =>
+      `alter default privileges for role postgres in schema public revoke all on ${kind} from anon, authenticated, service_role;\n`,
+  )
+  .join("");
+
 /** `target` is [] for the local stack (tests) or a --remote flag with a project id. */
 export function backup(target, folder, cwd = folder) {
   requireDocker();
@@ -25,6 +34,7 @@ export function backup(target, folder, cwd = folder) {
     ["db", "dump", ...target, "--data-only", "--use-copy", ...skip, "--file", at("data.sql")],
     { cwd },
   );
+  writeFileSync(join(folder, "prepare.sql"), prepare);
   writeFileSync(join(folder, "extras.sql"), before.extras.map((line) => `${line};\n`).join(""));
 
   console.log(`Saving ${before.files.length} uploaded files...`);

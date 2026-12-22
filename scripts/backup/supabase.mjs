@@ -82,9 +82,16 @@ export function differences(expected, actual) {
       found.push(`${name}: ${before.rows} rows, now ${after.rows}`);
     else if (before.fingerprint !== after.fingerprint) found.push(`${name}: the contents differ`);
   }
-  if (expected.rules.fingerprint !== actual.rules.fingerprint) {
+  const lost = expected.rules.filter((rule) => !actual.rules.includes(rule));
+  const added = actual.rules.filter((rule) => !expected.rules.includes(rule));
+  for (const [what, rules] of [
+    ["missing", lost],
+    ["new", added],
+  ]) {
+    if (rules.length === 0) continue;
+    const examples = rules.slice(0, 5).map((rule) => rule.replace(/ #\w+$/, ""));
     found.push(
-      `access rules and functions differ (${expected.rules.count}, now ${actual.rules.count})`,
+      `${rules.length} access rules or functions are ${what}, such as: ${examples.join("; ")}`,
     );
   }
   return found;

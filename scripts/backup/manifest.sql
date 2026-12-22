@@ -53,9 +53,8 @@ select json_build_object(
   'tables', (select json_object_agg(name, json_build_object(
       'rows', (xpath('//n/text()', result))[1]::text::bigint,
       'fingerprint', coalesce((xpath('//h/text()', result))[1]::text, '')) order by name) from row_checks),
-  'rules', json_build_object(
-      'count', (select count(*) from rules),
-      'fingerprint', (select md5(string_agg(md5(line), '' order by md5(line))) from rules)),
+  -- The start of each rule, to name it, and a fingerprint of the whole.
+  'rules', (select json_agg(left(translate(line, E'\r\n', '  '), 90) || ' #' || md5(line) order by line collate "C") from rules),
   'hiddenByRowSecurity', (select count(*) from app_tables where row_security_active(oid)),
   'files', (select coalesce(json_agg(json_build_object('path', bucket_id || '/' || name,
       'bytes', (metadata ->> 'size')::bigint) order by bucket_id, name), '[]'::json) from storage.objects),

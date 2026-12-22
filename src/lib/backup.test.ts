@@ -6,7 +6,7 @@ const saved = {
     "public.orders": { rows: 2, fingerprint: "a" },
     "auth.users": { rows: 3, fingerprint: "" },
   },
-  rules: { count: 10, fingerprint: "r" },
+  rules: ["grant orders dealer_app SELECT #1", "policy members #2"],
 };
 
 describe("comparing a restored database with its backup", () => {
@@ -24,8 +24,11 @@ describe("comparing a restored database with its backup", () => {
     expect(
       differences(saved, { ...saved, tables: { "auth.users": saved.tables["auth.users"] } }),
     ).toEqual(["public.orders: the table is missing"]);
-    expect(differences(saved, { ...saved, rules: { count: 9, fingerprint: "s" } })).toEqual([
-      "access rules and functions differ (10, now 9)",
+    expect(
+      differences(saved, { ...saved, rules: [saved.rules[0], "grant orders anon SELECT #3"] }),
+    ).toEqual([
+      "1 access rules or functions are missing, such as: policy members",
+      "1 access rules or functions are new, such as: grant orders anon SELECT",
     ]);
   });
 });

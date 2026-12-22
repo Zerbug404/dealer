@@ -37,6 +37,7 @@ export function restoreTest(folder) {
     console.log("Restoring...");
     const sql = [
       read("roles.sql"),
+      read("prepare.sql"),
       read("schema.sql"),
       "set session_replication_role = replica;",
       read("data.sql"),

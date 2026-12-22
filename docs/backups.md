@@ -13,6 +13,10 @@ A backup counts only after step 2 prints `PASSED`. Then keep a second copy in pr
 
 The end-to-end tests run both scripts on every pull request (`e2e/backup.spec.ts`).
 
+## Restoring for real
+
+Into a new project, in the order `restore-test.mjs` uses: `roles.sql`, `prepare.sql`, `schema.sql`, `data.sql`, `extras.sql`, then upload `files`. Never skip `prepare.sql`: a new Supabase project gives its public API roles access to every new table, and the other files do not take that back.
+
 ## What a backup leaves out
 
 - The `dealer_app` password. After a real restore, set a new one and put it in Vercel.
