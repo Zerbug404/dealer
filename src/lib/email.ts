@@ -1,36 +1,58 @@
-// Sending email through Resend's HTTP API (docs/specs/M6-launch.md, ticket 8). The key
-// stays on the server: it is read from the environment and only ever sent to Resend.
+// Sending email through Resend's HTTP API (docs/email.md). The key stays on the server: it
+// is read from the environment and only ever sent to Resend.
+import type { WrittenEmail } from "@/ui/email/layout";
+import { contactEmail } from "./site";
 
 const resendUrl = "https://api.resend.com/emails";
 
-type EmailConfig = { apiKey?: string; from?: string };
+/** Who an email comes from. Add one here when a new kind of email is built. */
+const senders = {
+  orders: { name: "DEALER Orders", mailbox: "orders" },
+} as const;
+
+type EmailConfig = { apiKey?: string; domain?: string; replyTo?: string | null };
 
 function config(): EmailConfig {
-  return { apiKey: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM };
+  return {
+    apiKey: process.env.RESEND_API_KEY,
+    domain: process.env.EMAIL_DOMAIN,
+    replyTo: contactEmail(),
+  };
 }
 
 /** Whether this deployment can send email. Without it nothing is sent or offered. */
-export function emailConfigured({ apiKey, from }: EmailConfig = config()): boolean {
-  return Boolean(apiKey && from);
+export function emailConfigured({ apiKey, domain }: EmailConfig = config()): boolean {
+  return Boolean(apiKey && domain);
 }
 
-export type Email = {
+export type Email = WrittenEmail & {
   to: string[];
-  subject: string;
-  text: string;
+  sender: keyof typeof senders;
   /** Resend sends one email per key within a day, so a retry never sends a second. */
   idempotencyKey: string;
 };
 
 /**
- * Sends a plain-text email and says whether Resend accepted it. Tries once more after no
- * answer or a server error. Never throws, and never logs the addresses or the text.
+ * Sends an email and says whether Resend accepted it. Replies go to DEALER's contact
+ * address, where people answer. Tries once more after no answer or a server error.
+ * Never throws, and never logs the addresses or the text.
  */
 export async function sendEmail(
   email: Email,
-  { apiKey, from, fetcher = fetch }: EmailConfig & { fetcher?: typeof fetch } = config(),
+  { apiKey, domain, replyTo, fetcher = fetch }: EmailConfig & { fetcher?: typeof fetch } = config(),
 ): Promise<boolean> {
-  if (!apiKey || !from || email.to.length === 0) return false;
+  if (!apiKey || !domain || email.to.length === 0) return false;
+  const { name, mailbox } = senders[email.sender];
+  const body = JSON.stringify({
+    from: `${name} <${mailbox}@${domain}>`,
+    to: email.to,
+    ...(replyTo ? { reply_to: replyTo } : {}),
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
+    // Asks out-of-office replies not to answer.
+    headers: { "Auto-Submitted": "auto-generated" },
+  });
   let problem = "no answer";
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -41,7 +63,7 @@ export async function sendEmail(
           "Content-Type": "application/json",
           "Idempotency-Key": email.idempotencyKey,
         },
-        body: JSON.stringify({ from, to: email.to, subject: email.subject, text: email.text }),
+        body,
         signal: AbortSignal.timeout(5000),
       });
       if (response.ok) return true;
