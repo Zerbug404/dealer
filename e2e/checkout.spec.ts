@@ -90,8 +90,10 @@ for (const [label, viewport] of [
     // The seller opens the order from the inbox and confirms it (ticket 8).
     await page.setViewportSize(viewport);
     await page.goto(`/w/${slug}/orders`);
+    // Desktop rows label the link "Open order {number}"; phone cards name it by
+    // their whole content, which includes the number.
     await page
-      .getByRole("link", { name: /^Open order [A-Z]{2}-00001$/ })
+      .getByRole("link", { name: /[A-Z]{2}-00001/ })
       .filter({ visible: true })
       .click();
     const panel = page.getByRole("dialog", { name: /^Order [A-Z]{2}-00001$/ });
