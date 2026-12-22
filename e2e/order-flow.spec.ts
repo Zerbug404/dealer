@@ -169,6 +169,19 @@ for (const [label, viewport] of [
       /^attachment; filename="bill-[A-Z]{2}-B00001\.pdf"$/,
     );
     expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+    // A member of another business never gets it, under either business's address,
+    // and neither does a signed-out request.
+    const billId = pdfHref!.split("/")[4]!;
+    for (const path of [pdfHref!, `/w/${buyerSlug}/bills/${billId}/pdf`]) {
+      const refused = await buyer.request.get(path, { maxRedirects: 0 });
+      expect(refused.status()).toBe(404);
+      expect(refused.headers()["content-type"]).not.toBe("application/pdf");
+    }
+    const signedOut = await browser.newContext();
+    const anonymous = await signedOut.request.get(pdfHref!, { maxRedirects: 0 });
+    expect(anonymous.headers()["content-type"]).not.toBe("application/pdf");
+    expect(anonymous.status()).not.toBe(200);
+    await signedOut.close();
     const billed = sellerContext.waitForEvent("page");
     await seller.getByRole("button", { name: "Send on WhatsApp" }).click();
     const billChat = await billed;

@@ -64,7 +64,7 @@ async function BillView({ params }: { params: PageProps<"/w/[business]/bills/[id
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 print:hidden">
+      <div className="flex max-w-4xl flex-col gap-4 print:hidden">
         {order ? (
           <Link
             href={`/w/${business.slug}/orders?order=${order.id}`}

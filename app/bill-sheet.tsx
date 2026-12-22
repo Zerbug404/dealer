@@ -182,7 +182,7 @@ export function BillSheet({ bill }: { bill: BillDocument }) {
             />
           ) : null}
           <Amount label="Total" cents={bill.total} currency={bill.currency} strong />
-          {bill.paidTotal > 0 ? (
+          {bill.paidTotal > 0 && !bill.voided ? (
             <>
               <Amount label="Paid" cents={bill.paidTotal} currency={bill.currency} />
               <Amount label="Balance" cents={balance} currency={bill.currency} />

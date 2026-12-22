@@ -36,7 +36,7 @@ async function BuyerBill({ params }: { params: PageProps<"/o/[token]/bill">["par
         title={order ? "There is no bill for this order yet" : "This order link is not valid"}
         description={
           order
-            ? `${order.storeName} sends the bill once the order is confirmed.`
+            ? `${order.storeName} has not issued a bill for this order yet.`
             : "Check the link in your WhatsApp chat with the store."
         }
       >
@@ -52,7 +52,7 @@ async function BuyerBill({ params }: { params: PageProps<"/o/[token]/bill">["par
   const name = billLabelWords[bill.label];
   return (
     <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 py-6 sm:py-8 lg:px-6 print:max-w-none print:p-0">
-      <div className="flex flex-col gap-3 print:hidden">
+      <div className="flex max-w-4xl flex-col gap-3 print:hidden">
         <Link
           href={`/o/${token}`}
           className="inline-flex min-h-touch items-center gap-2 self-start text-body font-medium text-accent underline-offset-4 hover:underline"
