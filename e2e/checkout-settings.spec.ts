@@ -37,7 +37,11 @@ test("the order message keeps its line breaks and shows WhatsApp formatting", as
   const template =
     "Hello {store},\n\n*ORDER SUMMARY*\nReference: {number}\nItems: {items}\nTotal: {total}\n\n{link}";
   const editor = page.getByRole("textbox", { name: "Message" });
-  await editor.fill(template);
+  // Filling while React takes over the page can leave the default message after the new one.
+  await expect(async () => {
+    await editor.fill(template);
+    await expect(editor).toHaveValue(template, { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
 
   const preview = page
     .getByText("Preview with an example order")
