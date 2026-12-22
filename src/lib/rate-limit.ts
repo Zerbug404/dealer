@@ -14,6 +14,8 @@ export const rateLimits = {
   storeSessionEvents: { max: 120, seconds: 600 },
   // Per member and business: fast typing fits, a loop does not.
   workspaceSearch: { max: 120, seconds: 60 },
+  // Per order link: opening and saving a bill fits, making PDFs in a loop does not.
+  orderBillPdf: { max: 30, seconds: 600 },
   // Codes and setups one person can send. Supabase also limits them, but by address,
   // which everyone shares when our server asks.
   twoStepCode: { max: 10, seconds: 600 },
