@@ -1,7 +1,8 @@
 import { inspect } from "node:util";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { DatabaseError } from "./database-error";
+import { DrizzleQueryError } from "drizzle-orm/errors";
+import { DatabaseError, safeDatabaseError } from "./database-error";
 import { NotFoundError, withGuest } from "./tenancy";
 
 const secret = "Nimal-94771234567";
@@ -39,6 +40,14 @@ it("covers a check that only fails when the transaction ends", async () => {
     await tx.execute(sql`insert into d values (${secret}), (${secret})`);
   });
   expect(error).toMatchObject({ name: "DatabaseError", cause: { code: "23505" } });
+  expect(inspect(error, { depth: 9, showHidden: true })).not.toContain(secret);
+});
+
+it("drops the parameters the driver hangs on a lost connection", () => {
+  const lost = Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" });
+  Object.defineProperty(lost, "parameters", { value: [secret], enumerable: false });
+  const error = safeDatabaseError(new DrizzleQueryError("select $1", [secret], lost));
+  expect(error).toMatchObject({ cause: { code: "CONNECTION_CLOSED" } });
   expect(inspect(error, { depth: 9, showHidden: true })).not.toContain(secret);
 });
 

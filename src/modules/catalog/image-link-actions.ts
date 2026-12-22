@@ -48,6 +48,8 @@ async function withDownloadSlot<T>(businessId: string, fn: () => Promise<T>): Pr
   }
 }
 
+class TooManyLinksError extends Error {}
+
 const busyMessage = "Another image is downloading. Try again in a moment.";
 
 /** Downloads one image link and adds it at the end of the product's images. */
@@ -63,15 +65,17 @@ export async function addProductImageFromLinkAction(
   const full = await checkImageRoom(found);
   if (full) return full;
 
-  const limit = rateLimitKey("image-link", "business", found.business.id);
-  if (!(await hitRateLimit(limit, rateLimits.imageLinks))) return { ok: false, error: busyMessage };
-
   let webp: Buffer | null;
   try {
-    webp = await withDownloadSlot(found.business.id, async () =>
-      toProductWebp(new Uint8Array(await fetchRemoteImage(href)), "link"),
-    );
+    webp = await withDownloadSlot(found.business.id, async () => {
+      const limit = rateLimitKey("image-link", "business", found.business.id);
+      if (!(await hitRateLimit(limit, rateLimits.imageLinks))) throw new TooManyLinksError();
+      return toProductWebp(new Uint8Array(await fetchRemoteImage(href)), "link");
+    });
   } catch (error) {
+    if (error instanceof TooManyLinksError) {
+      return { ok: false, error: "Too many images at once. Try again in a minute." };
+    }
     if (error instanceof RemoteImageError) return { ok: false, error: error.message };
     if (error instanceof UnreadableImageError) {
       return { ok: false, error: "This link is not a PNG, JPG, WebP or GIF image." };

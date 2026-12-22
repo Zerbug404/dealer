@@ -15,7 +15,11 @@ export class DatabaseError extends Error {
 }
 
 function withoutValues(error: unknown): unknown {
-  if (!(error instanceof postgres.PostgresError)) return error;
+  if (!(error instanceof postgres.PostgresError)) {
+    // A lost connection, for example: the driver hangs the parameters on these too.
+    const { message, code } = (error ?? {}) as { message?: string; code?: string };
+    return Object.assign(new Error(message ?? "unknown"), { code });
+  }
   // Codes 22xxx quote the bad value ("invalid input syntax for type uuid: ..."), except
   // 22023, which our own functions raise with fixed text.
   const quotesValue = error.code.startsWith("22") && error.code !== "22023";
