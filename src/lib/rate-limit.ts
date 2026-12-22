@@ -18,6 +18,8 @@ export const rateLimits = {
   // which everyone shares when our server asks.
   twoStepCode: { max: 10, seconds: 600 },
   twoStepSetup: { max: 10, seconds: 3_600 },
+  // Per business: a flood of orders must not flood its members or use up the email plan.
+  newOrderEmail: { max: 30, seconds: 3_600 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */

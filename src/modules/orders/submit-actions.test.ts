@@ -18,6 +18,12 @@ vi.mock("@/lib/auth", () => ({
   getCurrentUser: async () =>
     session.userId ? { id: session.userId, email: "person@example.test" } : null,
 }));
+// Work after the response runs at once here.
+const sent = vi.hoisted(() => [] as [string, string][]);
+vi.mock("next/server", () => ({ after: (work: () => unknown) => work() }));
+vi.mock("./notifications", () => ({
+  sendNewOrderEmail: async (token: string, origin: string) => sent.push([token, origin]),
+}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => {
@@ -55,6 +61,7 @@ beforeEach(() => {
   session.storeSession = undefined;
   turnstile.outcome = "passed";
   turnstile.tokens = [];
+  sent.length = 0;
 });
 
 async function store(settings: Record<string, unknown> = {}, whatsapp = "+94771234567") {
@@ -129,9 +136,14 @@ describe("placeOrderAction", () => {
     turnstile.outcome = "missing";
     expect(await order(s.slug, s.variantId)).toEqual({ ok: false, reason: "check-unavailable" });
     expect(await saved(s.businessId)).toHaveLength(0);
+    expect(sent).toEqual([]);
 
     turnstile.outcome = "passed";
-    expect((await order(s.slug, s.variantId, { turnstileToken: "good" })).ok).toBe(true);
+    const placed = await order(s.slug, s.variantId, { turnstileToken: "good" });
+    // The seller's email follows the saved order.
+    expect(sent.map(([token, origin]) => `${origin}/o/${token}`)).toEqual([
+      placed.ok ? placed.link : null,
+    ]);
     expect(turnstile.tokens).toEqual(["bad", undefined, undefined, "good"]);
     expect(await saved(s.businessId)).toHaveLength(1);
   });
