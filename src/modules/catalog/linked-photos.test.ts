@@ -35,8 +35,8 @@ describe("addLinkedPhotos", () => {
       never,
     );
     expect(calls).toEqual([links.slice(0, linksPerCall), links.slice(linksPerCall)]);
-    expect(progress).toEqual(["0/11", "8/11", "11/11"]);
-    expect(summary).toEqual({ added: 11, failures: [] });
+    expect(progress).toEqual(["0/27", "24/27", "27/27"]);
+    expect(summary).toEqual({ added: 27, failures: [] });
   });
 
   it("collects the links that failed, each with its reason", async () => {

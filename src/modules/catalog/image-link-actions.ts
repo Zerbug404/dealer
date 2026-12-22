@@ -19,7 +19,7 @@ import { maxImagesPerProduct } from "./rules";
 
 // Image links from an import file (M1 ticket 8). After an import saves, the browser sends
 // the links here a few at a time and shows progress. Next.js runs one action of a page at
-// a time, so the links of one call are what downloads together. The server downloads each
+// a time, so only the links of one call can download together. The server downloads each
 // link with the guards in src/lib/remote-image.ts, converts it with sharp and stores it
 // like an upload. Owners and staff.
 
@@ -36,36 +36,67 @@ function usableLink(link: string): string | null {
   return isAllowedImageUrl(url) && isFetchableUrl(url) ? url.href : null;
 }
 
-// Each download can hold 10 MB, and twice that for a moment as it is put together, so this
-// server instance answers at most 2 calls at once (16 downloads), and 1 per business. All instances together share a limit per business
-// (decision 0010).
+// Each download can hold 10 MB, and twice that for a moment as it is put together, so a call
+// holds at most 12 at once, from the start of a download until its picture is converted. This
+// server instance answers at most 2 calls at once, and 1 per business. All instances together
+// share a limit per business (decision 0010).
+const downloadsAtOnce = 12;
 const maxCalls = 2;
+// Vercel stops a call at 5 minutes. A call starts no download after 90 seconds and no
+// conversion after 200, however slow the sites or the other call's pictures are, so it can
+// still answer for every link.
+const downloadWithinMs = 90_000;
+const convertWithinMs = 200_000;
 const running = new Set<string>();
 
 // A decode can take 64 MB, so conversions wait for each other across calls, whatever has
 // downloaded.
 let lastConversion: Promise<unknown> = Promise.resolve();
 
-function convert(bytes: Uint8Array): Promise<Buffer> {
-  const conversion = lastConversion.then(() => toProductWebp(bytes, "link"));
+/** Null when its turn comes too late in the call. */
+function convert(bytes: Uint8Array, startBy: number): Promise<Buffer | null> {
+  const conversion = lastConversion.then(() =>
+    Date.now() > startBy ? null : toProductWebp(bytes, "link"),
+  );
   lastConversion = conversion.catch(() => undefined);
   return conversion;
 }
 
 type Converted = { ok: true; webp: Buffer } | { ok: false; error: string };
 
+const couldNotAdd = { ok: false as const, error: "The image could not be added. Try again." };
+
 /** Never rejects: what went wrong with a link is its result. */
-async function download(href: string): Promise<Converted> {
+async function download(href: string, callStarted: number): Promise<Converted> {
+  if (Date.now() > callStarted + downloadWithinMs) return couldNotAdd;
   try {
-    return { ok: true, webp: await convert(await fetchRemoteImage(href)) };
+    const webp = await convert(await fetchRemoteImage(href), callStarted + convertWithinMs);
+    return webp ? { ok: true, webp } : couldNotAdd;
   } catch (error) {
     if (error instanceof RemoteImageError) return { ok: false, error: error.message };
     if (error instanceof UnreadableImageError) {
       return { ok: false, error: "This link is not a PNG, JPG, WebP or GIF image." };
     }
     logFailure("image link failed", error);
-    return { ok: false, error: "The image could not be added. Try again." };
+    return couldNotAdd;
   }
+}
+
+/** Runs at most `max` of the tasks given to it at once, the others in order after them. */
+function inTurn(max: number) {
+  let free = max;
+  const waiting: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (free > 0) free -= 1;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+    try {
+      return await task();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else free += 1;
+    }
+  };
 }
 
 type Found = NonNullable<Awaited<ReturnType<typeof imageBusiness>>>;
@@ -79,6 +110,8 @@ async function addPhotos(found: Found, photos: LinkedPhoto[]): Promise<PhotoResu
   // The photos of one product are stored one after another, in the order of the file (the
   // first is the cover); different products do not wait for each other.
   const stored = new Map<string, Promise<unknown>>();
+  const slot = inTurn(downloadsAtOnce);
+  const callStarted = Date.now();
   return Promise.all(
     photos.map(async ({ productId, link }): Promise<PhotoResult> => {
       const count = counts.get(productId);
@@ -87,7 +120,7 @@ async function addPhotos(found: Found, photos: LinkedPhoto[]): Promise<PhotoResu
       if (!href) return { ok: false, error: "Image links must be full https:// web addresses." };
       if (count >= maxImagesPerProduct) return tooManyImages;
       counts.set(productId, count + 1);
-      const downloading = download(href);
+      const downloading = slot(() => download(href, callStarted));
       const before = stored.get(productId);
       const storing = (async (): Promise<PhotoResult> => {
         const [image] = await Promise.all([downloading, before]);
@@ -107,7 +140,7 @@ async function addPhotos(found: Found, photos: LinkedPhoto[]): Promise<PhotoResu
   );
 }
 
-/** Downloads up to 8 image links and adds each at the end of its product's images. */
+/** Downloads up to 24 image links and adds each at the end of its product's images. */
 export async function addPhotosFromLinksAction(
   slug: string,
   photos: LinkedPhoto[],
@@ -122,9 +155,14 @@ export async function addPhotosFromLinksAction(
   }
   running.add(businessId);
   try {
-    const limit = rateLimitKey("image-link", "business", businessId);
-    if (!(await hitRateLimit(limit, rateLimits.imageLinks, parsed.data.length))) {
-      return { ok: false, busy: true, error: "Too many photos at once. Try again in a minute." };
+    // Per person too, so having several businesses does not allow more.
+    for (const limit of [
+      rateLimitKey("image-link", "business", businessId),
+      rateLimitKey("image-link", "user", found.user.id),
+    ]) {
+      if (!(await hitRateLimit(limit, rateLimits.imageLinks, parsed.data.length))) {
+        return { ok: false, busy: true, error: "Too many photos at once. Try again in a minute." };
+      }
     }
     const results = await addPhotos(found, parsed.data);
     if (results.some((result) => result.ok)) revalidatePath(`/w/${found.business.slug}/products`);
