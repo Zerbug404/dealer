@@ -6,6 +6,9 @@
 -- no longer says who the customer was (docs/rules/money.md, personal data). Only the
 -- two functions below can do it. Orders placed for a buying business are not touched.
 
+-- Give up rather than hold up checkouts behind a long transaction.
+set local lock_timeout = '5s';
+
 -- A deleted customer has no phone and no delivery address. An empty phone is what
 -- marks the order; app.submit_order still refuses one.
 alter table orders
@@ -60,7 +63,8 @@ $$;
 -- waits for a bill being issued from one of the orders, so the bill is cleared too.
 
 -- Clears the customer on the current business's guest orders with this phone number
--- (digits only, as stored) and records it. Returns how many orders changed.
+-- (digits only, as stored) and records it. An order still being submitted at that moment
+-- keeps its details until this runs again. Returns how many orders changed.
 create or replace function app.delete_guest_order_details(phone text) returns integer
   language plpgsql volatile security definer
   set search_path = ''
@@ -81,6 +85,11 @@ begin
       delivery_address = null, note = null, buyer_user_id = null
     where o.business_id = biz and o.source = 'guest' and o.customer_phone = phone
     returning o.id
+  ), unlinked as (
+    -- A guest who was signed in is also named as who placed the order.
+    update public.order_activity a set actor_user_id = null
+    from cleared c
+    where a.business_id = biz and a.order_id = c.id and a.kind = 'created'
   )
   insert into public.order_activity (business_id, order_id, actor_user_id, kind)
   select biz, c.id, app.current_user_id(), 'customer_deleted' from cleared c;

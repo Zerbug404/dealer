@@ -96,6 +96,16 @@ describe("deleting a guest's details", () => {
     expect(await deleteCustomerDetailsAction(a.slug, phone)).toMatchObject({ ok: false });
   });
 
+  it("unlinks a guest who was signed in when they ordered", async () => {
+    const { id } = await order(a);
+    await admin().execute(sql`update orders set buyer_user_id = ${b.userId} where id = ${id}`);
+    await admin()
+      .execute(sql`insert into order_activity (business_id, order_id, actor_user_id, kind)
+      values (${a.businessId}, ${id}, ${b.userId}, 'created')`);
+    await deleteCustomerDetailsAction(a.slug, phone);
+    for (const text of Object.values(await records(a))) expect(text).not.toContain(b.userId);
+  });
+
   it("leaves orders placed for a buying business", async () => {
     const buyer = await createBusiness({ name: "Buyer" });
     const { id } = await order(a);
