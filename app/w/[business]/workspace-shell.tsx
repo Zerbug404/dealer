@@ -36,6 +36,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
+import { Logo } from "@/ui/logo";
 import { SidebarNavLink } from "@/ui/sidebar-nav";
 import type { WaitingItem } from "@/lib/needs-action";
 import { ToastProvider } from "@/ui/toast";
@@ -119,8 +120,8 @@ function SidebarContents({
   const base = `/w/${business.slug}`;
   return (
     <div className="flex flex-col gap-6 px-4 py-5">
-      <span className="flex h-touch items-center px-2 pr-12 text-title-sm font-semibold text-text-on-brand lg:pr-2">
-        DEALER
+      <span className="flex h-touch items-center px-2 pr-12 text-text-on-brand lg:pr-2">
+        <Logo />
       </span>
       <BusinessSwitcher business={business} businesses={businesses} onNavigate={onNavigate} />
       <nav aria-label="Workspace">

@@ -7,6 +7,7 @@ import { safeNextPath, signInPath } from "@/lib/auth-paths";
 import { hasAuthenticator } from "@/modules/accounts/two-step";
 import { buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
+import { Logo } from "@/ui/logo";
 import { Skeleton } from "@/ui/skeleton";
 import { CodeForm, SetUpAuthenticator } from "./two-step-forms";
 
@@ -81,6 +82,7 @@ export default function TwoStepPage({ searchParams }: PageProps<"/account/two-st
     <main className="flex flex-1 items-center justify-center px-4 py-16">
       <Card className="w-full max-w-sm">
         <CardBody className="flex flex-col gap-5">
+          <Logo className="self-start text-brand-900" />
           <Suspense fallback={<TwoStepSkeleton />}>
             <TwoStep searchParams={searchParams} />
           </Suspense>
