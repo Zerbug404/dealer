@@ -79,6 +79,11 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 Migrations 0020 to 0024 are applied to `dealer-dev`. Still open:
 
 - The first platform admin, then one real check of the admin pages on the live site.
+- Compared with the MVP plan and build specification on 2026-12-22. Added since: phone bottom bars, a daily email limit, error alerts, and a privacy policy and terms that cover orders. Still different:
+  - Interface text is in the components, not in translation files. The app is English only at launch; moving the text is a job of its own when a second language is planned.
+  - Trade requests show in the bell and the sidebar, but are not emailed. An email needs a database function for the recipients, so a migration.
+  - Nothing scans pull requests for secrets.
+  - Importing 3,000 rows with picture links within 5 minutes is not measured. The end-to-end tests cover 2,000 rows without pictures.
 - New-order emails: built, but nothing is sent until the Resend account below exists.
 - Error alerts (Sentry): built (decision 0016), but nothing is sent until the DSN below exists. Uptime alerts: need the monitor below.
 - The second restore test, from a Supabase backup, once the plan has backups.
