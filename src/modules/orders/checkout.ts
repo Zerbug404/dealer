@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+import type { StoreContext } from "@/lib/tenancy";
 import { getSettingsSection, saveSettingsSection } from "@/modules/accounts/businesses";
 import { effectivePrefix, readCheckoutSettings, type CheckoutSettings } from "./checkout-settings";
 
@@ -17,4 +19,31 @@ export function saveCheckoutSettings(
   settings: CheckoutSettings,
 ) {
   return saveSettingsSection(businessId, userId, "checkout", settings);
+}
+
+/** How a store takes orders, as its cart and checkout pages show it. */
+export type StoreCheckout = {
+  pickup: boolean;
+  delivery: boolean;
+  /** Delivery fee in cents. */
+  deliveryFee: number;
+  /** Orders of this subtotal or more are delivered free; null when never. */
+  freeDeliveryOver: number | null;
+};
+
+/** The current store's pickup and delivery options. Runs inside withStore. */
+export async function getStoreCheckout({ tx }: StoreContext): Promise<StoreCheckout> {
+  const [row] = await tx.execute<{
+    pickup: boolean;
+    delivery: boolean;
+    delivery_fee: string | number;
+    free_delivery_over: string | number | null;
+  }>(sql`select pickup, delivery, delivery_fee, free_delivery_over from app.store_checkout()`);
+  if (!row) return { pickup: true, delivery: false, deliveryFee: 0, freeDeliveryOver: null };
+  return {
+    pickup: row.pickup,
+    delivery: row.delivery,
+    deliveryFee: Number(row.delivery_fee),
+    freeDeliveryOver: row.free_delivery_over === null ? null : Number(row.free_delivery_over),
+  };
 }

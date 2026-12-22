@@ -1,9 +1,9 @@
 // Catalog reads for store pages (M2). They run only inside withStore, where the store
 // policies already limit rows to the store's active products; the filters here repeat
 // that so the intent is plain and a policy mistake cannot widen a result.
-import { and, asc, count, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { StoreContext } from "@/lib/tenancy";
-import { likePattern } from "./rules";
+import { likePattern, variantLabel } from "./rules";
 import { categories, products, productVariants } from "./schema";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -305,4 +305,75 @@ export async function getStoreProduct(
   const { categoryId, ...fields } = product;
   void categoryId;
   return { ...fields, category: category ?? null, variants };
+}
+
+/** The most cart lines read in one call. */
+export const maxCartVariants = 100;
+
+export type StoreCartVariant = {
+  variantId: string;
+  productId: string;
+  productName: string;
+  variantLabel: string;
+  sku: string;
+  unit: string;
+  packSize: number;
+  minOrderQty: number;
+  image: string | null;
+  /** Retail price in cents. */
+  retailPrice: number;
+  /** Null when the business does not track stock for this variant. */
+  stockQty: number | null;
+  lowStockLevel: number | null;
+};
+
+/**
+ * The store's variants with these ids that buyers can order now (active products
+ * only), for the cart. Malformed and unknown ids are left out, as are ids past the
+ * first maxCartVariants.
+ */
+export async function getStoreCartVariants(
+  { tx, storeId }: StoreContext,
+  variantIds: readonly string[],
+): Promise<StoreCartVariant[]> {
+  const ids = [...new Set(variantIds.map((id) => id.toLowerCase()))]
+    .filter((id) => uuidPattern.test(id))
+    .slice(0, maxCartVariants);
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .select({
+      variantId: productVariants.id,
+      productId: products.id,
+      productName: products.name,
+      optionNames: products.optionNames,
+      options: productVariants.options,
+      sku: productVariants.sku,
+      unit: products.unit,
+      packSize: products.packSize,
+      minOrderQty: products.minOrderQty,
+      images: products.images,
+      retailPrice: productVariants.retailPrice,
+      stockQty: productVariants.stockQty,
+      lowStockLevel: productVariants.lowStockLevel,
+    })
+    .from(productVariants)
+    .innerJoin(
+      products,
+      and(
+        eq(products.businessId, productVariants.businessId),
+        eq(products.id, productVariants.productId),
+      ),
+    )
+    .where(
+      and(
+        eq(productVariants.businessId, storeId),
+        eq(products.status, "active"),
+        inArray(productVariants.id, ids),
+      ),
+    );
+  return rows.map(({ optionNames, options, images, ...row }) => ({
+    ...row,
+    variantLabel: variantLabel(optionNames, options),
+    image: images[0] ?? null,
+  }));
 }
