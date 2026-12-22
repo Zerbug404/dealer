@@ -76,7 +76,8 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 
 ## Open before M6 is accepted
 
-- Migration 0024 (more reserved store names) and its pull request, waiting for approval. Migrations 0020 to 0023 are applied to `dealer-dev`.
+Migrations 0020 to 0024 are applied to `dealer-dev`. Still open:
+
 - The first platform admin, then one real check of the admin pages on the live site.
 - New-order emails: built, but nothing is sent until the Resend account below exists.
 - Error alerts (Sentry): not built yet; the code needs the project and its DSN. Uptime alerts: need the monitor below.
@@ -84,7 +85,6 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 
 ## Needed from the founder for M6
 
-- Approval before migration 0024 is applied to `dealer-dev`.
 - Which Google account becomes the first platform admin (I add that one row after your yes).
 - Email: a Resend account, the `dealer.lk` sending domain verified in its DNS settings, and `RESEND_API_KEY` and `EMAIL_FROM` added in Vercel.
 - Errors: a Sentry project and its DSN in Vercel (deferred since M0).
