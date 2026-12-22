@@ -6,7 +6,7 @@ import { readCode } from "./two-step";
 
 type Factor = { id: string; factor_type: string; status: string };
 const state = vi.hoisted(() => ({
-  session: null as { id: string; email: string; twoStep: boolean } | null,
+  session: null as { id: string; email: string; sessionId: string; twoStep: boolean } | null,
   factors: [] as Factor[],
   verifyError: null as { code?: string; status?: number } | null,
   listError: null as { name?: string; code?: string; status?: number } | null,
@@ -49,7 +49,7 @@ const actions = () => import("./two-step-actions");
 const factor = (id: string, status: string, factor_type = "totp") => ({ id, status, factor_type });
 
 beforeEach(() => {
-  state.session = { id: "user", email: "a@example.test", twoStep: false };
+  state.session = { id: "user", email: "a@example.test", sessionId: "session", twoStep: false };
   state.factors = [];
   state.verifyError = null;
   state.listError = null;

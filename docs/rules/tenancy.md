@@ -2,7 +2,7 @@
 
 The most expensive mistake in this product is one business seeing another business's data. These rules exist to make that impossible by default.
 
-1. **Every business-owned table has `business_id uuid not null`**, a foreign key to `businesses`, and an index that starts with `business_id`. The only tables without it are `users`, `rate_limits` (anonymous request counters, reachable only through the `app.hit_rate_limit` definer function, with RLS on and no grants; decision 0010) and `platform_admins` (reachable only through the admin definer functions, with RLS on and no grants; decision 0013).
+1. **Every business-owned table has `business_id uuid not null`**, a foreign key to `businesses`, and an index that starts with `business_id`. The only tables without it are `users`, `rate_limits` (anonymous request counters, reachable only through the `app.hit_rate_limit` definer function, with RLS on and no grants; decision 0010), `platform_admins` (reachable only through the admin definer functions, with RLS on and no grants; decision 0013) and `admin_access_log` (who got or lost admin access; append-only, same protection; decision 0014).
 2. **Row-level security is enabled on every table.** Policies allow a row only when `business_id = current_setting('app.business_id')::uuid`. Storefront reads use separate, narrower policies (active products of active stores only).
 3. **The app connects as a role without `BYPASSRLS`.** The service role key is used only in background jobs that set `app.business_id` themselves. Platform admin code uses definer functions that check `platform_admins` (decision 0013).
 4. **Workspace code uses `withBusiness(businessId, userId, fn)`**, which:

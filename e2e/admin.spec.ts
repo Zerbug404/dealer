@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
-import { addPlatformAdmin, seedGuestOrder, seedProducts } from "./support/catalog";
+import {
+  addPlatformAdmin,
+  approveAuthenticator,
+  seedGuestOrder,
+  seedProducts,
+} from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
 import { totp } from "./support/totp";
 import { createBusiness, uniqueSlug } from "./support/workspace";
@@ -46,7 +51,10 @@ for (const width of [360, 1440]) {
     const key = await page.getByText(/^[A-Z2-7]{16,}$/).innerText();
     await page.getByLabel("6-digit code").fill(totp(key));
     await page.getByRole("button", { name: "Turn on two-step sign-in" }).click();
-    await expect(page).toHaveURL(`${baseURL}/admin`);
+    // It opens nothing until it is approved.
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await approveAuthenticator(admin.id);
+    await page.goto("/admin");
 
     // Find the business by its store address and suspend it, with a reason.
     await page.getByRole("searchbox", { name: "Search" }).fill(slug);

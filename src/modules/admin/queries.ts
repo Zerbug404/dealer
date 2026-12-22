@@ -63,7 +63,7 @@ export function listBusinesses(
 
 /** One business with its members. Throws NotFoundError when there is none. */
 export function getBusinessForAdmin(session: AdminSession, businessId: string) {
-  return withAdmin(session, async ({ tx }) => {
+  return withAdmin(session, async ({ tx, level }) => {
     if (!uuidPattern.test(businessId)) throw new NotFoundError();
     const [row] = await tx.execute<{
       id: string;
@@ -95,6 +95,7 @@ export function getBusinessForAdmin(session: AdminSession, businessId: string) {
       createdAt: new Date(row.createdAt),
       lastOrderAt: row.lastOrderAt ? new Date(row.lastOrderAt) : null,
       members: [...members],
+      canChangeStatus: level === "super",
     };
   });
 }
