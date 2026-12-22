@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { withBusiness } from "@/lib/tenancy";
 import { priceLists } from "@/modules/pricing/schema";
 import { addMember, admin, createBusiness, createUser } from "@/test/tenancy";
-import { getOrderByToken, listPurchases } from "./order-link";
+import { getOrderByToken, listOwnPurchases, listPurchases } from "./order-link";
 import { submitOrder } from "./submit";
 
 // The buyer's order page and Purchases (docs/specs/M4-orders.md, ticket 6): the link
@@ -28,7 +29,7 @@ async function store() {
 
 async function place(
   s: Awaited<ReturnType<typeof store>>,
-  buyer: { userId: string; businessId: string } | null = null,
+  buyer: { userId: string; businessId?: string } | null = null,
 ) {
   const result = await submitOrder({
     userId: buyer?.userId ?? null,
@@ -118,5 +119,67 @@ describe("listPurchases", () => {
     }
     // Pages past the end are empty.
     expect((await listPurchases(buyer.userId, buyer.businessId, 2)).purchases).toEqual([]);
+  });
+});
+
+describe("listOwnPurchases", () => {
+  const none = { purchases: [], total: 0 };
+
+  it("lists the orders a person placed for themselves, for that person only", async () => {
+    const s = await store();
+    const person = await createUser();
+    const other = await createUser();
+    await place(s, { userId: person.id });
+    await place(s, { userId: person.id });
+    await place(s, { userId: other.id });
+    await place(s); // a guest, with the same name and number
+
+    const mine = await listOwnPurchases(person.id, 1);
+    expect(mine.total).toBe(2);
+    expect(mine.purchases.map((p) => p.number)).toEqual(["LL-00002", "LL-00001"]);
+    expect(mine.purchases[0]).toMatchObject({ storeName: "Lanka Lighting", total: 200000 });
+    expect((await listOwnPurchases(other.id, 1)).purchases.map((p) => p.number)).toEqual([
+      "LL-00003",
+    ]);
+    // Not the seller, whose Orders page has them, nor a page past the end.
+    expect(await listOwnPurchases(s.userId, 1)).toEqual(none);
+    expect((await listOwnPurchases(person.id, 2)).purchases).toEqual([]);
+    expect(await listOwnPurchases(person.id, 1_000_000)).toEqual(none);
+  });
+
+  it("keeps a person's orders and their business's orders apart", async () => {
+    const s = await store();
+    const person = await createUser();
+    await place(s, { userId: person.id });
+    // They join a business later, and order for it.
+    const business = await createBusiness({ name: "Galle Electric" });
+    await admin().execute(sql`insert into memberships (business_id, user_id, role)
+      values (${business.businessId}, ${person.id}, 'owner')`);
+    const theirs = async () =>
+      (await listOwnPurchases(person.id, 1)).purchases.map((p) => p.number);
+    const forBusiness = async () =>
+      (await listPurchases(person.id, business.businessId, 1)).purchases.map((p) => p.number);
+    expect(await theirs()).toEqual(["LL-00001"]);
+    expect(await forBusiness()).toEqual([]);
+    await place(s, { userId: person.id, businessId: business.businessId });
+    expect(await theirs()).toEqual(["LL-00001"]);
+    expect(await forBusiness()).toEqual(["LL-00002"]);
+    // A colleague never sees the personal order.
+    expect(await listOwnPurchases(business.userId, 1)).toEqual(none);
+    expect((await listPurchases(business.userId, business.businessId, 1)).total).toBe(1);
+    // An order whose business is gone does not become personal.
+    await admin().execute(sql`update orders set buyer_business_id = null
+      where buyer_business_id = ${business.businessId}`);
+    expect(await theirs()).toEqual(["LL-00001"]);
+  });
+  it("drops an order when the store deletes that customer's details", async () => {
+    const s = await store();
+    const person = await createUser();
+    const { token } = await place(s, { userId: person.id });
+    await withBusiness(s.businessId, s.userId, ({ tx }) =>
+      tx.execute(sql`select app.delete_guest_order_details('94771234567')`),
+    );
+    expect(await listOwnPurchases(person.id, 1)).toEqual(none);
+    expect(await getOrderByToken(token)).not.toBeNull();
   });
 });

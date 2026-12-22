@@ -298,6 +298,28 @@ describe("placeOrderAction", () => {
     ]);
   });
 
+  it("saves nothing when the buyer is no longer the one checkout showed", async () => {
+    const s = await store();
+    const buyer = await createBusiness({ name: "Kandy Traders" });
+    const person = await createUser();
+    const refused = { ok: false, reason: "buyer" };
+    // Shown as personal, but the person has a business by now.
+    session.userId = buyer.userId;
+    expect(await order(s.slug, s.variantId, { buyingFor: null })).toEqual(refused);
+    // Shown as for a business the person is not, or no longer, in.
+    session.userId = person.id;
+    expect(await order(s.slug, s.variantId, { buyingFor: buyer.businessId })).toEqual(refused);
+    expect(await saved(s.businessId)).toEqual([]);
+
+    expect((await order(s.slug, s.variantId, { buyingFor: null })).ok).toBe(true);
+    session.userId = buyer.userId;
+    const forBusiness = { buyingFor: buyer.businessId };
+    expect((await order(s.slug, s.variantId, forBusiness)).ok).toBe(true);
+    const buyers = (await saved(s.businessId)).map((row) => row.buyer_business_id);
+    expect(buyers).toHaveLength(2);
+    expect(new Set(buyers)).toEqual(new Set([null, buyer.businessId]));
+  });
+
   it("refuses members of the store, changed totals and bad details", async () => {
     const s = await store();
     session.userId = s.userId;

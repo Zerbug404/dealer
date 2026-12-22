@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { storeReturnPath } from "@/lib/auth-paths";
 import { signOut } from "@/modules/accounts/auth-actions";
-import { Button } from "@/ui/button";
+import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { CreateBusinessForm } from "./create-business-form";
@@ -18,6 +19,12 @@ async function SignedInAs() {
       className="flex flex-wrap items-center justify-center gap-x-2 text-small"
     >
       <span className="break-all text-text-secondary">Signed in as {user.email}</span>
+      <Link
+        href="/account/purchases"
+        className={buttonClasses({ variant: "ghost", className: "px-2" })}
+      >
+        Your purchases
+      </Link>
       <Button type="submit" variant="ghost" className="px-2">
         Sign out
       </Button>

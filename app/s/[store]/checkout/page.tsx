@@ -31,7 +31,7 @@ async function prefillFor(userId: string, storeId: string) {
     name: profile?.name ?? "",
     phone: details?.whatsapp ? formatWhatsapp(details.whatsapp) : "",
     shopName: details?.name ?? "",
-    buyingAs: details?.name ?? null,
+    buyingAs: buyer ? { id: buyer.id, name: buyer.name } : null,
   };
   return { ownStore: false as const, prefill };
 }
