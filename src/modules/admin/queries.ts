@@ -1,7 +1,13 @@
 import { sql } from "drizzle-orm";
-import { NotFoundError, withAdmin, withUser, type AdminSession } from "@/lib/tenancy";
+import {
+  NotFoundError,
+  withAdmin,
+  withUser,
+  type AdminLevel,
+  type AdminSession,
+} from "@/lib/tenancy";
 import { cleanOrderText } from "@/modules/orders/rules";
-import type { AuditAction, BusinessStatus } from "./rules";
+import type { AccessChange, AuditAction, BusinessStatus } from "./rules";
 
 // Everything platform admins read, through the app.admin_* functions only
 // (decision 0013). None of them returns prices, orders or customers.
@@ -20,6 +26,11 @@ export function isPlatformAdmin(userId: string): Promise<boolean> {
     );
     return row?.admin === true;
   });
+}
+
+/** What this admin may do. Throws NotFoundError when the database refuses the session. */
+export function getAdminLevel(session: AdminSession): Promise<AdminLevel> {
+  return withAdmin(session, async ({ level }) => level);
 }
 
 export type AdminBusinessRow = {
@@ -134,6 +145,48 @@ export function listAuditLog(
         businessId: row.businessId,
         businessName: row.businessName,
         action: row.action,
+        reason: row.reason,
+      })),
+      total: rows[0]?.total ?? 0,
+    };
+  });
+}
+
+export type AccessRow = AccessChange & {
+  id: string;
+  occurredAt: Date;
+  subjectName: string;
+  subjectEmail: string;
+  /** Null when the change was made by hand in the database. */
+  actorName: string | null;
+  actorEmail: string | null;
+  reason: string | null;
+};
+
+/** One page of the log of who got or lost admin access, newest first. Super admins only. */
+export function listAccessLog(session: AdminSession, { page = 1 }: { page?: number } = {}) {
+  return withAdmin(session, async ({ tx, level }) => {
+    if (level !== "super") throw new NotFoundError();
+    const rows = await tx.execute<
+      Omit<AccessRow, "occurredAt"> & { occurredAt: string | Date; total: number }
+    >(sql`
+      select id, occurred_at as "occurredAt", subject_name as "subjectName",
+        subject_email as "subjectEmail", change, old_level as "oldLevel",
+        new_level as "newLevel", is_founder as "isFounder", actor_name as "actorName",
+        actor_email as "actorEmail", reason, total::int
+      from app.admin_access_log(${adminPageSize}, ${offset(page)})`);
+    return {
+      rows: rows.map((row): AccessRow => ({
+        id: row.id,
+        occurredAt: new Date(row.occurredAt),
+        subjectName: row.subjectName,
+        subjectEmail: row.subjectEmail,
+        change: row.change,
+        oldLevel: row.oldLevel,
+        newLevel: row.newLevel,
+        isFounder: row.isFounder,
+        actorName: row.actorName,
+        actorEmail: row.actorEmail,
         reason: row.reason,
       })),
       total: rows[0]?.total ?? 0,

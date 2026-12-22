@@ -8,14 +8,19 @@ const items = [
   { href: "/admin", label: "Businesses" },
   { href: "/admin/audit", label: "Audit log" },
 ];
+const accessItem = { href: "/admin/access", label: "Admin access" };
 
-export function AdminNav() {
+/** Only super admins can open the access log, so only they see its link. */
+export function AdminNav({ showAccess }: { showAccess: boolean }) {
   const pathname = usePathname();
+  const links = showAccess ? [...items, accessItem] : items;
+  // Business pages belong to the first link.
+  const current = links.slice(1).find(({ href }) => pathname.startsWith(href)) ?? links[0];
   return (
     <nav aria-label="Admin">
       <ul className="flex gap-6">
-        {items.map(({ href, label }) => {
-          const active = pathname.startsWith("/admin/audit") === (href === "/admin/audit");
+        {links.map(({ href, label }) => {
+          const active = href === current?.href;
           return (
             <li key={href}>
               <Link

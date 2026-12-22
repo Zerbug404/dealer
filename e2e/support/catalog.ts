@@ -261,6 +261,18 @@ export async function approveAuthenticator(userId: string) {
   }
 }
 
+/** Changes an admin's level by hand. */
+export async function setAdminLevel(userId: string, level: "super" | "restricted") {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change an admin.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update platform_admins set level = ${level} where user_id = ${userId}`;
+  } finally {
+    await sql.end();
+  }
+}
+
 /** Saves one guest order at the store through checkout's own function; returns its link token. */
 export async function seedGuestOrder(slug: string, product: string): Promise<string> {
   const url = process.env.DATABASE_ADMIN_URL;

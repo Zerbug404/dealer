@@ -6,7 +6,7 @@ import { signOut } from "@/modules/accounts/auth-actions";
 import { Badge } from "@/ui/badge";
 import { Skeleton } from "@/ui/skeleton";
 import { ToastProvider } from "@/ui/toast";
-import { loadAdmin } from "./admin";
+import { loadAdminLevel } from "./admin";
 import { AdminNav } from "./admin-nav";
 
 // Platform admin (docs/specs/M6-launch.md, ticket 4; decision 0013).
@@ -18,7 +18,7 @@ const headerAction =
   "inline-flex h-touch items-center rounded-md px-2 text-body font-medium text-text transition-colors hover:bg-muted";
 
 async function Frame({ children }: { children: React.ReactNode }) {
-  await loadAdmin();
+  const level = await loadAdminLevel();
   return (
     <div className="flex flex-1 flex-col">
       <header className="border-b border-border bg-surface">
@@ -39,7 +39,7 @@ async function Frame({ children }: { children: React.ReactNode }) {
               </form>
             </div>
           </div>
-          <AdminNav />
+          <AdminNav showAccess={level === "super"} />
         </div>
       </header>
       <main className="mx-auto w-full max-w-content flex-1 px-4 py-6 lg:px-6 lg:py-8">
