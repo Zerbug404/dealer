@@ -13,6 +13,7 @@ export type CustomerFilter = "approved" | "ended";
 
 export type CustomerRow = {
   id: string;
+  buyerBusinessId: string;
   buyerName: string;
   buyerType: string;
   buyerCity: string;
@@ -32,6 +33,7 @@ export function listCustomers(
   businessId: string,
   userId: string,
   filter: CustomerFilter,
+  limit = customerPageSize,
 ): Promise<CustomerRow[]> {
   const statuses = filter === "approved" ? sql`('approved')` : sql`('declined', 'revoked')`;
   const order =
@@ -42,6 +44,7 @@ export function listCustomers(
     async ({ tx }) => {
       const rows = await tx.execute<{
         id: string;
+        buyer_business_id: string;
         name: string;
         business_type: string;
         city: string;
@@ -50,17 +53,18 @@ export function listCustomers(
         price_list_name: string | null;
         decided_at: string | Date;
       }>(sql`
-        select t.id, b.name, b.business_type, b.city, t.status, t.price_list_id,
+        select t.id, t.buyer_business_id, b.name, b.business_type, b.city, t.status, t.price_list_id,
           l.name as price_list_name, t.decided_at
         from trade_access t
         join app.trade_buyers() b on b.id = t.buyer_business_id
         left join price_lists l on l.business_id = t.business_id and l.id = t.price_list_id
         where t.business_id = ${businessId} and t.status in ${statuses}
         order by ${order}
-        limit ${customerPageSize}
+        limit ${limit}
       `);
       return rows.map((row) => ({
         id: row.id,
+        buyerBusinessId: row.buyer_business_id,
         buyerName: row.name,
         buyerType: row.business_type,
         buyerCity: row.city,
