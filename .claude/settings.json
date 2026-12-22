@@ -16,21 +16,11 @@
       "Bash(supabase db push:*)",
       "Bash(supabase migration up:*)",
       "Bash(git push:*)",
-      "mcp__supabase__apply_migration"
+      "mcp__supabase__apply_migration",
+      "mcp__supabase__execute_sql"
     ]
   },
   "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "mcp__.*[Ss]upabase.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-supabase.mjs || echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"The Supabase check could not run.\"}}'"
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit",

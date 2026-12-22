@@ -1,10 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // End-to-end tests run the real app against the local Supabase stack (`supabase start`).
-// See e2e/README.md. They never point at a hosted project.
+// See e2e/README.md. They never point at dealer-dev or production.
 const port = 3100;
 
-// The dev server would otherwise fall back to .env.local, which may point at a hosted project.
+// The dev server would otherwise fall back to .env.local, which points at dealer-dev.
 // Refuse to start unless every database and Supabase address is on this computer.
 for (const name of ["NEXT_PUBLIC_SUPABASE_URL", "DATABASE_URL", "DATABASE_ADMIN_URL"]) {
   const value = process.env[name];
@@ -40,7 +40,7 @@ export default defineConfig({
     // CI tests the production build; locally the dev server is quicker to start.
     command: process.env.CI ? `pnpm build && pnpm start -p ${port}` : `pnpm dev -p ${port}`,
     url: baseURL,
-    // Never reuse a server already on the port: it may be pointed at a hosted project.
+    // Never reuse a server already on the port: it may be pointed at dealer-dev.
     reuseExistingServer: false,
     timeout: 300_000,
   },

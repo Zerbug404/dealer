@@ -6,7 +6,7 @@ A B2B commerce platform for Sri Lankan importers, wholesalers and distributors: 
 
 ## Run it locally
 
-You need Node.js 22, pnpm 10, Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development). This uses a throwaway database on your machine, never a hosted project.
+You need Node.js 22, pnpm 10, Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development). This uses a throwaway database on your machine, never `dealer-dev`.
 
 1. `pnpm install`
 2. `supabase start`, then `supabase status -o env` to see the local URLs and keys.
@@ -40,7 +40,7 @@ Planning documents (living docs): the MVP specification, the simplified MVP plan
 
 1. Install Claude Code.
 2. Install the process skills once: `claude plugin install mattpocock-skills@claude-plugins-official`, then run `/setup-matt-pocock-skills` inside this repository.
-3. `.mcp.json` connects the Playwright MCP server for screenshots. A Supabase server is added when the development project exists. Never point one at production.
+3. `.mcp.json` connects the Supabase MCP server to the **development** project in read-only mode, and the Playwright MCP server for screenshots. Sign in to Supabase when Claude Code asks. Never point it at production.
 4. The project skills, agents and hooks in `.claude/` load automatically.
 
 ## Build philosophy
