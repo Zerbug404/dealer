@@ -90,6 +90,7 @@ describe("app.issue_bill", () => {
     expect(issued).toMatchObject({ number: 1, prefix: "LA" });
     expect(await bill(issued.id)).toMatchObject({
       label: "bill",
+      order_prefix: "TB",
       issued_by: a.userId,
       seller: {
         name: "Lanka Lighting (Pvt) Ltd",

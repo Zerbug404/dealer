@@ -13,6 +13,10 @@ create table bills (
   -- Restrict: bills are never hard-deleted (docs/rules/money.md).
   business_id uuid not null references businesses (id) on delete restrict,
   order_id uuid not null,
+  -- The order's number as the buyer knows it, copied so lists and searches of bills
+  -- never read the orders table.
+  order_number bigint not null check (order_number >= 1),
+  order_prefix text not null check (order_prefix ~ '^[A-Z]{2,6}$'),
   number bigint not null check (number >= 1),
   -- The business's order prefix when the bill was issued.
   number_prefix text not null check (number_prefix ~ '^[A-Z]{2,6}$'),
@@ -281,7 +285,7 @@ begin
     raise exception 'not a member of this business' using errcode = '42501';
   end if;
 
-  select o.id, o.status, o.customer_name, o.shop_name, o.customer_phone, o.delivery_address,
+  select o.id, o.status, o.number, o.number_prefix, o.customer_name, o.shop_name, o.customer_phone, o.delivery_address,
     o.subtotal, o.discount, o.delivery_fee, o.currency
   into ord from public.orders o
   where o.business_id = biz and o.id = target_order
@@ -324,10 +328,10 @@ begin
   returning b.next_bill_no - 1 into next_number;
 
   insert into public.bills (
-    business_id, order_id, number, number_prefix, label, issued_by, seller, buyer, footer,
-    currency, vat_rate_bp, subtotal, discount, delivery_fee, vat, total
+    business_id, order_id, order_number, order_prefix, number, number_prefix, label, issued_by,
+    seller, buyer, footer, currency, vat_rate_bp, subtotal, discount, delivery_fee, vat, total
   ) values (
-    biz, ord.id, next_number, prefix,
+    biz, ord.id, ord.number, ord.number_prefix, next_number, prefix,
     case when billing -> 'invoiceLabel' = '"invoice"'::jsonb then 'invoice' else 'bill' end,
     app.current_user_id(),
     jsonb_strip_nulls(jsonb_build_object(

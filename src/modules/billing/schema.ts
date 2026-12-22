@@ -47,6 +47,8 @@ export const bills = pgTable(
       .notNull()
       .references(() => businesses.id, { onDelete: "restrict" }),
     orderId: uuid("order_id").notNull(),
+    orderNumber: bigint("order_number", { mode: "number" }).notNull(),
+    orderPrefix: text("order_prefix").notNull(),
     number: bigint("number", { mode: "number" }).notNull(),
     numberPrefix: text("number_prefix").notNull(),
     label: text("label").$type<BillLabel>().notNull(),
