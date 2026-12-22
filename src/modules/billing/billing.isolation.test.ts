@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { withBusiness, withGuest, withUser } from "@/lib/tenancy";
 import { addMember, admin, createBusiness, expectDatabaseError } from "@/test/tenancy";
 import { billTotals } from "./rules";
-import { order, type Business } from "./test-orders";
+import { order, type Business } from "@/test/orders";
 
 // Bills and payments (migration 0019, docs/specs/M5-billing.md): only app.issue_bill
 // writes bills, copying the order at issue; payments never pass the total; members

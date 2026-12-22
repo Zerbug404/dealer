@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { billForOrder, getBill, issueBill } from "./bills";
-import { order } from "./test-orders";
+import { order } from "@/test/orders";
 
 // Issuing and reading bills (docs/specs/M5-billing.md, ticket 4).
 

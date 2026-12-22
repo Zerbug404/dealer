@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { issueBill } from "./bills";
 
@@ -37,6 +38,8 @@ export async function issueBillAction(slug: unknown, orderId: unknown): Promise<
     revalidatePath(`/w/${business.slug}`, "layout");
     return { ok: true, billId: outcome.id };
   } catch (error) {
+    // The member left the business meanwhile.
+    if (error instanceof NotFoundError) return notFound;
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
     console.error("issueBillAction failed", {
       name: error instanceof Error ? error.name : typeof error,

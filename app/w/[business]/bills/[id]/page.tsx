@@ -64,8 +64,8 @@ function Amount({
     <div
       className={
         strong
-          ? "flex justify-between gap-4 rounded-md bg-brand-50 px-3 py-2 text-body font-semibold text-text"
-          : "flex justify-between gap-4 px-3 text-body text-text"
+          ? "-mx-3 flex justify-between gap-4 rounded-md bg-brand-50 px-3 py-2 text-body font-semibold text-text"
+          : "flex justify-between gap-4 text-body text-text"
       }
     >
       <dt>{label}</dt>
@@ -136,6 +136,12 @@ async function BillView({ params }: { params: PageProps<"/w/[business]/bills/[id
               <div className="flex gap-2 sm:justify-end">
                 <dt className="text-text-secondary">Issued</dt>
                 <dd className="text-text">{formatDate(bill.issuedAt, business.timeZone)}</dd>
+              </div>
+              <div className="flex gap-2 sm:justify-end">
+                <dt className="text-text-secondary">Status</dt>
+                <dd className="text-text">
+                  {bill.voided ? "Void" : paymentStatusLabels[bill.paymentStatus]}
+                </dd>
               </div>
               {order ? (
                 <div className="flex gap-2 sm:justify-end">

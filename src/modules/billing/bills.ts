@@ -67,10 +67,18 @@ export async function issueBill(
       };
     } catch (error) {
       const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-      const code = (cause as { code?: string } | undefined)?.code;
-      if (code === "P0002") return { ok: false as const, reason: "not-found" as const };
-      if (code === "23514") return { ok: false as const, reason: "not-billable" as const };
-      if (code === "23505") return { ok: false as const, reason: "exists" as const };
+      const { code, message } = (cause ?? {}) as { code?: string; message?: string };
+      // Only the refusals app.issue_bill raises itself; any other failure is unexpected.
+      const refusal = `${code}: ${message}`;
+      if (refusal === "P0002: order not found" || code === "42501") {
+        return { ok: false as const, reason: "not-found" as const };
+      }
+      if (refusal === "23514: only a confirmed or completed order can be billed") {
+        return { ok: false as const, reason: "not-billable" as const };
+      }
+      if (refusal === "23505: this order already has a bill") {
+        return { ok: false as const, reason: "exists" as const };
+      }
       throw error;
     }
   });
