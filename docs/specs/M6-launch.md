@@ -65,7 +65,6 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 10. Launch checks: dependency audit in CI, security review fixes, speed, accessibility and 768 px pass, README check.
 11. End-to-end flow at 360 px and 1,440 px: an admin with a code suspends a business (its workspace and store close, its order links still open, the audit log shows it), then restores it.
 12. Founder protection (added 2026-12-22, decision 0014): migration 0025 with admin levels, a protected founder and a log of admin access; the code is asked for again after 12 hours; super admins see the access log.
-14. Personal purchase history (added 2026-12-22, a defect against the build specification): migration 0027 and Your purchases, for people who order while signed in without a business. Tests that one person never sees another's, and that an order never moves between a person and a business.
 
 ## Acceptance criteria
 
