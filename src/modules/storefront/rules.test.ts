@@ -209,8 +209,17 @@ describe("analytics rules", () => {
   });
   it("reads beacon bodies strictly", () => {
     const id = "6f1c2b9e-1d2a-4c3b-8a7d-0e1f2a3b4c5d";
-    expect(parseStoreBeacon({})).toEqual({ productId: null });
-    expect(parseStoreBeacon({ productId: id.toUpperCase() })).toEqual({ productId: id });
+    expect(parseStoreBeacon({})).toEqual({ event: "page", productId: null });
+    expect(parseStoreBeacon({ productId: id.toUpperCase() })).toEqual({
+      event: "page",
+      productId: id,
+    });
+    expect(parseStoreBeacon({ event: "add_to_cart", productId: id })).toEqual({
+      event: "add_to_cart",
+      productId: id,
+    });
+    expect(parseStoreBeacon({ event: "add_to_cart" })).toBeNull();
+    expect(parseStoreBeacon({ event: "order_submitted", productId: id })).toBeNull();
     expect(parseStoreBeacon({ productId: "x" })).toBeNull();
     expect(parseStoreBeacon([])).toBeNull();
     expect(parseStoreBeacon("x")).toBeNull();

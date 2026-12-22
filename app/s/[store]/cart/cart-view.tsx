@@ -1,17 +1,12 @@
 "use client";
 
-import { Minus, Package, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Package, ShoppingCart, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
 import { productImageUrl } from "@/lib/storage";
-import {
-  freeDeliveryShortfall,
-  stepQuantity,
-  largestQuantity,
-  smallestQuantity,
-} from "@/modules/orders/rules";
+import { freeDeliveryShortfall } from "@/modules/orders/rules";
 import type { CartView as Cart, CartViewLine } from "@/modules/storefront/cart";
 import { loadCartAction } from "@/modules/storefront/cart-actions";
 import { cartSubtotal, setLine } from "@/modules/storefront/cart-store";
@@ -21,6 +16,7 @@ import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
+import { QuantityStepper } from "../quantity-stepper";
 import { Skeleton } from "@/ui/skeleton";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; cart: Cart };
@@ -247,9 +243,6 @@ function CartLineRow({
   const rules = [minimumOrderLabel(line.minOrderQty, line.unit), packSizeLabel(line.packSize)]
     .filter(Boolean)
     .join(" · ");
-  const atSmallest = line.quantity <= smallestQuantity(line);
-  const atLargest = line.quantity >= largestQuantity(line);
-  const quantityId = `cart-quantity-${line.variantId}`;
   return (
     <article className="flex gap-3 rounded-lg border border-border bg-surface p-3 sm:gap-4 sm:p-4">
       <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted sm:size-20">
@@ -294,43 +287,13 @@ function CartLineRow({
           </Button>
         </div>
         <div className="flex flex-col-reverse items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center rounded-md border border-border-strong">
-            <Button
-              variant="ghost"
-              size="lg"
-              className="rounded-r-none px-3 aria-disabled:opacity-50"
-              aria-label={`Fewer ${name}`}
-              aria-describedby={quantityId}
-              // aria-disabled, not disabled, so focus stays here at the limit.
-              aria-disabled={atSmallest}
-              onClick={() => {
-                if (!atSmallest) onQuantity(stepQuantity(line.quantity, line, -1));
-              }}
-            >
-              <Minus aria-hidden strokeWidth={1.5} />
-            </Button>
-            <output
-              id={quantityId}
-              aria-live="polite"
-              className="min-w-12 px-2 text-center text-body-lg font-medium text-text tabular-nums"
-            >
-              <span className="sr-only">Quantity </span>
-              {line.quantity.toLocaleString("en-US")}
-            </output>
-            <Button
-              variant="ghost"
-              size="lg"
-              className="rounded-l-none px-3 aria-disabled:opacity-50"
-              aria-label={`More ${name}`}
-              aria-describedby={quantityId}
-              aria-disabled={atLargest}
-              onClick={() => {
-                if (!atLargest) onQuantity(stepQuantity(line.quantity, line, 1));
-              }}
-            >
-              <Plus aria-hidden strokeWidth={1.5} />
-            </Button>
-          </div>
+          <QuantityStepper
+            id={`cart-quantity-${line.variantId}`}
+            name={name}
+            quantity={line.quantity}
+            rule={line}
+            onChange={onQuantity}
+          />
           <div className="flex flex-col tabular-nums sm:items-end">
             <p className="text-body-lg font-semibold text-text">{formatMoney(line.lineTotal)}</p>
             <p className="text-small text-text-secondary">

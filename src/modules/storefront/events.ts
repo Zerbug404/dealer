@@ -1,4 +1,4 @@
-// Records storefront visits and product views (M2 ticket 8). Writes only through
+// Records storefront visits, product views (M2 ticket 8) and adds to cart (M4). Writes only through
 // recordStoreEvent, which runs app.record_store_event() in the store context.
 import { randomUUID } from "node:crypto";
 import { recordStoreEvent, storeIsOpen } from "@/lib/tenancy";
@@ -9,6 +9,8 @@ export type BeaconVisit = {
   /** The session from the cookie, or null when there is none yet (a new visit). */
   sessionId: string | null;
   productId: string | null;
+  /** An add to cart rather than a page shown. */
+  addToCart?: boolean;
   /** The signed-in person, if any. Members of the store's own business are not counted. */
   userId: string | null;
 };
@@ -26,6 +28,16 @@ export async function recordStorePage(visit: BeaconVisit): Promise<string | null
     if (memberships.some((business) => business.slug === slug)) return null;
   }
   let sessionId = visit.sessionId;
+  if (visit.addToCart) {
+    // Counted only within a visit already counted, so it never starts one.
+    if (!sessionId || !visit.productId) return null;
+    const recorded = await recordStoreEvent(slug, {
+      sessionId,
+      kind: "add_to_cart",
+      productId: visit.productId,
+    });
+    return recorded ? sessionId : null;
+  }
   if (sessionId) {
     // An existing session is only refreshed for a store that is open now, so the
     // route never sets a cookie for an unknown or suspended store.

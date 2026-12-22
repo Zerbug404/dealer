@@ -31,10 +31,10 @@ test("a guest visit counts once with each product view; bots and the owner do no
   // so links are looked up inside the products list.
   const allProducts = guest.getByRole("region", { name: "All products" });
   await guest.getByRole("link", { name: "Products", exact: true }).click();
-  await allProducts.getByRole("link", { name: "Desk lamp" }).click();
+  await allProducts.getByRole("link", { name: "Desk lamp", exact: true }).click();
   await expect(guest.getByRole("heading", { level: 2, name: "Desk lamp" })).toBeVisible();
   await guest.getByRole("link", { name: "All products" }).click();
-  await allProducts.getByRole("link", { name: "Floor lamp" }).click();
+  await allProducts.getByRole("link", { name: "Floor lamp", exact: true }).click();
   await expect(guest.getByRole("heading", { level: 2, name: "Floor lamp" })).toBeVisible();
   await expect.poll(() => countStoreEvents(slug)).toEqual({ visit: 1, product_view: 2 });
   await guestContext.close();

@@ -59,6 +59,33 @@ describe("recordStorePage", () => {
     ).toEqual([first, first, second, second].sort());
   });
 
+  it("counts adds to cart only within a counted visit, for the store's own products", async () => {
+    const a = await createBusiness();
+    const b = await createBusiness();
+    const lamp = await activeProduct(a.businessId);
+    const hidden = await activeProduct(a.businessId, "hidden");
+    const other = await activeProduct(b.businessId);
+    const add = (sessionId: string | null, productId: string) =>
+      recordStorePage({ slug: a.slug, sessionId, productId, addToCart: true, userId: null });
+    // No visit yet: nothing is counted and no session is started.
+    expect(await add(null, lamp)).toBeNull();
+    const session = await recordStorePage({
+      slug: a.slug,
+      sessionId: null,
+      productId: null,
+      userId: null,
+    });
+    expect(await add(session, lamp)).toBe(session);
+    expect(await add(session, hidden)).toBeNull();
+    expect(await add(session, other)).toBeNull();
+    const rows = await events(a.businessId);
+    expect(rows.map((row) => [row.kind, row.product_id])).toEqual([
+      ["visit", null],
+      ["add_to_cart", lamp],
+    ]);
+    expect(await events(b.businessId)).toHaveLength(0);
+  });
+
   it("counts nothing for the store's own members", async () => {
     const a = await createBusiness();
     const staff = await addMember(a.businessId, "staff");

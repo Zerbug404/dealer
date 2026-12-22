@@ -4,12 +4,12 @@ import { ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cartItemCount } from "@/modules/storefront/cart-store";
-import { useCart } from "@/modules/storefront/use-cart";
+import { useStoreCart } from "./store-cart";
 import { buttonClasses } from "@/ui/button";
 
 /** The header's cart link with the number of items in this browser's cart. */
-export function CartButton({ slug, storeId }: { slug: string; storeId: string }) {
-  const { lines, ready } = useCart(storeId);
+export function CartButton() {
+  const { lines, ready, slug } = useStoreCart();
   const count = ready ? cartItemCount(lines) : 0;
   const href = `/s/${slug}/cart`;
   const current = usePathname().toLowerCase() === href;
@@ -20,8 +20,8 @@ export function CartButton({ slug, storeId }: { slug: string; storeId: string })
       className={buttonClasses({ variant: "secondary", size: "lg", className: "shrink-0 px-3" })}
     >
       <ShoppingCart aria-hidden strokeWidth={1.5} />
-      <span className="sr-only">Cart</span>
-      <span className="sr-only">{count === 1 ? ", 1 item" : `, ${count} items`}</span>
+      {/* One text node: separate hidden spans can read as "Cart , 1 item". */}
+      <span className="sr-only">{count === 1 ? "Cart, 1 item" : `Cart, ${count} items`}</span>
       {count > 0 ? (
         <span
           aria-hidden

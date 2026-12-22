@@ -65,6 +65,48 @@ describe("POST /s/{slug}/events", () => {
     expect(await events(a.businessId)).toHaveLength(1);
   });
 
+  it("counts an add to cart only in a visited session, for the store's own products, never for members", async () => {
+    const a = await createBusiness();
+    const b = await createBusiness();
+    const product = async (businessId: string) => {
+      const [row] = await admin().execute<{ id: string }>(
+        sql`insert into products (business_id, name) values (${businessId}, 'Lamp') returning id`,
+      );
+      return row!.id;
+    };
+    const lamp = await product(a.businessId);
+    const other = await product(b.businessId);
+    const add = (productId: string, cookie?: string) =>
+      call(
+        beacon(
+          a.slug,
+          cookie ? { cookie: `dealer_store_session=${cookie}` } : {},
+          JSON.stringify({ event: "add_to_cart", productId }),
+        ),
+        a.slug,
+      );
+    // No session: nothing counted and no cookie started.
+    const fresh = await add(lamp);
+    expect(fresh.status).toBe(204);
+    expect(fresh.headers.get("set-cookie")).toBeNull();
+    // A made-up session has no visit, so it is refused too.
+    await add(lamp, "0b0e4f5e-6f0a-4c3e-9a51-1d2a3b4c5d6e");
+    expect(await events(a.businessId)).toHaveLength(0);
+
+    const session = sessionFrom(await call(beacon(a.slug), a.slug))!;
+    await add(lamp, session);
+    await add(other, session);
+    expect((await events(a.businessId)).map((row) => row.kind).sort()).toEqual([
+      "add_to_cart",
+      "visit",
+    ]);
+    expect(await events(b.businessId)).toHaveLength(0);
+
+    auth.userId = a.userId;
+    await add(lamp, session);
+    expect(await events(a.businessId)).toHaveLength(2);
+  });
+
   it("stops counting a session that sends too many beacons", async () => {
     const a = await createBusiness();
     const session = sessionFrom(await call(beacon(a.slug), a.slug))!;

@@ -6,6 +6,7 @@ import { productImageUrl } from "@/lib/storage";
 import type { StoreProductCard } from "@/modules/catalog/store";
 import type { StoreCard } from "@/modules/storefront/queries";
 import { Badge } from "@/ui/badge";
+import { CardCartButton } from "./card-cart-button";
 
 /** Retail price only: "Rs 12,990", or "From Rs 12,990" when variants differ. */
 export function cardPrice(product: Pick<StoreProductCard, "minPrice" | "maxPrice">): string {
@@ -51,7 +52,7 @@ function CardPrice({ product }: { product: StoreCard }) {
 export function ProductCard({ product, href }: { product: StoreCard; href: string }) {
   const image = productImageUrl(product.coverPath);
   return (
-    <article className="relative flex w-full flex-col overflow-hidden rounded-lg border border-border bg-surface hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+    <article className="relative flex w-full flex-col overflow-hidden rounded-lg border border-border bg-surface hover:border-border-strong">
       <div className="relative aspect-square bg-muted">
         {image ? (
           <Image
@@ -74,20 +75,26 @@ export function ProductCard({ product, href }: { product: StoreCard; href: strin
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3 sm:p-4">
         <h3 className="line-clamp-2 text-body-lg font-medium text-text sm:text-body">
-          <Link href={href} className="outline-none after:absolute after:inset-0">
+          <Link
+            href={href}
+            className="outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+          >
             {product.name}
           </Link>
         </h3>
         {product.brand ? <p className="text-small text-text-secondary">{product.brand}</p> : null}
-        <div
-          className={
-            product.trade
-              ? "mt-auto flex flex-col items-start gap-2 pt-2"
-              : "mt-auto flex flex-wrap items-center gap-2 pt-2"
-          }
-        >
-          <CardPrice product={product} />
-          {product.outOfStock ? <Badge tone="danger">Out of stock</Badge> : null}
+        <div className="mt-auto flex items-end gap-2 pt-2">
+          <div
+            className={
+              product.trade
+                ? "flex min-w-0 flex-1 flex-col items-start gap-2"
+                : "flex min-w-0 flex-1 flex-wrap items-center gap-2"
+            }
+          >
+            <CardPrice product={product} />
+            {product.outOfStock ? <Badge tone="danger">Out of stock</Badge> : null}
+          </div>
+          <CardCartButton product={product} href={href} />
         </div>
       </div>
     </article>

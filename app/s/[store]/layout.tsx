@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { loadStore } from "@/modules/storefront/queries";
 import { Skeleton } from "@/ui/skeleton";
 import { StoreBeacon } from "./store-beacon";
+import { StoreCartProvider } from "./store-cart";
 import { StoreHeader } from "./store-header";
 
 export async function generateMetadata({ params }: LayoutProps<"/s/[store]">): Promise<Metadata> {
@@ -57,14 +58,16 @@ async function StoreFrame({
   const store = await loadStore(slug);
   if (!store) return <StoreUnavailable />;
   return (
-    <div data-accent={store.storefront.accent} className="flex flex-1 flex-col bg-bg">
-      <StoreBeacon slug={store.slug} />
-      <StoreHeader store={store} />
-      <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 py-6 lg:px-6 lg:py-8">
-        {children}
-      </main>
-      <StoreFooter />
-    </div>
+    <StoreCartProvider slug={store.slug} storeId={store.id}>
+      <div data-accent={store.storefront.accent} className="flex flex-1 flex-col bg-bg">
+        <StoreBeacon slug={store.slug} />
+        <StoreHeader store={store} />
+        <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 py-6 lg:px-6 lg:py-8">
+          {children}
+        </main>
+        <StoreFooter />
+      </div>
+    </StoreCartProvider>
   );
 }
 

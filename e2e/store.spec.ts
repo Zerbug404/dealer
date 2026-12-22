@@ -35,7 +35,7 @@ for (const [label, viewport] of [
     );
     // Home: new arrivals show; Featured is left out while nothing is featured.
     await expect(guest.getByRole("heading", { name: "New arrivals" })).toBeVisible();
-    await expect(guest.getByRole("link", { name: "Shown cable" })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Shown cable", exact: true })).toBeVisible();
     await expect(guest.getByRole("heading", { name: "Featured" })).toHaveCount(0);
     await expect(guest.getByText("Hidden cable")).toHaveCount(0);
     await expectAccessible(guest);
@@ -138,7 +138,7 @@ for (const [label, viewport] of [
     const guestContext = await browser.newContext({ viewport });
     const guest = await guestContext.newPage();
     await guest.goto(`/s/${slug}/products`);
-    await guest.getByRole("link", { name: "Polo shirt" }).click();
+    await guest.getByRole("link", { name: "Polo shirt", exact: true }).click();
     await expect(guest).toHaveURL(new RegExp(`/s/${slug}/products/${id}$`));
     await expect(guest.getByRole("heading", { level: 2, name: "Polo shirt" })).toBeVisible();
     // Page data carries a stock status, never stock numbers.
@@ -150,11 +150,11 @@ for (const [label, viewport] of [
     await expect(guest.getByText("Cotton pique.")).toBeVisible();
     await expectAccessible(guest);
 
-    await guest.getByRole("button", { name: "White" }).click();
+    await guest.getByRole("button", { name: "White", exact: true }).click();
     await expect(guest.getByText("Rs 1,700", { exact: true })).toBeVisible();
     await expect(guest.getByText("In stock", { exact: true })).toBeVisible();
     await expect(guest.getByRole("button", { name: "S", exact: true })).toBeDisabled();
-    await guest.getByRole("button", { name: "Black" }).click();
+    await guest.getByRole("button", { name: "Black", exact: true }).click();
     await guest.getByRole("button", { name: "S", exact: true }).click();
     await expect(guest.getByText("Rs 1,500", { exact: true })).toBeVisible();
     await expect(guest.getByText("Out of stock")).toBeVisible();
