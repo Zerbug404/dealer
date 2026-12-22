@@ -72,6 +72,19 @@ Weights: 400 regular, 500 medium, 600 semibold. No 700+.
 - Dates: `20 Dec 2026, 10:24 AM` (Asia/Colombo by default).
 - Phone: `+94 77 345 6789`.
 
+## Email
+
+Emails use the same light colours, sizes and spacing (`docs/email.md`), with system fonts because most mail apps do not load Geist. Mail apps that follow the reader's dark setting get these values; the website has no dark mode.
+
+| Token | Dark value in emails |
+| --- | --- |
+| `bg` / `surface` / `muted` / `border` | `#10161C` / `#1A222B` / `#26303B` / `#33404D` |
+| `text` / `text-secondary` | `#EDF0F3` / `#A9B4BF` |
+| `brand-600` (buttons) / `brand-700` (links, success) / `brand-50` | `#087F4F` / `#6FD3A5` / `#17382C` |
+| `warning` / `warning-bg` | `#F6B766` / `#3A2A14` |
+| `danger` / `danger-bg` | `#F59A92` / `#40211F` |
+| `info` / `info-bg` | `#93BBF5` / `#1A2C47` |
+
 ## Status colours
 
 Pending: warning · Confirmed: brand · Completed: neutral grey · Declined: danger · Cancelled: grey outline.

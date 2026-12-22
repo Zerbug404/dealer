@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/ui/button";
+import { useCrashReport } from "@/ui/use-crash-report";
 
 /** A store page that failed to load; the store header stays in place. */
 export default function StoreError({
@@ -10,6 +11,7 @@ export default function StoreError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useCrashReport(error);
   return (
     <div className="flex flex-col items-start gap-4 rounded-lg border border-border bg-surface p-5 sm:p-6">
       <div className="flex flex-col gap-1">
