@@ -653,6 +653,34 @@ describe("orders, lines and activity", () => {
   });
 });
 
+describe("deleting from the catalog", () => {
+  it("keeps a confirmed order's lines when their product is deleted", async () => {
+    const s = await store();
+    const id = await order(s);
+    await withBusiness(s.businessId, s.userId, ({ tx }) =>
+      tx.execute(sql`update orders set status = 'confirmed' where id = ${id}`),
+    );
+    // The seller deletes the lamp; the order's copy stays, without the variant link.
+    await withBusiness(s.businessId, s.userId, ({ tx }) =>
+      tx.execute(sql`delete from products where id = ${s.lamp.productId}`),
+    );
+    const lines = await admin().execute(sql`select product_name, variant_id, quantity
+      from order_items where order_id = ${id} order by position`);
+    expect(lines).toEqual([
+      { product_name: "Lamp", variant_id: null, quantity: 2 },
+      { product_name: "Bulb", variant_id: s.bulb.variantId, quantity: 12 },
+    ]);
+    // Other changes to a confirmed order's lines are still refused.
+    await expectDatabaseError(
+      withBusiness(s.businessId, s.userId, ({ tx }) =>
+        tx.execute(sql`update order_items set quantity = 13, line_total = unit_price * 13
+          where order_id = ${id} and position = 2`),
+      ),
+      /only a pending order can be edited/,
+    );
+  });
+});
+
 describe("buyer reads", () => {
   it("show an order by its token only, with buyer-safe fields", async () => {
     const s = await store();
