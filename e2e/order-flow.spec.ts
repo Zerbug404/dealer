@@ -21,7 +21,14 @@ async function stubWhatsApp(context: BrowserContext) {
 }
 
 /** Adds the lamp to the cart and sends the order, as a buyer on the store would. */
-async function placeOrder(page: Page, store: string, visits: number, name: string, phone: string) {
+async function placeOrder(
+  page: Page,
+  store: string,
+  visits: number,
+  name: string,
+  phone: string,
+  orderingFor?: string,
+) {
   await page.goto(`/s/${store}/products`);
   // An add to cart counts only after the session's visit is recorded.
   await expect.poll(async () => (await countStoreEvents(store)).visit).toBe(visits);
@@ -29,6 +36,7 @@ async function placeOrder(page: Page, store: string, visits: number, name: strin
   await page.getByRole("link", { name: /^Cart, 1 item/ }).click();
   await page.getByRole("link", { name: "Check out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your details" })).toBeVisible();
+  if (orderingFor) await expect(page.getByText("Ordering for")).toContainText(orderingFor);
   await page.getByLabel("Full name").fill(name);
   await page.getByLabel("WhatsApp number").fill(phone);
   await page.getByRole("button", { name: "Review order" }).click();
@@ -92,8 +100,7 @@ for (const [label, viewport] of [
     await guestContext.close();
 
     // The approved buyer orders at their list's price.
-    await placeOrder(buyer, store, 2, "Kamal Silva", "077 765 4321");
-    await expect(buyer.getByText("Ordering for")).toContainText("Galle Electric");
+    await placeOrder(buyer, store, 2, "Kamal Silva", "077 765 4321", "Galle Electric");
     await expect(buyer.getByText("Rs 800", { exact: true }).first()).toBeVisible();
     await expect(buyer.getByText("Wholesale price").first()).toBeVisible();
     await expectAccessible(buyer);
