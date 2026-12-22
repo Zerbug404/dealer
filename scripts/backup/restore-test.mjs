@@ -97,13 +97,24 @@ export function restoreTest(folder) {
 
     takeOffline(database);
     console.log("The throwaway database is off the network. Restoring...");
+    const schema = read("schema.sql");
+    // Only an administrator can give tables to another role before that role has its access. A project
+    // with one owner, like production, restores with the login a hosted project gives you.
+    const owners = [...schema.matchAll(/ OWNER TO "?(\w+)"?;$/gm)].map((match) => match[1]);
+    // The login stays the same, because what others may do with a new table depends on who
+    // creates it.
+    if (owners.some((owner) => owner !== "postgres")) {
+      console.log("Some tables have other owners: restoring with administrator rights.");
+      const raised = psql(database, [], "alter role postgres superuser;", "supabase_admin");
+      if (raised.status !== 0) throw new Error("The restore could not get administrator rights.");
+    }
     const sql = [
       // Supabase's tool adds this empty schema to local databases only. Hosted projects have
       // none, so it goes before the restore, and the comparison needs no exception for it.
       "drop schema if exists _realtime;",
       read("roles.sql"),
       read("prepare.sql"),
-      read("schema.sql"),
+      schema,
       "set session_replication_role = replica;",
       read("data.sql"),
       "reset all;",

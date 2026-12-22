@@ -73,8 +73,9 @@ export async function toProductWebp(
     return await image
       .rotate()
       .resize(productImageMaxSide, productImageMaxSide, { fit: "inside", withoutEnlargement: true })
-      // An import converts thousands of links: half the time for files about 4% larger.
-      .webp({ quality: 82, effort: source === "link" ? 2 : 4 })
+      // An import converts thousands of links, so they get the quickest setting. The stored
+      // files are up to a third larger than with 2; stores show resized copies, not these.
+      .webp({ quality: 82, effort: source === "link" ? 0 : 4 })
       .toBuffer();
   } catch (error) {
     if (error instanceof UnreadableImageError) throw error;

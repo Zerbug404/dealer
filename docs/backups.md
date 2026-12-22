@@ -17,6 +17,8 @@ The end-to-end tests run both scripts on every pull request (`e2e/backup.spec.ts
 
 Into a new project, in the order `restore-test.mjs` uses: `roles.sql`, `prepare.sql`, `schema.sql`, `data.sql`, `extras.sql`, then upload `files`. Before `data.sql`, run `set session_replication_role = replica;` in the same session, so no trigger changes what goes in. `data.sql` itself pauses the triggers that run even then (the admin access log) and turns them back on. Never skip `prepare.sql`: a new Supabase project gives its public API roles access to every new table, and the other files do not take that back.
 
+If a project has tables that belong to other roles (the old dealer-lk does; production does not), the restore test gives its login administrator rights inside the throwaway database, which a hosted project does not allow. A real restore of such a backup would first need each of those roles to get `create` on its schema.
+
 ## What a backup leaves out
 
 - The `dealer_app` password. After a real restore, set a new one and put it in Vercel.
