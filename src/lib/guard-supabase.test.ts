@@ -4,11 +4,12 @@ import { supabaseProjects } from "./supabase-projects.mjs";
 
 const live = supabaseProjects.production;
 const development = "abcdefghijklmnopqrst";
+const configured = supabaseProjects.development;
 const sql = (project_id: string, query: string) =>
   needsApproval("mcp__Supabase__execute_sql", { project_id, query });
 
 afterEach(() => {
-  delete supabaseProjects.development;
+  supabaseProjects.development = configured;
 });
 
 test("reading needs no approval", () => {

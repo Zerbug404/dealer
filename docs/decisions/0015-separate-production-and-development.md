@@ -18,5 +18,5 @@ The live site and development shared one Supabase project, `dealer-dev`. It hold
 ## Consequences
 
 - Vercel must have "Enable access to System Environment Variables" on. Without `VERCEL_ENV` a production build is refused, and the version already live keeps running.
-- Local work needs the local Supabase stack until the development project exists.
+- The development project is `dealer-development` (`qalgqcwdfeiemnztmstd`, Singapore, free plan). It pauses after about a week without use. The local Supabase stack still works for everyday development.
 - Moving production to another project (a restore) means changing the id in the code as well as the addresses in Vercel.

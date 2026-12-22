@@ -55,6 +55,18 @@ describe("keeping environments apart", () => {
     expect(() => assertIsolated({})).not.toThrow();
   });
 
+  test("the development project is allowed everywhere except the live site", () => {
+    const development = supabaseProjects.development ?? "";
+    expect(development).not.toBe(live);
+    const env = {
+      NEXT_PUBLIC_SUPABASE_URL: `https://${development}.supabase.co`,
+      DATABASE_URL: pooler(development),
+    };
+    expect(() => assertIsolated({ ...env, VERCEL_ENV: "preview" })).not.toThrow();
+    expect(() => assertIsolated(env)).not.toThrow();
+    expect(() => assertIsolated({ ...env, VERCEL_ENV: "production" })).toThrow();
+  });
+
   test("production uses only the production project, for every address", () => {
     const env = {
       VERCEL_ENV: "production",

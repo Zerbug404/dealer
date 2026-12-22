@@ -8,7 +8,8 @@
 export const supabaseProjects = {
   /** The live database behind www.dealer.lk. Called dealer-dev until the databases are separated. */
   production: "nlbqzianklwhafqoakii",
-  // development: added when the separate project exists. Until then, only local databases.
+  /** dealer-development: made-up data only. */
+  development: "qalgqcwdfeiemnztmstd",
 };
 
 const projectId = /^[a-z]{20}$/;

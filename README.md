@@ -40,7 +40,7 @@ Planning documents (living docs): the MVP specification, the simplified MVP plan
 
 1. Install Claude Code.
 2. Install the process skills once: `claude plugin install mattpocock-skills@claude-plugins-official`, then run `/setup-matt-pocock-skills` inside this repository.
-3. `.mcp.json` connects the Playwright MCP server for screenshots. A Supabase server is added when the development project exists. Never point one at production.
+3. `.mcp.json` connects the Playwright MCP server for screenshots. The Supabase server reads the development project only. Never point one at production.
 4. The project skills, agents and hooks in `.claude/` load automatically.
 
 ## Build philosophy
