@@ -101,9 +101,13 @@ export function restoreTest(folder) {
     // Only an administrator can give tables to another role before that role has its access. A project
     // with one owner, like production, restores with the login a hosted project gives you.
     const owners = [...schema.matchAll(/ OWNER TO "?(\w+)"?;$/gm)].map((match) => match[1]);
-    const user = owners.every((owner) => owner === "postgres") ? "postgres" : "supabase_admin";
-    if (user !== "postgres")
-      console.log("Some tables have other owners: restoring as administrator.");
+    // The login stays the same, because what others may do with a new table depends on who
+    // creates it.
+    if (owners.some((owner) => owner !== "postgres")) {
+      console.log("Some tables have other owners: restoring with administrator rights.");
+      const raised = psql(database, [], "alter role postgres superuser;", "supabase_admin");
+      if (raised.status !== 0) throw new Error("The restore could not get administrator rights.");
+    }
     const sql = [
       // Supabase's tool adds this empty schema to local databases only. Hosted projects have
       // none, so it goes before the restore, and the comparison needs no exception for it.
@@ -116,7 +120,7 @@ export function restoreTest(folder) {
       "reset all;",
       read("extras.sql"),
     ].join("\n");
-    const result = psql(database, ["-1"], sql, user);
+    const result = psql(database, ["-1"], sql);
     // psql repeats the failing row, which can hold customer details: show only the error itself.
     if (result.status !== 0) {
       throw new Error((result.stderr.match(/ERROR:.*/) ?? ["The restore failed."])[0]);
