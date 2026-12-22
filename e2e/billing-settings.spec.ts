@@ -16,6 +16,7 @@ test("an owner saves billing settings", async ({ page, context, baseURL }) => {
   await page.getByLabel("Document name").selectOption("invoice");
   await page.getByRole("checkbox", { name: /^Add VAT/ }).check();
   await expect(page.getByLabel("VAT rate (%)")).toHaveValue("18");
+  await expect(page.getByText("Usually 18.")).toBeVisible();
   await page.getByRole("button", { name: "Save billing" }).click();
   await expect(page.getByText("Enter your VAT registration number.")).toBeVisible();
   await expect(page.getByLabel("VAT registration number")).toBeFocused();

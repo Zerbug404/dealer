@@ -39,6 +39,10 @@ export function BillingForm({ slug, initial }: Props) {
   const toast = useToast();
   const fieldError = (field: BillingSettingsField) =>
     error?.field === field ? error.message : undefined;
+  /** Editing a field hides the error that was about it. */
+  const edited = (field: BillingSettingsField) => {
+    if (error?.field === field) setError(null);
+  };
 
   function save() {
     setError(null);
@@ -102,12 +106,15 @@ export function BillingForm({ slug, initial }: Props) {
             <Field
               id="billing-vatRate"
               label="VAT rate (%)"
-              hint="For example 18."
+              hint="Usually 18."
               error={fieldError("vatRate")}
             >
               <Input
                 value={vatRate}
-                onChange={(event) => setVatRate(event.target.value)}
+                onChange={(event) => {
+                  setVatRate(event.target.value);
+                  edited("vatRate");
+                }}
                 inputMode="decimal"
                 autoComplete="off"
                 maxLength={8}
@@ -121,7 +128,10 @@ export function BillingForm({ slug, initial }: Props) {
             >
               <Input
                 value={vatNumber}
-                onChange={(event) => setVatNumber(event.target.value)}
+                onChange={(event) => {
+                  setVatNumber(event.target.value);
+                  edited("vatNumber");
+                }}
                 maxLength={maxVatNumberLength}
                 autoComplete="off"
                 spellCheck={false}
@@ -135,11 +145,17 @@ export function BillingForm({ slug, initial }: Props) {
         id="billing-footer"
         label="Note at the end of every bill (optional)"
         hint={`Bank details or terms. ${footer.length} of ${maxFooterLength} characters.`}
-        error={fieldError("footer")}
+        error={
+          fieldError("footer") &&
+          `${fieldError("footer")} ${footer.length} of ${maxFooterLength} characters.`
+        }
       >
         <Textarea
           value={footer}
-          onChange={(event) => setFooter(event.target.value)}
+          onChange={(event) => {
+            setFooter(event.target.value);
+            edited("footer");
+          }}
           rows={4}
           maxLength={maxFooterLength}
         />
@@ -154,7 +170,7 @@ export function BillingForm({ slug, initial }: Props) {
           {error.message}
         </p>
       ) : null}
-      <div>
+      <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
         {/* The page's primary action is "Save details"; this one is secondary (ui.md rule 3). */}
         <Button type="submit" variant="secondary" disabled={pending}>
           {pending ? "Saving" : "Save billing"}
