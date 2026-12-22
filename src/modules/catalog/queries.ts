@@ -402,10 +402,18 @@ export function exportProductRows(
   return withBusiness(businessId, userId, async ({ tx }) => {
     const stock = query.stock ? sql`s.stock_state = ${query.stock}` : sql`true`;
     const filters = sql`p.business_id = ${businessId}::uuid and ${listFilters(query)}`;
+    // `offset 0` looks each product's rows up by id. Without it, right after a large
+    // import, Postgres thinks there are few products and compares each with every variant.
     const from = sql`
       from summary s
-      join products p on p.business_id = ${businessId}::uuid and p.id = s.id
-      join product_variants v on v.business_id = p.business_id and v.product_id = p.id
+      cross join lateral (
+        select * from products
+        where business_id = ${businessId}::uuid and id = s.id offset 0
+      ) p
+      cross join lateral (
+        select * from product_variants
+        where business_id = p.business_id and product_id = p.id offset 0
+      ) v
       where ${stock}`;
     let totals: { rows: number; products: number } | null = null;
     if (offset === 0) {

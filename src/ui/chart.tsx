@@ -21,7 +21,8 @@ const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 const formats = {
   money: {
     value: formatMoney,
-    axis: (cents: number) => `Rs ${compact.format(Math.floor(cents / 100))}`,
+    // A no-break space: a normal one lets "Rs 12.5K" wrap onto two lines.
+    axis: (cents: number) => `Rs\u00a0${compact.format(Math.floor(cents / 100))}`,
   },
   count: { value: (n: number) => counts.format(n), axis: (n: number) => compact.format(n) },
 };
@@ -99,7 +100,7 @@ export function DailyChart({ label, points, unit }: DailyChartProps) {
               tickLine={false}
               axisLine={false}
               tick={{ fill: "var(--color-text-secondary)" }}
-              width={56}
+              width={unit === "money" ? 72 : 56}
             />
             <Tooltip
               cursor={{ fill: "var(--color-muted)" }}

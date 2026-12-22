@@ -262,6 +262,29 @@ describe("accepting, edge cases", () => {
     expect((await previewInvitation(invite.token)).status).toBe("valid");
   });
 
+  it("does not let removed staff join again with a link they opened earlier", async () => {
+    const a = await createTestBusiness({ name: "Business A" });
+    const b = await createTestBusiness({ name: "Business B" });
+    const staff = await addMember(a.businessId, "staff");
+    const links = [
+      await createInvitation(a.businessId, a.userId, "owner"),
+      await createInvitation(a.businessId, a.userId, "staff"),
+    ];
+    const elsewhere = await createInvitation(b.businessId, b.userId, "staff");
+    for (const link of links) {
+      expect((await acceptInvitation(link.token, staff)).status).toBe("already_member");
+    }
+    await removeStaff(a.businessId, a.userId, staff);
+    for (const link of links) {
+      expect((await acceptInvitation(link.token, staff)).status).toBe("revoked");
+    }
+    expect(await roleOf(a.businessId, staff)).toBeNull();
+    // Another business's links, and links made afterwards, still work.
+    expect((await previewInvitation(elsewhere.token)).status).toBe("valid");
+    const fresh = await createInvitation(a.businessId, a.userId, "staff");
+    expect((await acceptInvitation(fresh.token, staff)).status).toBe("joined");
+  });
+
   it("adds a member of another business only with the invited role", async () => {
     const a = await createTestBusiness({ name: "Business A" });
     const b = await createTestBusiness({ name: "Business B" });

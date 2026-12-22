@@ -191,6 +191,7 @@ async function Panel({
     id: order.id,
     number: order.number,
     status: order.status,
+    version: order.updatedAt.toISOString(),
     placed: formatDateTime(order.submittedAt, timeZone),
     source: order.source,
     approvedBuyer: order.trade,
