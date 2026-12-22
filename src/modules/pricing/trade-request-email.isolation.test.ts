@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allEmailsKey } from "@/lib/email-allowance";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
+import { shareEmailCounts } from "@/test/email-counts";
 import { addMember, admin, asGuest, asMember, createBusiness } from "@/test/tenancy";
 import { writeEmail } from "@/ui/email/layout";
 import { requestTradeAccess } from "./trade-access";
@@ -32,6 +33,7 @@ let requests: { from: string; to: string[]; subject: string; text: string; html:
 let seller: Business;
 let buyer: Business;
 
+shareEmailCounts();
 beforeEach(async () => {
   // Every test shares the platform's daily counts.
   await admin().execute(sql`delete from rate_limits where key in (${allEmailsKey}, ${tradeDay})`);
