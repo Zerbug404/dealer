@@ -73,6 +73,15 @@ These are checked in a browser and by tests. Real Gmail, Outlook and Apple Mail 
 
 The logo is served from `/dealer-mark.png`. Sent emails keep pointing there, so never move or delete that file. It is the official symbol, exported from `assets/brand/icon-favicon.svg`; `assets/brand/README.md` lists the other logo files.
 
+## Planned header, after MVP acceptance
+
+Chosen by the founder on 23 December 2026; not built yet. A dark green (`brand-900`) band across the full width of the card, with the official white wordmark on it, replaces the icon and the typed name DEALER. `writeEmail()` holds the one header, so every email changes together.
+
+- Export the wordmark from `assets/brand/wordmark-white.svg`, shapes unchanged, as a transparent PNG shown 24 px high. Give the file a new address: Gmail may keep showing its saved copy of an old one.
+- Set `alt="DEALER"` in white text, so the name still shows on the band when images are blocked.
+- `/dealer-mark.png` stays for emails already sent, and the symbol stays for the browser tab and app icon.
+- Some apps change colours in dark mode, the band included. Check one real email in Gmail, light and dark, before calling it done.
+
 ## What is sent, and what comes later
 
 | Email | When |
