@@ -27,3 +27,5 @@ Product entry, DEALER-managed categories and access for AI assistants follow the
 Storefront cards, quantity controls and the cart panel are planned for after acceptance in [decision 0021](../decisions/0021-storefront-cards-and-cart.md). They are not build scope yet either.
 
 Storefront brand colours, banner editing and designer templates have an agreed direction in [decision 0022](../decisions/0022-storefront-branding-and-banners.md), for after the MVP is accepted. It is not build scope.
+
+Better product search, then suggestions while typing, are planned for after acceptance in [decision 0023](../decisions/0023-search-and-suggestions.md). They are not build scope yet either.
