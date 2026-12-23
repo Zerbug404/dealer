@@ -160,16 +160,27 @@ describe("rows without a SKU", () => {
   it("never replace another option value of the same product", async () => {
     const seller = await createBusiness();
     await runImport(seller, [row("Bolt", "10", ["Size", "1/2"])]);
-    const { rows } = await runImport(seller, [row("Bolt", "20", ["size", "1-2"])]);
+    const { rows } = await runImport(seller, [
+      row("Bolt", "20", ["size", "1-2"]),
+      row("Bolt", "30", ["size", "3"]),
+    ]);
     expect(rows).toEqual([
       expect.objectContaining({
         outcome: "error",
         message: expect.stringContaining("already belongs to Bolt (Size: 1/2)"),
       }),
+      { line: 3, outcome: "new" },
     ]);
     expect(await catalog(seller)).toEqual([
       expect.objectContaining({ options: { Size: "1/2" }, price: 1_000 }),
+      expect.objectContaining({ options: { Size: "3" }, price: 3_000 }),
     ]);
+    // The other row joined the saved product instead of making a second "Bolt".
+    const bolts = await admin()
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.businessId, seller.businessId));
+    expect(bolts).toHaveLength(1);
   });
 
   it("still update the same product when only letter case and spacing differ", async () => {

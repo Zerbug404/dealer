@@ -221,10 +221,13 @@ export async function planImportBatch(
     // A SKU made from the name is only a guess at which product the row means. It
     // may update a saved product with the same name and options, never another one.
     const product = { ...wanted, variants: [] as typeof wanted.variants };
+    // The saved product a refused row belongs to, so its other rows still join it.
+    let refusedFrom: string | null = null;
     for (const variant of wanted.variants) {
       const match = variant.skuGenerated ? variantsBySku.get(skuKey(variant.sku)) : undefined;
       const owner = match && storedProducts.get(match.productId);
       if (match && owner && !isSameItem(wanted, variant.options, owner, match.options)) {
+        if (nameKey(wanted.name) === nameKey(owner.name)) refusedFrom = owner.id;
         fail(
           variant.line,
           `This row has no SKU, and the one made from its name (${variant.sku}) already belongs to ${itemName(owner, match.options)}. Add a SKU to this row.`,
@@ -234,7 +237,7 @@ export async function planImportBatch(
     if (product.variants.length === 0) continue;
 
     const found = product.variants.map((variant) => variantsBySku.get(skuKey(variant.sku)));
-    const targetId = found.find(Boolean)?.productId ?? null;
+    const targetId = found.find(Boolean)?.productId ?? refusedFrom;
     const stored = targetId ? storedProducts.get(targetId)! : null;
 
     if (targetId && targets.has(targetId)) {
