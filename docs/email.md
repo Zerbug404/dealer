@@ -43,7 +43,7 @@ Copy the exact values from each service's own screen; the ones below show what t
 | For | Name | Records |
 | --- | --- | --- |
 | Hostinger mailboxes | `dealer.lk` | Two MX, one SPF (`v=spf1 include:_spf.mail.hostinger.com ~all`), three DKIM CNAMEs named `hostingermail-a`, `-b` and `-c._domainkey` |
-| Resend | `notify.dealer.lk` and names under it | One MX and one SPF (TXT) on `send.notify.dealer.lk`, one DKIM (TXT) on `resend._domainkey.notify.dealer.lk` |
+| Resend | Names under `notify.dealer.lk` | One DKIM (TXT) on `resend._domainkey.notify.dealer.lk`, and two CNAMEs that carry SPF and bounces: `rsend.notify.dealer.lk` and `send.notify.dealer.lk`, both pointing to names under `forge.rmta.net`. Leave Resend's "Enable receiving" off: it asks for an MX record we do not need |
 | Both | `_dmarc.dealer.lk` | One DMARC record. `v=DMARC1; p=none; rua=mailto:dmarc@dealer.lk`, once that alias of the support mailbox exists |
 
 - Keep one SPF record on `dealer.lk`, and do not add Resend to it. Two SPF records on one name break both.

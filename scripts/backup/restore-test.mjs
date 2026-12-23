@@ -72,12 +72,13 @@ export function restoreTest(folder) {
   const read = (file) => readFileSync(join(folder, file), "utf8");
   const expected = JSON.parse(read("manifest.json"));
 
-  // The end-to-end tests' local stack, under another name and on other ports.
+  // The end-to-end tests' local stack, under another name and on other ports: below 32768,
+  // because systems lend higher ports to outgoing connections, which can then block the start.
   const work = mkdtempSync(join(tmpdir(), `${name}-`));
   mkdirSync(join(work, "supabase"));
   const config = readFileSync(join(import.meta.dirname, "../../supabase/config.jsonc"), "utf8")
     .replace('"project_id": "dealer"', `"project_id": "${name}"`)
-    .replace(/\b543(2\d)\b/g, "553$1");
+    .replace(/\b543(2\d)\b/g, "253$1");
   writeFileSync(join(work, "supabase", "config.jsonc"), config);
 
   try {
