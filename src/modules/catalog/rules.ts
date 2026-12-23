@@ -29,17 +29,59 @@ export function slugify(name: string, maxLength = 80): string {
   return slugPart(name).slice(0, maxLength).replace(/-+$/, "") || "item";
 }
 
+const maxGeneratedSkuLength = maxSkuLength - 4;
+const skuCodeLength = 8;
+
+/** Letters, marks and digits a SKU cannot show, such as Sinhala or Tamil names. */
+function hasLettersOutsideSku(text: string): boolean {
+  return /[^\u0000-\u007f]/.test(
+    text
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\p{L}\p{M}\p{N}]/gu, ""),
+  );
+}
+
+/**
+ * A short code that is always the same for the same text (FNV-1a, 64 bit). It
+ * tells names apart; it is not a secret.
+ */
+function textCode(text: string): string {
+  let hash = BigInt("0xcbf29ce484222325");
+  const prime = BigInt("0x100000001b3");
+  for (const byte of new TextEncoder().encode(text)) {
+    hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * prime);
+  }
+  return hash.toString(36).toUpperCase().padStart(skuCodeLength, "0").slice(-skuCodeLength);
+}
+
+/** Key for comparing product names: letter case and spacing do not matter. */
+export function nameKey(name: string): string {
+  return name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 /**
  * A readable SKU for a row that has none: the product name and option values,
- * for example "TSHIRT-CLASSIC-RED-L". Callers add a suffix when it is taken.
+ * for example "TSHIRT-CLASSIC-RED-L". It is the same every time for the same
+ * name and options. When the readable part cannot hold the whole name (Sinhala
+ * or Tamil letters, or a very long name), a code made from the full name follows
+ * it, so two different products never share it only because of what was left out.
  */
 export function generateSku(name: string, optionValues: string[] = []): string {
-  const parts = [name, ...optionValues].map((part) => slugPart(part).toUpperCase());
-  const sku = parts
+  const parts = [name, ...optionValues];
+  const readable = parts
+    .map((part) => slugPart(part).toUpperCase())
     .filter(Boolean)
-    .join("-")
-    .slice(0, maxSkuLength - 4);
-  return sku.replace(/-+$/, "") || "ITEM";
+    .join("-");
+  if (
+    readable &&
+    readable.length <= maxGeneratedSkuLength &&
+    !parts.some((part) => hasLettersOutsideSku(part))
+  ) {
+    return readable;
+  }
+  const start = readable.slice(0, maxGeneratedSkuLength - skuCodeLength - 1).replace(/-+$/, "");
+  return `${start || "ITEM"}-${textCode(parts.map(nameKey).join("\u0000"))}`;
 }
 
 /** "Size: L, Colour: Red" for a variant, or "" for a product without options. */

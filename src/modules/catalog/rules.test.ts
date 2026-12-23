@@ -22,8 +22,32 @@ describe("SKUs", () => {
 
   it("are generated from the name and options when missing", () => {
     expect(generateSku("Classic T-shirt", ["Red", "L"])).toBe("CLASSIC-T-SHIRT-RED-L");
-    expect(generateSku("ගම්මිරිස්")).toBe("ITEM");
-    expect(generateSku("x".repeat(100)).length).toBeLessThanOrEqual(60);
+    expect(generateSku("Café mug", ["½ l"])).toBe("CAFE-MUG-1-2-L");
+  });
+
+  it("stay different for names in other scripts, and the same on every run", () => {
+    const pepper = generateSku("ගම්මිරිස්");
+    expect(pepper).toMatch(/^ITEM-\w{8}$/);
+    expect(generateSku(" ගම්මිරිස් ")).toBe(pepper);
+    expect(generateSku("සීනි")).not.toBe(pepper);
+    expect(generateSku("மிளகு")).not.toBe(pepper);
+    // The readable part alone would be 100G for both.
+    expect(generateSku("ගම්මිරිස් 100g")).toMatch(/^100G-\w{8}$/);
+    expect(generateSku("ගම්මිරිස් 100g")).not.toBe(generateSku("සීනි 100g"));
+    expect(generateSku("Shirt", ["රතු"])).not.toBe(generateSku("Shirt", ["නිල්"]));
+  });
+
+  it("stay different for long names that start the same", () => {
+    const long = "Stainless steel insulated water bottle with a bamboo lid and carry strap";
+    const skus = [
+      generateSku(`${long} 500 ml`),
+      generateSku(`${long} 750 ml`),
+      generateSku(long, ["Red"]),
+      generateSku(long, ["Blue"]),
+      generateSku("x".repeat(200), ["y".repeat(50), "z".repeat(50)]),
+    ];
+    expect(new Set(skus).size).toBe(skus.length);
+    for (const sku of skus) expect(sku.length).toBeLessThanOrEqual(60);
   });
 });
 

@@ -105,6 +105,93 @@ const file = [
   ["USB-C cable", "CAB-1", "", "", "1,190", "200", "Cables", "Anker", ""],
 ];
 
+describe("rows without a SKU", () => {
+  const row = (name: string, price: string, option: [string, string] = ["", ""]) => [
+    name,
+    "",
+    ...option,
+    price,
+    "",
+    "",
+    "",
+    "",
+  ];
+  const long = "Stainless steel insulated water bottle with a bamboo lid and carry strap";
+
+  it.each([
+    ["Sinhala names", "ගම්මිරිස්", "සීනි"],
+    ["Tamil names", "மிளகு", "சர்க்கரை"],
+    ["long names that start the same", `${long} 500 ml`, `${long} 750 ml`],
+  ])("keep products from separate files apart: %s", async (_, first, second) => {
+    const seller = await createBusiness();
+    await runImport(seller, [row(first, "450")]);
+    const next = await runImport(seller, [row(second, "300")]);
+    expect(next.rows).toEqual([{ line: 2, outcome: "new" }]);
+    const again = await runImport(seller, [row(first, "475")]);
+    expect(again.rows).toEqual([{ line: 2, outcome: "updated" }]);
+    const saved = (await catalog(seller)).map(({ name, price }) => [name, price]);
+    expect(new Map(saved as [string, number][])).toEqual(
+      new Map([
+        [first, 47_500],
+        [second, 30_000],
+      ]),
+    );
+  });
+
+  it("never replace a product with another name, and say what to do", async () => {
+    const seller = await createBusiness();
+    await runImport(seller, [row("Cable 1.5", "100")]);
+    const before = await catalog(seller);
+    const { rows } = await runImport(seller, [row("Cable 1/5", "900"), row("Plug", "50")]);
+    expect(rows).toEqual([
+      {
+        line: 2,
+        outcome: "error",
+        message:
+          "This row has no SKU, and the one made from its name (CABLE-1-5) already belongs to Cable 1.5. Add a SKU to this row.",
+      },
+      { line: 3, outcome: "new" },
+    ]);
+    const after = await catalog(seller);
+    expect(after.filter((item) => item.name !== "Plug")).toEqual(before);
+    expect(after).toHaveLength(2);
+  });
+
+  it("never replace another option value of the same product", async () => {
+    const seller = await createBusiness();
+    await runImport(seller, [row("Bolt", "10", ["Size", "1/2"])]);
+    const { rows } = await runImport(seller, [
+      row("Bolt", "20", ["size", "1-2"]),
+      row("Bolt", "30", ["size", "3"]),
+    ]);
+    expect(rows).toEqual([
+      expect.objectContaining({
+        outcome: "error",
+        message: expect.stringContaining("already belongs to Bolt (Size: 1/2)"),
+      }),
+      { line: 3, outcome: "new" },
+    ]);
+    expect(await catalog(seller)).toEqual([
+      expect.objectContaining({ options: { Size: "1/2" }, price: 1_000 }),
+      expect.objectContaining({ options: { Size: "3" }, price: 3_000 }),
+    ]);
+    // The other row joined the saved product instead of making a second "Bolt".
+    const bolts = await admin()
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.businessId, seller.businessId));
+    expect(bolts).toHaveLength(1);
+  });
+
+  it("still update the same product when only letter case and spacing differ", async () => {
+    const seller = await createBusiness();
+    await runImport(seller, [row("Classic Tee", "10", ["Size", "L"])]);
+    const { rows } = await runImport(seller, [row("classic  tee", "20", ["size", "l"])]);
+    expect(rows).toEqual([{ line: 2, outcome: "updated" }]);
+    expect(await catalog(seller)).toHaveLength(1);
+  });
+});
+
 describe("saving an import", () => {
   it("creates products, variants and categories, and records the totals", async () => {
     const seller = await createBusiness();
