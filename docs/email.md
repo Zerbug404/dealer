@@ -79,6 +79,7 @@ Chosen by the founder on 23 December 2026; not built yet. A dark green (`brand-9
 
 - Export the wordmark from `assets/brand/wordmark-white.svg`, shapes unchanged, as a transparent PNG shown 24 px high. Give the file a new address: Gmail may keep showing its saved copy of an old one.
 - Set `alt="DEALER"` in white text, so the name still shows on the band when images are blocked.
+- In the same update, the new-order email says "1 product · 2 units" instead of "Items: 1", in the summary and the inbox preview line. Two sizes of one product count as one product. The lines from `app.order_by_token` hold what this needs, so no migration.
 - `/dealer-mark.png` stays for emails already sent, and the symbol stays for the browser tab and app icon.
 - Some apps change colours in dark mode, the band included. Check one real email in Gmail, light and dark, before calling it done.
 
