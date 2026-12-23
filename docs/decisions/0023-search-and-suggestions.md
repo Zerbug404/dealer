@@ -4,7 +4,7 @@ Date: 2026-12-23 · Status: direction agreed by the founder, for after the MVP i
 
 ## Context
 
-The founder asked for product suggestions while typing, in stores and in the workspace. The reasoning, sketches and measurements are in [Predictive search and product discovery: assessment](https://claude.ai/artifact/2KbciwfMYoWfoLCvAtsikk). Today both searches match the typed text as one piece, so "clock wall" or "orient clock" finds nothing. Neither looks at option values or categories, and a store ignores barcodes. The workspace already suggests while typing; stores do not.
+The founder asked for product suggestions while typing, in stores and in the workspace. The reasoning, sketches and measurements are in [Predictive search and product discovery: assessment](https://claude.ai/artifact/2KbciwfMYoWfoLCvAtsikk). Today both searches match the typed text as one piece, so "clock wall" or "orient clock" finds nothing. Neither looks at option values or categories, and a store ignores barcodes. The workspace already suggests while typing; stores do not. A store's search box is only on its Products page, not on its home page.
 
 ## Decision
 
@@ -12,6 +12,8 @@ The founder asked for product suggestions while typing, in stores and in the wor
 2. **Search stays in PostgreSQL**, inside the isolation rules. No outside search service.
 3. **The same matching rules serve stores and the workspace.** Only Enter differs: a store shows all results unless a row is selected; the workspace opens the first result.
 4. **Typing mistakes are corrected only when nothing matches**, and the buyer is told. SKUs and barcodes are never corrected.
+
+5. **Every store home page shows an open search box**, not only an icon, on desktop and phones. It is not a section that sellers can turn off. (Asked for by the founder on 23 December 2026. The placement below is proposed.)
 
 ## Design rules
 
@@ -25,8 +27,8 @@ The founder asked for product suggestions while typing, in stores and in the wor
 
 ## Order of work
 
-1. After acceptance, before the first pilot buyers: words in any order, option values, category, full barcode, SKUs without hyphens, extra spaces and Unicode forms, best match first.
-2. Suggestions on desktop and a phone search screen, built together with the planned store header; photos, prices and "View all" in the workspace.
+1. After acceptance, before the first pilot buyers: words in any order, option values, category, full barcode, SKUs without hyphens, extra spaces and Unicode forms, best match first. The existing search box also goes on the store home page, under the tabs and above the announcement and banner; it opens the Products page with the results.
+2. Suggestions on desktop and a phone search screen, built together with the planned store header, which moves the one search box onto every store page except checkout; photos, prices and "View all" in the workspace.
 3. When a store nears 10,000 products or buyers often misspell: the search table and word list.
 4. When pilot sellers ask: searches that found nothing, synonyms, names in other languages.
 
