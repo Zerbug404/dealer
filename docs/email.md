@@ -20,6 +20,8 @@ Preview: `pnpm dev`, then open `/dev/emails` (development builds only). Screensh
 5. Test the words, who gets it, and who does not.
 6. Send it with `sendEmail` from `src/lib/email.ts`, after the work it reports is saved. A new kind of email gets a line in `senders` there. Count its recipients with `takeEmailAllowance` (`src/lib/email-allowance.ts`): Resend's free plan allows 100 a day for the whole platform. When security emails are built, give them a share of their own and lower the order emails' limit to match, so a flood of orders cannot hold back a security warning.
 
+An email that Resend refuses or does not answer raises an error alert ([decision 0016](decisions/0016-error-alerts.md)), and so does the first one each day that is skipped because the platform's limit is used up. The alert names the reason, never the recipient or the text. An email Resend accepts and then cannot deliver (a bounce) raises none: look in Resend.
+
 ## Who emails come from
 
 Machines send from `notify.dealer.lk` through Resend. People write from `dealer.lk` through Hostinger. Keeping them on separate names means neither service's DNS records touch the other's, and trouble with one does not hurt delivery of the other.

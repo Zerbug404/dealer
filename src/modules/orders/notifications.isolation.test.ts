@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { allEmailsKey } from "@/lib/email-allowance";
+import { allEmailsKey, limitAlertKey } from "@/lib/email-allowance";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { shareEmailCounts } from "@/test/email-counts";
 import { order, type Business } from "@/test/orders";
@@ -21,6 +21,9 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
+const failures = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/log-failure", () => ({ logFailure: failures }));
+
 const origin = "https://www.dealer.test";
 let requests: { from: string; to: string[]; subject: string; text: string; html: string }[];
 let a: Business;
@@ -29,7 +32,10 @@ let b: Business;
 shareEmailCounts();
 beforeEach(async () => {
   // Every test shares the platform's daily count.
-  await admin().execute(sql`delete from rate_limits where key = ${allEmailsKey}`);
+  await admin().execute(
+    sql`delete from rate_limits where key in (${allEmailsKey}, ${limitAlertKey})`,
+  );
+  failures.mockClear();
   vi.stubEnv("RESEND_API_KEY", "re_test");
   vi.stubEnv("EMAIL_DOMAIN", "notify.example.test");
   requests = [];
@@ -125,7 +131,22 @@ describe("sendNewOrderEmail", () => {
     expect(await sendNewOrderEmail(over.token, origin)).toBe(false);
     expect(warn).toHaveBeenCalledOnce();
     expect(requests).toHaveLength(1);
+    // One alert a day: a flood of orders must not become a flood of alerts.
+    const again = await order(b, { status: "pending" });
+    expect(await sendNewOrderEmail(again.token, origin)).toBe(false);
+    expect(failures).toHaveBeenCalledOnce();
+    expect(failures).toHaveBeenCalledWith(
+      "Email skipped",
+      expect.objectContaining({ message: "Today's email limit is used up" }),
+    );
     warn.mockRestore();
+  });
+
+  it("alerts when the email could not be prepared, and never throws", async () => {
+    const placed = await order(a, { status: "pending" });
+    // An origin that is no web address makes writing the email fail.
+    await expect(sendNewOrderEmail(placed.token, "not an address")).resolves.toBe(false);
+    expect(failures).toHaveBeenCalledWith("sendNewOrderEmail failed", expect.any(Error));
   });
 
   it("sends nothing without email set up", async () => {
