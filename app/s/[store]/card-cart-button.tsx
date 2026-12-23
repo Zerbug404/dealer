@@ -14,7 +14,7 @@ const squareButton = "relative z-10 size-touch shrink-0 px-0";
 /**
  * The card's cart button: adds a product with one variant at its smallest quantity,
  * or opens the product page to choose options. Absent when out of stock. When nothing
- * could be added, a line under the price says why and stays until the next try.
+ * could be added, a line under the price says why and stays until the next try or until the buyer leaves the page.
  */
 export function CardCartButton({ product, href }: { product: StoreProductCard; href: string }) {
   const { add } = useStoreCart();
@@ -27,6 +27,8 @@ export function CardCartButton({ product, href }: { product: StoreProductCard; h
     const timer = window.setTimeout(() => setResult(null), 2000);
     return () => window.clearTimeout(timer);
   }, [added]);
+  // Next keeps a page the buyer left; clear the line, since the cart may change meanwhile.
+  useEffect(() => () => setResult(null), []);
 
   if (product.outOfStock) return null;
   if (!product.onlyVariantId) {

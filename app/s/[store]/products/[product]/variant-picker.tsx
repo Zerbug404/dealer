@@ -2,7 +2,7 @@
 
 import { ShoppingCart } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import { storePath } from "@/lib/store-path";
@@ -161,6 +161,8 @@ function AddToCart({
   const [adds, setAdds] = useState({ count: 0, text: "" });
   // Counts the failed tries, so the same problem is announced again.
   const [problem, setProblem] = useState({ count: 0, text: "" });
+  // Next keeps a page the buyer left; clear the line, since the cart may change meanwhile.
+  useEffect(() => () => setProblem({ count: 0, text: "" }), []);
   const factsId = `facts-${productId}`;
   return (
     <div className="flex flex-col gap-3">

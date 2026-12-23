@@ -160,12 +160,18 @@ test("a full cart says so instead of claiming the item was added", async ({
 
   await products.getByRole("link", { name: "Second lamp", exact: true }).click();
   await guest.getByRole("button", { name: "Add to cart", exact: true }).click();
-  await expect(
-    guest
-      .locator("main")
-      .filter({ visible: true })
-      .getByText("Not added. Your cart is full (100 items)."),
-  ).toBeVisible();
+  // The list the buyer came from stays in the page, hidden, so only visible text counts.
+  const problem = guest
+    .getByText("Not added. Your cart is full (100 items).")
+    .filter({ visible: true });
+  await expect(problem).toBeVisible();
+
+  // The cart drops the items the store does not sell, so the old message must not come back.
+  await guest.getByRole("link", { name: "View cart", exact: true }).click();
+  await expect(guest.getByText("99 items were removed")).toBeVisible();
+  await guest.goBack();
+  await expect(guest.getByRole("button", { name: "Add to cart", exact: true })).toBeVisible();
+  await expect(problem).toHaveCount(0);
   await guestContext.close();
 });
 
