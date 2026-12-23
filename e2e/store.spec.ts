@@ -110,6 +110,31 @@ test("a guest searches, filters and sorts the store's products", async ({
   await expect(guest.getByRole("heading", { name: "No products match" })).toBeVisible();
   await guest.getByRole("link", { name: "Clear filters" }).first().click();
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
+
+  // Clearing empties every field, so the next choice does not send the old ones again.
+  const search = guest.getByLabel("Search products");
+  const inStock = guest.getByLabel("In stock only");
+  await expect(search).toHaveValue("");
+  await search.fill("earbuds");
+  await inStock.check();
+  await guest.getByRole("button", { name: "Apply filters" }).click();
+  await expect(guest).toHaveURL(/\?q=earbuds&stock=in$/);
+  await guest.getByRole("link", { name: "Clear filters" }).click();
+  await expect(guest).toHaveURL(new RegExp(`/${slug}/products$`));
+  await expect(search).toHaveValue("");
+  await expect(inStock).not.toBeChecked();
+  await guest.getByLabel("Sort").selectOption("price_asc");
+  await expect(guest).toHaveURL(new RegExp(`/${slug}/products\\?sort=price_asc$`));
+  await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
+
+  // The browser's Back returns the fields to what the page shows.
+  await search.fill("charger");
+  await search.press("Enter");
+  await expect(guest.getByRole("heading", { name: "Results for “charger”" })).toBeVisible();
+  await guest.goBack();
+  await expect(guest).toHaveURL(/\?sort=price_asc$/);
+  await expect(search).toHaveValue("");
+  await expect(guest.getByLabel("Sort")).toHaveValue("price_asc");
   await guestContext.close();
 });
 
