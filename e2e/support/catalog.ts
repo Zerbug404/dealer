@@ -191,6 +191,23 @@ export async function hideProduct(slug: string, name: string) {
   }
 }
 
+/** Changes a product's minimum order and pack size, as its seller could. */
+export async function setOrderRule(
+  slug: string,
+  name: string,
+  rule: { minOrderQty: number; packSize: number },
+) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change products.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update products set min_order_qty = ${rule.minOrderQty}, pack_size = ${rule.packSize}
+      where name = ${name} and business_id = (select id from businesses where slug = ${slug})`;
+  } finally {
+    await sql.end();
+  }
+}
+
 /** The store's saved orders, newest last, for checking that checkout saved one. */
 export async function storeOrders(slug: string) {
   const url = process.env.DATABASE_ADMIN_URL;

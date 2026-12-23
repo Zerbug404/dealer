@@ -20,6 +20,7 @@ import { variantLabel } from "@/modules/catalog/rules";
 import { Badge, type BadgeTone } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { QuantityStepper } from "../../quantity-stepper";
+import { addProblemText } from "@/modules/storefront/cart-store";
 import { useStoreCart } from "../../store-cart";
 
 const stockTones: Record<StockStatus, BadgeTone> = {
@@ -158,6 +159,8 @@ function AddToCart({
   const [quantity, setQuantity] = useState(() => smallestQuantity(rule));
   // How many times this variant was added here, so a repeat is announced again.
   const [adds, setAdds] = useState({ count: 0, text: "" });
+  // Counts the failed tries, so the same problem is announced again.
+  const [problem, setProblem] = useState({ count: 0, text: "" });
   const factsId = `facts-${productId}`;
   return (
     <div className="flex flex-col gap-3">
@@ -178,7 +181,16 @@ function AddToCart({
           <Button
             size="lg"
             onClick={() => {
-              add(productId, variantId, quantity);
+              const result = add(productId, variantId, quantity);
+              if (result !== "added") {
+                setProblem((previous) => ({
+                  count: previous.count + 1,
+                  text: addProblemText[result],
+                }));
+                setAdds({ count: 0, text: "" });
+                return;
+              }
+              setProblem({ count: 0, text: "" });
               setAdds((previous) => {
                 const count = previous.count + 1;
                 const times = count > 1 ? ` (${count} times)` : "";
@@ -196,8 +208,13 @@ function AddToCart({
       </div>
       <Facts facts={facts} id={factsId} />
       <div className="flex flex-wrap items-center gap-x-2 text-body text-text">
-        <p role="status">{adds.text}</p>
-        {adds.count > 0 ? (
+        <div>
+          <p role="status">{adds.text}</p>
+          <p role="alert" className="text-danger">
+            {problem.text ? <span key={problem.count}>{problem.text}</span> : null}
+          </p>
+        </div>
+        {adds.count > 0 || problem.text ? (
           <Link
             href={storePath(slug, "/cart")}
             className="inline-flex min-h-touch items-center font-medium text-accent underline-offset-4 hover:underline"
