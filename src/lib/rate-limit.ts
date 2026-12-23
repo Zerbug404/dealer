@@ -32,6 +32,8 @@ export const rateLimits = {
   // Raise both when the email plan changes.
   storeEmailsPerDay: { max: 50, seconds: 86_400 },
   allEmailsPerDay: { max: 95, seconds: 86_400 },
+  // The alert that the platform's day is used up.
+  emailLimitAlert: { max: 1, seconds: 86_400 },
   // At most a third of the platform's day goes to trade requests; the rest is for orders.
   tradeEmailsPerDay: { max: 30, seconds: 86_400 },
   // Per person, so one account cannot use up that third.

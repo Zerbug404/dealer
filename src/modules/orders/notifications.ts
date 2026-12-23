@@ -3,6 +3,7 @@
 import { sql } from "drizzle-orm";
 import { emailConfigured, sendEmail, unlinked } from "@/lib/email";
 import { takeEmailAllowance } from "@/lib/email-allowance";
+import { logFailure } from "@/lib/log-failure";
 import { formatMoney } from "@/lib/money";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { withGuest } from "@/lib/tenancy";
@@ -99,9 +100,7 @@ export async function sendNewOrderEmail(token: string, origin: string): Promise<
       idempotencyKey: `new-order/${row.order_id}`,
     });
   } catch (error) {
-    console.error("sendNewOrderEmail failed", {
-      name: error instanceof Error ? error.name : typeof error,
-    });
+    logFailure("sendNewOrderEmail failed", error);
     return false;
   }
 }

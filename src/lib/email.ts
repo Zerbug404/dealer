@@ -1,6 +1,7 @@
 // Sending email through Resend's HTTP API (docs/email.md). The key stays on the server: it
 // is read from the environment and only ever sent to Resend.
 import type { WrittenEmail } from "@/ui/email/layout";
+import { logFailure } from "./log-failure";
 import { contactEmail } from "./site";
 
 const resendUrl = "https://api.resend.com/emails";
@@ -83,6 +84,10 @@ export async function sendEmail(
       problem = "no answer";
     }
   }
-  console.error("sendEmail failed", { problem });
+  // Nobody sees a missing email, so it raises an alert: a wrong key would stop them all.
+  logFailure(
+    "sendEmail failed",
+    Object.assign(new Error(`Email not sent: ${problem}`), { code: problem }),
+  );
   return false;
 }

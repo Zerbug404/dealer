@@ -1,7 +1,10 @@
+import { logFailure } from "./log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "./rate-limit";
 
 /** One counter for every email the platform sends in a day. */
 export const allEmailsKey = rateLimitKey("all-emails-day");
+/** Counts the alerts about that counter being full. */
+export const limitAlertKey = rateLimitKey("all-emails-alert-day");
 
 /**
  * Counts an email's recipients towards the store's and the platform's day, and says whether
@@ -20,5 +23,9 @@ export async function takeEmailAllowance(
   if (await hitRateLimit(allEmailsKey, rateLimits.allEmailsPerDay, recipients)) return true;
   // In the logs, because this is the sign that a bigger email plan is needed.
   console.warn("Email skipped: today's email limit is used up");
+  // One alert a day: a flood of orders must not become a flood of alerts.
+  if (await hitRateLimit(limitAlertKey, rateLimits.emailLimitAlert)) {
+    logFailure("Email skipped", new Error("Today's email limit is used up"));
+  }
   return false;
 }

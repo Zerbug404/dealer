@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { emailConfigured, sendEmail } from "./email";
 
+const sentry = vi.hoisted(() => ({ captureException: vi.fn(), flush: vi.fn(async () => true) }));
+vi.mock("@sentry/nextjs", () => sentry);
+
 const email = {
   to: ["owner@example.test"],
   subject: "New order",
@@ -20,7 +23,10 @@ function resend(...answers: (number | "down")[]) {
   });
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 it("is configured only with both a key and a sending domain", () => {
   expect(emailConfigured(keys)).toBe(true);
@@ -73,4 +79,16 @@ it("tries once more after an outage, not after a refusal, and logs nothing priva
   expect(await sendEmail(email, { ...keys, fetcher: refused })).toBe(false);
   expect(refused).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(log.mock.calls)).not.toMatch(/re_secret|owner@|Hello/);
+});
+
+it("sends an alert for an email that was not sent, without who it was for or what it said", async () => {
+  vi.stubEnv("SENTRY_DSN", "https://key@example.test/1");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(await sendEmail(email, { ...keys, fetcher: resend("down", 200) })).toBe(true);
+  expect(sentry.captureException).not.toHaveBeenCalled();
+  expect(await sendEmail(email, { ...keys, fetcher: resend(403) })).toBe(false);
+  await vi.waitFor(() => expect(sentry.captureException).toHaveBeenCalledOnce());
+  const [error, context] = sentry.captureException.mock.calls[0]!;
+  expect(error).toMatchObject({ message: "Email not sent: status 403" });
+  expect(context).toEqual({ tags: { where: "sendEmail failed" } });
 });
