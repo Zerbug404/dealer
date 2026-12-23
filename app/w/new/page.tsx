@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { storeReturnPath } from "@/lib/auth-paths";
 import { signOut } from "@/modules/accounts/auth-actions";
-import { Button } from "@/ui/button";
+import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { CreateBusinessForm } from "./create-business-form";
@@ -13,12 +14,12 @@ export const metadata: Metadata = { title: "Create your business · DEALER" };
 async function SignedInAs() {
   const user = await requireUser("/w/new");
   return (
-    <form
-      action={signOut}
-      className="flex flex-wrap items-center justify-center gap-x-2 text-small"
-    >
+    <form action={signOut} className="flex flex-wrap items-center justify-center text-small">
       <span className="break-all text-text-secondary">Signed in as {user.email}</span>
-      <Button type="submit" variant="ghost" className="px-2">
+      <Link href="/account/purchases" className={buttonClasses({ variant: "ghost" })}>
+        Your purchases
+      </Link>
+      <Button type="submit" variant="ghost">
         Sign out
       </Button>
     </form>

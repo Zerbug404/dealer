@@ -2,6 +2,7 @@
 
 import { Check, ShoppingCart } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
@@ -26,8 +27,8 @@ export type CheckoutPrefill = {
   name: string;
   phone: string;
   shopName: string;
-  /** The business a signed-in buyer orders for. */
-  buyingAs: string | null;
+  /** The business a signed-in buyer orders for, or null when they order for themselves. */
+  buyingAs: { id: string; name: string } | null;
 };
 
 type Details = {
@@ -54,6 +55,7 @@ const refusalText: Record<string, string> = {
   method: "The store changed how it takes orders. Choose pickup or delivery again.",
   limited: "Too many orders were sent just now. Wait a few minutes and try again.",
   refused: "This store is not taking orders now.",
+  buyer: "This order is now for a different buyer. Check your details, then review it again.",
   "own-store": "You work for this store, so you can’t order from it.",
   invalid: "Check your details and send again.",
   check: "The security check did not pass. Wait for it to finish and send again.",
@@ -72,6 +74,7 @@ export function CheckoutFlow({
   /** Set for guests: they pass Cloudflare's check before sending. */
   turnstileSiteKey: string | null;
 }) {
+  const router = useRouter();
   const { lines, ready, update } = useStoreCart();
   const [cart, setCart] = useState<CartView | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -84,6 +87,20 @@ export function CheckoutFlow({
     address: "",
     note: "",
   });
+  // When the buyer changes under an open checkout, what was filled in for the old one goes;
+  // what they typed stays.
+  const [filledFrom, setFilledFrom] = useState(prefill);
+  if ((prefill?.buyingAs?.id ?? null) !== (filledFrom?.buyingAs?.id ?? null)) {
+    setFilledFrom(prefill);
+    setDetails((current) => ({
+      ...current,
+      phone: current.phone === (filledFrom?.phone ?? "") ? (prefill?.phone ?? "") : current.phone,
+      shopName:
+        current.shopName === (filledFrom?.shopName ?? "")
+          ? (prefill?.shopName ?? "")
+          : current.shopName,
+    }));
+  }
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -141,7 +158,17 @@ export function CheckoutFlow({
     alert.current?.scrollIntoView({ block: "center" });
   }, [problem]);
 
-  if (sent) return <SentView sent={sent} slug={slug} storeName={storeName} heading={heading} />;
+  if (sent) {
+    return (
+      <SentView
+        sent={sent}
+        slug={slug}
+        storeName={storeName}
+        ownPurchase={prefill !== null && !prefill.buyingAs}
+        heading={heading}
+      />
+    );
+  }
   if (!ready || (!cart && !loadFailed && lines.length > 0)) return <CartSkeleton />;
   if (lines.length === 0) {
     return (
@@ -232,6 +259,7 @@ export function CheckoutFlow({
       lines: cart.lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity })),
       details: order,
       expectedTotal: total,
+      buyingFor: prefill?.buyingAs?.id ?? null,
       turnstileToken: checkToken ?? undefined,
     }).catch(() => null);
     setSending(false);
@@ -263,6 +291,11 @@ export function CheckoutFlow({
     }
     setProblem(refusalText[result.reason] ?? refusalText.invalid!);
     if (["changed", "unavailable", "quantity"].includes(result.reason)) await refresh();
+    if (result.reason === "buyer") {
+      // Shows who the order is for now.
+      router.refresh();
+      setStep("details");
+    }
     if (result.reason === "method") {
       focusField.current = "checkout-method-0";
       setStep("details");
@@ -318,7 +351,12 @@ export function CheckoutFlow({
                 </h3>
                 {prefill?.buyingAs ? (
                   <p className="text-body text-text-secondary">
-                    Ordering for <span className="font-medium text-text">{prefill.buyingAs}</span>
+                    Ordering for{" "}
+                    <span className="font-medium text-text">{prefill.buyingAs.name}</span>
+                  </p>
+                ) : prefill ? (
+                  <p className="text-body text-text-secondary">
+                    Ordering for yourself. This order will be listed in Your purchases.
                   </p>
                 ) : null}
                 <Field id="checkout-name" label="Full name" error={errors.name}>
@@ -675,11 +713,14 @@ function SentView({
   sent,
   slug,
   storeName,
+  ownPurchase,
   heading,
 }: {
   sent: Sent;
   slug: string;
   storeName: string;
+  /** Ordered by a signed-in person for themselves, so it is in Your purchases. */
+  ownPurchase: boolean;
   heading: React.RefObject<HTMLHeadingElement | null>;
 }) {
   return (
@@ -717,6 +758,14 @@ function SentView({
               View order
             </a>
           </div>
+          {ownPurchase ? (
+            <Link
+              href="/account/purchases"
+              className="inline-flex min-h-touch items-center text-body font-medium text-accent underline-offset-4 hover:underline"
+            >
+              See all your purchases
+            </Link>
+          ) : null}
         </CardBody>
       </Card>
     </div>

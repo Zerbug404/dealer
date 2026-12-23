@@ -1,8 +1,8 @@
 // The buyer's order page at /o/{token} and the Purchases list (docs/specs/M4-orders.md,
-// ticket 6). Both read through definer functions that return buyer-safe fields only:
+// ticket 6). They read through definer functions that return buyer-safe fields only:
 // app.order_by_token for anyone holding the link, app.my_purchases for members of the
-// buyer business. Neither runs with a store or business context.
-import { sql } from "drizzle-orm";
+// buyer business, app.my_own_purchases for the person who ordered. None runs with a store or business context.
+import { sql, type SQL } from "drizzle-orm";
 import { withGuest, withUser } from "@/lib/tenancy";
 import { formatOrderNumber, type OrderStatus } from "./rules";
 
@@ -160,13 +160,37 @@ export async function listPurchases(
   buyerBusinessId: string,
   page: number,
 ): Promise<{ purchases: Purchase[]; total: number }> {
+  return purchasePage(
+    userId,
+    page,
+    (offset) =>
+      sql`select * from app.my_purchases(${buyerBusinessId}::uuid, ${purchasesPageSize}, ${offset})`,
+  );
+}
+
+/**
+ * A page of the orders a person placed for themselves, not for a business, newest
+ * first. Orders placed for a business stay in that business's purchases.
+ */
+export async function listOwnPurchases(
+  userId: string,
+  page: number,
+): Promise<{ purchases: Purchase[]; total: number }> {
+  return purchasePage(
+    userId,
+    page,
+    (offset) => sql`select * from app.my_own_purchases(${purchasesPageSize}, ${offset})`,
+  );
+}
+
+async function purchasePage(
+  userId: string,
+  page: number,
+  query: (offset: number) => SQL,
+): Promise<{ purchases: Purchase[]; total: number }> {
   const offset = (Math.max(1, Math.floor(page)) - 1) * purchasesPageSize;
   if (offset > 100_000) return { purchases: [], total: 0 };
-  const rows = await withUser(userId, ({ tx }) =>
-    tx.execute<PurchaseRow>(
-      sql`select * from app.my_purchases(${buyerBusinessId}::uuid, ${purchasesPageSize}, ${offset})`,
-    ),
-  );
+  const rows = await withUser(userId, ({ tx }) => tx.execute<PurchaseRow>(query(offset)));
   return {
     purchases: rows.map((row) => ({
       token: row.token,

@@ -27,7 +27,7 @@ A business on DEALER can sell, buy or do both (`docs/glossary.md`). An order is 
 ## Constraints in today's code
 
 - `app.create_business` gives every business a store address and an active store. There is no way to buy without having a store.
-- A signed-in person without a business orders as a guest, so the order has no `buyer_business_id` and is not in any Purchases list, even if they create a business later.
+- A signed-in person without a business orders as a guest, so the order has no `buyer_business_id`. Migration 0027 lists it in their own purchases (`/account/purchases`); it never moves to a business they create later. Someone with an active business cannot yet choose to order for themselves.
 - `app.my_purchases` returns a page of orders without filters, and there is no purchase export or supplier list.
 - `app.bill_by_token` gives buyers the bill's payment status and paid total, not each payment.
 - `owner` and `staff` apply to the whole business, so buying and selling cannot have different permissions.

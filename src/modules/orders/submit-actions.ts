@@ -79,6 +79,11 @@ const placeOrderInput = z.object({
       }
     }),
   expectedTotal: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  /**
+   * The business checkout said this order is for, or null for the person themselves. Only
+   * compared with what the server works out; it never decides who the buyer is.
+   */
+  buyingFor: z.uuid().nullable().optional(),
   /** The Turnstile widget's token; guests only. */
   turnstileToken: z.string().max(maxTurnstileTokenLength).optional(),
 });
@@ -95,7 +100,7 @@ export type PlaceOrderResult =
     }
   | {
       ok: false;
-      reason: SubmitRefusal | "invalid" | "own-store" | "check" | "check-unavailable";
+      reason: SubmitRefusal | "invalid" | "own-store" | "buyer" | "check" | "check-unavailable";
       field?: string;
       message?: string;
     };
@@ -115,7 +120,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
       message: issue?.message,
     };
   }
-  const { slug, lines, details, expectedTotal, turnstileToken } = parsed.data;
+  const { slug, lines, details, expectedTotal, buyingFor, turnstileToken } = parsed.data;
   const store = await loadStore(slug);
   if (!store) return { ok: false, reason: "refused" };
 
@@ -133,6 +138,11 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
     const { candidates, ownStore } = await buyerBusinessesFor(user.id, store.id);
     if (ownStore) return { ok: false, reason: "own-store" };
     buyerBusinessId = pickBuyer(candidates, await rememberedBuyer())?.id ?? null;
+    // An order never moves between a person and a business, so it is not saved for a buyer
+    // other than the one on the page (they joined or left a business in the meantime).
+    if (buyingFor !== undefined && buyingFor !== buyerBusinessId) {
+      return { ok: false, reason: "buyer" };
+    }
     if (!(await hitRateLimit(rateLimitKey("order", "user", user.id), rateLimits.buyerOrders))) {
       return { ok: false, reason: "limited" };
     }

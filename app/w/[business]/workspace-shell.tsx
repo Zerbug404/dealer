@@ -288,6 +288,9 @@ function UserMenu({ user, role }: Pick<ShellProps, "user" | "role">) {
         <DropdownMenuContent>
           <DropdownMenuLabel className="max-w-64 truncate">{user.email}</DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/account/purchases">Your purchases</Link>
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => signOutForm.current?.requestSubmit()}>
             Sign out
           </DropdownMenuItem>

@@ -6,7 +6,7 @@ import { resolvePrices } from "@/modules/pricing/rules";
 import type { Transaction } from "@/lib/db";
 import { withBusiness, withGuest, withStore, withUser } from "@/lib/tenancy";
 import { priceLists } from "@/modules/pricing/schema";
-import { addMember, admin, createBusiness, expectDatabaseError } from "@/test/tenancy";
+import { addMember, admin, createBusiness, createUser, expectDatabaseError } from "@/test/tenancy";
 
 // Orders (migration 0017, docs/specs/M4-orders.md): only app.submit_order creates
 // them, pricing every line in the database; the seller's members work them; buyers
@@ -762,6 +762,51 @@ describe("buyer reads", () => {
         tx.execute(sql`select * from app.my_purchases(${buyer.businessId}, 20, 0)`),
       ),
     ).toEqual([]);
+  });
+
+  it("list a person's own purchases only to them, outside any business", async () => {
+    const s = await store();
+    const person = await createUser();
+    await submitAs(person.id, {
+      slug: s.slug,
+      buyerId: null,
+      lines: [{ variantId: s.lamp.variantId, quantity: 1 }],
+      expected: 1_000_00,
+    });
+    const read = sql`select * from app.my_own_purchases(20, 0)`;
+    const rows = await withUser(person.id, ({ tx }) => tx.execute(read));
+    expect(rows).toHaveLength(1);
+    // The same fields as a business's purchases: no name, phone, address or note.
+    expect(Object.keys(rows[0]!)).toEqual([
+      "token",
+      "number",
+      "number_prefix",
+      "status",
+      "store_name",
+      "total",
+      "currency",
+      "submitted_at",
+      "total_count",
+    ]);
+    expect(await withGuest(({ tx }) => tx.execute(read))).toEqual([]);
+    expect(await withUser(s.userId, ({ tx }) => tx.execute(read))).toEqual([]);
+    expect(await withBusiness(s.businessId, s.userId, ({ tx }) => tx.execute(read))).toEqual([]);
+    const own = await createBusiness({ name: "Later" });
+    await admin().execute(sql`insert into memberships (business_id, user_id, role)
+      values (${own.businessId}, ${person.id}, 'owner')`);
+    expect(await withBusiness(own.businessId, person.id, ({ tx }) => tx.execute(read))).toEqual([]);
+    for (const [size, offset] of [
+      [0, 0],
+      [101, 0],
+      [20, -1],
+    ]) {
+      await expectDatabaseError(
+        withUser(person.id, ({ tx }) =>
+          tx.execute(sql`select * from app.my_own_purchases(${size}, ${offset})`),
+        ),
+        /page out of range/,
+      );
+    }
   });
 });
 
