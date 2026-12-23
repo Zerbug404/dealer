@@ -79,23 +79,24 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 
 ## Open before M6 is accepted
 
-Migrations 0020 to 0025 are applied to production (the project still named `dealer-dev`). Still open:
+Migrations 0020 to 0027 are applied to production (the project still named `dealer-dev`). The founder is the first platform admin and has checked the admin pages on the live site (2026-12-22). Still open:
 
-- The first platform admin, then one real check of the admin pages on the live site.
-- Compared with the MVP plan and build specification on 2026-12-22. Added since: phone bottom bars, a daily email limit, error alerts, and a privacy policy and terms that cover orders. Still different:
+- The founder's live test of the whole MVP, on a separate test business.
+- Compared with the MVP plan and build specification on 2026-12-22. Added since: phone bottom bars, a daily email limit, error alerts, a privacy policy and terms that cover orders, a secret scan in the tests, trade request emails (migration 0026), and a purchase history for people who order without a business (migration 0027). Still different:
   - Interface text is in the components, not in translation files. The app is English only at launch; moving the text is a job of its own when a second language is planned.
-  - Trade requests are emailed to the owners once migration 0026 (ticket 12) is approved and applied.
+  - Someone with an active business cannot place an order for themselves; it is placed for the business.
   - Importing 3,000 rows with picture links: the target is 5 minutes. The rows save quickly (the end-to-end tests cover 2,000). Pictures download twelve at a time: 3,000 need about 4 minutes in a local measurement with simulated supplier sites, against 7 before in the same measurement. Not yet timed on the live server, which may be slower.
-- New-order emails: built, but nothing is sent until the Resend account below exists.
+- New-order and trade request emails: built, but nothing is sent until the Resend account below exists.
 - Error alerts (Sentry): built (decision 0016), but nothing is sent until the DSN below exists. Uptime alerts: need the monitor below.
-- The second restore test, from a Supabase backup, once the plan has backups.
+- The second restore test, from a Supabase backup, once the plan has backups. The restore test from the founder's own production backup has passed (`docs/backups.md`).
+- Known limits from the security review of 2026-12-22 (nothing critical or high). Each needs a migration:
+  - A buyer who sends an order again after a lost reply can create a second order. Checkout warns them; the server does not yet recognise the repeat.
+  - There is no storage limit per business, and photos of deleted products stay at their old address.
 
 ## Needed from the founder for M6
 
-- Which Google account becomes the first platform admin (I add that one row after your yes).
 - Email: a Resend account, the `notify.dealer.lk` sending domain verified in its DNS settings, and `RESEND_API_KEY` and `EMAIL_DOMAIN` added in Vercel (steps in `docs/email.md`).
 - Errors: a Sentry project and its DSN in Vercel (deferred since M0).
 - Backups: the Supabase Free plan has no automatic backups. Pro includes daily backups kept for 7 days; point-in-time recovery is a paid add-on (about USD 100 a month). The MVP plan asks for point-in-time recovery. Recommended: move to Pro before the first real business, and add point-in-time recovery when order volume makes losing a day unacceptable. This is the founder's call.
 - Uptime: an uptime monitor for `www.dealer.lk` (for example the free tier of a monitoring service) with alerts to you.
-- The contact email for the suspended page, terms and privacy.
 - Choosing and onboarding the first businesses.
