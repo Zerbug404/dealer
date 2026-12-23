@@ -19,3 +19,5 @@ Milestones (about 12 weeks):
 | M6 Admin and launch checks | [M6-launch.md](M6-launch.md) | Built, not yet accepted (see its open items) |
 
 After the MVP is accepted: commercial features follow the direction in [decision 0017](../decisions/0017-commercial-foundations.md) and [decision 0018](../decisions/0018-buying-and-selling-in-one-business.md). None is build scope yet; each needs its own spec and approval.
+
+Navigation for buying and selling is planned for after acceptance in [decision 0019](../decisions/0019-acting-for-and-buying-or-selling.md). It is not build scope yet either.
