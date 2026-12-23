@@ -115,8 +115,19 @@ for (const [label, viewport] of [
     await panel.getByLabel("Discount (Rs)").fill("100");
     await expect(panel.getByText("Rs 1,880", { exact: true })).toBeVisible();
     await expectAccessible(page);
+    // A slow connection: the form stays until the saved order is back, so the seller can
+    // only confirm the new total, and confirming at once is not refused as out of date.
+    await page.route("**/w/**", async (route) => {
+      const request = route.request();
+      if (request.method() === "GET" && request.headers()["rsc"]) {
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+      }
+      await route.continue().catch(() => {});
+    });
     await panel.getByRole("button", { name: "Save changes" }).click();
-    await expect(panel.getByRole("button", { name: "Edit items" })).toBeVisible();
+    const edit = panel.getByRole("button", { name: "Edit items" });
+    await expect(edit).toBeFocused();
+    await expect(panel.getByText("Rs 1,880", { exact: true })).toBeVisible();
     expect((await storeOrders(slug))[0]!.total).toBe(188_000);
     await panel.getByRole("button", { name: "Confirm order" }).click();
     await expect(panel.getByText("Confirmed", { exact: true })).toBeVisible();

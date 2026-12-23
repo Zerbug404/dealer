@@ -1,7 +1,6 @@
 "use client";
 
 import { Trash2, Undo2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney, moneyForExport, parseMoney } from "@/lib/money";
@@ -56,7 +55,9 @@ export function OrderEditor({
   lines,
   deliveryFee,
   discount: savedDiscount,
+  refreshing,
   onClose,
+  onSaved,
   onConflict,
 }: {
   slug: string;
@@ -66,10 +67,12 @@ export function OrderEditor({
   lines: PanelLine[];
   deliveryFee: number;
   discount: number;
+  /** The saved order is loading; the form stays busy until it shows. */
+  refreshing: boolean;
   onClose: () => void;
+  onSaved: () => void;
   onConflict: (result: PanelResult) => boolean;
 }) {
-  const router = useRouter();
   const toast = useToast();
   const ids = useId();
   const [quantities, setQuantities] = useState<Record<string, string>>(() =>
@@ -82,7 +85,8 @@ export function OrderEditor({
   // The version these fields were filled from, even if the page reloads behind the form.
   const [seen] = useState(version);
   const [error, setError] = useState<string | null>(null);
-  const [saving, startSaving] = useTransition();
+  const [sending, startSaving] = useTransition();
+  const saving = sending || refreshing;
   const alertRef = useRef<HTMLParagraphElement>(null);
 
   const entered = lines.map((line) => ({
@@ -150,8 +154,7 @@ export function OrderEditor({
       if (result && onConflict(result)) return;
       if (!result?.ok) return fail(result?.error ?? "The changes could not be saved. Try again.");
       toast({ tone: "success", title: `Order ${orderNumber} updated` });
-      onClose();
-      router.refresh();
+      onSaved();
     });
   };
 
