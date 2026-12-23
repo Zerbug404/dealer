@@ -1,16 +1,13 @@
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { allEmailsKey } from "@/lib/email-allowance";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
+import { shareEmailCounts } from "@/test/email-counts";
 import { order, type Business } from "@/test/orders";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { writeEmail } from "@/ui/email/layout";
 import { saveOrderEmailAction } from "./notification-actions";
-import {
-  allEmailsKey,
-  getOrderEmailSetting,
-  newOrderEmail,
-  sendNewOrderEmail,
-} from "./notifications";
+import { getOrderEmailSetting, newOrderEmail, sendNewOrderEmail } from "./notifications";
 
 // The new-order email (migration 0023, docs/specs/M6-launch.md): only the seller's own
 // members, only for an order just placed, and only while the setting is on.
@@ -29,6 +26,7 @@ let requests: { from: string; to: string[]; subject: string; text: string; html:
 let a: Business;
 let b: Business;
 
+shareEmailCounts();
 beforeEach(async () => {
   // Every test shares the platform's daily count.
   await admin().execute(sql`delete from rate_limits where key = ${allEmailsKey}`);

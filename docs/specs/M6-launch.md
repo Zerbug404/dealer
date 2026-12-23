@@ -64,7 +64,8 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 9. Store address `dealer.lk/{store}` with redirects and link updates.
 10. Launch checks: dependency audit in CI, security review fixes, speed, accessibility and 768 px pass, README check.
 11. End-to-end flow at 360 px and 1,440 px: an admin with a code suspends a business (its workspace and store close, its order links still open, the audit log shows it), then restores it.
-12. Founder protection (added 2026-12-22, decision 0014): migration 0025 with admin levels, a protected founder and a log of admin access; the code is asked for again after 12 hours; super admins see the access log.
+12. Migration 0026 (needs approval) and the trade request email: `app.trade_request_email(store_slug, buyer_id)` gives the server the owners of a store the caller just asked for trade prices. It names the business that asks, not its message, and links to Trade requests. It goes to at most five owners. One email per request; at most 5 a day from one person, 15 recipients a day for one store and 30 in all, inside the daily limits above. Owners turn it off or on in Settings (`businesses.settings.tradeNotifications.requestEmail`, on by default).
+13. Founder protection (added 2026-12-22, decision 0014): migration 0025 with admin levels, a protected founder and a log of admin access; the code is asked for again after 12 hours; super admins see the access log.
 
 ## Acceptance criteria
 
@@ -78,13 +79,12 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 
 ## Open before M6 is accepted
 
-Migrations 0020 to 0024 are applied to `dealer-dev`. Still open:
+Migrations 0020 to 0025 are applied to production (the project still named `dealer-dev`). Still open:
 
 - The first platform admin, then one real check of the admin pages on the live site.
 - Compared with the MVP plan and build specification on 2026-12-22. Added since: phone bottom bars, a daily email limit, error alerts, and a privacy policy and terms that cover orders. Still different:
   - Interface text is in the components, not in translation files. The app is English only at launch; moving the text is a job of its own when a second language is planned.
-  - Trade requests show in the bell and the sidebar, but are not emailed. An email needs a database function for the recipients, so a migration.
-  - Nothing scans pull requests for secrets.
+  - Trade requests are emailed to the owners once migration 0026 (ticket 12) is approved and applied.
   - Importing 3,000 rows with picture links: the target is 5 minutes. The rows save quickly (the end-to-end tests cover 2,000). Pictures download twelve at a time: 3,000 need about 4 minutes in a local measurement with simulated supplier sites, against 7 before in the same measurement. Not yet timed on the live server, which may be slower.
 - New-order emails: built, but nothing is sent until the Resend account below exists.
 - Error alerts (Sentry): built (decision 0016), but nothing is sent until the DSN below exists. Uptime alerts: need the monitor below.

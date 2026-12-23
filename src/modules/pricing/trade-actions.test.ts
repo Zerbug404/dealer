@@ -19,6 +19,10 @@ vi.mock("next/headers", () => ({
     set: (name: string, value: string) => session.cookies.set(name, value),
   }),
 }));
+// The email is tested in trade-request-email.isolation.test.ts; here only that it follows.
+const later = vi.hoisted(() => ({ jobs: 0 }));
+vi.mock("next/server", () => ({ after: () => void (later.jobs += 1) }));
+vi.mock("@/lib/site-origin", () => ({ siteOrigin: async () => "https://www.dealer.test" }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
     throw new Error(`redirect:${path}`);
@@ -47,6 +51,7 @@ async function errorOf(promise: Promise<unknown>) {
 beforeEach(() => {
   session.userId = null;
   session.cookies.clear();
+  later.jobs = 0;
 });
 
 describe("requestTradeAccessAction", () => {
@@ -68,6 +73,7 @@ describe("requestTradeAccessAction", () => {
       form({ store: store.slug, buyer: buyer.businessId, message: "We sell in Kandy" }),
     );
     expect(state).toEqual({});
+    expect(later.jobs).toBe(1);
     expect(session.cookies.get(buyingAsCookie)).toBe(buyer.businessId);
     const access = await myTradeAccess(buyer.userId, store.slug, buyer.businessId);
     expect(access).toMatchObject({ status: "requested", listLabel: null, decidedAt: null });
@@ -83,6 +89,7 @@ describe("requestTradeAccessAction", () => {
       form({ store: store.slug, buyer: buyer.businessId }),
     );
     expect(state.error).toBe("This business cannot ask this store for trade prices.");
+    expect(later.jobs).toBe(0);
     expect(session.cookies.has(buyingAsCookie)).toBe(false);
     const [row] = await admin().execute(
       sql`select count(*)::int as n from trade_access where buyer_business_id = ${buyer.businessId}`,

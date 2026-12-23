@@ -2,13 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { siteOrigin } from "@/lib/site-origin";
 import { isStoreSlug, storePath } from "@/lib/store-path";
 import { NotFoundError, withStore } from "@/lib/tenancy";
 import { buyerBusinessesFor, rememberBuyer } from "./buying-as";
 import { maxTradeRequestMessage } from "./rules";
 import { requestTradeAccess } from "./trade-access";
+import { sendTradeRequestEmail } from "./trade-request-email";
 
 // Server actions for buyers asking a store for trade prices. Any signed-in member
 // of the buyer business may ask; the database re-checks membership and limits.
@@ -47,6 +50,7 @@ export async function requestTradeAccessAction(
     };
   }
   const { store, buyer, message } = parsed.data;
+  const origin = await siteOrigin();
   const outcome = await requestTradeAccess(user.id, store, buyer, message || null);
   if (outcome === null) {
     return { error: "This business cannot ask this store for trade prices.", message };
@@ -58,6 +62,10 @@ export async function requestTradeAccessAction(
     // An old form sent during the wait after a decision.
     revalidatePath(`/s/${store}/trade`);
     return { error: "You can ask again 7 days after the store's last answer.", message };
+  }
+  if (outcome === "requested") {
+    // Once the buyer has their answer, so email never delays or fails a request.
+    after(() => sendTradeRequestEmail(user.id, store, buyer, origin));
   }
   await rememberBuyer(buyer);
   revalidatePath(`/s/${store}/trade`);
