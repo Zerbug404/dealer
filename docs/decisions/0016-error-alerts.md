@@ -19,12 +19,13 @@ A new kind of personal data in messages needs a rule and a test there. Prefer er
 
 ## Setting it up
 
-1. Create a Sentry project of type Next.js. In its settings, under Security & Privacy, turn on "Prevent Storing of IP Addresses", and keep Sentry's own data scrubbing on as a second filter behind ours. Choose EU data storage when creating the organization; it cannot be changed later.
+1. Create a Sentry project of type Next.js. In its settings, under Security & Privacy, turn on "Prevent Storing of IP Addresses", and keep Sentry's own data scrubbing on as a second filter behind ours. Add an advanced scrubbing rule that removes everything under `$user`: Sentry otherwise adds an approximate city worked out from the sender's address. Choose EU data storage when creating the organization; it cannot be changed later.
 2. In Vercel, add the project's DSN as `SENTRY_DSN` for Production only and make a new deployment. Server alerts work from then on.
 3. For browser crashes, create a second client key in the project with a low rate limit (20 reports an hour), set the allowed domains `dealer.lk` and `www.dealer.lk`, and add its DSN as `NEXT_PUBLIC_SENTRY_DSN`.
-4. Set the project's alert to email about every new, returning or reopened error. Sentry's default covers only errors it rates high priority.
+4. Set the project's alert to email about every new, returning or reopened error. Sentry's default covers only errors it rates high priority. Send it to a named member: the default, recently active members, can miss an owner who has not opened Sentry for a while.
+5. Add an uptime monitor for `https://www.dealer.lk/` (every minute, down after 3 failures, up after 2 successes) and connect it to the same alert. The free plan includes one. The home page is cached, so this notices a domain, certificate or hosting outage; a database fault shows up as error alerts instead.
 
-The production project was set up this way on 2026-12-23, on the free plan. Sentry may ignore key rate limits on that plan, so check the browser key's limit again after the trial that came with the account ends on 2027-01-06.
+The production project was set up and tested this way on 2026-12-23, on the free plan. Sentry may ignore key rate limits on that plan, so check the browser key's limit again after the trial that came with the account ends on 2027-01-06.
 
 A DSN only allows sending reports, but anyone can read the browser one and send made-up reports with it. A separate limited key keeps such a flood from using up the allowance that server alerts need. Treat what a browser alert says as unproven, and do not follow links in one.
 
