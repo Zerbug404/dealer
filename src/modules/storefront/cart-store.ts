@@ -56,6 +56,48 @@ export function addLine(lines: readonly CartLine[], line: CartLine): CartLine[] 
   );
 }
 
+/** Whether an add would change the cart: "full" at the most lines, "limit" at the most of one item. */
+export type AddOutcome = "added" | "full" | "limit";
+
+/** What adding a line does, so the buyer is only told it was added when it was. */
+export function addOutcome(lines: readonly CartLine[], line: CartLine): AddOutcome {
+  const id = line.variantId.toLowerCase();
+  const existing = lines.find((item) => item.variantId === id);
+  if (existing) return existing.quantity >= maxLineQuantity ? "limit" : "added";
+  return lines.length >= maxCartLines ? "full" : "added";
+}
+
+/** What the buyer reads when nothing was added. */
+export const addProblemText: Record<Exclude<AddOutcome, "added"> | "not-saved", string> = {
+  full: `Not added. Your cart is full (${maxCartLines} items).`,
+  limit: "Not added. Your cart already has the most you can order of this.",
+  "not-saved": "Not added. This browser could not save your cart.",
+};
+
+export type QuantityChange = { variantId: string; name: string; from: number; to: number };
+
+/**
+ * The lines whose quantity the server changed to fit the store's minimum order or
+ * pack size, so the buyer is always told.
+ */
+export function quantityChanges(
+  asked: readonly CartLine[],
+  priced: readonly {
+    variantId: string;
+    productName: string;
+    variantLabel: string;
+    quantity: number;
+  }[],
+): QuantityChange[] {
+  const before = new Map(asked.map((line) => [line.variantId, line.quantity]));
+  return priced.flatMap((line) => {
+    const from = before.get(line.variantId);
+    if (from === undefined || from === line.quantity) return [];
+    const name = line.variantLabel ? `${line.productName}, ${line.variantLabel}` : line.productName;
+    return [{ variantId: line.variantId, name, from, to: line.quantity }];
+  });
+}
+
 /** The cart with one line's quantity replaced, or the line removed when it is 0. */
 export function setLine(
   lines: readonly CartLine[],
@@ -94,15 +136,20 @@ export function readStoredCart(storeId: string): string | null {
   }
 }
 
-/** Saves the cart and tells every cart view in this tab. Other tabs hear "storage". */
-export function writeStoredCart(storeId: string, lines: readonly CartLine[]): void {
+/**
+ * Saves the cart and tells every cart view in this tab. Other tabs hear "storage".
+ * False when the browser refused (storage full or blocked): the cart stays as it was.
+ */
+export function writeStoredCart(storeId: string, lines: readonly CartLine[]): boolean {
+  let saved = true;
   try {
     if (lines.length === 0) window.localStorage.removeItem(cartKey(storeId));
     else window.localStorage.setItem(cartKey(storeId), JSON.stringify(lines));
   } catch {
-    // Storage full or blocked: the cart stays as it was.
+    saved = false;
   }
   window.dispatchEvent(new Event(changeEvent));
+  return saved;
 }
 
 export function subscribeToCart(callback: () => void): () => void {

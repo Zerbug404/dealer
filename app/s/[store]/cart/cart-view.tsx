@@ -10,13 +10,19 @@ import { storePath } from "@/lib/store-path";
 import { freeDeliveryShortfall } from "@/modules/orders/rules";
 import type { CartView as Cart, CartViewLine } from "@/modules/storefront/cart";
 import { loadCartAction } from "@/modules/storefront/cart-actions";
-import { cartSubtotal, setLine } from "@/modules/storefront/cart-store";
+import {
+  cartSubtotal,
+  quantityChanges,
+  setLine,
+  type QuantityChange,
+} from "@/modules/storefront/cart-store";
 import { minimumOrderLabel, packSizeLabel, stockStatusLabels } from "@/modules/storefront/rules";
 import { useCart } from "@/modules/storefront/use-cart";
 import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
+import { CartNotes } from "../cart-notes";
 import { QuantityStepper } from "../quantity-stepper";
 import { Skeleton } from "@/ui/skeleton";
 
@@ -48,6 +54,7 @@ export function CartView({
   const { lines, ready, update } = useCart(storeId);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [removed, setRemoved] = useState(0);
+  const [changes, setChanges] = useState<QuantityChange[]>([]);
   const [attempt, setAttempt] = useState(0);
   const [announcement, setAnnouncement] = useState("");
   const [focusAfterRemove, setFocusAfterRemove] = useState<string | null>(null);
@@ -74,6 +81,11 @@ export function CartView({
           if (unavailable.length > 0 || adjusted.length > 0) {
             // Keep the browser's cart in step with what the store can sell now.
             setRemoved((count) => count + unavailable.length);
+            const changed = quantityChanges(lines, adjusted);
+            setChanges((earlier) => [
+              ...earlier.filter((old) => !changed.some((now) => now.variantId === old.variantId)),
+              ...changed,
+            ]);
             update((current) => {
               let next = current;
               for (const variantId of unavailable) next = setLine(next, variantId, 0);
@@ -115,9 +127,12 @@ export function CartView({
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      <div role="status" className="empty:hidden">
-        {removed > 0 ? <RemovedNote count={removed} /> : null}
-      </div>
+      <CartNotes
+        removed={removed}
+        changes={changes.filter((change) =>
+          lines.some((line) => line.variantId === change.variantId && line.quantity === change.to),
+        )}
+      />
       {body()}
     </>
   );
@@ -214,16 +229,6 @@ export function CartView({
 /** The line's name with its variant, so two variants of one product read apart. */
 function lineName(line: CartViewLine): string {
   return line.variantLabel ? `${line.productName}, ${line.variantLabel}` : line.productName;
-}
-
-function RemovedNote({ count }: { count: number }) {
-  return (
-    <p className="rounded-md bg-muted px-4 py-3 text-body text-text">
-      {count === 1
-        ? "1 item was removed because it is no longer available."
-        : `${count} items were removed because they are no longer available.`}
-    </p>
-  );
 }
 
 function CartLineRow({

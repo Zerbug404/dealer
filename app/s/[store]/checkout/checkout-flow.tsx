@@ -11,7 +11,11 @@ import { placeOrderAction, type PlaceOrderResult } from "@/modules/orders/submit
 import { deliveryFee } from "@/modules/orders/rules";
 import type { CartView } from "@/modules/storefront/cart";
 import { loadCartAction } from "@/modules/storefront/cart-actions";
-import { cartSubtotal } from "@/modules/storefront/cart-store";
+import {
+  cartSubtotal,
+  quantityChanges,
+  type QuantityChange,
+} from "@/modules/storefront/cart-store";
 import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
@@ -20,6 +24,7 @@ import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { CartSkeleton } from "../cart/cart-view";
+import { CartNotes } from "../cart-notes";
 import { useStoreCart } from "../store-cart";
 import { TurnstileCheck } from "./turnstile-check";
 
@@ -77,6 +82,8 @@ export function CheckoutFlow({
   const router = useRouter();
   const { lines, ready, update } = useStoreCart();
   const [cart, setCart] = useState<CartView | null>(null);
+  // Quantities the store changed in this cart, told to the buyer before they send.
+  const [changes, setChanges] = useState<QuantityChange[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [step, setStep] = useState<Step>("details");
   const [details, setDetails] = useState<Details>({
@@ -122,6 +129,7 @@ export function CheckoutFlow({
     }
     setLoadFailed(false);
     setCart(result.cart);
+    setChanges(quantityChanges(lines, result.cart.lines));
     return result.cart;
   }, [slug, lines]);
 
@@ -169,7 +177,16 @@ export function CheckoutFlow({
       />
     );
   }
-  if (!ready || (!cart && !loadFailed && lines.length > 0)) return <CartSkeleton />;
+  // First in both views below, so it stays on the page and its notes are announced.
+  const notes = <CartNotes removed={cart?.unavailable.length ?? 0} changes={changes} />;
+  if (!ready || (!cart && !loadFailed && lines.length > 0)) {
+    return (
+      <div className="flex flex-col gap-6">
+        {notes}
+        <CartSkeleton />
+      </div>
+    );
+  }
   if (lines.length === 0) {
     return (
       <Card>
@@ -326,6 +343,7 @@ export function CheckoutFlow({
 
   return (
     <div className="flex flex-col gap-6">
+      {notes}
       <Stepper current={step === "details" ? 1 : 2} slug={slug} />
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">

@@ -23,3 +23,5 @@ After the MVP is accepted: commercial features follow the direction in [decision
 Navigation for buying and selling is planned for after acceptance in [decision 0019](../decisions/0019-acting-for-and-buying-or-selling.md). It is not build scope yet either.
 
 Product entry, DEALER-managed categories and access for AI assistants follow the direction in [decision 0020](../decisions/0020-product-entry-categories-and-ai-access.md). It is not build scope yet either.
+
+Storefront cards, quantity controls and the cart panel are planned for after acceptance in [decision 0021](../decisions/0021-storefront-cards-and-cart.md). They are not build scope yet either.

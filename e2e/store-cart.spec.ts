@@ -5,6 +5,7 @@ import {
   hideProduct,
   seedProductWithOptions,
   seedProducts,
+  setOrderRule,
 } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
 import { createBusiness, uniqueSlug } from "./support/workspace";
@@ -119,5 +120,88 @@ test("the cart drops products the store stopped selling", async ({
     guest.getByText("1 item was removed because it is no longer available."),
   ).toBeVisible();
   await expect(guest.getByRole("heading", { name: "Your cart is empty" })).toBeVisible();
+  await guestContext.close();
+});
+
+test("a full cart says so instead of claiming the item was added", async ({
+  browser,
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Full Owner"), baseURL!);
+  const slug = uniqueSlug("full");
+  await createBusiness(page, "Full Traders", slug);
+  await seedProducts(slug, [
+    { name: "First lamp", sku: "FULL-1", price: 50_000 },
+    { name: "Second lamp", sku: "FULL-2", price: 60_000 },
+  ]);
+  const guestContext = await browser.newContext({ viewport: { width: 360, height: 780 } });
+  const guest = await guestContext.newPage();
+  await guest.goto(`/${slug}/products`);
+  const products = guest.locator("main").filter({ visible: true });
+  await products.getByRole("button", { name: "Add First lamp to cart" }).click();
+  await expect(
+    guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 item/ }),
+  ).toBeVisible();
+
+  // Fill the rest of the cart in the browser, then try one more product.
+  await guest.evaluate(() => {
+    const key = Object.keys(localStorage).find((name) => name.startsWith("dealer:cart:"))!;
+    const lines = JSON.parse(localStorage.getItem(key)!);
+    while (lines.length < 100) lines.push({ variantId: crypto.randomUUID(), quantity: 1 });
+    localStorage.setItem(key, JSON.stringify(lines));
+  });
+  await guest.reload();
+  await products.getByRole("button", { name: "Add Second lamp to cart" }).click();
+  await expect(products.getByText("Not added. Your cart is full (100 items).")).toBeVisible();
+  await expect(products.getByRole("button", { name: "Add Second lamp to cart" })).toBeVisible();
+  await expectAccessible(guest);
+
+  await products.getByRole("link", { name: "Second lamp", exact: true }).click();
+  await guest.getByRole("button", { name: "Add to cart", exact: true }).click();
+  // The list the buyer came from stays in the page, hidden, so only visible text counts.
+  const problem = guest
+    .getByText("Not added. Your cart is full (100 items).")
+    .filter({ visible: true });
+  await expect(problem).toBeVisible();
+
+  // The cart drops the items the store does not sell, so the old message must not come back.
+  await guest.getByRole("link", { name: "View cart", exact: true }).click();
+  await expect(guest.getByText("99 items were removed")).toBeVisible();
+  await guest.goBack();
+  await expect(guest.getByRole("button", { name: "Add to cart", exact: true })).toBeVisible();
+  await expect(problem).toHaveCount(0);
+  await guestContext.close();
+});
+
+test("the cart and checkout say when the store's rules change a quantity", async ({
+  browser,
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Rule Owner"), baseURL!);
+  const slug = uniqueSlug("rule");
+  await createBusiness(page, "Rule Traders", slug);
+  await seedProducts(slug, [{ name: "Cable", sku: "RULE-1", price: 39_000 }]);
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  await guest.goto(`/${slug}/products`);
+  await guest.getByRole("button", { name: "Add Cable to cart" }).click();
+  await expect(
+    guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 item/ }),
+  ).toBeVisible();
+
+  // The seller now sells it in packs of 12, from 24.
+  await setOrderRule(slug, "Cable", { minOrderQty: 24, packSize: 12 });
+
+  const note =
+    "Cable: quantity changed from 1 to 24 to fit the store’s minimum order or pack size.";
+  await guest.goto(`/${slug}/checkout`);
+  await expect(guest.getByText(note)).toBeVisible();
+  await guest.goto(`/${slug}/cart`);
+  await expect(guest.getByText(note)).toBeVisible();
+  await expect(guest.getByText("Rs 9,360", { exact: true }).first()).toBeVisible();
   await guestContext.close();
 });

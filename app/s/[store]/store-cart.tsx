@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, type ReactNode } from "react";
 import { storePath } from "@/lib/store-path";
-import { addLine } from "@/modules/storefront/cart-store";
+import { addLine, addOutcome, type AddOutcome } from "@/modules/storefront/cart-store";
 import { useCart } from "@/modules/storefront/use-cart";
 
 type StoreCartContext = { slug: string; storeId: string };
@@ -18,6 +18,9 @@ export function StoreCartProvider({
   return <Context.Provider value={{ slug, storeId }}>{children}</Context.Provider>;
 }
 
+/** What an add did. Anything but "added" left the cart as it was. */
+export type AddResult = AddOutcome | "not-saved";
+
 /** The store's cart in this browser, and adding a variant to it. */
 export function useStoreCart() {
   const store = useContext(Context);
@@ -26,8 +29,15 @@ export function useStoreCart() {
   const cart = useCart(storeId);
   const { update } = cart;
   const add = useCallback(
-    (productId: string, variantId: string, quantity: number) => {
-      update((lines) => addLine(lines, { variantId, quantity }));
+    (productId: string, variantId: string, quantity: number): AddResult => {
+      const line = { variantId, quantity };
+      let outcome: AddOutcome = "added";
+      const saved = update((lines) => {
+        outcome = addOutcome(lines, line);
+        return outcome === "added" ? addLine(lines, line) : lines;
+      });
+      if (outcome !== "added") return outcome;
+      if (!saved) return "not-saved";
       // Counts the add for the store's analytics. Nothing personal is sent.
       if (typeof navigator.sendBeacon === "function") {
         navigator.sendBeacon(
@@ -37,6 +47,7 @@ export function useStoreCart() {
           }),
         );
       }
+      return "added";
     },
     [slug, update],
   );

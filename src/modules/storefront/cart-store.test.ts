@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { addLine, cartItemCount, cartKey, maxCartLines, parseCart, setLine } from "./cart-store";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  addLine,
+  addOutcome,
+  cartItemCount,
+  cartKey,
+  maxCartLines,
+  parseCart,
+  quantityChanges,
+  setLine,
+  writeStoredCart,
+} from "./cart-store";
 
 const a = "0b0e4f5e-6f0a-4c3e-9a51-1d2a3b4c5d6e";
 const b = "1c1f5a6f-7a1b-4d4f-8b62-2e3b4c5d6e7f";
@@ -53,5 +63,50 @@ describe("cart changes", () => {
     ]);
     expect(setLine(lines, a, 0)).toEqual([{ variantId: b, quantity: 1 }]);
     expect(cartKey("s1")).toBe("dealer:cart:s1");
+  });
+});
+
+describe("telling the buyer what happened", () => {
+  const full = Array.from({ length: maxCartLines }, (_, i) => ({
+    variantId: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    quantity: 1,
+  }));
+
+  it("says a full cart takes no new item, but more of one it has", () => {
+    expect(addOutcome(full, { variantId: a, quantity: 1 })).toBe("full");
+    expect(addOutcome(full.slice(1), { variantId: a, quantity: 1 })).toBe("added");
+    expect(addOutcome(full, { variantId: full[0]!.variantId, quantity: 1 })).toBe("added");
+  });
+
+  it("says when an item is already at the most one line holds", () => {
+    const most = [{ variantId: a, quantity: 100_000 }];
+    expect(addOutcome(most, { variantId: a.toUpperCase(), quantity: 1 })).toBe("limit");
+  });
+
+  it("lists quantities the store changed, with the variant, and nothing else", () => {
+    const priced = [
+      { variantId: a, productName: "Polo shirt", variantLabel: "Size: M", quantity: 12 },
+      { variantId: b, productName: "Lamp", variantLabel: "", quantity: 1 },
+    ];
+    const asked = [
+      { variantId: a, quantity: 10 },
+      { variantId: b, quantity: 1 },
+    ];
+    expect(quantityChanges(asked, priced)).toEqual([
+      { variantId: a, name: "Polo shirt, Size: M", from: 10, to: 12 },
+    ]);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reports whether the browser saved the cart", () => {
+    const setItem = vi.fn();
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal("window", { localStorage: { setItem }, dispatchEvent });
+    expect(writeStoredCart("s1", [{ variantId: a, quantity: 1 }])).toBe(true);
+    setItem.mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    expect(writeStoredCart("s1", [{ variantId: a, quantity: 1 }])).toBe(false);
   });
 });

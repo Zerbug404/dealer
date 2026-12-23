@@ -83,7 +83,7 @@ export function ProductCard({ product, href }: { product: StoreCard; href: strin
           </Link>
         </h3>
         {product.brand ? <p className="text-small text-text-secondary">{product.brand}</p> : null}
-        <div className="mt-auto flex items-end gap-2 pt-2">
+        <div className="mt-auto flex flex-wrap items-end gap-2 pt-2">
           <div
             className={
               product.trade
