@@ -1,6 +1,6 @@
 # 0022 Storefront branding and banners
 
-Date: 2026-12-23 · Status: proposed, waiting for the founder's agreement. For after the MVP is accepted. This is not approval to start building, and nothing is built.
+Date: 2026-12-23 · Status: direction agreed by the founder, for after the MVP is accepted. This is not approval to start building, and nothing is built.
 
 ## Context
 
