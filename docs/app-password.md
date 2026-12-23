@@ -30,3 +30,4 @@ The script makes a random password and never shows it. It puts what to paste on 
 
 - **It stops before step 2, or you stop it there:** the old password still works on the live site, but `DATABASE_URL` in Vercel no longer matches it. Don't redeploy or merge anything. Run the script again from the start.
 - **Anything fails after step 2:** run the script again from the start, then redeploy. A new password replaces the unfinished one. The old password can't be brought back, and it isn't needed.
+- **Afterwards, don't use Vercel's Instant Rollback to a release made before the change.** It holds the old password. Revert the pull request instead.

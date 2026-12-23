@@ -22,4 +22,4 @@ pnpm e2e
 supabase stop
 ```
 
-These values belong to the throwaway local stack only. Never set them to dealer-dev or production values.
+These values belong to the throwaway local stack only. Never set them to development or production values.

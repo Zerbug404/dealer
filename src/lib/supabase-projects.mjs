@@ -6,7 +6,7 @@
  */
 /** @type {{ production: string, development?: string }} */
 export const supabaseProjects = {
-  /** The live database behind www.dealer.lk. Called dealer-dev until the databases are separated. */
+  /** The live database behind www.dealer.lk. Named dealer-production (dealer-dev in older documents). */
   production: "nlbqzianklwhafqoakii",
   /** dealer-development: made-up data only. */
   development: "qalgqcwdfeiemnztmstd",

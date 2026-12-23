@@ -79,7 +79,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 
 ## Open before M6 is accepted
 
-Migrations 0020 to 0027 are applied to production (the project still named `dealer-dev`). The founder is the first platform admin and has checked the admin pages on the live site (2026-12-22). Still open:
+Migrations 0020 to 0027 are applied to production (`dealer-production`, named `dealer-dev` until 2026-12-23). The founder is the first platform admin and has checked the admin pages on the live site (2026-12-22). Still open:
 
 - The founder's live test of the whole MVP, on a separate test business.
 - Compared with the MVP plan and build specification on 2026-12-22. Added since: phone bottom bars, a daily email limit, error alerts, a privacy policy and terms that cover orders, a secret scan in the tests, trade request emails (migration 0026), and a purchase history for people who order without a business (migration 0027). Still different:
