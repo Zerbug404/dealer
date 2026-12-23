@@ -182,6 +182,7 @@ async function StoreProducts({
   return (
     <ProductsForm
       action={base}
+      applied={storeProductSearch({ ...query, page: 1 })}
       defaults={{ sort: "featured" }}
       className="flex flex-col gap-4 lg:gap-6"
     >
