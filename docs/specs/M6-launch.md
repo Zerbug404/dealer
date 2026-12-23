@@ -87,7 +87,6 @@ Migrations 0020 to 0027 are applied to production (`dealer-production`, named `d
   - Someone with an active business cannot place an order for themselves; it is placed for the business.
   - Importing 3,000 rows with picture links: the target is 5 minutes. The rows save quickly (the end-to-end tests cover 2,000). Pictures download twelve at a time: 3,000 need about 4 minutes in a local measurement with simulated supplier sites, against 7 before in the same measurement. Not yet timed on the live server, which may be slower.
 - New-order and trade request emails: built, but nothing is sent until the Resend account below exists.
-- Error alerts (Sentry): built (decision 0016), but nothing is sent until the DSN below exists. Uptime alerts: need the monitor below.
 - The second restore test, from a Supabase backup, once the plan has backups. The restore test from the founder's own production backup has passed (`docs/backups.md`).
 - Known limits from the security review of 2026-12-22 (nothing critical or high). Each needs a migration:
   - A buyer who sends an order again after a lost reply can create a second order. Checkout warns them; the server does not yet recognise the repeat.
@@ -96,7 +95,6 @@ Migrations 0020 to 0027 are applied to production (`dealer-production`, named `d
 ## Needed from the founder for M6
 
 - Email: a Resend account, the `notify.dealer.lk` sending domain verified in its DNS settings, and `RESEND_API_KEY` and `EMAIL_DOMAIN` added in Vercel (steps in `docs/email.md`).
-- Errors: a Sentry project and its DSN in Vercel (deferred since M0).
+- Errors and uptime: done 2026-12-23 (decision 0016).
 - Backups: the Supabase Free plan has no automatic backups. Pro includes daily backups kept for 7 days; point-in-time recovery is a paid add-on (about USD 100 a month). The MVP plan asks for point-in-time recovery. Recommended: move to Pro before the first real business, and add point-in-time recovery when order volume makes losing a day unacceptable. This is the founder's call.
-- Uptime: an uptime monitor for `www.dealer.lk` (for example the free tier of a monitoring service) with alerts to you.
 - Choosing and onboarding the first businesses.
