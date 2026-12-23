@@ -20,3 +20,4 @@ The live site and development shared one Supabase project, `dealer-dev`. It hold
 - Vercel must have "Enable access to System Environment Variables" on. Without `VERCEL_ENV` a production build is refused, and the version already live keeps running.
 - The development project is `dealer-development` (`qalgqcwdfeiemnztmstd`, Singapore, free plan). It pauses after about a week without use. The local Supabase stack still works for everyday development.
 - Moving production to another project (a restore) means changing the id in the code as well as the addresses in Vercel.
+- Done on 2026-12-23: production is named `dealer-production`, its `dealer_app` password is replaced, and `DATABASE_URL` is set for Production only. A Vercel release made before that holds the old password, so undo a change by reverting its pull request, not with Instant Rollback to such a release.
