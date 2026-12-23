@@ -7,7 +7,7 @@ import {
   type EnteredPrices,
 } from "@/modules/pricing/price-entries";
 import { maxImportVariantsPerProduct } from "./import-rules";
-import { skuKey } from "./rules";
+import { nameKey, skuKey, variantLabel } from "./rules";
 import { categories, products, productVariants, type ProductStatus } from "./schema";
 
 // Planning an import batch: which rows create, update, leave alone or skip
@@ -89,6 +89,25 @@ function combination(options: Record<string, string>, names: string[]) {
   return names
     .map((name) => lower(Object.hasOwn(options, name) ? String(options[name]) : ""))
     .join("\u0000");
+}
+
+/** Whether a row without a SKU describes this saved variant: same name, same option values. */
+function isSameItem(
+  product: ImportProductInput,
+  pairs: [string, string][],
+  owner: StoredProduct,
+  options: Record<string, string>,
+) {
+  if (nameKey(product.name) !== nameKey(owner.name)) return false;
+  // Different option names get their own, clearer message later.
+  if (!sameNames(product.optionNames, owner.optionNames)) return true;
+  const names = owner.optionNames;
+  return combination(optionsRecord(product, pairs, names), names) === combination(options, names);
+}
+
+function itemName(owner: StoredProduct, options: Record<string, string>) {
+  const label = variantLabel(owner.optionNames, options);
+  return label ? `${owner.name} (${label})` : owner.name;
 }
 
 /**
@@ -196,11 +215,27 @@ export async function planImportBatch(
   const rows: RowResult[] = [];
   const writes: ProductWrite[] = [];
 
-  for (const product of batch.products) {
+  for (const wanted of batch.products) {
+    const fail = (line: number, message: string) => rows.push({ line, outcome: "error", message });
+
+    // A SKU made from the name is only a guess at which product the row means. It
+    // may update a saved product with the same name and options, never another one.
+    const product = { ...wanted, variants: [] as typeof wanted.variants };
+    for (const variant of wanted.variants) {
+      const match = variant.skuGenerated ? variantsBySku.get(skuKey(variant.sku)) : undefined;
+      const owner = match && storedProducts.get(match.productId);
+      if (match && owner && !isSameItem(wanted, variant.options, owner, match.options)) {
+        fail(
+          variant.line,
+          `This row has no SKU, and the one made from its name (${variant.sku}) already belongs to ${itemName(owner, match.options)}. Add a SKU to this row.`,
+        );
+      } else product.variants.push(variant);
+    }
+    if (product.variants.length === 0) continue;
+
     const found = product.variants.map((variant) => variantsBySku.get(skuKey(variant.sku)));
     const targetId = found.find(Boolean)?.productId ?? null;
     const stored = targetId ? storedProducts.get(targetId)! : null;
-    const fail = (line: number, message: string) => rows.push({ line, outcome: "error", message });
 
     if (targetId && targets.has(targetId)) {
       for (const variant of product.variants) {
