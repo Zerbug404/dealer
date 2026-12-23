@@ -202,7 +202,15 @@ export function OrderPanel({
   const openerId = useRef<string | null>(null);
   const actions = orderActions(order.status);
   const close = () => router.replace(closeHref, { scroll: false });
-  const working = pending || busy !== null;
+  // Loads the order again. Until the new version is on screen nothing else can be sent:
+  // a change made against the old one is refused as "This order changed".
+  const [refreshing, startRefresh] = useTransition();
+  const refresh = (also?: () => void) =>
+    startRefresh(() => {
+      also?.();
+      router.refresh();
+    });
+  const working = pending || refreshing || busy !== null;
 
   // After the order moves on, focus its title so the new footer reads in order.
   const shownStatus = useRef(order.status);
@@ -211,6 +219,14 @@ export function OrderPanel({
     shownStatus.current = order.status;
     titleRef.current?.focus();
   }, [order.status]);
+
+  // After a saved edit, focus returns to the button that opened the form.
+  const focusEdit = useRef(false);
+  useEffect(() => {
+    if (editing || !focusEdit.current) return;
+    focusEdit.current = false;
+    document.getElementById("order-edit")?.focus();
+  }, [editing]);
 
   const closeReason = () => {
     setAsking(null);
@@ -234,7 +250,7 @@ export function OrderPanel({
       setReason("");
       setReasonError(null);
       setEditing(false);
-      router.refresh();
+      refresh();
       return true;
     }
     return false;
@@ -270,7 +286,7 @@ export function OrderPanel({
       setAsking(null);
       setReason("");
       setReasonError(null);
-      router.refresh();
+      refresh();
     });
 
   const share = () => {
@@ -291,7 +307,7 @@ export function OrderPanel({
       }
       if (whatsapp) whatsapp.location.href = result.url;
       else window.location.href = result.url;
-      router.refresh();
+      refresh();
     });
   };
 
@@ -303,7 +319,7 @@ export function OrderPanel({
           tone: "error",
           title: result?.error ?? `The ${order.billName.word} could not be issued. Try again.`,
         });
-        router.refresh();
+        refresh();
         return;
       }
       router.push(`/w/${slug}/bills/${result.billId}`);
@@ -316,12 +332,12 @@ export function OrderPanel({
       );
       if (!result?.ok) {
         toast({ tone: "error", title: result?.error ?? "The payment was not saved. Try again." });
-        router.refresh();
+        refresh();
         return;
       }
       setPaying(false);
       toast({ tone: "success", title: `${order.billName.title} ${order.bill?.number} paid` });
-      router.refresh();
+      refresh();
       // Mark paid is gone once the bill is paid: keep focus in the bill block.
       requestAnimationFrame(() => document.getElementById("order-view-bill")?.focus());
     });
@@ -340,7 +356,7 @@ export function OrderPanel({
       setNote("");
       setNoteError(null);
       toast({ tone: "success", title: "Note added" });
-      router.refresh();
+      refresh();
     });
 
   const canEdit = actions.includes("edit");
@@ -646,12 +662,18 @@ export function OrderPanel({
                 orderId={order.id}
                 orderNumber={order.number}
                 version={order.version}
+                refreshing={refreshing}
                 lines={order.lines}
                 deliveryFee={order.method === "delivery" ? order.deliveryFee : 0}
                 discount={order.discount}
                 onClose={() => {
                   setEditing(false);
                   requestAnimationFrame(() => document.getElementById("order-edit")?.focus());
+                }}
+                onSaved={() => {
+                  focusEdit.current = true;
+                  // The form closes together with the new totals, never on the old ones.
+                  refresh(() => setEditing(false));
                 }}
                 onConflict={conflicted}
               />
