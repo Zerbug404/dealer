@@ -6,7 +6,7 @@ import { priceLists } from "@/modules/pricing/schema";
 import { admin, createBusiness, createUser } from "@/test/tenancy";
 import { checkoutSettingsInput } from "./checkout-settings";
 import { defaultMessageTemplate } from "./rules";
-import { placeOrderAction, type PlaceOrderInput } from "./submit-actions";
+import { checkOrderAction, placeOrderAction, type PlaceOrderInput } from "./submit-actions";
 
 // Checkout's server action (docs/specs/M4-orders.md, ticket 5): the order is saved
 // with server prices before WhatsApp opens; a person orders only for their own
@@ -367,5 +367,92 @@ describe("placeOrderAction", () => {
     ).toMatchObject({ ok: false, reason: "invalid" });
     expect(await order("no-such-store", s.variantId)).toEqual({ ok: false, reason: "refused" });
     expect(await saved(s.businessId)).toHaveLength(0);
+  });
+});
+
+describe("a checkout sent again", () => {
+  const checkout = (slug: string, variantId: string, submissionId: string) => ({
+    slug,
+    submissionId,
+    buyingFor: null,
+    lines: [{ variantId, quantity: 2 }],
+    details,
+  });
+
+  it("gets its saved order back with one email, though its security check is used up", async () => {
+    const s = await store();
+    const submissionId = randomUUID();
+    const first = await order(s.slug, s.variantId, { submissionId, turnstileToken: "good" });
+    expect(first).toMatchObject({ ok: true, number: "LA-00001", earlier: null });
+    turnstile.outcome = "failed";
+    await admin().execute(sql`update product_variants set retail_price = 5
+      where business_id = ${s.businessId}`);
+    expect(await order(s.slug, s.variantId, { submissionId, turnstileToken: "good" })).toEqual({
+      ...first,
+      earlier: "same",
+    });
+    expect(turnstile.tokens).toEqual(["good"]);
+    expect(sent).toHaveLength(1);
+    expect(await saved(s.businessId)).toHaveLength(1);
+  });
+
+  it("is told when the order was saved before a change, with the saved order's message", async () => {
+    const s = await store();
+    const submissionId = randomUUID();
+    const first = await order(s.slug, s.variantId, { submissionId });
+    const again = await order(s.slug, s.variantId, {
+      submissionId,
+      lines: [
+        { variantId: s.variantId, quantity: 5 },
+        { variantId: randomUUID(), quantity: 1 },
+      ],
+    });
+    expect(again).toEqual({ ...first, earlier: "changed" });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("is checked without sending, and tells another person only that the id was used", async () => {
+    const s = await store();
+    const person = await createUser();
+    const submissionId = randomUUID();
+    const ask = checkout(s.slug, s.variantId, submissionId);
+    session.userId = person.id;
+    expect(await checkOrderAction(ask)).toEqual({ status: "none" });
+    const first = await order(s.slug, s.variantId, { submissionId });
+    if (!first.ok) throw new Error(first.reason);
+    const { number, link, whatsappUrl } = first;
+    const answer = { number, link, whatsappUrl };
+    expect(await checkOrderAction(ask)).toEqual({
+      status: "saved",
+      order: { ...answer, earlier: "same" },
+    });
+    // The page was reopened: it no longer has the details, and the cart was changed.
+    expect(await checkOrderAction({ ...ask, details: null })).toMatchObject({
+      status: "saved",
+      order: { earlier: "same" },
+    });
+    expect(
+      await checkOrderAction({
+        ...ask,
+        details: null,
+        lines: [{ variantId: s.variantId, quantity: 3 }],
+      }),
+    ).toMatchObject({ status: "saved", order: { earlier: "changed" } });
+    session.userId = null;
+    expect(await checkOrderAction(ask)).toEqual({ status: "used" });
+    expect(await order(s.slug, s.variantId, { submissionId })).toEqual({
+      ok: false,
+      reason: "used",
+    });
+    expect(await saved(s.businessId)).toHaveLength(1);
+  });
+
+  it("does not claim an answer it does not have", async () => {
+    const s = await store();
+    const ask = checkout(s.slug, s.variantId, randomUUID());
+    expect(await checkOrderAction({ ...ask, slug: "no-such-store" })).toEqual({
+      status: "unknown",
+    });
+    expect(await checkOrderAction({ ...ask, submissionId: "1" })).toEqual({ status: "unknown" });
   });
 });

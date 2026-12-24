@@ -51,5 +51,5 @@ export function useStoreCart() {
     },
     [slug, update],
   );
-  return { ...cart, slug, add };
+  return { ...cart, slug, storeId, add };
 }

@@ -7,7 +7,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import { storePath } from "@/lib/store-path";
-import { placeOrderAction, type PlaceOrderResult } from "@/modules/orders/submit-actions";
+import {
+  isFresh,
+  linesToCheck,
+  readSubmission,
+  writeSubmission,
+  type Submission,
+} from "@/modules/orders/submission-store";
+import {
+  checkOrderAction,
+  placeOrderAction,
+  type CheckOrderInput,
+  type CheckOrderResult,
+  type OrderAnswer,
+} from "@/modules/orders/submit-actions";
 import { deliveryFee } from "@/modules/orders/rules";
 import type { CartView } from "@/modules/storefront/cart";
 import { loadCartAction } from "@/modules/storefront/cart-actions";
@@ -46,8 +59,8 @@ type Details = {
 };
 type FieldName = "name" | "phone" | "shopName" | "address" | "note";
 type Step = "details" | "review" | "sent";
-type Sent = Extract<PlaceOrderResult, { ok: true }> & {
-  /** WhatsApp opened with the message when the order was saved. */
+type Sent = OrderAnswer & {
+  /** WhatsApp opened with the message. */
   opened: boolean;
 };
 
@@ -66,6 +79,19 @@ const refusalText: Record<string, string> = {
   check: "The security check did not pass. Wait for it to finish and send again.",
   "check-unavailable": "Guest orders are not available right now. Try again later.",
 };
+const sentByAnother =
+  "An order was already sent from this browser with a different account. Sign in with that account to see it.";
+const notSaved = "Your order was not saved. Send it again.";
+const cannotCheck =
+  "We can’t check yet. Send again when you are back online. It will not be ordered twice.";
+
+/** How long the server may still be saving an order whose answer was lost. */
+const recheckAfter = 2_000;
+
+/** Asks whether a checkout saved its order. No answer counts as not known. */
+async function checkOrder(input: CheckOrderInput): Promise<CheckOrderResult> {
+  return checkOrderAction(input).catch(() => ({ status: "unknown" }));
+}
 
 export function CheckoutFlow({
   slug,
@@ -80,7 +106,7 @@ export function CheckoutFlow({
   turnstileSiteKey: string | null;
 }) {
   const router = useRouter();
-  const { lines, ready, update } = useStoreCart();
+  const { lines, ready, update, storeId } = useStoreCart();
   const [cart, setCart] = useState<CartView | null>(null);
   // Quantities the store changed in this cart, told to the buyer before they send.
   const [changes, setChanges] = useState<QuantityChange[]>([]);
@@ -110,13 +136,20 @@ export function CheckoutFlow({
   }
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [problem, setProblem] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState<"order" | "check" | null>(null);
+  // The checkout being sent, until its order is known to be saved (decision 0028).
+  const submission = useRef<Submission | null>(null);
+  // Whether an earlier visit's checkout has been looked up; nothing shows before that.
+  const [looked, setLooked] = useState(false);
+  // An order this checkout saved before the buyer changed something, or one that only another
+  // account may see. The checkout is kept until the buyer chooses to send a new order.
+  const [earlier, setEarlier] = useState<OrderAnswer | "another-account" | null>(null);
   const [checkToken, setCheckToken] = useState<string | null>(null);
   const [checkRound, setCheckRound] = useState(0);
   const [checkNudge, setCheckNudge] = useState(0);
   const [sent, setSent] = useState<Sent | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const alert = useRef<HTMLParagraphElement>(null);
+  const alert = useRef<HTMLDivElement>(null);
   // A field to focus after the step changes, instead of the step's heading.
   const focusField = useRef<string | null>(null);
   const started = useRef(false);
@@ -132,6 +165,62 @@ export function CheckoutFlow({
     setChanges(quantityChanges(lines, result.cart.lines));
     return result.cart;
   }, [slug, lines]);
+
+  const keepSubmission = useCallback(
+    (value: Submission | null) => {
+      submission.current = value;
+      writeSubmission(storeId, value);
+    },
+    [storeId],
+  );
+  /** The order is saved: the cart is done and the next order is a new one. */
+  const finish = useCallback(
+    (order: OrderAnswer, opened: boolean) => {
+      keepSubmission(null);
+      update(() => []);
+      setEarlier(null);
+      setSent({ ...order, opened });
+      setStep("sent");
+    },
+    [keepSubmission, update],
+  );
+
+  // A checkout sent on an earlier visit whose answer never came: find out before anything else.
+  const lookUp = async () => {
+    const stored = readSubmission(storeId);
+    if (stored) {
+      submission.current = stored;
+      const result = await checkOrder({
+        slug,
+        submissionId: stored.id,
+        buyingFor: prefill?.buyingAs?.id ?? null,
+        lines: linesToCheck(stored, lines),
+        details: null,
+      });
+      if (result.status === "saved") {
+        // With an empty cart there is nothing left to send as a new order.
+        if (result.order.earlier === "changed" && lines.length > 0) setEarlier(result.order);
+        else finish(result.order, false);
+      } else if (result.status === "used") {
+        setEarlier("another-account");
+      } else if (result.status === "unknown") {
+        setProblem(cannotCheck);
+      }
+    }
+    setLooked(true);
+  };
+  const lookedUp = useRef(false);
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setTimeout(() => {
+      if (lookedUp.current) return;
+      lookedUp.current = true;
+      void lookUp();
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // Once, with the cart as it was when checkout opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   const key = JSON.stringify(lines);
   useEffect(() => {
@@ -159,12 +248,13 @@ export function CheckoutFlow({
     (field ?? heading.current)?.focus();
   }, [step]);
 
-  // A refusal shows above the form; bring it into view where the buyer is.
+  const shown = cart !== null;
+  // A refusal or an earlier order shows above the form; bring it into view where the buyer is.
   useEffect(() => {
-    if (!problem) return;
+    if (!looked || !shown || (!problem && !earlier)) return;
     alert.current?.focus();
     alert.current?.scrollIntoView({ block: "center" });
-  }, [problem]);
+  }, [looked, shown, problem, earlier]);
 
   if (sent) {
     return (
@@ -179,7 +269,7 @@ export function CheckoutFlow({
   }
   // First in both views below, so it stays on the page and its notes are announced.
   const notes = <CartNotes removed={cart?.unavailable.length ?? 0} changes={changes} />;
-  if (!ready || (!cart && !loadFailed && lines.length > 0)) {
+  if (!ready || !looked || (!cart && !loadFailed && lines.length > 0)) {
     return (
       <div className="flex flex-col gap-6">
         {notes}
@@ -188,9 +278,15 @@ export function CheckoutFlow({
     );
   }
   if (lines.length === 0) {
+    const notice = problem ?? (earlier === "another-account" ? sentByAnother : null);
     return (
       <Card>
         <CardBody>
+          {notice ? (
+            <p role="alert" className="rounded-md bg-warning-bg px-4 py-3 text-body text-text">
+              {notice}
+            </p>
+          ) : null}
           <EmptyState
             icon={ShoppingCart}
             title="Your cart is empty"
@@ -237,7 +333,7 @@ export function CheckoutFlow({
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
-  const toReview = () => {
+  const toReview = (): boolean => {
     const found: Partial<Record<FieldName, string>> = {};
     if (!details.name.trim()) found.name = "Enter your name.";
     if (details.phone.replace(/\D/g, "").length < 9) {
@@ -250,10 +346,11 @@ export function CheckoutFlow({
     const first = Object.keys(found)[0];
     if (first) {
       document.getElementById(`checkout-${first}`)?.focus();
-      return;
+      return false;
     }
     setProblem(null);
     setStep("review");
+    return true;
   };
 
   const send = async () => {
@@ -263,40 +360,68 @@ export function CheckoutFlow({
       setCheckNudge((nudge) => nudge + 1);
       return;
     }
-    setSending(true);
+    setSending("order");
     setProblem(null);
+    setEarlier(null);
     // Opened now, while the tap still counts, so the browser does not block it.
     const whatsapp = window.open("", "_blank");
     if (whatsapp) {
       whatsapp.opener = null;
       whatsapp.document.title = "Saving your order";
     }
-    const result = await placeOrderAction({
+    const items = cart.lines.map(({ variantId, quantity }) => ({ variantId, quantity }));
+    // The same id until an order is known to be saved, so a repeat finds the first order.
+    const now = Date.now();
+    const current = submission.current ?? readSubmission(storeId);
+    const { id, at } =
+      current && isFresh(current, now) ? current : { id: crypto.randomUUID(), at: now };
+    keepSubmission({ id, at, cart: lines, sent: items });
+    const checkout = {
       slug,
-      lines: cart.lines.map((line) => ({ variantId: line.variantId, quantity: line.quantity })),
+      submissionId: id,
+      lines: items,
       details: order,
-      expectedTotal: total,
       buyingFor: prefill?.buyingAs?.id ?? null,
+    };
+    const result = await placeOrderAction({
+      ...checkout,
+      expectedTotal: total,
       turnstileToken: checkToken ?? undefined,
     }).catch(() => null);
-    setSending(false);
+    let answer: OrderAnswer | null = result?.ok ? result : null;
+    let lost: CheckOrderResult["status"] | null = null;
+    if (!result) {
+      // The answer was lost, not always the order.
+      setSending("check");
+      let check = await checkOrder(checkout);
+      if (check.status === "none") {
+        await new Promise((resolve) => window.setTimeout(resolve, recheckAfter));
+        check = await checkOrder(checkout);
+      }
+      lost = check.status;
+      if (check.status === "saved") answer = check.order;
+    }
+    setSending(null);
     // A token is good for one order: ask for a fresh one whatever happened.
     if (turnstileSiteKey) setCheckRound((round) => round + 1);
-    if (result?.ok) {
-      const opened = Boolean(whatsapp && result.whatsappUrl);
-      if (whatsapp && result.whatsappUrl) whatsapp.location.href = result.whatsappUrl;
+    if (answer && answer.earlier !== "changed") {
+      const opened = Boolean(whatsapp && answer.whatsappUrl);
+      if (whatsapp && answer.whatsappUrl) whatsapp.location.href = answer.whatsappUrl;
       else whatsapp?.close();
-      update(() => []);
-      setSent({ ...result, opened });
-      setStep("sent");
+      finish(answer, opened);
       return;
     }
     whatsapp?.close();
-    if (!result) {
-      // The reply was lost, not always the order: sending again could save it twice.
-      setProblem(
-        "We could not confirm your order. It may already be saved, so ask the store before you send it again.",
-      );
+    if (answer) {
+      setEarlier(answer);
+      return;
+    }
+    if (lost === "used" || (result && !result.ok && result.reason === "used")) {
+      setEarlier("another-account");
+      return;
+    }
+    if (!result || result.ok) {
+      setProblem(lost === "none" ? notSaved : cannotCheck);
       return;
     }
     if (result.reason === "invalid" && result.field) {
@@ -319,9 +444,18 @@ export function CheckoutFlow({
     }
   };
 
+  // The buyer has seen the earlier order and wants this one too.
+  const sendAsNew = () => {
+    // Details that need fixing keep the notice, and with it the way to the earlier order.
+    if (step === "details" && !toReview()) return;
+    keepSubmission(null);
+    setEarlier(null);
+    if (step === "review") void send();
+  };
+
   const action =
     step === "details" ? (
-      <Button size="lg" className="w-full" onClick={toReview}>
+      <Button size="lg" className="w-full" onClick={() => toReview()}>
         Review order
       </Button>
     ) : (
@@ -330,10 +464,14 @@ export function CheckoutFlow({
           size="lg"
           className="w-full aria-disabled:opacity-50"
           onClick={() => void send()}
-          aria-disabled={sending}
+          aria-disabled={sending !== null}
         >
           <WhatsAppMark />
-          {sending ? "Sending" : "Send order on WhatsApp"}
+          {sending === "order"
+            ? "Sending"
+            : sending === "check"
+              ? "Checking your order"
+              : "Send order on WhatsApp"}
         </Button>
         <p className="text-small text-text-secondary">
           Your order is saved in DEALER before WhatsApp opens.
@@ -348,14 +486,43 @@ export function CheckoutFlow({
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
           {problem ? (
-            <p
+            <div
               ref={alert}
               tabIndex={-1}
               role="alert"
               className="rounded-md bg-danger-bg px-4 py-3 text-body text-text outline-none"
             >
               {problem}
-            </p>
+            </div>
+          ) : earlier ? (
+            <div
+              ref={alert}
+              tabIndex={-1}
+              role="alert"
+              className="flex flex-col gap-3 rounded-md bg-warning-bg px-4 py-3 text-body text-text outline-none"
+            >
+              {earlier === "another-account" ? (
+                <p>{sentByAnother}</p>
+              ) : (
+                <p>
+                  Order <span className="font-mono">{earlier.number}</span> was already saved before
+                  your changes.
+                </p>
+              )}
+              <div className="flex flex-col gap-3 sm:flex-row">
+                {earlier === "another-account" ? null : (
+                  <a
+                    href={earlier.link}
+                    className={buttonClasses({ variant: "secondary", size: "lg" })}
+                  >
+                    View order
+                  </a>
+                )}
+                <Button variant="secondary" size="lg" onClick={sendAsNew}>
+                  Send as a new order
+                </Button>
+              </div>
+            </div>
           ) : null}
           {step === "details" ? (
             <Card>
@@ -466,7 +633,10 @@ export function CheckoutFlow({
         />
       </div>
       {/* On phones the action stays in reach at the bottom, above the footer. */}
-      <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-border bg-surface px-4 pt-4 pb-safe-bottom sm:hidden">
+      <div
+        data-bottom-bar
+        className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-border bg-surface px-4 pt-4 pb-safe-bottom sm:hidden"
+      >
         <div
           aria-hidden
           className="flex justify-between text-body-lg font-semibold text-text tabular-nums"

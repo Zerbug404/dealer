@@ -77,6 +77,7 @@ export const orders = pgTable(
     declineReason: text("decline_reason"),
     cancelReason: text("cancel_reason"),
     sessionId: uuid("session_id").notNull(),
+    // submission_id (migration 0028) is left out: the app role may not read it.
     submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     completedAt: timestamp("completed_at", { withTimezone: true }),
