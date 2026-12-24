@@ -51,7 +51,11 @@ export function StoreWindow() {
               <small>{product.unit}</small>
               <p>
                 <strong key={view}>Rs {rupees(view === 1 ? product.trade : product.retail)}</strong>
-                {view === 1 ? <s>Rs {rupees(product.retail)}</s> : null}
+                {view === 1 ? (
+                  <s>
+                    <span className="sr-only">Retail </span>Rs {rupees(product.retail)}
+                  </s>
+                ) : null}
               </p>
             </div>
           </li>

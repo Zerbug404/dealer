@@ -180,7 +180,7 @@ export const sell = {
 export const buy = {
   title: "Buy",
   line: "Every supplier. One place to order.",
-  /** The buyer's side of asking for a price, in the app's own words. */
+  /** The buyer's side of asking for a price. The app calls it a trade price. */
   asking: {
     store: "An importer’s store",
     steps: ["Asked", "Approved", "Ordered"],
@@ -193,10 +193,10 @@ export const buy = {
   },
   purchases: "Your purchases",
   suppliers: [
-    { kind: "importers", name: "Importer", status: "Pending", waiting: true },
-    { kind: "manufacturers", name: "Manufacturer", status: "Confirmed", waiting: false },
-    { kind: "wholesalers", name: "Wholesaler", status: "Completed", waiting: false },
-  ] satisfies { kind: Industry; name: string; status: string; waiting: boolean }[],
+    { kind: "importers", name: "Importer", status: "Pending" },
+    { kind: "manufacturers", name: "Manufacturer", status: "Confirmed" },
+    { kind: "wholesalers", name: "Wholesaler", status: "Completed" },
+  ] satisfies { kind: Industry; name: string; status: string }[],
   points: [
     "Ask each supplier for your price",
     "Send orders by WhatsApp",
@@ -229,8 +229,8 @@ export const grow = {
     {
       /** Without labels, the columns are the goods the visitor chose. */
       name: "Best sellers",
-      note: "Sold in the last 30 days. Sample figures.",
-      values: [1840, 1260, 720, 415],
+      note: "Confirmed sales in Rs, last 30 days. Sample figures.",
+      values: [486_000, 312_000, 174_000, 96_000],
       labels: null,
     },
   ],

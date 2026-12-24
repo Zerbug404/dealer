@@ -15,7 +15,7 @@ export function Purchases() {
   return (
     <div className={styles.suppliers}>
       <h3>{buy.purchases}</h3>
-      {buy.suppliers.map(({ kind, name, status, waiting }, index) => (
+      {buy.suppliers.map(({ kind, name, status }, index) => (
         <details key={kind} name="suppliers" open={index === 0}>
           <summary>
             <i>
@@ -23,7 +23,7 @@ export function Purchases() {
             </i>
             <div>
               <h4>{name}</h4>
-              <p data-waiting-seller={waiting || undefined}>{status}</p>
+              <p data-status={status}>{status}</p>
             </div>
             <b>Rs {rupees(total(orders[index] ?? []))}</b>
             <ChevronDown aria-hidden="true" />

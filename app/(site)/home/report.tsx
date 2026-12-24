@@ -25,7 +25,7 @@ export function Report() {
         />
         <small>{report.note}</small>
       </div>
-      <ul className={styles.columns} data-arrive>
+      <ul className={styles.columns} data-goods={!report.labels || undefined} data-arrive>
         {report.values.map((value, position) => {
           const product = report.labels ? null : trade.products[position];
           return (

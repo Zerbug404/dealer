@@ -43,7 +43,11 @@ export function PriceRequest() {
             <strong key={String(approved)}>
               Rs {rupees(approved ? product.trade : product.retail)}
             </strong>
-            {approved ? <s>Rs {rupees(product.retail)}</s> : null}
+            {approved ? (
+              <s>
+                <span className="sr-only">Retail </span>Rs {rupees(product.retail)}
+              </s>
+            ) : null}
           </p>
         </div>
       </div>
