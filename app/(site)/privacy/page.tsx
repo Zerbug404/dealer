@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="22 Dec 2026">
+    <LegalPage title="Privacy policy" updated="24 Dec 2026">
       <LegalSection title="Summary">
         <p>
           DEALER keeps the personal data it needs to run accounts, stores and orders, and nothing
