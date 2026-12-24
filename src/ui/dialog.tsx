@@ -71,8 +71,9 @@ function Header({
   );
 }
 
+/** Same layer as the panels, so a question asked from a panel dims that panel too. */
 function Overlay() {
-  return <DialogPrimitive.Overlay className="fixed inset-0 z-40 animate-fade-in bg-scrim" />;
+  return <DialogPrimitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim" />;
 }
 
 /** Centred dialog for short decisions and small forms. */

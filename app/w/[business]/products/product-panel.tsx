@@ -2,19 +2,29 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type Ref } from "react";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { saveProductAction } from "@/modules/catalog/actions";
+import {
+  describeChanges,
+  draftOf,
+  emptyVariant,
+  mergeDrafts,
+  sameDraft,
+  valuesOf,
+  type Names,
+  type ProductDraft,
+  type VariantDraft,
+} from "@/modules/catalog/product-draft";
 import type { EditableProduct } from "@/modules/catalog/products";
 import type { CategoryOption } from "@/modules/catalog/queries";
-import type { EnteredPrices } from "@/modules/pricing/price-entries";
 import type { PriceListRow } from "@/modules/pricing/price-lists";
 import { formatPercentOff, resolvePrices } from "@/modules/pricing/rules";
-import { generateSku, maxOptionsPerProduct, parseWholeNumber } from "@/modules/catalog/rules";
+import { generateSku, maxOptionsPerProduct } from "@/modules/catalog/rules";
 import { fieldErrors, maxVariantsPerProduct, productInput } from "@/modules/catalog/validation";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
-import { Dialog, DialogClose, SidePanelContent } from "@/ui/dialog";
+import { Dialog, DialogClose, DialogContent, SidePanelContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
@@ -22,74 +32,9 @@ import { Select } from "@/ui/select";
 import { useToast } from "@/ui/toast";
 import { ProductImages } from "./product-images";
 
-type VariantDraft = {
-  key: string;
-  id?: string;
-  sku: string;
-  barcode: string;
-  /** Option values, in the order of the option names. */
-  values: string[];
-  price: string;
-  /** Entered prices as typed, by price list id. Empty means the list's rule. */
-  prices: Record<string, string>;
-  stock: string;
-  low: string;
-};
-
-let nextKey = 1;
-const newKey = () => `v${nextKey++}`;
-
-function moneyText(cents: number) {
-  return formatMoney(cents).replace(/^Rs /, "").replace(/,/g, "");
-}
-
-function emptyVariant(optionCount = 0): VariantDraft {
-  return {
-    key: newKey(),
-    sku: "",
-    barcode: "",
-    values: Array.from({ length: optionCount }, () => ""),
-    price: "",
-    prices: {},
-    stock: "",
-    low: "",
-  };
-}
-
-function draftsFrom(
-  product: EditableProduct | null,
-  entered: Record<string, EnteredPrices>,
-): VariantDraft[] {
-  if (!product) return [emptyVariant()];
-  return product.variants.map((variant) => ({
-    key: newKey(),
-    id: variant.id,
-    sku: variant.sku,
-    barcode: variant.barcode,
-    values: product.optionNames.map((option) => variant.options[option] ?? ""),
-    price: moneyText(variant.retailPrice),
-    prices: Object.fromEntries(
-      Object.entries(entered[variant.id] ?? {}).map(([listId, cents]) => [
-        listId,
-        moneyText(cents),
-      ]),
-    ),
-    stock: variant.stockQty === null ? "" : String(variant.stockQty),
-    low: variant.lowStockLevel === null ? "" : String(variant.lowStockLevel),
-  }));
-}
-
-/** A number typed in a field: null when empty, NaN when not a whole number. */
-function wholeNumber(text: string) {
-  const value = parseWholeNumber(text);
-  return value === null ? null : value;
-}
-
 type PanelProps = {
   slug: string;
   product: EditableProduct | null;
-  /** Entered prices of the product's variants, by variant id. */
-  enteredPrices: Record<string, EnteredPrices>;
   categories: CategoryOption[];
   /** The business's price lists besides Retail. */
   priceLists: PriceListRow[];
@@ -98,14 +43,7 @@ type PanelProps = {
 };
 
 /** Side panel to add a product or edit one, with its variants. */
-export function ProductPanel({
-  slug,
-  product,
-  enteredPrices,
-  categories,
-  priceLists,
-  closeHref,
-}: PanelProps) {
+export function ProductPanel({ slug, product, categories, priceLists, closeHref }: PanelProps) {
   const router = useRouter();
   const toast = useToast();
   const formId = useId();
@@ -124,20 +62,43 @@ export function ProductPanel({
     });
   }
 
-  const [name, setName] = useState(product?.name ?? "");
-  const [description, setDescription] = useState(product?.description ?? "");
-  const [categoryId, setCategoryId] = useState(product?.categoryId ?? "");
-  const [brand, setBrand] = useState(product?.brand ?? "");
-  const [tag, setTag] = useState(product?.tag ?? "");
-  const [unit, setUnit] = useState(product?.unit ?? "piece");
-  const [packSize, setPackSize] = useState(String(product?.packSize ?? 1));
-  const [minOrderQty, setMinOrderQty] = useState(String(product?.minOrderQty ?? 1));
-  const [status, setStatus] = useState(product?.status ?? "active");
-  const [featured, setFeatured] = useState(product?.featured ?? false);
-  const [optionNames, setOptionNames] = useState<string[]>(product?.optionNames ?? []);
-  const [variants, setVariants] = useState<VariantDraft[]>(() =>
-    draftsFrom(product, enteredPrices),
-  );
+  // The version the form was opened with. The product prop moves on whenever the
+  // page refreshes (after adding a photo, say); this moves only with the form.
+  const [opened, setOpened] = useState(product);
+  const [draft, setDraft] = useState<ProductDraft>(() => draftOf(product));
+  const set = (change: Partial<ProductDraft>) => setDraft((current) => ({ ...current, ...change }));
+  const { optionNames, variants } = draft;
+  const setVariants = (next: (current: VariantDraft[]) => VariantDraft[]) =>
+    setDraft((current) => ({ ...current, variants: next(current.variants) }));
+  // A category deleted meanwhile is no longer in the list, so the field shows none.
+  const categoryId = categories.some((category) => category.id === draft.categoryId)
+    ? draft.categoryId
+    : "";
+
+  // The newest version, after a save was refused because the product changed.
+  const [latest, setLatest] = useState<EditableProduct | null>(null);
+  // What the newest version has instead, by field, after its values were taken over.
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [remarks, setRemarks] = useState<string[] | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const focusNotice = () => requestAnimationFrame(() => noticeRef.current?.focus());
+
+  const names: Names = {
+    // A category or list deleted meanwhile keeps its name for the message.
+    categories: useKeptNames(categories),
+    priceLists: useKeptNames(priceLists),
+  };
+
+  const typed = !sameDraft(draft, draftOf(opened));
+  const [discarding, setDiscarding] = useState(false);
+  const keepEditing = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!typed) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [typed]);
+
   const hasOptions = optionNames.length > 0;
 
   const clearError = (path: string) =>
@@ -149,6 +110,22 @@ export function ProductPanel({
     });
 
   const close = () => router.replace(closeHref, { scroll: false });
+  /** Outside click, Escape, X and Cancel: asks first when something was typed. */
+  const requestClose = () => (typed ? setDiscarding(true) : close());
+
+  /** The newest values, with the person's edits on top, to check and save. */
+  function takeNewestVersion() {
+    if (!latest) return;
+    const merged = mergeDrafts(draftOf(opened), draft, draftOf(latest), names);
+    setOpened(latest);
+    setLatest(null);
+    setDraft(merged.draft);
+    setNotes(merged.notes);
+    setRemarks(merged.remarks);
+    setErrors({});
+    setFormError(null);
+    focusNotice();
+  }
 
   const updateVariant = (key: string, change: Partial<VariantDraft>) =>
     setVariants((current) =>
@@ -156,12 +133,12 @@ export function ProductPanel({
     );
 
   function renameOption(index: number, next: string) {
-    setOptionNames((current) => current.map((item, i) => (i === index ? next : item)));
+    set({ optionNames: optionNames.map((item, i) => (i === index ? next : item)) });
   }
 
   function removeOption(index: number) {
     const remaining = optionNames.filter((_, i) => i !== index);
-    setOptionNames(remaining);
+    set({ optionNames: remaining });
     setVariants((current) => {
       const next = current.map((variant) => ({
         ...variant,
@@ -173,14 +150,16 @@ export function ProductPanel({
   }
 
   function addOption() {
-    setOptionNames((current) => [...current, current.includes("Colour") ? "Style" : "Colour"]);
+    set({
+      optionNames: [...optionNames, optionNames.includes("Colour") ? "Style" : "Colour"],
+    });
     setVariants((current) =>
       current.map((variant) => ({ ...variant, values: [...variant.values, ""] })),
     );
   }
 
   function toggleOptions(on: boolean) {
-    setOptionNames(on ? ["Size"] : []);
+    set({ optionNames: on ? ["Size"] : [] });
     setVariants((current) =>
       (on ? current : current.slice(0, 1)).map((variant) => ({
         ...variant,
@@ -192,46 +171,18 @@ export function ProductPanel({
   function submit() {
     setFormError(null);
     // An empty SKU is made from the name and options, so the person sees it.
+    const { name } = draft;
     const filled = variants.map((variant) =>
       variant.sku.trim() || !name.trim()
         ? variant
-        : {
-            ...variant,
-            sku: generateSku(name, variant.values),
-          },
+        : { ...variant, sku: generateSku(name, variant.values) },
     );
-    setVariants(filled);
-    const values = {
-      name,
-      description,
-      categoryId: categoryId || null,
-      brand,
-      tag,
-      unit,
-      packSize: wholeNumber(packSize) ?? Number.NaN,
-      minOrderQty: wholeNumber(minOrderQty) ?? Number.NaN,
-      status,
-      featured,
-      optionNames: optionNames.map((option) => option.trim()),
-      variants: filled.map((variant) => ({
-        ...(variant.id ? { id: variant.id } : {}),
-        sku: variant.sku,
-        barcode: variant.barcode,
-        options: Object.fromEntries(
-          optionNames.map((option, i) => [option.trim(), (variant.values[i] ?? "").trim()]),
-        ),
-        retailPrice:
-          variant.price.trim() === "" ? Number.NaN : (parseMoney(variant.price) ?? Number.NaN),
-        stockQty: wholeNumber(variant.stock),
-        lowStockLevel: wholeNumber(variant.low),
-        prices: Object.fromEntries(
-          priceLists.flatMap((list) => {
-            const text = (variant.prices[list.id] ?? "").trim();
-            return text === "" ? [] : [[list.id, parseMoney(text) ?? Number.NaN]];
-          }),
-        ),
-      })),
-    };
+    const sent = { ...draft, categoryId, variants: filled };
+    setDraft(sent);
+    const values = valuesOf(
+      sent,
+      priceLists.map((list) => list.id),
+    );
     const parsed = productInput.safeParse(values);
     if (!parsed.success) {
       const found = fieldErrors(parsed.error);
@@ -246,8 +197,22 @@ export function ProductPanel({
     }
     setErrors({});
     startTransition(async () => {
-      const result = await saveProductAction(slug, product?.id ?? null, parsed.data);
-      if (result.ok) {
+      const result = await saveProductAction(
+        slug,
+        product?.id ?? null,
+        parsed.data,
+        opened?.version ?? null,
+      ).catch(() => null);
+      if (!result) {
+        showErrors(
+          {},
+          "No answer came back, so this may not be saved. Check your connection and save again.",
+        );
+      } else if (!result.ok && result.latest) {
+        setRemarks(null);
+        setLatest(result.latest);
+        focusNotice();
+      } else if (result.ok) {
         toast({ tone: "success", title: product ? "Product saved" : "Product added" });
         close();
       } else {
@@ -260,7 +225,7 @@ export function ProductPanel({
   const variantError = (index: number, field: string) => errors[`variants.${index}.${field}`];
 
   return (
-    <Dialog open onOpenChange={(open) => (open ? null : close())}>
+    <Dialog open onOpenChange={(open) => (open ? null : requestClose())}>
       <SidePanelContent
         title={product ? "Edit product" : "Add product"}
         description={product ? product.name : "Details, options and Retail prices."}
@@ -285,6 +250,30 @@ export function ProductPanel({
             submit();
           }}
         >
+          {latest ? (
+            <ChangedNotice
+              ref={noticeRef}
+              changes={describeChanges(draftOf(opened), draftOf(latest), names)}
+              onUseNewest={takeNewestVersion}
+            />
+          ) : remarks ? (
+            <div
+              ref={noticeRef}
+              tabIndex={-1}
+              role="status"
+              className="flex flex-col gap-2 rounded-md bg-warning-bg px-4 py-3 text-body text-text"
+            >
+              <p>
+                This is the newest version with your edits.{" "}
+                {Object.keys(notes).length > 0
+                  ? "Check the fields marked “Also changed”, then save."
+                  : "Check it, then save."}
+              </p>
+              {remarks.map((remark) => (
+                <p key={remark}>{remark}</p>
+              ))}
+            </div>
+          ) : null}
           {formError ? (
             <p
               role="alert"
@@ -300,12 +289,12 @@ export function ProductPanel({
             <h3 id={`${formId}-details`} className="text-body font-semibold text-text">
               Details
             </h3>
-            <Field id={fieldId("name")} label="Name" error={errors.name}>
+            <Field id={fieldId("name")} label="Name" error={errors.name} note={notes.name}>
               <Input
-                value={name}
+                value={draft.name}
                 onChange={(event) => {
                   clearError("name");
-                  setName(event.target.value);
+                  set({ name: event.target.value });
                 }}
                 maxLength={200}
               />
@@ -315,23 +304,29 @@ export function ProductPanel({
               label="Description"
               hint="Optional"
               error={errors.description}
+              note={notes.description}
             >
               <Textarea
-                value={description}
+                value={draft.description}
                 onChange={(event) => {
                   clearError("description");
-                  setDescription(event.target.value);
+                  set({ description: event.target.value });
                 }}
                 maxLength={5000}
               />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id={fieldId("categoryId")} label="Category" error={errors.categoryId}>
+              <Field
+                id={fieldId("categoryId")}
+                label="Category"
+                error={errors.categoryId}
+                note={notes.categoryId}
+              >
                 <Select
                   value={categoryId}
                   onChange={(event) => {
                     clearError("categoryId");
-                    setCategoryId(event.target.value);
+                    set({ categoryId: event.target.value });
                   }}
                 >
                   <option value="">No category</option>
@@ -342,12 +337,18 @@ export function ProductPanel({
                   ))}
                 </Select>
               </Field>
-              <Field id={fieldId("brand")} label="Brand" hint="Optional" error={errors.brand}>
+              <Field
+                id={fieldId("brand")}
+                label="Brand"
+                hint="Optional"
+                error={errors.brand}
+                note={notes.brand}
+              >
                 <Input
-                  value={brand}
+                  value={draft.brand}
                   onChange={(event) => {
                     clearError("brand");
-                    setBrand(event.target.value);
+                    set({ brand: event.target.value });
                   }}
                   maxLength={80}
                 />
@@ -357,12 +358,13 @@ export function ProductPanel({
                 label="Unit"
                 hint="Such as piece, box or kg"
                 error={errors.unit}
+                note={notes.unit}
               >
                 <Input
-                  value={unit}
+                  value={draft.unit}
                   onChange={(event) => {
                     clearError("unit");
-                    setUnit(event.target.value);
+                    set({ unit: event.target.value });
                   }}
                   maxLength={20}
                 />
@@ -372,33 +374,44 @@ export function ProductPanel({
                 label="Tag"
                 hint="Optional, such as New"
                 error={errors.tag}
+                note={notes.tag}
               >
                 <Input
-                  value={tag}
+                  value={draft.tag}
                   onChange={(event) => {
                     clearError("tag");
-                    setTag(event.target.value);
+                    set({ tag: event.target.value });
                   }}
                   maxLength={40}
                 />
               </Field>
-              <Field id={fieldId("packSize")} label="Pack size" error={errors.packSize}>
+              <Field
+                id={fieldId("packSize")}
+                label="Pack size"
+                error={errors.packSize}
+                note={notes.packSize}
+              >
                 <Input
                   inputMode="numeric"
-                  value={packSize}
+                  value={draft.packSize}
                   onChange={(event) => {
                     clearError("packSize");
-                    setPackSize(event.target.value);
+                    set({ packSize: event.target.value });
                   }}
                 />
               </Field>
-              <Field id={fieldId("minOrderQty")} label="Minimum order" error={errors.minOrderQty}>
+              <Field
+                id={fieldId("minOrderQty")}
+                label="Minimum order"
+                error={errors.minOrderQty}
+                note={notes.minOrderQty}
+              >
                 <Input
                   inputMode="numeric"
-                  value={minOrderQty}
+                  value={draft.minOrderQty}
                   onChange={(event) => {
                     clearError("minOrderQty");
-                    setMinOrderQty(event.target.value);
+                    set({ minOrderQty: event.target.value });
                   }}
                 />
               </Field>
@@ -408,8 +421,8 @@ export function ProductPanel({
                 hint="Hidden products stay off your store"
               >
                 <Select
-                  value={status}
-                  onChange={(event) => setStatus(event.target.value as "active" | "hidden")}
+                  value={draft.status}
+                  onChange={(event) => set({ status: event.target.value as "active" | "hidden" })}
                 >
                   <option value="active">Active</option>
                   <option value="hidden">Hidden</option>
@@ -420,8 +433,8 @@ export function ProductPanel({
               id={fieldId("featured")}
               label="Featured"
               description="Shown in the Featured section of your store home."
-              checked={featured}
-              onChange={(event) => setFeatured(event.target.checked)}
+              checked={draft.featured}
+              onChange={(event) => set({ featured: event.target.checked })}
             />
           </section>
 
@@ -445,6 +458,11 @@ export function ProductPanel({
               checked={hasOptions}
               onChange={(event) => toggleOptions(event.target.checked)}
             />
+            {notes.optionNames ? (
+              <p className="text-small font-medium wrap-anywhere text-warning">
+                Options: {notes.optionNames}
+              </p>
+            ) : null}
 
             {hasOptions ? (
               <div className="flex flex-col gap-3">
@@ -454,6 +472,7 @@ export function ProductPanel({
                       id={fieldId(`optionNames.${index}`)}
                       label={`Option ${index + 1}`}
                       error={errors[`optionNames.${index}`]}
+                      note={notes[`optionNames.${index}`]}
                       className="flex-1"
                     >
                       <Input
@@ -524,6 +543,7 @@ export function ProductPanel({
                             variantError(index, `options.${option.trim()}`) ??
                             variantError(index, "options")
                           }
+                          note={notes[`${variant.key}.option${optionIndex}`]}
                         >
                           <Input
                             value={variant.values[optionIndex] ?? ""}
@@ -543,6 +563,7 @@ export function ProductPanel({
                         label="SKU"
                         hint="Made from the name if left empty"
                         error={variantError(index, "sku")}
+                        note={notes[`${variant.key}.sku`]}
                       >
                         <Input
                           className="font-mono"
@@ -559,6 +580,7 @@ export function ProductPanel({
                         label="Barcode"
                         hint="Optional"
                         error={variantError(index, "barcode")}
+                        note={notes[`${variant.key}.barcode`]}
                       >
                         <Input
                           value={variant.barcode}
@@ -573,6 +595,7 @@ export function ProductPanel({
                         id={fieldId(`variants.${index}.retailPrice`)}
                         label="Retail price (Rs)"
                         error={variantError(index, "retailPrice")}
+                        note={notes[`${variant.key}.price`]}
                       >
                         <Input
                           inputMode="decimal"
@@ -589,6 +612,7 @@ export function ProductPanel({
                         label="Stock"
                         hint="Optional"
                         error={variantError(index, "stockQty")}
+                        note={notes[`${variant.key}.stock`]}
                       >
                         <Input
                           inputMode="numeric"
@@ -605,6 +629,7 @@ export function ProductPanel({
                         label="Low stock at"
                         hint="Optional"
                         error={variantError(index, "lowStockLevel")}
+                        note={notes[`${variant.key}.low`]}
                       >
                         <Input
                           inputMode="numeric"
@@ -623,6 +648,7 @@ export function ProductPanel({
                         draft={variant}
                         fieldId={(listId) => fieldId(`variants.${index}.prices.${listId}`)}
                         error={(listId) => variantError(index, `prices.${listId}`)}
+                        note={(listId) => notes[`${variant.key}.prices.${listId}`]}
                         onChange={(listId, text) => {
                           clearError(`variants.${index}.prices.${listId}`);
                           updateVariant(variant.key, {
@@ -667,8 +693,80 @@ export function ProductPanel({
             </section>
           )}
         </div>
+        <Dialog open={discarding} onOpenChange={setDiscarding}>
+          <DialogContent
+            title="Discard your changes?"
+            description={
+              product ? "What you changed is not saved." : "The product you typed is not saved."
+            }
+            onOpenAutoFocus={(event) => {
+              // Start on the safe choice.
+              event.preventDefault();
+              keepEditing.current?.focus();
+            }}
+            footer={
+              <>
+                <DialogClose asChild>
+                  <Button variant="secondary" ref={keepEditing}>
+                    Keep editing
+                  </Button>
+                </DialogClose>
+                <Button variant="danger" onClick={close}>
+                  Discard
+                </Button>
+              </>
+            }
+          />
+        </Dialog>
       </SidePanelContent>
     </Dialog>
+  );
+}
+
+/** Names by id, remembering those that have since left the list. */
+function useKeptNames(items: readonly { id: string; name: string }[]): Record<string, string> {
+  const [first] = useState(items);
+  return Object.fromEntries([...first, ...items].map((item) => [item.id, item.name]));
+}
+
+/** Differences shown before the rest is folded into a count. */
+const shownChanges = 8;
+
+/** Said when a save was refused: what changed, and the way to go on without losing edits. */
+function ChangedNotice({
+  ref,
+  changes,
+  onUseNewest,
+}: {
+  ref: Ref<HTMLDivElement>;
+  changes: string[];
+  onUseNewest: () => void;
+}) {
+  const more = changes.length - shownChanges;
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="alert"
+      className="flex flex-col gap-3 rounded-md bg-warning-bg px-4 py-3 text-body text-text"
+    >
+      <p className="font-medium">
+        This product changed while you had it open. Nothing was saved yet.
+      </p>
+      <ul className="flex list-disc flex-col gap-1 pl-5 wrap-anywhere">
+        {changes.slice(0, shownChanges).map((change, index) => (
+          <li key={index}>{change}</li>
+        ))}
+        {more > 0 ? <li>And {more} more</li> : null}
+      </ul>
+      <Button
+        variant="secondary"
+        className="self-start max-sm:h-auto max-sm:min-h-touch max-sm:py-2 max-sm:whitespace-normal"
+        onClick={onUseNewest}
+      >
+        Use the newest version and keep my edits
+      </Button>
+    </div>
   );
 }
 
@@ -692,12 +790,14 @@ function ListPrices({
   draft,
   fieldId,
   error,
+  note,
   onChange,
 }: {
   lists: PriceListRow[];
   draft: VariantDraft;
   fieldId: (listId: string) => string;
   error: (listId: string) => string | undefined;
+  note: (listId: string) => string | undefined;
   onChange: (listId: string, text: string) => void;
 }) {
   return (
@@ -715,6 +815,7 @@ function ListPrices({
               label={`${list.name} (Rs)`}
               hint={text.trim() === "" ? ruleHint(list, draft.price) : undefined}
               error={error(list.id)}
+              note={note(list.id)}
             >
               <Input
                 inputMode="decimal"

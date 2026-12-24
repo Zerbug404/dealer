@@ -378,7 +378,6 @@ async function Products({
           key="new"
           slug={business.slug}
           product={null}
-          enteredPrices={{}}
           categories={categories}
           priceLists={priceLists}
           closeHref={listHref}
@@ -554,19 +553,7 @@ async function EditPanel({
 }) {
   const product = await getProductForEdit(businessId, userId, productId);
   if (!product) return <ProductPanelMissing closeHref={props.closeHref} />;
-  const entered = await enteredPricesFor(
-    businessId,
-    userId,
-    product.variants.map((variant) => variant.id),
-  );
-  return (
-    <ProductPanel
-      key={product.id}
-      product={product}
-      enteredPrices={Object.fromEntries(entered)}
-      {...props}
-    />
-  );
+  return <ProductPanel key={product.id} product={product} {...props} />;
 }
 
 function ProductsSkeleton() {
