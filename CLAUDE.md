@@ -26,7 +26,7 @@ Philosophy: **build small, build properly, upgrade by need.** Build only what th
 
 ## Stack
 
-Next.js (App Router, TypeScript strict) · Supabase (PostgreSQL, Auth with Google, Storage; live: `dealer-production`, `nlbqzianklwhafqoakii`; development: `dealer-development`, `qalgqcwdfeiemnztmstd`; both in Singapore) · Drizzle ORM · Zod · Tailwind CSS + Radix primitives · TanStack Table · Recharts · Inngest · ExcelJS + Papa Parse · React PDF · Resend · Cloudflare Turnstile · Sentry · Vitest + Playwright · Vercel.
+Next.js (App Router, TypeScript strict) · Supabase (PostgreSQL, Auth with Google, Storage; live: `dealer-production`, `nlbqzianklwhafqoakii`; development: `dealer-development`, `qalgqcwdfeiemnztmstd`; both in Singapore) · Drizzle ORM · Zod · Tailwind CSS + Radix primitives · Recharts · ExcelJS + Papa Parse · React PDF · Resend · Cloudflare Turnstile · Sentry · Vitest + Playwright · Vercel.
 
 ## Layout (target)
 
