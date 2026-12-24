@@ -19,6 +19,8 @@ Into a new project, in the order `restore-test.mjs` uses: `roles.sql`, `prepare.
 
 A backup also brings back customer details that were deleted after it was made. Before anyone uses the restored project, delete them again: look for orders whose activity has a `customer_deleted` entry in the old project, or at the requests received since the backup.
 
+It also brings back order links that a seller replaced after it was made. Replace them again before reopening: look for `link_replaced` entries in the old project's order activity. If that list is lost, ask each seller.
+
 If a project has tables that belong to other roles (the old dealer-lk does; production does not), the restore test gives its login administrator rights inside the throwaway database, which a hosted project does not allow. A real restore of such a backup would first need each of those roles to get `create` on its schema.
 
 ## What a backup leaves out

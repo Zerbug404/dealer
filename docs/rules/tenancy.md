@@ -14,4 +14,4 @@ The most expensive mistake in this product is one business seeing another busine
 5. **IDs in URLs are never trusted.** A product, order or price list id from a request is always looked up inside the current business.
 6. **Cross-business tests are required** for every new table, server action and route: create business A and business B, act as a member of A, and assert that B's rows are invisible and unchangeable. Use the `tenant-isolation-tests` skill.
 7. **Trade access is the only sanctioned cross-business read.** A buyer business sees a seller's prices for exactly one price list, resolved on the server.
-8. **Order links** (`/o/{token}`) use a 32-byte random token and show only buyer-safe fields. They never expose internal notes or other orders.
+8. **Order links** (`/o/{token}`) use a 32-byte random token. The database decides who sees the full order (decision 0030); the link alone gives a short view. They never expose internal notes or other orders. `order_access` (recognised browsers) has `business_id`, RLS and no grants: only definer functions reach it.

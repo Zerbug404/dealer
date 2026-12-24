@@ -40,6 +40,8 @@ export const orderActivityKinds = [
   "payment_voided",
   // Written by app.delete_guest_order_details (migration 0022).
   "customer_deleted",
+  // Written by app.replace_order_link (migration 0029).
+  "link_replaced",
 ] as const;
 export type OrderActivityKind = (typeof orderActivityKinds)[number];
 
