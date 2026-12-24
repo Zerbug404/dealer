@@ -21,7 +21,14 @@ import {
   maxLineQuantity,
   orderPhone,
 } from "./rules";
-import { InvalidOrderError, submitOrder, type SubmitRefusal } from "./submit";
+import {
+  findSubmission,
+  InvalidOrderError,
+  submitOrder,
+  type OrderDetails,
+  type SubmitRefusal,
+  type SubmitResult,
+} from "./submit";
 
 /** As app.is_clean_text: no control characters (newlines when allowed), no direction overrides. */
 function isCleanText(value: string, allowNewlines: boolean): boolean {
@@ -34,6 +41,11 @@ const text = (max: number, what: string) =>
 
 const placeOrderInput = z.object({
   slug: z.string().max(60).regex(storeSlugPattern),
+  /**
+   * Made by the browser for each checkout, so sending it again never saves a second order
+   * (decision 0028). Missing only from a page opened before this existed.
+   */
+  submissionId: z.uuid().optional(),
   lines: z
     .array(
       z.object({ variantId: z.uuid(), quantity: z.number().int().min(1).max(maxLineQuantity) }),
@@ -90,24 +102,69 @@ const placeOrderInput = z.object({
 
 export type PlaceOrderInput = z.input<typeof placeOrderInput>;
 
+export type OrderAnswer = {
+  number: string;
+  link: string;
+  /** Opens the store's WhatsApp chat with the order message; null without a number. */
+  whatsappUrl: string | null;
+  /**
+   * Set when this checkout had already saved the order: "same" when it holds what the page
+   * sent, "changed" when the buyer changed something after it was saved.
+   */
+  earlier: "same" | "changed" | null;
+};
+
 export type PlaceOrderResult =
-  | {
-      ok: true;
-      number: string;
-      link: string;
-      /** Opens the store's WhatsApp chat with the order message; null without a number. */
-      whatsappUrl: string | null;
-    }
+  | ({ ok: true } & OrderAnswer)
   | {
       ok: false;
-      reason: SubmitRefusal | "invalid" | "own-store" | "buyer" | "check" | "check-unavailable";
+      reason:
+        SubmitRefusal | "used" | "invalid" | "own-store" | "buyer" | "check" | "check-unavailable";
       field?: string;
       message?: string;
     };
 
+const checkOrderInput = placeOrderInput.pick({ slug: true, lines: true }).extend({
+  submissionId: z.uuid(),
+  buyingFor: z.uuid().nullable(),
+  /** Null when the page was reopened and no longer has them. */
+  details: placeOrderInput.shape.details.nullable(),
+});
+
+export type CheckOrderInput = z.input<typeof checkOrderInput>;
+
+export type CheckOrderResult =
+  | { status: "saved"; order: OrderAnswer }
+  /** Nothing was saved, an order this person may not see has the id, or no answer. */
+  | { status: "none" | "used" | "unknown" };
+
+/**
+ * Tells a checkout whose answer was lost whether its order was saved. Only the browser that
+ * made the submission id has it, and a signed-in person's order is shown only to them.
+ */
+export async function checkOrderAction(input: CheckOrderInput): Promise<CheckOrderResult> {
+  const parsed = checkOrderInput.safeParse(input);
+  if (!parsed.success) return { status: "unknown" };
+  const { slug, submissionId, buyingFor, lines, details } = parsed.data;
+  const store = await loadStore(slug);
+  if (!store) return { status: "unknown" };
+  const found = await findSubmission({
+    userId: (await getCurrentUser())?.id ?? null,
+    storeSlug: store.slug,
+    submissionId,
+    buyerBusinessId: buyingFor,
+    lines,
+    details: details && storedDetails(details),
+  });
+  if (found.outcome === "refused") return { status: "unknown" };
+  if (found.outcome !== "saved") return { status: found.outcome };
+  return { status: "saved", order: orderAnswer(store, found, await answerParts(store.slug)) };
+}
+
 /**
  * Saves the buyer's order and returns the WhatsApp link to send it. The order exists
- * before WhatsApp opens. A signed-in person orders for the business they buy as.
+ * before WhatsApp opens. A signed-in person orders for the business they buy as. Sending the
+ * same checkout again gives back the order it already saved.
  */
 export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrderResult> {
   const parsed = placeOrderInput.safeParse(input);
@@ -120,11 +177,28 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
       message: issue?.message,
     };
   }
-  const { slug, lines, details, expectedTotal, buyingFor, turnstileToken } = parsed.data;
+  const { slug, submissionId, lines, details, expectedTotal, buyingFor, turnstileToken } =
+    parsed.data;
   const store = await loadStore(slug);
   if (!store) return { ok: false, reason: "refused" };
 
   const user = await getCurrentUser();
+  // An order this checkout already saved comes first: its security check is used up, and the
+  // store's prices, stock or limits may have changed since.
+  if (submissionId) {
+    const found = await findSubmission({
+      userId: user?.id ?? null,
+      storeSlug: store.slug,
+      submissionId,
+      buyerBusinessId: buyingFor ?? null,
+      lines,
+      details: storedDetails(details),
+    });
+    if (found.outcome === "saved") {
+      return { ok: true, ...orderAnswer(store, found, await answerParts(store.slug)) };
+    }
+    if (found.outcome !== "none") return { ok: false, reason: found.outcome };
+  }
   // Guests prove they are a person first. Signed-in buyers already did, with Google.
   if (!user) {
     const check = await verifyTurnstile(turnstileToken);
@@ -148,15 +222,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
     }
   }
   // Read before saving, so nothing after the save can fail and invite a second order.
-  const [origin, template] = await Promise.all([
-    siteOrigin(),
-    withStore(store.slug, getStoreCheckout)
-      .then((checkout) => checkout.messageTemplate)
-      .catch((error) => {
-        if (error instanceof NotFoundError) return null;
-        throw error;
-      }),
-  ]);
+  const parts = await answerParts(store.slug);
   // Checkout lives under /{slug}, the cookie's path, so this is this store's session.
   // The store's visit session groups the order with the visit for analytics and limits
   // repeated submits. It never identifies the buyer.
@@ -171,25 +237,60 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
       storeSlug: store.slug,
       sessionId,
       lines,
-      details: { ...details, phone: orderPhone(details.phone)! },
+      details: storedDetails(details),
       expectedTotal,
+      submissionId: submissionId ?? null,
     });
   } catch (error) {
     if (error instanceof InvalidOrderError) return { ok: false, reason: "invalid" };
     throw error;
   }
-  if (result.outcome !== "created") return { ok: false, reason: result.outcome };
+  if (result.outcome !== "created" && result.outcome !== "saved") {
+    return { ok: false, reason: result.outcome };
+  }
+  // Once the buyer has their answer, so email never delays or fails an order. An order saved
+  // by an earlier send had its email then.
+  if (result.outcome === "created") after(() => sendNewOrderEmail(result.token, parts.origin));
+  return { ok: true, ...orderAnswer(store, result, parts) };
+}
 
-  const number = formatOrderNumber(result.prefix, result.number);
-  const link = `${origin}/o/${result.token}`;
-  // Once the buyer has their answer, so email never delays or fails an order.
-  after(() => sendNewOrderEmail(result.token, origin));
-  const message = checkoutMessage(template ?? defaultMessageTemplate, {
+/** The details as the database takes them. */
+function storedDetails(details: z.output<typeof placeOrderInput>["details"]): OrderDetails {
+  return { ...details, phone: orderPhone(details.phone)! };
+}
+
+/** The site's address and the store's own message, for the answer about an order. */
+async function answerParts(slug: string) {
+  const [origin, template] = await Promise.all([
+    siteOrigin(),
+    withStore(slug, getStoreCheckout)
+      .then((checkout) => checkout.messageTemplate)
+      .catch((error) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      }),
+  ]);
+  return { origin, template: template ?? defaultMessageTemplate };
+}
+
+function orderAnswer(
+  store: { name: string; whatsapp: string },
+  order: Extract<SubmitResult, { outcome: "created" | "saved" }>,
+  { origin, template }: { origin: string; template: string },
+): OrderAnswer {
+  const number = formatOrderNumber(order.prefix, order.number);
+  const link = `${origin}/o/${order.token}`;
+  const message = checkoutMessage(template, {
     store: store.name,
     number,
-    items: lines.length,
-    total: result.total,
+    items: order.lines,
+    total: order.total,
     link,
   });
-  return { ok: true, number, link, whatsappUrl: whatsappChatLink(store.whatsapp, message) };
+  return {
+    number,
+    link,
+    whatsappUrl: whatsappChatLink(store.whatsapp, message),
+    earlier: order.outcome === "created" ? null : order.same ? "same" : "changed",
+  };
 }
