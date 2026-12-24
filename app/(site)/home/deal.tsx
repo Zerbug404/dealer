@@ -34,7 +34,11 @@ export function Deal() {
     let timer = 0;
     const wait = (delay: number) => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setStep((now) => (now === 0 ? 1 : now)), delay);
+      timer = window.setTimeout(() => {
+        // Never take the button away from someone who is on it.
+        if (root.current?.contains(document.activeElement)) return;
+        setStep((now) => (now === 0 ? 1 : now));
+      }, delay);
     };
     const opening = document.querySelector<HTMLElement>('[data-opening="play"]');
     const ended = () => wait(1500);

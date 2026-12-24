@@ -104,3 +104,8 @@
     width: 8.25rem;
   }
 }
+@media (width < 26rem) {
+  .panel svg {
+    width: 6rem;
+  }
+}

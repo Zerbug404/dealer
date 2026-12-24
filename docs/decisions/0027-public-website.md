@@ -16,7 +16,7 @@ The founder approved the complete website design as the foundation for the real 
 6. **Sign in stays Google only.** The sign-in, business setup and invitation screens got a new frame (`src/ui/auth-frame.tsx`); their forms and rules are unchanged.
 7. **CSS modules for the website.** Its large type and layer shapes do not fit the app's utility scale. Colours still come only from tokens (`docs/design/tokens.md`, "Website").
 8. **HACTION** appears as "A product of" with its supplied logo. There is no copyright or ownership line until the founder confirms the legal company name.
-9. **Search.** `robots.txt` allows everything, because private pages carry their own noindex tag, which crawlers must be able to read. The sitemap lists the home, terms and privacy pages; stores join when search listing for them is built.
+9. **Search.** `robots.txt` allows everything, because private pages carry a noindex tag, which crawlers must be able to read, or redirect to sign in. The sitemap lists the home, terms and privacy pages; stores join when search listing for them is built.
 
 ## Pictures
 

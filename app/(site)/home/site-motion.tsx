@@ -42,7 +42,15 @@ export function SiteMotion() {
       seen.observe(target);
     }
 
-    // A section that is already stuck has no fixed place to scroll to, so measure without it.
+    // Where something is in the page itself, as if no section were stuck.
+    const place = (element: Element) => {
+      slabs.forEach((slab) => (slab.style.position = "relative"));
+      slabs.forEach((slab) => (slab.style.top = "0px"));
+      const { top, height } = element.getBoundingClientRect();
+      const y = top + window.scrollY;
+      fit();
+      return { y, height };
+    };
     const follow = (event: MouseEvent) => {
       const link = (event.target as Element).closest?.<HTMLAnchorElement>('a[href*="#"]');
       if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -51,23 +59,37 @@ export function SiteMotion() {
       if (url.pathname !== window.location.pathname || !section) return;
       event.preventDefault();
       event.stopPropagation();
-      slabs.forEach((slab) => (slab.style.position = "relative"));
-      slabs.forEach((slab) => (slab.style.top = "0px"));
-      const top = section.getBoundingClientRect().top + window.scrollY - bar();
-      fit();
-      history.replaceState(history.state, "", url.hash);
-      section.closest("dialog")?.close();
+      const top = place(section).y - bar();
+      if (url.hash !== window.location.hash) window.history.pushState(null, "", url.hash);
       document.querySelector<HTMLDialogElement>("dialog[open]")?.close();
       window.scrollTo({ top, behavior: calm() ? "instant" : "smooth" });
       section.focus({ preventScroll: true });
     };
     document.addEventListener("click", follow, true);
 
+    // The browser counts a covered section as on screen, so tabbing back into one needs help.
+    let look = 0;
+    const uncover = ({ target }: FocusEvent) => {
+      cancelAnimationFrame(look);
+      look = requestAnimationFrame(() => {
+        const slab = (target as Element).closest("[data-slab]");
+        if (!slab || slab === target) return;
+        const box = (target as Element).getBoundingClientRect();
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        if (top && slab.contains(top)) return;
+        const { y, height } = place(target as Element);
+        window.scrollTo({ top: y + height / 2 - window.innerHeight / 2, behavior: "instant" });
+      });
+    };
+    document.addEventListener("focusin", uncover);
+
     return () => {
       resized.disconnect();
       seen.disconnect();
       window.removeEventListener("resize", fit);
       document.removeEventListener("click", follow, true);
+      document.removeEventListener("focusin", uncover);
+      cancelAnimationFrame(look);
     };
   }, []);
   return null;

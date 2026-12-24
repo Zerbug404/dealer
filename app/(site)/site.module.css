@@ -25,6 +25,11 @@
   outline: none;
 }
 
+/* Tabbing back up stops below the sticky header. */
+.page :is(a, button, summary) {
+  scroll-margin-block: 6rem 2rem;
+}
+
 /* Buttons take the shape of a layer: one corner is rounder than the others. */
 .button {
   display: inline-flex;
@@ -232,6 +237,7 @@
   position: relative;
   margin-top: calc(-1 * var(--round-2));
   border-radius: var(--round-1) var(--round-2) 0 0;
+  scroll-margin-top: 4.5rem;
 }
 .slab {
   padding: clamp(2.75rem, 5vw, 4.75rem) 0 calc(var(--round-2) + clamp(2.25rem, 4vw, 3.5rem));
@@ -988,6 +994,10 @@
   .actions .button {
     display: none;
   }
+  .slab,
+  .block {
+    scroll-margin-top: 4rem;
+  }
   .hero {
     padding-top: 1.25rem;
   }
@@ -1126,6 +1136,16 @@
   .startSymbol {
     right: -14%;
     width: 86%;
+  }
+}
+/* A phone on its side: the menu in two columns. */
+@media (height < 30rem) {
+  .menu nav {
+    grid-template-columns: 1fr 1fr;
+    gap: 0 2rem;
+  }
+  .menu nav a {
+    font-size: 1.5rem;
   }
 }
 @media (width < 23.5rem) {

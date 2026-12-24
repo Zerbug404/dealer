@@ -43,6 +43,45 @@ test.describe("home page", () => {
     await expect(page.getByRole("heading", { name: "Grow" })).toBeInViewport();
   });
 
+  test("going back returns to where the visitor was", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Buy" }).click();
+    await expect(page).toHaveURL(/#buy$/);
+    await expect(page.getByRole("heading", { name: "Buy", exact: true })).toBeInViewport();
+    // The page is still gliding there: wait until it stands.
+    let last = -1;
+    await expect
+      .poll(async () => {
+        const before = last;
+        last = await page.evaluate(() => window.scrollY);
+        return last === before;
+      })
+      .toBe(true);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  });
+
+  test("tabbing backwards never lands behind another section", async ({ page }) => {
+    await page.goto("/#questions");
+    await page.locator("#questions summary").first().focus();
+    for (let step = 0; step < 14; step += 1) {
+      await page.keyboard.press("Shift+Tab");
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const box = document.activeElement!.getBoundingClientRect();
+            const top = document.elementFromPoint(
+              box.left + box.width / 2,
+              box.top + box.height / 2,
+            );
+            return document.activeElement!.contains(top);
+          }),
+        )
+        .toBe(true);
+    }
+  });
+
   test("the footer credits HACTION and has no legal claim", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("contentinfo");
