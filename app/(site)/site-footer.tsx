@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { contactEmail } from "@/lib/site";
+import { hactionPath } from "@/ui/brand-paths";
 import { Logo } from "@/ui/logo";
 import { footer, site } from "./content";
 import { CopyrightYear } from "./copyright-year";
@@ -63,10 +64,18 @@ export function SiteFooter() {
           </nav>
         </div>
         <div className={styles.bottom}>
+          <a href={site.parent.href} className={styles.parent}>
+            <svg aria-hidden="true" viewBox="0 0 1562 467">
+              <path fillRule="evenodd" d={hactionPath} />
+            </svg>
+            <span>
+              {site.parent.label} <b>{site.parent.name}</b>
+            </span>
+          </a>
+          <p className={styles.sample}>{footer.sample}</p>
           <p className={styles.copyright}>
             © <CopyrightYear /> DEALER
           </p>
-          <p className={styles.sample}>{footer.sample}</p>
         </div>
         <div className={styles.name} aria-hidden="true">
           <Logo />

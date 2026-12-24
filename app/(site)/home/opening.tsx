@@ -4,18 +4,17 @@ import styles from "./opening.module.css";
 /*
  * The DEALER opening: the camera starts inside the front layer of the symbol and pulls
  * back, the two layers behind it come forward, the name assembles, and both fly to their
- * places in the page. 1.75 seconds, on the first visit only.
+ * places in the page. 1.75 seconds, each time the page is opened or refreshed.
  *
  * It is plain script in the HTML so that it never waits for React, and the page under it
- * is complete and clickable from the start. It stays away from returning visitors, people
- * who prefer reduced motion, links to a section, and connections where the page itself
+ * is complete and clickable from the start. It stays away when someone comes from
+ * another page of the site or goes back, from people who prefer reduced motion, links to a section, and connections where the page itself
  * already took long. Any key, click, touch or scroll ends it. /?opening plays it again.
  */
 const script = `(()=>{try{
-const o=document.querySelector('[data-opening]'),q=s=>document.querySelector(s),again=new URLSearchParams(location.search).has('opening'),K='dealer-opening';
+const o=document.querySelector('[data-opening]'),q=s=>document.querySelector(s),again=new URLSearchParams(location.search).has('opening'),nav=performance.getEntriesByType('navigation')[0]?.type;
 if(!o||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
-if(!again&&(localStorage.getItem(K)||location.hash||scrollY>0||navigator.connection?.saveData||performance.now()>3000))return;
-localStorage.setItem(K,'1');
+if(!again&&(nav==='back_forward'||nav!=='reload'&&document.referrer.startsWith(location.origin+'/')||location.hash||scrollY>0||navigator.connection?.saveData||performance.now()>3000))return;
 const deal=q('[data-deal-symbol]'),logo=q('[data-site-logo] svg');if(!deal||!logo)return;
 const L=[...o.querySelectorAll('[data-layer]')],N=o.querySelector('[data-name]'),P=[...N.children],G=o.querySelector('[data-ground]');
 o.dataset.opening='play';

@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-// The public website. The opening is kept out of the way except in its own tests.
+// The public website. The opening has its own tests.
 
 test.describe("home page", () => {
+  // Any key ends the opening, so it never stands in the way of these tests.
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("dealer-opening", "1"));
+    await page.addInitScript(() =>
+      addEventListener("load", () => dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }))),
+    );
   });
 
   for (const [name, viewport] of [
@@ -109,24 +112,39 @@ test.describe("home page", () => {
     }
   });
 
-  test("the footer names DEALER alone and makes no legal claim", async ({ page }) => {
+  test("the footer credits HACTION and makes no legal claim", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("contentinfo");
+    await expect(
+      footer.getByRole("link", { name: "A product of HACTION Business Solutions" }),
+    ).toHaveAttribute("href", "https://haction.lk");
     // The year turns by itself. No company is named until its legal name is confirmed.
     const year = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Colombo" });
     await expect(footer).toContainText(`© ${year.format(new Date())} DEALER`);
-    await expect(footer).not.toContainText(/HACTION|\(Pvt\)|Ltd|All rights/i);
+    await expect(footer).not.toContainText(/\(Pvt\)|Ltd|All rights/i);
     await expect(footer.getByRole("link", { name: "Terms" })).toBeVisible();
   });
 });
 
-test("the opening plays on the first visit only", async ({ page }) => {
+test("the opening plays when the page is opened or refreshed, not between pages", async ({
+  page,
+}) => {
+  const playing = page.locator('[data-opening="play"]');
   await page.goto("/");
-  await expect(page.getByRole("banner").getByRole("link", { name: "DEALER" })).toHaveCount(1);
-  expect(await page.evaluate(() => localStorage.getItem("dealer-opening"))).toBe("1");
   await expect(page.locator("[data-opening]")).toBeHidden({ timeout: 4000 });
-  await page.reload();
-  await expect(page.locator('[data-opening="play"]')).toHaveCount(0);
+  await page.reload({ waitUntil: "commit" });
+  await expect(playing).toHaveCount(1);
+  await expect(page.locator("[data-opening]")).toBeHidden({ timeout: 4000 });
+
+  await page.getByRole("contentinfo").getByRole("link", { name: "Terms" }).click();
+  await expect(page).toHaveURL(/\/terms$/);
+  await page.getByRole("banner").getByRole("link", { name: "DEALER" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("A better way to deal.");
+  await expect(playing).toHaveCount(0);
+  // The same when the browser loads the whole page again.
+  await page.goto("/", { referer: page.url() });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("A better way to deal.");
+  await expect(playing).toHaveCount(0);
 });
 
 test("the opening stays away for people who prefer less motion", async ({ page }) => {

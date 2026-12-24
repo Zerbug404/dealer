@@ -39,6 +39,11 @@ export const site = {
     { id: "manage", label: "Manage" },
     { id: "grow", label: "Grow" },
   ] satisfies { id: SectionId; label: string }[],
+  parent: {
+    label: "A product of",
+    name: "HACTION Business Solutions",
+    href: "https://haction.lk",
+  },
 } as const;
 
 /** Buttons that lead a new business in, by access mode. */
