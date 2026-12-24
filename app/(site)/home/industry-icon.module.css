@@ -1,0 +1,35 @@
+.icon {
+  width: 100%;
+  height: auto;
+}
+.forest {
+  fill: var(--color-brand-900);
+  stroke: var(--color-brand-900);
+}
+.green {
+  fill: var(--color-brand-600);
+  stroke: var(--color-brand-600);
+}
+.leaf {
+  fill: var(--color-site-leaf);
+  stroke: var(--color-site-leaf);
+}
+.white {
+  fill: var(--color-surface);
+  stroke: var(--color-surface);
+}
+.layer {
+  fill: var(--color-site-layer);
+}
+.lace {
+  fill: none;
+  stroke: var(--color-surface);
+}
+.handle {
+  fill: none;
+  stroke: var(--color-brand-900);
+}
+/* Only shapes drawn with a stroke width have an outline. */
+.icon :not([stroke-width]) {
+  stroke: none;
+}

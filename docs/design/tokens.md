@@ -66,6 +66,24 @@ Weights: 400 regular, 500 medium, 600 semibold. No 700+.
 - Motion: 150 ms ease-out for hover and press; 200 ms for panels and menus; disabled under `prefers-reduced-motion`.
 - Icons: Lucide, 1.5 px stroke, 20 px in workspace, 22 px on storefronts.
 
+## Website
+
+The public website and the sign-in screens (decision 0027) use tints of the two brand greens and one display font. The workspace and storefronts do not use them.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `site-ink` / `site-text` / `site-line` | `#0E1F1B` / `#4C5D57` / `#D3DED8` | Text, secondary text, dividers |
+| `site-mist` | `#F9FBFA` | The footer |
+| `site-pale` / `site-mint` / `site-mint-line` | `#F1F6F3` / `#DDEDE4` / `#A9CBB9` | Light grounds, and dividers on mint |
+| `site-layer` / `site-leaf` | `#BFDDCD` / `#9BD3B5` | Back layer of the symbol; accents on dark green |
+| `site-forest-2` / `site-forest-3` / `site-on-forest` | `#1B4E43` / `#246354` / `#B9CFC6` | Shapes, dividers and quiet text on `brand-900` |
+| `site-logo` / `site-logo-ink` | `#035B5D` / `#023130` | The logo's own teal, in the opening and headers |
+| `site-track` | `#4B7864` | Steps of the shared record that have not happened yet |
+
+- Headlines: Archivo, width 106 to 112%, weight 620 to 760 (`src/ui/display-font.ts`). Everything else is Geist.
+- Shape: one corner, top right, is much rounder than the others, as in the DEALER symbol.
+- Movement: things come forward from behind, up and to the left, once. Nothing moves under `prefers-reduced-motion`.
+
 ## Formats
 
 - Money: `Rs 12,990` on screens; `LKR 12,990.00` on bills.

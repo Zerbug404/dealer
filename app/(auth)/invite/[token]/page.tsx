@@ -3,16 +3,15 @@ import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { signInWithGoogle } from "@/modules/accounts/auth-actions";
 import { previewInvitation, type InvitationStatus } from "@/modules/accounts/team";
+import { AuthFrame } from "@/ui/auth-frame";
 import { Button } from "@/ui/button";
-import { Card, CardBody } from "@/ui/card";
 import { GoogleMark } from "@/ui/google-mark";
-import { Logo } from "@/ui/logo";
 import { Skeleton } from "@/ui/skeleton";
 import { AcceptForm } from "./accept-form";
 
 // The token is in the address, so do not send it to other sites or let search engines keep it.
 export const metadata: Metadata = {
-  title: "Join a business · DEALER",
+  title: "Join a business · Dealer",
   referrer: "no-referrer",
   robots: { index: false, follow: false },
 };
@@ -41,22 +40,20 @@ async function Invite({ params }: { params: PageProps<"/invite/[token]">["params
   if (preview.status !== "valid") {
     const message = unusable[preview.status];
     return (
-      <div className="flex flex-col gap-1">
-        <h1 className="text-title-sm font-semibold text-text">{message.title}</h1>
-        <p className="text-body text-text-secondary">{message.text}</p>
-      </div>
+      <>
+        <h1>{message.title}</h1>
+        <p className="text-text-secondary">{message.text}</p>
+      </>
     );
   }
 
   const role = preview.role === "owner" ? "an owner" : "staff";
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-title-sm font-semibold text-text">Join {preview.businessName}</h1>
-        <p className="text-body text-text-secondary">
-          You have been invited to join {preview.businessName} on DEALER as {role}.
-        </p>
-      </div>
+    <>
+      <h1>Join {preview.businessName}</h1>
+      <p className="mb-8 text-text-secondary">
+        You have been invited to join {preview.businessName} on DEALER as {role}.
+      </p>
       {user ? (
         <AcceptForm token={token} businessName={preview.businessName} />
       ) : (
@@ -71,29 +68,24 @@ async function Invite({ params }: { params: PageProps<"/invite/[token]">["params
           </p>
         </form>
       )}
-    </div>
+    </>
   );
 }
 
 export default function InvitePage(props: PageProps<"/invite/[token]">) {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
-      <Card className="w-full max-w-sm">
-        <CardBody className="flex flex-col gap-6">
-          <Logo className="self-start text-brand-900" />
-          <Suspense
-            fallback={
-              <div className="flex flex-col gap-4" aria-busy="true">
-                <Skeleton className="h-7 w-48" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-touch w-full rounded-md" />
-              </div>
-            }
-          >
-            <Invite params={props.params} />
-          </Suspense>
-        </CardBody>
-      </Card>
-    </main>
+    <AuthFrame>
+      <Suspense
+        fallback={
+          <div className="flex flex-col gap-4" aria-busy="true">
+            <Skeleton className="h-14 w-64" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-touch w-full rounded-md" />
+          </div>
+        }
+      >
+        <Invite params={props.params} />
+      </Suspense>
+    </AuthFrame>
   );
 }

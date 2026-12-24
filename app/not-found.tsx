@@ -3,7 +3,7 @@ import Link from "next/link";
 import { buttonClasses } from "@/ui/button";
 import { StatusPage } from "@/ui/status-page";
 
-export const metadata: Metadata = { title: "Page not found · DEALER" };
+export const metadata: Metadata = { title: "Page not found · Dealer" };
 
 /** Also shown for a business the person does not belong to, so it reveals nothing about it. */
 export default function NotFound() {

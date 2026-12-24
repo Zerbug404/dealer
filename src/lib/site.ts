@@ -2,6 +2,13 @@
 // a store's link is {storeDomain}/{slug}. Set NEXT_PUBLIC_STORE_DOMAIN to change it.
 export const storeDomain = process.env.NEXT_PUBLIC_STORE_DOMAIN || "dealer.lk";
 
+// The website's own address, for search engines and link previews. Links that carry a
+// token use siteOrigin() instead, which refuses to guess.
+export const publicOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.dealer.lk").replace(
+  /\/$/,
+  "",
+);
+
 // Where people write to DEALER about their account and their data (terms and privacy
 // pages). Set NEXT_PUBLIC_CONTACT_EMAIL before anyone outside the pilot signs in.
 export function contactEmail(): string | null {
