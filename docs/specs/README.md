@@ -24,6 +24,8 @@ Navigation for buying and selling is planned for after acceptance in [decision 0
 
 Product entry, DEALER-managed categories and access for AI assistants follow the direction in [decision 0020](../decisions/0020-product-entry-categories-and-ai-access.md). It is not build scope yet either.
 
+The overall storefront design and its five phases are agreed for after acceptance in [decision 0026](../decisions/0026-storefront-design-direction.md). Each phase needs its own approval, and none is build scope yet.
+
 Storefront cards, quantity controls and the cart panel are planned for after acceptance in [decision 0021](../decisions/0021-storefront-cards-and-cart.md). They are not build scope yet either.
 
 Storefront brand colours, banner editing and designer templates have a proposed direction in [decision 0022](../decisions/0022-storefront-branding-and-banners.md). It is not agreed yet, and it is not build scope.
