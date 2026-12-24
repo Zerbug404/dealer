@@ -1,15 +1,18 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- small, already optimised files in public/assets/website */
 import { useState } from "react";
 import { grow } from "../content";
 import styles from "../site.module.css";
+import { useGoods } from "./goods";
+import { ProductArt } from "./product-art";
+import { rupees } from "./samples";
 import { Segments } from "./segments";
 
 export function Report() {
   const [index, setIndex] = useState(0);
+  const { trade } = useGoods();
   const report = grow.reports[index] ?? grow.reports[0];
-  const most = report.columns[0].value;
+  const most = report.values[0];
   return (
     <>
       <div className={styles.reportBar}>
@@ -23,14 +26,21 @@ export function Report() {
         <small>{report.note}</small>
       </div>
       <ul className={styles.columns} data-arrive>
-        {report.columns.map((column, position) => (
-          <li key={position}>
-            {"image" in column ? <img src={`/assets/website/${column.image}.webp`} alt="" /> : null}
-            <b>{column.value.toLocaleString("en-US")}</b>
-            <span>{column.label}</span>
-            <i style={{ flexBasis: `calc((100% - 10.5rem) * ${column.value / most})` }} />
-          </li>
-        ))}
+        {report.values.map((value, position) => {
+          const product = report.labels ? null : trade.products[position];
+          return (
+            <li key={position}>
+              {product ? (
+                <em>
+                  <ProductArt art={product.art} />
+                </em>
+              ) : null}
+              <b>{rupees(value)}</b>
+              <span>{product ? product.name : report.labels?.[position]}</span>
+              <i style={{ flexBasis: `calc((100% - 10.5rem) * ${value / most})` }} />
+            </li>
+          );
+        })}
       </ul>
     </>
   );

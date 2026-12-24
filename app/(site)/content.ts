@@ -1,4 +1,5 @@
 import type { Industry } from "./home/industry-icon";
+import type { Art } from "./home/product-art";
 
 /*
  * Everything on the public website that is a business decision, not code: words, order,
@@ -16,9 +17,9 @@ export const site = {
   access: "pilot" as "pilot" | "open",
   motion: { opening: true, heroPlaysOnce: true },
   seo: {
-    title: "DEALER | The B2B commerce platform. A better way to deal.",
+    title: "Dealer — B2B Commerce Platform",
     /** Link previews show the headline; the picture and the description say the rest. */
-    shareTitle: "DEALER. A better way to deal.",
+    shareTitle: "A better way to deal.",
     description:
       "The B2B commerce platform connecting importers, manufacturers, wholesalers, distributors and retailers. Products, prices, orders and bills in one account.",
   },
@@ -52,27 +53,110 @@ export const join = {
     short: "Request access",
     note: "In private pilot. Buying is always free.",
     subject: "Request access to DEALER",
+    how: "Request access with the button on this page and tell us about your business. We reply by email with the next steps. You sign in with Google and bring your products from Excel.",
   },
   open: {
     label: "Create your business account",
     short: "Create account",
     note: "Buying is always free.",
     subject: "",
+    how: "Create your account with Google, add your business, and bring your products from Excel.",
   },
 } as const;
 
-/** Sample businesses. Invented names and figures, said so in the footer. */
+/**
+ * The sample order. Nobody is named: the visitor is the seller, then the buyer. The goods
+ * change with the visitor's choice (trades), the total never does.
+ */
 export const sample = {
-  seller: { name: "Halvern Distributors", link: "halvern" },
-  buyer: "Orrinfield Stores",
-  total: "Rs 1,622,000",
+  seller: "Your business",
+  buyer: "Your customer",
+  store: { name: "Your store", link: "your-store" },
+  total: 180_000,
   order: "Order 1042",
   bill: "Bill 0218",
-  lines: [
-    { quantity: 120, name: "Headphones", amount: "1,068,000" },
-    { quantity: 40, name: "Pendant lamp", amount: "554,000" },
-  ],
 } as const;
+
+export type Product = { art: Art; name: string; unit: string; retail: number; trade: number };
+export type Trade = {
+  id: string;
+  name: string;
+  products: [Product, Product, Product, Product];
+  /** Quantities of the first two products in the sample order. */
+  order: [number, number];
+  /** Quantities of the other two, bought from two more suppliers. */
+  others: [number, number];
+};
+
+/** Goods the page can be shown with. The first is what everyone sees at the start. */
+export const trades: [Trade, ...Trade[]] = [
+  {
+    id: "all",
+    name: "All kinds",
+    products: [
+      { art: "rice", name: "Rice", unit: "Bag of 25 kg", retail: 6_900, trade: 6_000 },
+      { art: "paint", name: "Wall paint", unit: "Tin of 10 litres", retail: 10_500, trade: 9_000 },
+      { art: "shirts", name: "T-shirts", unit: "Pack of 12", retail: 11_400, trade: 9_600 },
+      { art: "headphones", name: "Headphones", unit: "Per piece", retail: 5_900, trade: 4_500 },
+    ],
+    order: [12, 12],
+    others: [20, 16],
+  },
+  {
+    id: "food",
+    name: "Food and drink",
+    products: [
+      { art: "rice", name: "Rice", unit: "Bag of 25 kg", retail: 6_900, trade: 6_000 },
+      { art: "tea", name: "Tea", unit: "Pack of 1 kg", retail: 2_400, trade: 2_000 },
+      { art: "oil", name: "Cooking oil", unit: "Carton of 12", retail: 14_900, trade: 13_200 },
+      { art: "biscuits", name: "Biscuits", unit: "Carton of 24", retail: 4_300, trade: 3_600 },
+    ],
+    order: [20, 30],
+    others: [15, 25],
+  },
+  {
+    id: "building",
+    name: "Building supplies",
+    products: [
+      { art: "paint", name: "Wall paint", unit: "Tin of 10 litres", retail: 10_500, trade: 9_000 },
+      { art: "cement", name: "Cement", unit: "Bag of 50 kg", retail: 2_500, trade: 2_250 },
+      { art: "tiles", name: "Floor tiles", unit: "Box of 10", retail: 8_200, trade: 7_100 },
+      { art: "bulbs", name: "LED bulbs", unit: "Pack of 10", retail: 3_900, trade: 3_200 },
+    ],
+    order: [12, 32],
+    others: [40, 30],
+  },
+  {
+    id: "clothing",
+    name: "Clothing",
+    products: [
+      { art: "shirts", name: "T-shirts", unit: "Pack of 12", retail: 11_400, trade: 9_600 },
+      { art: "trousers", name: "Work trousers", unit: "Per piece", retail: 3_400, trade: 2_800 },
+      { art: "shoes", name: "Canvas shoes", unit: "Per pair", retail: 4_900, trade: 4_100 },
+      { art: "bags", name: "Backpacks", unit: "Per piece", retail: 4_600, trade: 3_900 },
+    ],
+    order: [10, 30],
+    others: [36, 24],
+  },
+  {
+    id: "electronics",
+    name: "Electronics",
+    products: [
+      { art: "headphones", name: "Headphones", unit: "Per piece", retail: 5_900, trade: 4_500 },
+      {
+        art: "chargers",
+        name: "Phone chargers",
+        unit: "Carton of 20",
+        retail: 22_000,
+        trade: 18_000,
+      },
+      { art: "speakers", name: "Speakers", unit: "Per piece", retail: 8_900, trade: 7_400 },
+      { art: "keyboards", name: "Keyboards", unit: "Per piece", retail: 4_400, trade: 3_700 },
+    ],
+    order: [24, 4],
+    others: [18, 30],
+  },
+];
 
 export const hero = {
   title: ["A better", "way to", "deal."],
@@ -84,30 +168,8 @@ export const hero = {
 
 export const sell = {
   title: "Sell",
-  line: "One store. The right price for each customer.",
-  products: [
-    {
-      name: "Headphones",
-      unit: "Per piece, minimum 20",
-      image: "headphones",
-      retail: "10,900",
-      trade: "8,900",
-    },
-    {
-      name: "Pendant lamp",
-      unit: "Per piece",
-      image: "lamp",
-      retail: "16,500",
-      trade: "13,850",
-    },
-    {
-      name: "Wireless speakers",
-      unit: "Carton of 6",
-      image: "speaker",
-      retail: "89,400",
-      trade: "74,400",
-    },
-  ],
+  line: "Open your own store. Show each customer the right price.",
+  goods: "Show it with",
   points: [
     "Bring your list from Excel",
     "Choose who sees which price",
@@ -118,36 +180,28 @@ export const sell = {
 export const buy = {
   title: "Buy",
   line: "Every supplier. One place to order.",
+  /** The buyer's side of asking for a price, in the app's own words. */
+  asking: {
+    store: "An importer’s store",
+    steps: ["Asked", "Approved", "Ordered"],
+    states: [
+      { note: "The price everyone sees", action: "Ask for your business price" },
+      { note: "The importer reviews your request", action: "Request sent" },
+      { note: "Your business price", action: "Send order" },
+      { note: "Saved in your purchases", action: "Start again" },
+    ],
+  },
+  purchases: "Your purchases",
   suppliers: [
-    {
-      name: "Halvern Distributors",
-      status: "Confirmed",
-      waiting: false,
-      total: "1,622,000",
-      items: [
-        { image: "headphones", name: "Headphones", quantity: "120 pieces" },
-        { image: "lamp", name: "Pendant lamp", quantity: "40 pieces" },
-      ],
-    },
-    {
-      name: "Voltrane Imports",
-      status: "Waiting for the seller",
-      waiting: true,
-      total: "684,000",
-      items: [
-        { image: "arm", name: "Monitor arm", quantity: "24 pieces" },
-        { image: "keyboard", name: "Keyboard and mouse", quantity: "40 sets" },
-      ],
-    },
-    {
-      name: "Packmere Manufacturing",
-      status: "Completed",
-      waiting: false,
-      total: "48,000",
-      items: [{ image: "carton", name: "Shipping carton", quantity: "400 pieces" }],
-    },
+    { kind: "importers", name: "Importer", status: "Pending", waiting: true },
+    { kind: "manufacturers", name: "Manufacturer", status: "Confirmed", waiting: false },
+    { kind: "wholesalers", name: "Wholesaler", status: "Completed", waiting: false },
+  ] satisfies { kind: Industry; name: string; status: string; waiting: boolean }[],
+  points: [
+    "Ask each supplier for your price",
+    "Send orders by WhatsApp",
+    "Keep every order and bill",
   ],
-  points: ["Ask for your business price", "Send orders by WhatsApp", "Keep every order and bill"],
 } as const;
 
 export const manage = {
@@ -169,22 +223,15 @@ export const grow = {
     {
       name: "Visits to orders",
       note: "Last 30 days. Sample figures.",
-      columns: [
-        { value: 8640, label: "Store visits" },
-        { value: 5310, label: "Product views" },
-        { value: 1480, label: "Added to cart" },
-        { value: 612, label: "Orders" },
-      ],
+      values: [8640, 5310, 1480, 612],
+      labels: ["Store visits", "Product views", "Added to cart", "Orders"],
     },
     {
+      /** Without labels, the columns are the goods the visitor chose. */
       name: "Best sellers",
-      note: "Pieces sold, last 30 days. Sample figures.",
-      columns: [
-        { value: 1840, label: "Headphones", image: "headphones" },
-        { value: 1260, label: "Pendant lamps", image: "lamp" },
-        { value: 720, label: "Speakers", image: "speaker" },
-        { value: 415, label: "Keyboard sets", image: "keyboard" },
-      ],
+      note: "Sold in the last 30 days. Sample figures.",
+      values: [1840, 1260, 720, 415],
+      labels: null,
     },
   ],
 } as const;
@@ -192,7 +239,6 @@ export const grow = {
 export const network = {
   title: "Behind every business, another business.",
   line: "DEALER connects them, one order at a time.",
-  photos: ["Importer", "Distributor", "Retailer"],
   industries: [
     { id: "importers", name: "Importers", text: "Supply dealers, each at their price" },
     { id: "manufacturers", name: "Manufacturers", text: "Sell straight to businesses" },
@@ -211,6 +257,12 @@ export const free = {
 export const questions = {
   title: "Questions",
   items: [
+    {
+      question: "Is DEALER right for my business?",
+      answer:
+        "If you sell to other businesses or buy from them, yes. It works the same way for any goods and any size of business.",
+    },
+    { question: "How do I get started?", answer: join[site.access].how },
     {
       question: "Do buyers pay to use DEALER?",
       answer:
@@ -247,11 +299,5 @@ export const footer = {
     support: "Support",
     legal: "Legal",
   },
-  sample: "The businesses, products and figures on this page are samples.",
-  credits: [
-    { by: "Richard Eriksson", href: "https://www.flickr.com/photos/sillygwailo/352556660" },
-    { by: "jaymarable", href: "https://www.flickr.com/photos/jaymarable/16669808084" },
-    { by: "Patrick Finnegan", href: "https://www.flickr.com/photos/vax-o-matic/2545654709" },
-    { by: "EG Focus", href: "https://www.flickr.com/photos/egfocus/6143713246" },
-  ],
+  sample: "Products and figures on this page are examples.",
 } as const;

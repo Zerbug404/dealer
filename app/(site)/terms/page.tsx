@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalList, LegalPage, LegalSection } from "../legal";
 
 export const metadata: Metadata = {
-  title: "Terms · DEALER",
+  title: "Terms · Dealer",
   description: "The terms for businesses and buyers who use DEALER, the B2B commerce platform.",
   alternates: { canonical: "/terms" },
 };

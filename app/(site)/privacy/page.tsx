@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalList, LegalPage, LegalSection } from "../legal";
 
 export const metadata: Metadata = {
-  title: "Privacy · DEALER",
+  title: "Privacy · Dealer",
   description: "What DEALER stores about businesses and buyers, why, and how to have it removed.",
   alternates: { canonical: "/privacy" },
 };

@@ -9,7 +9,7 @@ import Link from "next/link";
 
 // The address can carry ?next=/invite/{token}, so keep it out of referrers and search engines.
 export const metadata: Metadata = {
-  title: "Sign in · DEALER",
+  title: "Sign in · Dealer",
   referrer: "no-referrer",
   robots: { index: false, follow: false },
 };

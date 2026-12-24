@@ -9,7 +9,7 @@ import { Button, buttonClasses } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import { CreateBusinessForm } from "./create-business-form";
 
-export const metadata: Metadata = { title: "Create your business · DEALER" };
+export const metadata: Metadata = { title: "Create your business · Dealer" };
 
 async function SignedInAs() {
   const user = await requireUser("/w/new");

@@ -73,6 +73,7 @@ The public website and the sign-in screens (decision 0027) use tints of the two 
 | Token | Value | Use |
 | --- | --- | --- |
 | `site-ink` / `site-text` / `site-line` | `#0E1F1B` / `#4C5D57` / `#D3DED8` | Text, secondary text, dividers |
+| `site-mist` | `#F9FBFA` | The footer |
 | `site-pale` / `site-mint` / `site-mint-line` | `#F1F6F3` / `#DDEDE4` / `#A9CBB9` | Light grounds, and dividers on mint |
 | `site-layer` / `site-leaf` | `#BFDDCD` / `#9BD3B5` | Back layer of the symbol; accents on dark green |
 | `site-forest-2` / `site-forest-3` / `site-on-forest` | `#1B4E43` / `#246354` / `#B9CFC6` | Shapes, dividers and quiet text on `brand-900` |

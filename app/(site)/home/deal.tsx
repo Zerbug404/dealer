@@ -4,7 +4,10 @@ import { Check } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LayeredSymbol } from "@/ui/symbol";
 import { hero, sample, site } from "../content";
+import { rupees } from "./samples";
 import styles from "./deal.module.css";
+
+const amount = `Rs ${rupees(sample.total)}`;
 
 const news = [
   "",
@@ -75,7 +78,7 @@ export function Deal() {
         />
       </div>
       <div className={styles.record}>
-        <small>{billed ? sample.total : "Both sides keep it"}</small>
+        <small>{billed ? amount : "Both sides keep it"}</small>
         <strong key={String(billed)}>{billed ? sample.bill : "One record"}</strong>
       </div>
       <ol className={styles.track} aria-label="What the record holds">
@@ -89,7 +92,7 @@ export function Deal() {
       </ol>
       <div className={styles.seller}>
         <small>Seller</small>
-        <strong>{sample.seller.name}</strong>
+        <strong>{sample.seller}</strong>
       </div>
       <div className={styles.sellerAction} key={`seller-${step}`}>
         {step === 1 ? (
@@ -107,7 +110,7 @@ export function Deal() {
       <div className={styles.buyer}>
         <small>Buyer</small>
         <strong>{sample.buyer}</strong>
-        <strong className={styles.total}>{sample.total}</strong>
+        <strong className={styles.total}>{amount}</strong>
         <div className={styles.buyerAction} key={`buyer-${step}`}>
           {step === 0 ? (
             <button type="button" onClick={() => go(1)}>

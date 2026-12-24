@@ -1,56 +1,17 @@
 import { Check, ChevronDown } from "lucide-react";
-import { symbolLayers } from "@/ui/brand-paths";
 import { LayeredSymbol } from "@/ui/symbol";
 import { free, network, questions, start } from "../content";
 import { JoinLink } from "../join-link";
 import styles from "../site.module.css";
 import { IndustryIcon } from "./industry-icon";
 
-const photos = [
-  { file: "port", x: 235, y: -10, width: 490, height: 610, textX: 548, textY: 470 },
-  { file: "warehouse", x: 60, y: 235, width: 560, height: 410, textX: 330, textY: 556 },
-  { file: "shop", x: -30, y: 385, width: 372, height: 265, textX: 26, textY: 606 },
-] as const;
-
 export function NetworkSection() {
   return (
     <section id="network" tabIndex={-1} className={`${styles.block} ${styles.paper}`}>
       <div className={styles.wrap}>
-        <div className={styles.network}>
-          <div data-arrive>
-            <h2>{network.title}</h2>
-            <p>{network.line}</p>
-          </div>
-          <svg
-            viewBox="0 0 712 644"
-            role="img"
-            aria-label="The DEALER symbol: a retailer in front, its distributor behind it, and the importer behind them both"
-            className={styles.photoSymbol}
-            data-arrive
-          >
-            <defs>
-              {photos.map(({ file }, index) => (
-                <clipPath key={file} id={`site-photo-${file}`}>
-                  <path d={symbolLayers[index]} />
-                </clipPath>
-              ))}
-            </defs>
-            {photos.map(({ file, textX, textY, ...box }, index) => (
-              <g key={file}>
-                <g clipPath={`url(#site-photo-${file})`}>
-                  <image
-                    {...box}
-                    href={`/assets/website/${file}.webp`}
-                    preserveAspectRatio="xMidYMid slice"
-                  />
-                  <rect {...box} />
-                </g>
-                <text x={textX} y={textY}>
-                  {network.photos[index]}
-                </text>
-              </g>
-            ))}
-          </svg>
+        <div className={styles.network} data-arrive>
+          <h2>{network.title}</h2>
+          <p>{network.line}</p>
         </div>
         <ul className={styles.industries}>
           {network.industries.map(({ id, name, text }) => (

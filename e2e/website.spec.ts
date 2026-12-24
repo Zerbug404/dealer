@@ -23,9 +23,9 @@ test.describe("home page", () => {
 
       const store = page.locator("#sell");
       await store.getByRole("button", { name: "Approved buyer" }).click();
-      await expect(store.getByText("Rs 8,900")).toBeVisible();
+      await expect(store.getByText("Rs 6,000")).toBeVisible();
       await store.getByRole("button", { name: "Everyone" }).click();
-      await expect(store.getByText("Rs 8,900")).toHaveCount(0);
+      await expect(store.getByText("Rs 6,000")).toHaveCount(0);
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
@@ -33,6 +33,23 @@ test.describe("home page", () => {
       expect(overflow).toBeLessThanOrEqual(0);
     });
   }
+
+  test("the visitor's kind of goods follows them down the page", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("#sell").getByRole("button", { name: "Building supplies" }).click();
+    for (const id of ["sell", "buy", "manage"])
+      await expect(page.locator(`#${id}`).getByText("Cement").first()).toBeAttached();
+    await expect(page.locator("main").getByText("Rice", { exact: true })).toHaveCount(0);
+  });
+
+  test("a buyer asks for a price, is approved and orders", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const buy = page.locator("#buy");
+    await buy.getByRole("button", { name: "Ask for your business price" }).click();
+    await buy.getByRole("button", { name: "Send order" }).click();
+    await expect(buy.getByText("Saved in your purchases")).toBeVisible();
+  });
 
   test("the menu on phones leads to a section", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
@@ -137,6 +154,12 @@ test("search engines and link previews get what they need", async ({ page, reque
   const sitemap = await (await request.get("/sitemap.xml")).text();
   expect(sitemap.match(/<loc>/g)).toHaveLength(3);
 
+  await expect(page).toHaveTitle("Dealer — B2B Commerce Platform");
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  for (const { src } of manifest.icons)
+    expect((await request.get(src)).headers()["content-type"]).toBe("image/png");
+
   await page.goto("/sign-in");
+  await expect(page).toHaveTitle("Sign in · Dealer");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });

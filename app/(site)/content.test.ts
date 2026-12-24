@@ -1,11 +1,9 @@
-import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buy, grow, manage, sample, sell, site } from "./content";
+import { buy, sample, site, trades } from "./content";
+import { orderLines, purchases, total } from "./home/samples";
 import { joinHref } from "./join-link";
 import { structuredData } from "./structured-data";
 import { yearInColombo } from "./year";
-
-const cents = (amount: string) => Number(amount.replace(/[^0-9]/g, ""));
 
 describe("website content", () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -21,27 +19,21 @@ describe("website content", () => {
     expect(joinHref()).toBe("/sign-in");
   });
 
-  it("has sample figures that add up", () => {
-    const total = sample.lines.reduce((sum, line) => sum + cents(line.amount), 0);
-    expect(total).toBe(cents(sample.total));
-    for (const line of sample.lines) {
-      const product = sell.products.find(({ name }) => line.name.startsWith(name));
-      expect(line.quantity * cents(product?.trade ?? "")).toBe(cents(line.amount));
+  it("has a sample order that adds up to the same total for any goods", () => {
+    for (const trade of trades) {
+      expect(total(orderLines(trade)), trade.name).toBe(sample.total);
+      expect(purchases(trade)).toHaveLength(buy.suppliers.length);
+      for (const { name, retail, trade: price } of trade.products)
+        expect(price, name).toBeLessThan(retail);
     }
-    expect(buy.suppliers[0].total).toBe(sample.total.replace("Rs ", ""));
-    expect(manage.steps).toHaveLength(4);
   });
 
-  it("has every picture it names", () => {
-    const images = [
-      ...sell.products.map(({ image }) => image),
-      ...buy.suppliers.flatMap(({ items }) => items.map(({ image }) => image)),
-      ...grow.reports.flatMap(({ columns }) =>
-        columns.flatMap((column) => ("image" in column ? [column.image] : [])),
-      ),
-    ];
-    for (const image of images)
-      expect(existsSync(`public/assets/website/${image}.webp`), image).toBe(true);
+  it("names nobody, so any business can see itself", () => {
+    expect([sample.seller, sample.buyer, sample.store.name]).toEqual([
+      "Your business",
+      "Your customer",
+      "Your store",
+    ]);
   });
 
   it("turns the copyright year at midnight in Colombo", () => {
@@ -54,6 +46,7 @@ describe("website content", () => {
     expect(facts).toContain("B2B commerce platform");
     expect(facts).not.toMatch(/legalName|address|aggregateRating|offers|marketplace|HACTION/i);
     expect(site.seo.description.length).toBeLessThanOrEqual(160);
+    expect(site.seo.title).toMatch(/^Dealer /);
     expect(site.seo.title.length).toBeLessThanOrEqual(60);
   });
 });

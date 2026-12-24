@@ -1,51 +1,26 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { manage, sample } from "../content";
 import styles from "../site.module.css";
+import { useGoods } from "./goods";
+import { orderLines, rupees } from "./samples";
+import { useArrival } from "./use-arrival";
 
+const amount = `Rs ${rupees(sample.total)}`;
 const papers = [
-  { title: sample.order, by: `From ${sample.buyer}`, state: "Waiting for you", due: sample.total },
-  {
-    title: sample.order,
-    by: `From ${sample.buyer}`,
-    state: "Confirmed for the buyer",
-    due: sample.total,
-  },
-  {
-    title: sample.bill,
-    by: `For ${sample.buyer}`,
-    state: "Ready to print or save",
-    due: sample.total,
-  },
-  { title: sample.bill, by: `For ${sample.buyer}`, state: "Paid in full", due: "Rs 0" },
+  { title: sample.order, by: "From your customer", state: "Waiting for you", due: amount },
+  { title: sample.order, by: "From your customer", state: "Confirmed for the buyer", due: amount },
+  { title: sample.bill, by: "For your customer", state: "Ready to print or save", due: amount },
+  { title: sample.bill, by: "For your customer", state: "Paid in full", due: "Rs 0" },
 ] as const;
 
 /** The same order from new to paid. Plays to the bill once, then the visitor chooses. */
 export function OrderSteps() {
   const [step, setStep] = useState(0);
-  const chosen = useRef(false);
-  const root = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const node = root.current;
-    let timer = 0;
-    const arrived = () => {
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      let next = 0;
-      timer = window.setInterval(() => {
-        next += 1;
-        if (chosen.current || next > 2) return window.clearInterval(timer);
-        setStep(next);
-      }, 1500);
-    };
-    node?.addEventListener("arrived", arrived, { once: true });
-    return () => {
-      window.clearInterval(timer);
-      node?.removeEventListener("arrived", arrived);
-    };
-  }, []);
+  const { trade } = useGoods();
+  const { root, choose } = useArrival<HTMLDivElement>(setStep, { steps: 2, every: 1500 });
 
   const paper = papers[step] ?? papers[0];
   return (
@@ -57,7 +32,7 @@ export function OrderSteps() {
               type="button"
               aria-current={index === step ? "step" : undefined}
               onClick={() => {
-                chosen.current = true;
+                choose();
                 setStep(index);
               }}
             >
@@ -74,12 +49,12 @@ export function OrderSteps() {
           <h3>{paper.title}</h3>
           <small>{paper.by}</small>
           <dl>
-            {sample.lines.map(({ quantity, name, amount }) => (
-              <div key={name}>
+            {orderLines(trade).map(({ product, quantity, amount: line }) => (
+              <div key={product.name}>
                 <dt>
-                  {quantity} × {name}
+                  {quantity} × {product.name}
                 </dt>
-                <dd>{amount}</dd>
+                <dd>{rupees(line)}</dd>
               </div>
             ))}
             <div>

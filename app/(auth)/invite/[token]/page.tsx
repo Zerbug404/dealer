@@ -11,7 +11,7 @@ import { AcceptForm } from "./accept-form";
 
 // The token is in the address, so do not send it to other sites or let search engines keep it.
 export const metadata: Metadata = {
-  title: "Join a business · DEALER",
+  title: "Join a business · Dealer",
   referrer: "no-referrer",
   robots: { index: false, follow: false },
 };

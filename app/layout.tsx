@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DEALER",
+  title: "Dealer",
   description:
     "The B2B commerce platform connecting importers, manufacturers, wholesalers, distributors and retailers.",
 };

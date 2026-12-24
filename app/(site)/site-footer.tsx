@@ -72,27 +72,10 @@ export function SiteFooter() {
               {site.parent.label} <b>{site.parent.name}</b>
             </span>
           </a>
+          <p className={styles.sample}>{footer.sample}</p>
           <p className={styles.copyright}>
             © <CopyrightYear /> DEALER
           </p>
-          <details className={styles.credits}>
-            <summary>About the pictures</summary>
-            <p>
-              {footer.sample} Photographs by{" "}
-              {footer.credits.map(({ by, href }, index) => (
-                <span key={href}>
-                  {index > 0 ? ", " : ""}
-                  <a href={href}>{by}</a>
-                </span>
-              ))}{" "}
-              (<a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>), cropped and
-              toned. Product pictures from{" "}
-              <a href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html">
-                Amazon Berkeley Objects
-              </a>{" "}
-              (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), cropped.
-            </p>
-          </details>
         </div>
         <div className={styles.name} aria-hidden="true">
           <Logo />
