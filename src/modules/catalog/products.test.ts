@@ -170,15 +170,19 @@ describe("saveProductAction", () => {
     const read = () => getProductForEdit(business.businessId, business.userId, created.id);
     expect((await read())?.featured).toBe(true);
     const product = (await read())!;
-    await saveProductAction(business.slug, created.id, {
-      ...simple({ name: "Renamed" }),
-      variants: product.variants,
-    });
+    await saveProductAction(
+      business.slug,
+      created.id,
+      { ...simple({ name: "Renamed" }), variants: product.variants },
+      product.version,
+    );
     expect(await read()).toMatchObject({ name: "Renamed", featured: true });
-    await saveProductAction(business.slug, created.id, {
-      ...simple({ featured: false }),
-      variants: product.variants,
-    });
+    await saveProductAction(
+      business.slug,
+      created.id,
+      { ...simple({ featured: false }), variants: product.variants },
+      (await read())!.version,
+    );
     expect((await read())?.featured).toBe(false);
   });
 
@@ -213,22 +217,27 @@ describe("saveProductAction", () => {
     };
     const before = (await getProductForEdit(business.businessId, business.userId, id))!;
     const [small, medium] = before.variants;
-    const result = await saveProductAction(business.slug, id, {
-      ...withSizes(),
-      name: "Classic T-shirt",
-      variants: [
-        { ...small, sku: "TS-M", retailPrice: 160_000 },
-        { ...medium, sku: "TS-S" },
-        {
-          sku: "TS-XL",
-          barcode: "",
-          options: { Size: "XL" },
-          retailPrice: 170_000,
-          stockQty: 4,
-          lowStockLevel: null,
-        },
-      ],
-    });
+    const result = await saveProductAction(
+      business.slug,
+      id,
+      {
+        ...withSizes(),
+        name: "Classic T-shirt",
+        variants: [
+          { ...small, sku: "TS-M", retailPrice: 160_000 },
+          { ...medium, sku: "TS-S" },
+          {
+            sku: "TS-XL",
+            barcode: "",
+            options: { Size: "XL" },
+            retailPrice: 170_000,
+            stockQty: 4,
+            lowStockLevel: null,
+          },
+        ],
+      },
+      before.version,
+    );
     expect(result).toEqual({ ok: true, id });
     const after = (await getProductForEdit(business.businessId, business.userId, id))!;
     expect(after.name).toBe("Classic T-shirt");
@@ -294,8 +303,9 @@ describe("saveProductAction", () => {
         a.slug,
         aProduct,
         simple({ variants: [{ ...simple().variants[0], id: bVariant!.id, sku: "A-1" }] }),
+        (await getProductForEdit(a.businessId, a.userId, aProduct))!.version,
       ),
-    ).toMatchObject({ ok: false });
+    ).toEqual({ ok: false, error: "This product was not found. Reload the page." });
     const aVariants = await admin()
       .select()
       .from(productVariants)
@@ -352,8 +362,9 @@ describe("saveProductAction", () => {
         name: "Second",
         variants: [{ ...simple().variants[0], id: firstVariant!.id, sku: "SEC-1" }],
       }),
+      (await getProductForEdit(business.businessId, business.userId, second))!.version,
     );
-    expect(result).toMatchObject({ ok: false });
+    expect(result).toEqual({ ok: false, error: "This product was not found. Reload the page." });
     const [still] = await admin()
       .select()
       .from(productVariants)

@@ -23,6 +23,8 @@ type ContentProps = {
 };
 
 type DialogContentProps = ContentProps & {
+  /** Called as the dialog closes. One without a trigger must say where focus goes. */
+  onCloseAutoFocus?: (event: Event) => void;
   /** Where it sits on phones. "top" keeps results above the on-screen keyboard. */
   phoneEdge?: "top" | "bottom";
 };
@@ -71,8 +73,9 @@ function Header({
   );
 }
 
+/** Same layer as the panels, so a question asked from a panel dims that panel too. */
 function Overlay() {
-  return <DialogPrimitive.Overlay className="fixed inset-0 z-40 animate-fade-in bg-scrim" />;
+  return <DialogPrimitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim" />;
 }
 
 /** Centred dialog for short decisions and small forms. */
@@ -83,12 +86,14 @@ export function DialogContent({
   children,
   className,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   phoneEdge = "bottom",
 }: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
       <Overlay />
       <DialogPrimitive.Content
+        onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={onOpenAutoFocus}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(

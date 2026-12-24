@@ -1,6 +1,12 @@
-import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import type { Transaction } from "@/lib/db";
 import { NotFoundError, withBusiness } from "@/lib/tenancy";
-import { replaceVariantPrices, type EnteredPrices } from "@/modules/pricing/price-entries";
+import {
+  enteredPricesIn,
+  replaceVariantPrices,
+  type EnteredPrices,
+} from "@/modules/pricing/price-entries";
+import { alreadySaved, productVersion } from "./product-version";
 import { skuKey } from "./rules";
 import { products, productVariants, type ProductStatus } from "./schema";
 import type { ProductInput } from "./validation";
@@ -31,8 +37,23 @@ export type EditableProduct = {
     retailPrice: number;
     stockQty: number | null;
     lowStockLevel: number | null;
+    /** Entered prices by price list id; lists left out use their rule. */
+    prices: EnteredPrices;
   }[];
+  /** Fingerprint of the values above, sent back when the form is saved. */
+  version: string;
 };
+
+/** The product was changed after the form was opened. Nothing was saved. */
+export class ProductChangedError extends Error {
+  constructor(readonly latest: EditableProduct) {
+    super("Product changed since the form was opened");
+    this.name = "ProductChangedError";
+  }
+}
+
+/** The product being edited does not exist (any more) in this business. */
+export class ProductGoneError extends NotFoundError {}
 
 /** SKUs that another product of this business already uses. */
 export class SkuTakenError extends Error {
@@ -52,6 +73,64 @@ export class UnknownCategoryError extends Error {
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * A product as its form shows it. With `lock`, the product and its variants stay
+ * locked until the transaction ends, so bulk changes, imports and other saves wait
+ * and the values are the newest ones. Checkouts, which only refer to them, do not wait.
+ */
+async function readForEdit(
+  tx: Transaction,
+  businessId: string,
+  productId: string,
+  { lock }: { lock: boolean },
+): Promise<EditableProduct | null> {
+  const productQuery = tx
+    .select()
+    .from(products)
+    .where(and(eq(products.businessId, businessId), eq(products.id, productId)));
+  const [product] = lock ? await productQuery.for("no key update") : await productQuery;
+  if (!product) return null;
+  const variantQuery = tx
+    .select()
+    .from(productVariants)
+    .where(
+      and(eq(productVariants.businessId, businessId), eq(productVariants.productId, productId)),
+    )
+    .orderBy(asc(productVariants.position), asc(productVariants.createdAt), productVariants.id);
+  const variants = lock ? await variantQuery.for("no key update") : await variantQuery;
+  // Read after the locks: bulk changes, imports and saves of list prices hold the
+  // product or variant. A price list deleted right now makes the save fail instead.
+  const entered = await enteredPricesIn(
+    tx,
+    businessId,
+    variants.map((variant) => variant.id),
+  );
+  const values = {
+    name: product.name,
+    description: product.description,
+    categoryId: product.categoryId,
+    brand: product.brand,
+    tag: product.tag,
+    unit: product.unit,
+    packSize: product.packSize,
+    minOrderQty: product.minOrderQty,
+    status: product.status,
+    featured: product.featured,
+    optionNames: product.optionNames,
+    variants: variants.map((variant) => ({
+      id: variant.id,
+      sku: variant.sku,
+      barcode: variant.barcode,
+      options: variant.options,
+      retailPrice: variant.retailPrice,
+      stockQty: variant.stockQty,
+      lowStockLevel: variant.lowStockLevel,
+      prices: entered.get(variant.id) ?? {},
+    })),
+  };
+  return { id: product.id, images: product.images, ...values, version: productVersion(values) };
+}
+
 /** A product with its variants in order, or null when this business has no such product. */
 export function getProductForEdit(
   businessId: string,
@@ -59,44 +138,9 @@ export function getProductForEdit(
   productId: string,
 ): Promise<EditableProduct | null> {
   if (!uuidPattern.test(productId)) return Promise.resolve(null);
-  return withBusiness(businessId, userId, async ({ tx }) => {
-    const [product] = await tx
-      .select()
-      .from(products)
-      .where(and(eq(products.businessId, businessId), eq(products.id, productId)));
-    if (!product) return null;
-    const variants = await tx
-      .select()
-      .from(productVariants)
-      .where(
-        and(eq(productVariants.businessId, businessId), eq(productVariants.productId, productId)),
-      )
-      .orderBy(asc(productVariants.position), asc(productVariants.createdAt));
-    return {
-      id: product.id,
-      name: product.name,
-      description: product.description,
-      categoryId: product.categoryId,
-      brand: product.brand,
-      tag: product.tag,
-      unit: product.unit,
-      packSize: product.packSize,
-      minOrderQty: product.minOrderQty,
-      status: product.status,
-      featured: product.featured,
-      optionNames: product.optionNames,
-      images: product.images,
-      variants: variants.map((variant) => ({
-        id: variant.id,
-        sku: variant.sku,
-        barcode: variant.barcode,
-        options: variant.options,
-        retailPrice: variant.retailPrice,
-        stockQty: variant.stockQty,
-        lowStockLevel: variant.lowStockLevel,
-      })),
-    };
-  });
+  return withBusiness(businessId, userId, ({ tx }) =>
+    readForEdit(tx, businessId, productId, { lock: false }),
+  );
 }
 
 function databaseError(error: unknown): { code?: string; constraint?: string } {
@@ -109,6 +153,9 @@ function databaseError(error: unknown): { code?: string; constraint?: string } {
 /**
  * Creates a product, or replaces an existing one's fields and variants. Variants
  * keep their id when the input carries it; variants left out are deleted.
+ *
+ * An edit carries the `version` its form was opened with. When the product has
+ * changed since, nothing is saved and ProductChangedError holds the newest one.
  * Returns the product id.
  */
 export function saveProduct(
@@ -116,9 +163,21 @@ export function saveProduct(
   userId: string,
   input: ProductInput,
   productId: string | null = null,
+  version: string | null = null,
 ): Promise<string> {
-  if (productId !== null && !uuidPattern.test(productId)) throw new NotFoundError();
+  if (productId !== null && !uuidPattern.test(productId)) throw new ProductGoneError();
   return withBusiness(businessId, userId, async ({ tx }) => {
+    let stored: EditableProduct | null = null;
+    if (productId) {
+      stored = await readForEdit(tx, businessId, productId, { lock: true });
+      if (!stored) throw new ProductGoneError();
+      if (stored.version !== version) {
+        // Sent again after its answer was lost: it is saved, so say so.
+        if (alreadySaved(input, stored)) return productId;
+        throw new ProductChangedError(stored);
+      }
+    }
+
     const fields = {
       name: input.name,
       description: input.description,
@@ -149,23 +208,22 @@ export function saveProduct(
 
     try {
       let id: string;
-      if (productId) {
+      if (stored) {
         const [updated] = await tx
           .update(products)
           .set(fields)
-          .where(and(eq(products.businessId, businessId), eq(products.id, productId)))
+          .where(and(eq(products.businessId, businessId), eq(products.id, stored.id)))
           .returning({ id: products.id });
         if (!updated) throw new NotFoundError();
         id = updated.id;
         const keep = input.variants.flatMap((variant) => (variant.id ? [variant.id] : []));
-        await tx
-          .delete(productVariants)
-          .where(
-            and(
-              eq(productVariants.productId, id),
-              keep.length > 0 ? notInArray(productVariants.id, keep) : sql`true`,
-            ),
-          );
+        // Only variants this form knew: one an import adds right now is not deleted.
+        const removed = stored.variants.map((v) => v.id).filter((known) => !keep.includes(known));
+        if (removed.length > 0) {
+          await tx
+            .delete(productVariants)
+            .where(and(eq(productVariants.productId, id), inArray(productVariants.id, removed)));
+        }
         // Clear the SKUs being kept first, so two variants can swap SKUs.
         if (keep.length > 0) {
           await tx

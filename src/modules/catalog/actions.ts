@@ -16,14 +16,29 @@ import {
   type BulkSelection,
   type ListChangePreview,
 } from "./bulk";
-import { deleteProduct, saveProduct, SkuTakenError, UnknownCategoryError } from "./products";
+import {
+  deleteProduct,
+  ProductChangedError,
+  ProductGoneError,
+  saveProduct,
+  SkuTakenError,
+  UnknownCategoryError,
+  type EditableProduct,
+} from "./products";
 import { parseProductListQuery, productPageSizes, productStockFilters } from "./rules";
 import { fieldErrors, productInput } from "./validation";
 
 // Server actions for products. Staff and owners may both use them (docs/glossary.md).
 
 export type ProductResult =
-  { ok: true; id: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
+  | { ok: true; id: string }
+  | {
+      ok: false;
+      error: string;
+      fieldErrors?: Record<string, string>;
+      /** The newest version, when the product changed after the form was opened. */
+      latest?: EditableProduct;
+    };
 export type DeleteResult = { ok: true } | { ok: false; error: string };
 
 const slugInput = z.string().min(1).max(60);
@@ -39,11 +54,17 @@ async function myBusiness(userId: string, slug: unknown) {
   return business ?? null;
 }
 
-/** Creates a product (productId null) or saves changes to one. */
+const versionInput = z.string().max(64).nullable().catch(null);
+
+/**
+ * Creates a product (productId null) or saves changes to one. An edit sends the
+ * version its form was opened with, and is refused when the product changed since.
+ */
 export async function saveProductAction(
   slug: string,
   productId: string | null,
   values: unknown,
+  version: string | null = null,
 ): Promise<ProductResult> {
   const user = await requireUser(`/w/${encodeURIComponent(String(slug))}/products`);
   const business = await myBusiness(user.id, slug);
@@ -59,10 +80,33 @@ export async function saveProductAction(
     };
   }
   try {
-    const saved = await saveProduct(business.id, user.id, input.data, id ? id.data : null);
+    const saved = await saveProduct(
+      business.id,
+      user.id,
+      input.data,
+      id ? id.data : null,
+      versionInput.parse(version),
+    );
     revalidatePath(`/w/${business.slug}/products`);
     return { ok: true, id: saved };
   } catch (error) {
+    if (error instanceof ProductChangedError) {
+      // Also brings the form the current categories and price lists.
+      revalidatePath(`/w/${business.slug}/products`);
+      return {
+        ok: false,
+        error: "This product changed while you had it open. Nothing was saved yet.",
+        latest: error.latest,
+      };
+    }
+    if (error instanceof ProductGoneError) {
+      // No refresh here: it would close the form and lose what was typed.
+      return {
+        ok: false,
+        error:
+          "This product no longer exists, so nothing was saved. Copy any text you need before you close this.",
+      };
+    }
     if (error instanceof SkuTakenError) {
       const taken = new Set(error.skus.map((sku) => sku.toLowerCase()));
       const errors: Record<string, string> = {};
@@ -74,6 +118,7 @@ export async function saveProductAction(
       return { ok: false, error: "Another product already uses this SKU.", fieldErrors: errors };
     }
     if (error instanceof UnknownCategoryError) {
+      revalidatePath(`/w/${business.slug}/products`);
       return {
         ok: false,
         error: "This category no longer exists. Choose another.",
@@ -81,7 +126,11 @@ export async function saveProductAction(
       };
     }
     if (error instanceof UnknownPriceListError) {
-      return { ok: false, error: "A price list was changed or deleted. Reload the page." };
+      revalidatePath(`/w/${business.slug}/products`);
+      return {
+        ok: false,
+        error: "A price list was deleted, so nothing was saved. Check the prices and save again.",
+      };
     }
     if (error instanceof NotFoundError) return notFound;
     logFailure("saveProductAction failed", error);

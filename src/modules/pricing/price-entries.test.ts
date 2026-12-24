@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { saveProductAction } from "@/modules/catalog/actions";
+import { getProductForEdit } from "@/modules/catalog/products";
 import { enteredPricesFor } from "./price-entries";
 import { priceLists, prices } from "./schema";
 
@@ -91,10 +92,13 @@ describe("entered prices in the product form", () => {
       new Map([[variantId, { [a.reseller]: 400_000 }]]),
     );
 
+    const version = async () =>
+      (await getProductForEdit(a.businessId, a.userId, productId))!.version;
+
     // A new price list and a changed price.
     const changed = product({ [a.reseller]: 390_000, [a.wholesale]: 300_000 });
     changed.variants[0] = { ...changed.variants[0]!, id: variantId } as never;
-    expect((await saveProductAction(a.slug, productId, changed)).ok).toBe(true);
+    expect((await saveProductAction(a.slug, productId, changed, await version())).ok).toBe(true);
     expect((await storedPrices(a.businessId)).map((row) => [row.listId, row.price]).sort()).toEqual(
       [
         [a.reseller, 390_000],
@@ -105,13 +109,13 @@ describe("entered prices in the product form", () => {
     // Without prices (an older caller), entered prices stay.
     const untouched = product(undefined);
     untouched.variants[0] = { ...untouched.variants[0]!, id: variantId } as never;
-    expect((await saveProductAction(a.slug, productId, untouched)).ok).toBe(true);
+    expect((await saveProductAction(a.slug, productId, untouched, await version())).ok).toBe(true);
     expect(await storedPrices(a.businessId)).toHaveLength(2);
 
     // An empty set clears them: the lists' rules apply again.
     const cleared = product({});
     cleared.variants[0] = { ...cleared.variants[0]!, id: variantId } as never;
-    expect((await saveProductAction(a.slug, productId, cleared)).ok).toBe(true);
+    expect((await saveProductAction(a.slug, productId, cleared, await version())).ok).toBe(true);
     expect(await storedPrices(a.businessId)).toEqual([]);
   });
 
@@ -128,7 +132,10 @@ describe("entered prices in the product form", () => {
     const a = await seller();
     const b = await seller();
     session.userId = a.userId;
-    const refused = { ok: false, error: "A price list was changed or deleted. Reload the page." };
+    const refused = {
+      ok: false,
+      error: "A price list was deleted, so nothing was saved. Check the prices and save again.",
+    };
     for (const listId of [a.retail, b.reseller, crypto.randomUUID()]) {
       expect(await saveProductAction(a.slug, null, product({ [listId]: 100 }))).toEqual(refused);
     }

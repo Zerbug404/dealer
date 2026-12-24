@@ -13,6 +13,8 @@ type FieldProps = {
   hint?: string;
   error?: string;
   className?: string;
+  /** Something to weigh before saving, shown above the hint or error. */
+  note?: string;
   /** Announce changes to the hint or error as they happen (for checks while typing). */
   live?: boolean;
   /** One Input, Textarea or Select. Field gives it the id and links the hint or error. */
@@ -20,7 +22,7 @@ type FieldProps = {
 };
 
 /** Label, hint and error message around one input. */
-export function Field({ id, label, hint, error, className, live, children }: FieldProps) {
+export function Field({ id, label, hint, error, className, note, live, children }: FieldProps) {
   const messageId = live
     ? `${id}-message`
     : error
@@ -35,9 +37,17 @@ export function Field({ id, label, hint, error, className, live, children }: Fie
       </label>
       {cloneElement(children, {
         id,
-        "aria-describedby": messageId,
+        "aria-describedby": note ? cn(`${id}-note`, messageId) : messageId,
         "aria-invalid": error ? true : undefined,
       })}
+      {note ? (
+        <p
+          id={`${id}-note`}
+          className="text-small font-medium wrap-anywhere text-warning tabular-nums"
+        >
+          {note}
+        </p>
+      ) : null}
       {live ? (
         <p
           id={messageId}
