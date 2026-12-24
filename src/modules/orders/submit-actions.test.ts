@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { priceLists } from "@/modules/pricing/schema";
+import { withBusiness } from "@/lib/tenancy";
 import { admin, createBusiness, createUser } from "@/test/tenancy";
 import { checkoutSettingsInput } from "./checkout-settings";
 import { defaultMessageTemplate } from "./rules";
@@ -17,6 +18,7 @@ const session = vi.hoisted(() => ({
   buyingAs: undefined as string | undefined,
   storeSession: undefined as string | undefined,
 }));
+const cookiesSet = vi.hoisted(() => [] as [string, string, Record<string, unknown>][]);
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: async () =>
     session.userId ? { id: session.userId, email: "person@example.test" } : null,
@@ -36,6 +38,7 @@ vi.mock("next/headers", () => ({
       }
       return undefined;
     },
+    set: (...cookie: [string, string, Record<string, unknown>]) => cookiesSet.push(cookie),
   }),
   headers: async () => new Headers(),
 }));
@@ -65,6 +68,7 @@ beforeEach(() => {
   turnstile.outcome = "passed";
   turnstile.tokens = [];
   sent.length = 0;
+  cookiesSet.length = 0;
 });
 
 async function store(settings: Record<string, unknown> = {}, whatsapp = "+94771234567") {
@@ -274,7 +278,7 @@ describe("placeOrderAction", () => {
       .replace("{number}", "LL-00001")
       .replace("{items}", "1 item")
       .replace("{total}", "Rs 2,000")
-      .replace("{link}", result.link);
+      .replace("{link}", result.link!);
     expect(new URL(result.whatsappUrl!).searchParams.get("text")).toBe(expected);
     expect(result.whatsappUrl!.match(/%0A/g)?.length ?? 0).toBe(expected.split("\n").length - 1);
   });
@@ -454,5 +458,35 @@ describe("a checkout sent again", () => {
       status: "unknown",
     });
     expect(await checkOrderAction({ ...ask, submissionId: "1" })).toEqual({ status: "unknown" });
+  });
+
+  it("opens in the browser that ordered, and gives no link once the seller replaced it", async () => {
+    const s = await store();
+    const submissionId = randomUUID();
+    const placed = await order(s.slug, s.variantId, { submissionId });
+    if (!placed.ok) throw new Error(placed.reason);
+    const path = new URL(placed.link!).pathname;
+    const remembered = ["dealer_order", expect.stringMatching(/^[\w-]{43}$/)];
+    const kept = expect.objectContaining({ path, httpOnly: true, secure: true, maxAge: 7_776_000 });
+    expect(cookiesSet).toEqual([[...remembered, kept]]);
+    // The first answer may never have arrived, so a repeat gives the browser a new secret.
+    expect(await order(s.slug, s.variantId, { submissionId })).toMatchObject({ earlier: "same" });
+    expect(cookiesSet).toHaveLength(2);
+    expect(cookiesSet[1]![2].path).toBe(path);
+    expect(cookiesSet[1]![1]).not.toBe(cookiesSet[0]![1]);
+
+    await withBusiness(s.businessId, s.userId, ({ tx }) =>
+      tx.execute(sql`select app.replace_order_link(id) from orders`),
+    );
+    const again = await order(s.slug, s.variantId, { submissionId });
+    const answer = { number: "LA-00001", link: null, whatsappUrl: null, earlier: "same" };
+    expect(again).toEqual({ ok: true, ...answer });
+    expect(cookiesSet).toHaveLength(2);
+    expect(sent).toHaveLength(1);
+
+    // A signed-in person's order opens by their account, so nothing is kept in the browser.
+    session.userId = (await createUser()).id;
+    expect((await order(s.slug, s.variantId)).ok).toBe(true);
+    expect(cookiesSet).toHaveLength(2);
   });
 });

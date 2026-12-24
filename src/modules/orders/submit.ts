@@ -26,10 +26,13 @@ type SavedOrder = {
   orderId: string;
   number: number;
   prefix: string;
-  token: string;
+  /** Null once the seller replaced the link: the new one comes only from them. */
+  token: string | null;
   total: number;
   /** How many lines the order has. */
   lines: number;
+  /** The browser with the given secret may now open the order in full (decision 0030). */
+  recognised: boolean;
 };
 
 /** An order this checkout already saved. `same` is false when it holds something else. */
@@ -57,6 +60,7 @@ type Row = {
   order_total: string | number | null;
   order_lines: number | null;
   order_same: boolean | null;
+  order_recognised: boolean | null;
 };
 
 const refusals: readonly string[] = [
@@ -84,13 +88,16 @@ export async function submitOrder(input: {
   details: OrderDetails;
   expectedTotal: number;
   submissionId?: string | null;
+  /** The hash of a secret the buyer's browser gets, so a guest's order opens in it. */
+  browserHash?: string | null;
 }): Promise<SubmitResult> {
   const row = await callOrder(
     input.userId,
     sql`select * from app.submit_order(
       ${input.storeSlug}, ${input.buyerBusinessId}::uuid, ${input.sessionId}::uuid,
       ${JSON.stringify(input.lines)}::jsonb, ${JSON.stringify(input.details)}::jsonb,
-      ${input.expectedTotal}::bigint, ${input.submissionId ?? null}::uuid)`,
+      ${input.expectedTotal}::bigint, ${input.submissionId ?? null}::uuid,
+      ${input.browserHash ?? null})`,
   );
   if (row.outcome === "created") return { outcome: "created", ...savedOrder(row) };
   if (row.outcome === "saved") return earlierOrder(row);
@@ -109,13 +116,14 @@ export async function findSubmission(input: {
   buyerBusinessId: string | null;
   lines: readonly OrderLine[];
   details: OrderDetails | null;
+  browserHash?: string | null;
 }): Promise<SubmissionResult> {
   const row = await callOrder(
     input.userId,
     sql`select * from app.find_submission(
       ${input.storeSlug}, ${input.submissionId}::uuid, ${input.buyerBusinessId}::uuid,
       ${JSON.stringify(input.lines)}::jsonb,
-      ${input.details && JSON.stringify(input.details)}::jsonb)`,
+      ${input.details && JSON.stringify(input.details)}::jsonb, ${input.browserHash ?? null})`,
   );
   if (row.outcome === "saved") return earlierOrder(row);
   if (row.outcome === "none" || row.outcome === "used" || row.outcome === "refused") {
@@ -143,9 +151,10 @@ function savedOrder(row: Row): SavedOrder {
     orderId: row.order_id!,
     number: Number(row.order_number),
     prefix: row.order_prefix!,
-    token: row.order_token!,
+    token: row.order_token,
     total: Number(row.order_total),
     lines: Number(row.order_lines),
+    recognised: row.order_recognised === true,
   };
 }
 

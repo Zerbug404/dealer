@@ -90,10 +90,17 @@ for (const width of [360, 1440]) {
       ownerPage.getByRole("heading", { name: "This store is not available" }),
     ).toBeVisible();
 
-    // A guest who ordered before can still open their order.
+    // A guest who ordered before can still open their order; the link alone says nothing.
     const guestContext = await browser.newContext({ viewport });
     const guest = await guestContext.newPage();
     await guest.goto(orderLink);
+    await expect(
+      guest.getByRole("heading", { level: 1, name: "This order isn’t shown right now" }),
+    ).toBeVisible();
+    expect(await guest.content()).not.toMatch(/Phone case|Sunil/);
+    await expectAccessible(guest);
+    await guest.getByLabel("WhatsApp number").fill("077 123 4567");
+    await guest.getByRole("button", { name: "Show details" }).click();
     await expect(guest.getByRole("heading", { level: 1, name: /^Order / })).toBeVisible();
     await expect(guest.getByText("Phone case")).toBeVisible();
     await guestContext.close();

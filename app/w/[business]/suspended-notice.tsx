@@ -19,8 +19,8 @@ export function SuspendedNotice({
       title="This business is suspended"
       description={
         <>
-          {name} and its store are closed for now. Its products, orders and bills are kept, and
-          order links still open for buyers.
+          {name} and its store are closed for now. Its products, orders and bills are kept. Buyers
+          can still open their orders by signing in or entering the order&apos;s WhatsApp number.
           {email ? (
             <>
               {" "}

@@ -61,7 +61,7 @@ async function storeWithOrder(name: string) {
     expectedTotal: 100000,
   });
   if (result.outcome !== "created") throw new Error(result.outcome);
-  return { ...seller, orderId: result.orderId };
+  return { ...seller, orderId: result.orderId, token: result.token! };
 }
 
 async function status(orderId: string) {
@@ -198,5 +198,44 @@ describe("order panel actions", () => {
     // Once they see the latest version, it goes through.
     const latest = await version(a.orderId);
     expect(await moveOrderAction(a.slug, a.orderId, "confirmed", "", latest)).toEqual({ ok: true });
+  });
+
+  it("replace an order's link once, and send the new one for any status", async () => {
+    const { replaceOrderLinkAction, shareNewLinkAction } = await actions();
+    const a = await storeWithOrder("Lanka Lighting");
+    const b = await storeWithOrder("Matara Traders");
+    const token = async () =>
+      (
+        await admin().select({ token: orders.token }).from(orders).where(eq(orders.id, a.orderId))
+      )[0]!.token;
+    const opened = await version(a.orderId);
+
+    session.userId = b.userId;
+    for (const slug of [a.slug, b.slug]) {
+      expect((await replaceOrderLinkAction(slug, a.orderId, opened)).ok).toBe(false);
+      expect((await shareNewLinkAction(slug, a.orderId)).ok).toBe(false);
+    }
+    expect(await token()).toBe(a.token);
+
+    session.userId = a.userId;
+    expect(await replaceOrderLinkAction(a.slug, a.orderId, opened)).toEqual({ ok: true });
+    const replaced = await token();
+    expect(replaced).not.toBe(a.token);
+    // A colleague who still has the old version open changes nothing.
+    for (const stale of [opened, undefined]) {
+      expect(await replaceOrderLinkAction(a.slug, a.orderId, stale)).toMatchObject({
+        code: "conflict",
+      });
+    }
+    expect(await token()).toBe(replaced);
+
+    expect(await status(a.orderId)).toBe("pending");
+    const share = await shareNewLinkAction(a.slug, a.orderId);
+    if (!share.ok) throw new Error(share.error);
+    const url = new URL(share.url);
+    expect(url.pathname).toBe("/94771234567");
+    expect(url.searchParams.get("text")).toBe(
+      `Hello from Lanka Lighting. Here is the new link to your order LA-00001: https://www.dealer.test/o/${replaced}`,
+    );
   });
 });

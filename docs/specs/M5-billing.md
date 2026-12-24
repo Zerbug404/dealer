@@ -44,7 +44,7 @@ Staff can generate bills, record and void payments, and see the Overview and Ana
    - `app.issue_bill(order_id)`, definer, checking that the caller is a member of the order's business: order confirmed or completed, no bill yet, settings read once, number under row lock, snapshots, lines, totals, activity `bill`.
    - A trigger on `payments` locks the bill, refuses payments on void bills and over the total, and keeps `paid_total` and `payment_status`.
    - A trigger on `orders` voids the bill when its order is cancelled.
-   - `app.bill_by_token(token)`: buyer-safe bill, lines and payment status for the order with that token.
+   - `app.open_order_bill(token, browser hash)` (migration 0029): buyer-safe bill, lines and payment status, for someone who may open the order in full (decision 0030).
    - `order_activity.kind` gains `bill`, `payment`, `payment_voided`.
    - An index on `analytics_events (business_id, kind, occurred_at)` for range counts.
 2. **Module `billing`** (`schema.ts`, `queries.ts`, `actions.ts`, `rules.ts`): owns bills, bill_items and payments. `rules.ts`: VAT and totals, payment status, bill number format, balance; pure and unit tested. It reads orders only through `orders` exported functions and settings through `accounts`.

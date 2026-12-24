@@ -14,6 +14,7 @@ import { loadStore } from "@/modules/storefront/queries";
 import { readStoreSession, storeSessionCookie, whatsappChatLink } from "@/modules/storefront/rules";
 import { getStoreCheckout } from "./checkout";
 import { sendNewOrderEmail } from "./notifications";
+import { newBrowserSecret, orderBrowserDays, rememberOrderBrowser } from "./order-visitor";
 import {
   checkoutMessage,
   defaultMessageTemplate,
@@ -104,8 +105,9 @@ export type PlaceOrderInput = z.input<typeof placeOrderInput>;
 
 export type OrderAnswer = {
   number: string;
-  link: string;
-  /** Opens the store's WhatsApp chat with the order message; null without a number. */
+  /** Null once the seller replaced the order's link: only they give out the new one. */
+  link: string | null;
+  /** Opens the store's WhatsApp chat with the order message; null without a number or link. */
   whatsappUrl: string | null;
   /**
    * Set when this checkout had already saved the order: "same" when it holds what the page
@@ -148,6 +150,7 @@ export async function checkOrderAction(input: CheckOrderInput): Promise<CheckOrd
   const { slug, submissionId, buyingFor, lines, details } = parsed.data;
   const store = await loadStore(slug);
   if (!store) return { status: "unknown" };
+  const browser = newBrowserSecret();
   const found = await findSubmission({
     userId: (await getCurrentUser())?.id ?? null,
     storeSlug: store.slug,
@@ -155,9 +158,11 @@ export async function checkOrderAction(input: CheckOrderInput): Promise<CheckOrd
     buyerBusinessId: buyingFor,
     lines,
     details: details && storedDetails(details),
+    browserHash: browser.hash,
   });
   if (found.outcome === "refused") return { status: "unknown" };
   if (found.outcome !== "saved") return { status: found.outcome };
+  await rememberBrowser(found, browser.secret);
   return { status: "saved", order: orderAnswer(store, found, await answerParts(store.slug)) };
 }
 
@@ -183,6 +188,8 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   if (!store) return { ok: false, reason: "refused" };
 
   const user = await getCurrentUser();
+  // A guest's order opens in full in the browser that placed it (decision 0030).
+  const browser = newBrowserSecret();
   // An order this checkout already saved comes first: its security check is used up, and the
   // store's prices, stock or limits may have changed since.
   if (submissionId) {
@@ -193,8 +200,10 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
       buyerBusinessId: buyingFor ?? null,
       lines,
       details: storedDetails(details),
+      browserHash: browser.hash,
     });
     if (found.outcome === "saved") {
+      await rememberBrowser(found, browser.secret);
       return { ok: true, ...orderAnswer(store, found, await answerParts(store.slug)) };
     }
     if (found.outcome !== "none") return { ok: false, reason: found.outcome };
@@ -240,6 +249,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
       details: storedDetails(details),
       expectedTotal,
       submissionId: submissionId ?? null,
+      browserHash: browser.hash,
     });
   } catch (error) {
     if (error instanceof InvalidOrderError) return { ok: false, reason: "invalid" };
@@ -248,10 +258,22 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   if (result.outcome !== "created" && result.outcome !== "saved") {
     return { ok: false, reason: result.outcome };
   }
+  await rememberBrowser(result, browser.secret);
   // Once the buyer has their answer, so email never delays or fails an order. An order saved
   // by an earlier send had its email then.
-  if (result.outcome === "created") after(() => sendNewOrderEmail(result.token, parts.origin));
+  const { outcome, token } = result;
+  if (outcome === "created" && token) after(() => sendNewOrderEmail(token, parts.origin));
   return { ok: true, ...orderAnswer(store, result, parts) };
+}
+
+/** Keeps the secret in this browser when the database recognised it for the order. */
+async function rememberBrowser(
+  order: { token: string | null; recognised: boolean },
+  secret: string,
+) {
+  if (order.token && order.recognised) {
+    await rememberOrderBrowser(order.token, secret, orderBrowserDays.ordered);
+  }
 }
 
 /** The details as the database takes them. */
@@ -279,6 +301,9 @@ function orderAnswer(
   { origin, template }: { origin: string; template: string },
 ): OrderAnswer {
   const number = formatOrderNumber(order.prefix, order.number);
+  const earlier = order.outcome === "created" ? null : order.same ? "same" : "changed";
+  // The seller has the order and changed its link, so there is nothing left to send them.
+  if (!order.token) return { number, link: null, whatsappUrl: null, earlier };
   const link = `${origin}/o/${order.token}`;
   const message = checkoutMessage(template, {
     store: store.name,
@@ -291,6 +316,6 @@ function orderAnswer(
     number,
     link,
     whatsappUrl: whatsappChatLink(store.whatsapp, message),
-    earlier: order.outcome === "created" ? null : order.same ? "same" : "changed",
+    earlier,
   };
 }

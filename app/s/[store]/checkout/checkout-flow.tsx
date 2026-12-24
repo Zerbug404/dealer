@@ -510,7 +510,7 @@ export function CheckoutFlow({
                 </p>
               )}
               <div className="flex flex-col gap-3 sm:flex-row">
-                {earlier === "another-account" ? null : (
+                {earlier === "another-account" || !earlier.link ? null : (
                   <a
                     href={earlier.link}
                     className={buttonClasses({ variant: "secondary", size: "lg" })}
@@ -924,11 +924,13 @@ function SentView({
             Order <span className="font-mono">{sent.number}</span> is saved
           </h3>
           <p className="max-w-prose text-body-lg text-text">
-            {!sent.whatsappUrl
-              ? `${storeName} sees your order in DEALER and confirms it there. The order page shows its status.`
-              : sent.opened
-                ? `Send the message in WhatsApp so ${storeName} sees your order. ${storeName} confirms it there, and the order page shows its status.`
-                : `WhatsApp did not open. Open it to send the order to ${storeName}. The order page shows its status.`}
+            {!sent.link
+              ? `${storeName} has your order. Ask ${storeName} for its new link to see it here.`
+              : !sent.whatsappUrl
+                ? `${storeName} sees your order in DEALER and confirms it there. The order page shows its status.`
+                : sent.opened
+                  ? `Send the message in WhatsApp so ${storeName} sees your order. ${storeName} confirms it there, and the order page shows its status.`
+                  : `WhatsApp did not open. Open it to send the order to ${storeName}. The order page shows its status.`}
           </p>
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             {sent.whatsappUrl ? (
@@ -942,9 +944,11 @@ function SentView({
                 {sent.opened ? "Open WhatsApp again" : "Open WhatsApp"}
               </a>
             ) : null}
-            <a href={sent.link} className={buttonClasses({ variant: "secondary", size: "lg" })}>
-              View order
-            </a>
+            {sent.link ? (
+              <a href={sent.link} className={buttonClasses({ variant: "secondary", size: "lg" })}>
+                View order
+              </a>
+            ) : null}
           </div>
           {ownPurchase ? (
             <Link

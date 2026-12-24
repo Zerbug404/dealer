@@ -18,7 +18,7 @@
 | Order | One record of a buyer's request to a seller, created at checkout before WhatsApp opens. Shown as a Sale to the seller and a Purchase to a signed-in buyer. |
 | Purchases | The orders a buyer placed while signed in. An order placed for a business is in that business's Purchases; one a person placed for themselves is in Your purchases. An order never moves between them. |
 | Order status | `pending`, `confirmed`, `completed`, `declined`, `cancelled`. Only pending orders can be edited. |
-| Order link | The buyer-facing order page at `/o/{token}`. The token is long and random. |
+| Order link | The buyer-facing order page at `/o/{token}`. The token is long and random. It opens in full for the buyer and the seller's team, and as a short view for anyone else (decision 0030). The seller can replace it. |
 | Bill | The numbered document generated from a confirmed order. Called "Invoice" in the interface where the business prefers. |
 | Payment | A manually recorded payment against a bill. |
 | Analytics event | An anonymous record of a storefront action (visit, product view, add to cart, checkout started, order submitted, order confirmed). No personal data. |
