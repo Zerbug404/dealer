@@ -1,0 +1,122 @@
+/* The closing layer. The DEALER name spans the page, and HACTION signs it off. */
+.footer {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  background: var(--color-brand-900);
+  color: var(--color-surface);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.footer :focus-visible {
+  outline-color: var(--color-site-leaf);
+}
+.wrap {
+  width: min(80rem, 100% - clamp(2.25rem, 8vw, 8rem));
+  margin-inline: auto;
+}
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 3rem clamp(2rem, 6vw, 6rem);
+  border-top: 1px solid var(--color-site-forest-3);
+  padding: clamp(2.5rem, 4.5vw, 4.5rem) 0 clamp(3rem, 6vw, 6rem);
+}
+.statement {
+  font-family: var(--font-archivo), Arial, sans-serif;
+  font-size: clamp(1.5rem, 2.3vw, 2.125rem);
+  font-stretch: 108%;
+  font-weight: 640;
+  letter-spacing: -0.026em;
+  line-height: 1.12;
+}
+.groups {
+  display: grid;
+  grid-template-columns: 0.8fr 1.4fr 0.7fr;
+  gap: 2rem;
+}
+.groups h2 {
+  margin-bottom: 0.5rem;
+  color: var(--color-site-leaf);
+  font-weight: 500;
+}
+.groups a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 500;
+}
+.groups a:hover,
+.credits a,
+.credits summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 1px;
+}
+.name {
+  width: 100%;
+  height: auto;
+  color: var(--color-site-forest-2);
+}
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  margin-top: clamp(1.75rem, 3.2vw, 3rem);
+  padding-bottom: clamp(1.25rem, 2.4vw, 2.25rem);
+}
+.parent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 3rem;
+  color: var(--color-site-on-forest);
+}
+.parent svg {
+  width: auto;
+  height: 2.125rem;
+  fill: var(--color-haction);
+}
+.parent:hover {
+  color: var(--color-surface);
+}
+.credits {
+  color: var(--color-site-on-forest);
+  font-size: 0.875rem;
+}
+.credits summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+.credits summary::-webkit-details-marker {
+  display: none;
+}
+.credits[open] {
+  flex-basis: 100%;
+  order: 1;
+}
+.credits p {
+  max-width: 48rem;
+}
+@media (width < 62.5rem) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+  }
+}
+@media (width < 40rem) {
+  .groups {
+    grid-template-columns: 1fr 1fr;
+  }
+  .groups > :nth-child(2) {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .parent svg {
+    height: 1.875rem;
+  }
+}

@@ -9,6 +9,7 @@ The official DEALER logo is the three-layer symbol and the custom "Dealer" wordm
 | `*-flat`, `*-black`, `*-white` | One-colour uses |
 | `icon-favicon` | Source of `app/favicon.ico` (16, 32 and 48 px) and `public/dealer-mark.png` (120 px) |
 | `icon-app` | Source of `app/apple-icon.png` (180 px) |
+| `haction/haction-yellow.svg` | The HACTION logo for the website footer, traced from the founder's supplied file, without the descriptor line |
 
 - On screen, use `Logo` from `src/ui/logo.tsx`. It takes its colour from the design tokens, so a palette change needs no new file.
 - Sent emails load `/dealer-mark.png`. Replace its contents if the logo changes, but never move or delete it.

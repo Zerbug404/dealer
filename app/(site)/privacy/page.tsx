@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { LegalList, LegalPage, LegalSection } from "../legal";
 
-export const metadata: Metadata = { title: "Privacy · DEALER" };
+export const metadata: Metadata = {
+  title: "Privacy · DEALER",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function PrivacyPage() {
   return (
@@ -55,9 +58,9 @@ export default function PrivacyPage() {
           <li>a cookie that remembers which of your businesses you are buying for;</li>
           <li>a cookie with the random number for a store&apos;s visit counts;</li>
           <li>
-            your browser&apos;s own storage for your cart, and for some display and import choices
-            in the workspace. We read the cart to show current prices, and save it only when you
-            order.
+            your browser&apos;s own storage for your cart, for some display and import choices in
+            the workspace, and to show the opening on our home page only once. We read the cart to
+            show current prices, and save it only when you order.
           </li>
         </LegalList>
       </LegalSection>

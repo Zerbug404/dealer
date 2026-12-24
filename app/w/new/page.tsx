@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { storeReturnPath } from "@/lib/auth-paths";
 import { signOut } from "@/modules/accounts/auth-actions";
+import { AuthFrame } from "@/ui/auth-frame";
 import { Button, buttonClasses } from "@/ui/button";
-import { Card, CardBody } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { CreateBusinessForm } from "./create-business-form";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Create your business · DEALER" };
 async function SignedInAs() {
   const user = await requireUser("/w/new");
   return (
-    <form action={signOut} className="flex flex-wrap items-center justify-center text-small">
+    <form action={signOut} className="flex flex-wrap items-center text-small">
       <span className="break-all text-text-secondary">Signed in as {user.email}</span>
       <Link href="/account/purchases" className={buttonClasses({ variant: "ghost" })}>
         Your purchases
@@ -42,24 +42,20 @@ function FormSkeleton() {
 
 export default function CreateBusinessPage({ searchParams }: PageProps<"/w/new">) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-12">
-      <Card className="w-full max-w-lg">
-        <CardBody className="flex flex-col gap-6">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-title-sm font-semibold">Create your business</h1>
-            <p className="text-body text-text-secondary">
-              This sets up your workspace and your store. It takes about a minute.
-            </p>
-          </div>
-          <Suspense fallback={<FormSkeleton />}>
-            <SignedInGate searchParams={searchParams} />
-          </Suspense>
-        </CardBody>
-      </Card>
-      <Suspense fallback={<Skeleton className="h-6 w-64" />}>
-        <SignedInAs />
+    <AuthFrame>
+      <h1>Create your business</h1>
+      <p className="mb-8 text-text-secondary">
+        This sets up your workspace and your store. It takes about a minute.
+      </p>
+      <Suspense fallback={<FormSkeleton />}>
+        <SignedInGate searchParams={searchParams} />
       </Suspense>
-    </main>
+      <div className="mt-6">
+        <Suspense fallback={<Skeleton className="h-6 w-64" />}>
+          <SignedInAs />
+        </Suspense>
+      </div>
+    </AuthFrame>
   );
 }
 

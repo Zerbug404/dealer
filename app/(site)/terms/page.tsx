@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LegalList, LegalPage, LegalSection } from "../legal";
 
-export const metadata: Metadata = { title: "Terms · DEALER" };
+export const metadata: Metadata = { title: "Terms · DEALER", alternates: { canonical: "/terms" } };
 
 export default function TermsPage() {
   return (
