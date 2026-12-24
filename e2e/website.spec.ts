@@ -109,16 +109,13 @@ test.describe("home page", () => {
     }
   });
 
-  test("the footer credits HACTION and makes no legal claim", async ({ page }) => {
+  test("the footer names DEALER alone and makes no legal claim", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("contentinfo");
-    await expect(
-      footer.getByRole("link", { name: "A product of HACTION Business Solutions" }),
-    ).toHaveAttribute("href", "https://haction.lk");
     // The year turns by itself. No company is named until its legal name is confirmed.
     const year = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Colombo" });
     await expect(footer).toContainText(`© ${year.format(new Date())} DEALER`);
-    await expect(footer).not.toContainText(/\(Pvt\)|Ltd|All rights/i);
+    await expect(footer).not.toContainText(/HACTION|\(Pvt\)|Ltd|All rights/i);
     await expect(footer.getByRole("link", { name: "Terms" })).toBeVisible();
   });
 });

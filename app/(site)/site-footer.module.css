@@ -1,4 +1,4 @@
-/* The closing layer, light. HACTION signs it off, and the DEALER name stands on the page edge. */
+/* The closing layer, light. The DEALER name stands on the page edge. */
 .footer {
   position: relative;
   z-index: 1;
@@ -78,35 +78,6 @@
   border-top: 1px solid var(--color-site-line);
   padding-top: 1rem;
 }
-.parent {
-  display: inline-flex;
-  align-items: center;
-  gap: 1rem;
-  min-height: 3rem;
-  margin-right: auto;
-  color: var(--color-site-text);
-  font-size: 0.875rem;
-  line-height: 1.35;
-}
-.parent svg {
-  width: auto;
-  height: 2rem;
-  fill: var(--color-brand-900);
-}
-.parent span {
-  border-left: 1px solid var(--color-site-mint-line);
-  padding-left: 1rem;
-}
-.parent b {
-  display: block;
-  color: var(--color-site-ink);
-  font-weight: 550;
-}
-.parent:hover b {
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-  text-decoration-thickness: 1px;
-}
 .sample,
 .copyright {
   color: var(--color-site-text);
@@ -125,8 +96,5 @@
   }
   .groups > :nth-child(2) {
     grid-area: 1 / 2 / 3 / 3;
-  }
-  .parent svg {
-    height: 1.75rem;
   }
 }
