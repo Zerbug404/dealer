@@ -3,6 +3,7 @@ import { contactEmail } from "@/lib/site";
 import { hactionPath } from "@/ui/brand-paths";
 import { Logo } from "@/ui/logo";
 import { footer, site } from "./content";
+import { CopyrightYear } from "./copyright-year";
 import { JoinLink } from "./join-link";
 import styles from "./site-footer.module.css";
 
@@ -62,14 +63,18 @@ export function SiteFooter() {
             </div>
           </nav>
         </div>
-        <Logo className={styles.name} />
         <div className={styles.bottom}>
           <a href={site.parent.href} className={styles.parent}>
-            <span>{site.parent.label}</span>
-            <svg role="img" aria-label={site.parent.name} viewBox="0 0 1562 467">
+            <svg aria-hidden="true" viewBox="0 0 1562 467">
               <path fillRule="evenodd" d={hactionPath} />
             </svg>
+            <span>
+              {site.parent.label} <b>{site.parent.name}</b>
+            </span>
           </a>
+          <p className={styles.copyright}>
+            © <CopyrightYear /> DEALER
+          </p>
           <details className={styles.credits}>
             <summary>About the pictures</summary>
             <p>
@@ -85,10 +90,12 @@ export function SiteFooter() {
               <a href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html">
                 Amazon Berkeley Objects
               </a>{" "}
-              (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), cropped, one
-              retouched.
+              (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), cropped.
             </p>
           </details>
+        </div>
+        <div className={styles.name} aria-hidden="true">
+          <Logo />
         </div>
       </div>
     </footer>

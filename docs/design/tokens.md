@@ -77,7 +77,7 @@ The public website and the sign-in screens (decision 0027) use tints of the two 
 | `site-layer` / `site-leaf` | `#BFDDCD` / `#9BD3B5` | Back layer of the symbol; accents on dark green |
 | `site-forest-2` / `site-forest-3` / `site-on-forest` | `#1B4E43` / `#246354` / `#B9CFC6` | Shapes, dividers and quiet text on `brand-900` |
 | `site-logo` / `site-logo-ink` | `#035B5D` / `#023130` | The logo's own teal, in the opening and headers |
-| `haction` | `#FFCC00` | The HACTION logo only |
+| `site-track` | `#4B7864` | Steps of the shared record that have not happened yet |
 
 - Headlines: Archivo, width 106 to 112%, weight 620 to 760 (`src/ui/display-font.ts`). Everything else is Geist.
 - Shape: one corner, top right, is much rounder than the others, as in the DEALER symbol.

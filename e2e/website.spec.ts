@@ -23,9 +23,9 @@ test.describe("home page", () => {
 
       const store = page.locator("#sell");
       await store.getByRole("button", { name: "Approved buyer" }).click();
-      await expect(store.getByText("Rs 214,000")).toBeVisible();
+      await expect(store.getByText("Rs 8,900")).toBeVisible();
       await store.getByRole("button", { name: "Everyone" }).click();
-      await expect(store.getByText("Rs 214,000")).toHaveCount(0);
+      await expect(store.getByText("Rs 8,900")).toHaveCount(0);
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
@@ -62,6 +62,16 @@ test.describe("home page", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
   });
 
+  test("the first stop for the keyboard skips the menu", async ({ page }) => {
+    await page.goto("/");
+    await page.keyboard.press("Tab");
+    const skip = page.getByRole("link", { name: "Skip to content" });
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeInViewport();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
+  });
+
   test("tabbing backwards never lands behind another section", async ({ page }) => {
     await page.goto("/#questions");
     await page.locator("#questions summary").first().focus();
@@ -82,14 +92,17 @@ test.describe("home page", () => {
     }
   });
 
-  test("the footer credits HACTION and has no legal claim", async ({ page }) => {
+  test("the footer credits HACTION and makes no legal claim", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("contentinfo");
-    await expect(footer.getByRole("link", { name: "A product of HACTION" })).toHaveAttribute(
-      "href",
-      "https://haction.lk",
-    );
-    await expect(footer).not.toContainText(/©|\(Pvt\)/i);
+    await expect(
+      footer.getByRole("link", { name: "A product of HACTION Business Solutions" }),
+    ).toHaveAttribute("href", "https://haction.lk");
+    // The year turns by itself. No company is named until its legal name is confirmed.
+    const year = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Colombo" });
+    await expect(footer).toContainText(`© ${year.format(new Date())} DEALER`);
+    await expect(footer).not.toContainText(/\(Pvt\)|Ltd|All rights/i);
+    await expect(footer.getByRole("link", { name: "Terms" })).toBeVisible();
   });
 });
 
@@ -115,6 +128,10 @@ test("search engines and link previews get what they need", async ({ page, reque
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /B2B/);
   const image = await page.locator('meta[property="og:image"]').getAttribute("content");
   expect((await request.get(new URL(image!).pathname)).headers()["content-type"]).toBe("image/png");
+
+  const facts = await page.locator('script[type="application/ld+json"]').textContent();
+  const kinds = JSON.parse(facts!)["@graph"].map((item: { "@type": string }) => item["@type"]);
+  expect(kinds).toEqual(["Organization", "WebSite", "SoftwareApplication"]);
 
   expect(await (await request.get("/robots.txt")).text()).toContain("/sitemap.xml");
   const sitemap = await (await request.get("/sitemap.xml")).text();

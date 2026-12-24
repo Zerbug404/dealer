@@ -1,15 +1,14 @@
-/* The closing layer. The DEALER name spans the page, and HACTION signs it off. */
+/* The closing layer, light. HACTION signs it off, and the DEALER name stands on the page edge. */
 .footer {
   position: relative;
   z-index: 1;
   margin-top: auto;
-  background: var(--color-brand-900);
-  color: var(--color-surface);
+  overflow: clip;
+  border-radius: var(--round-1) var(--round-2) 0 0;
+  background: var(--color-site-pale);
+  color: var(--color-site-ink);
   font-size: 1rem;
   line-height: 1.5;
-}
-.footer :focus-visible {
-  outline-color: var(--color-site-leaf);
 }
 .wrap {
   width: min(80rem, 100% - clamp(2.25rem, 8vw, 8rem));
@@ -19,8 +18,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 3rem clamp(2rem, 6vw, 6rem);
-  border-top: 1px solid var(--color-site-forest-3);
-  padding: clamp(2.5rem, 4.5vw, 4.5rem) 0 clamp(3rem, 6vw, 6rem);
+  padding: clamp(3rem, 6vw, 6rem) 0 clamp(2.5rem, 5vw, 5rem);
 }
 .statement {
   font-family: var(--font-archivo), Arial, sans-serif;
@@ -37,8 +35,8 @@
 }
 .groups h2 {
   margin-bottom: 0.5rem;
-  color: var(--color-site-leaf);
-  font-weight: 500;
+  color: var(--color-site-text);
+  font-weight: 400;
 }
 .groups a {
   display: inline-flex;
@@ -53,10 +51,16 @@
   text-underline-offset: 0.3em;
   text-decoration-thickness: 1px;
 }
+/* The last tenth of the letters is below the page edge. */
 .name {
+  overflow: hidden;
+  aspect-ratio: 1746 / 340;
+  margin-top: clamp(2.5rem, 5vw, 5rem);
+  color: var(--color-brand-900);
+}
+.name svg {
   width: 100%;
   height: auto;
-  color: var(--color-site-forest-2);
 }
 .bottom {
   display: flex;
@@ -64,26 +68,45 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 2rem;
-  margin-top: clamp(1.75rem, 3.2vw, 3rem);
-  padding-bottom: clamp(1.25rem, 2.4vw, 2.25rem);
+  border-top: 1px solid var(--color-site-line);
+  padding-top: 1.25rem;
 }
 .parent {
   display: inline-flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: 1rem;
   min-height: 3rem;
-  color: var(--color-site-on-forest);
+  margin-right: auto;
+  color: var(--color-site-text);
+  font-size: 0.875rem;
+  line-height: 1.35;
 }
 .parent svg {
   width: auto;
-  height: 2.125rem;
-  fill: var(--color-haction);
+  height: 2rem;
+  fill: var(--color-brand-900);
 }
-.parent:hover {
-  color: var(--color-surface);
+.parent span {
+  border-left: 1px solid var(--color-site-mint-line);
+  padding-left: 1rem;
+}
+.parent b {
+  display: block;
+  color: var(--color-site-ink);
+  font-weight: 550;
+}
+.parent:hover b {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 1px;
+}
+.copyright {
+  color: var(--color-site-text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 .credits {
-  color: var(--color-site-on-forest);
+  color: var(--color-site-text);
   font-size: 0.875rem;
 }
 .credits summary {
@@ -117,6 +140,6 @@
     grid-area: 1 / 2 / 3 / 3;
   }
   .parent svg {
-    height: 1.875rem;
+    height: 1.75rem;
   }
 }

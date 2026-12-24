@@ -12,8 +12,8 @@ export function BuySection() {
         <div className={styles.buying}>
           <div className={styles.photo} data-arrive>
             <img
-              src="/assets/website/parts.webp"
-              alt="Machined parts on a workshop trolley"
+              src="/assets/website/delivery.webp"
+              alt="Cartons stacked on a pallet, ready to receive"
               loading="lazy"
             />
           </div>

@@ -15,8 +15,9 @@ The founder approved the complete website design as the foundation for the real 
 5. **The opening** is 1.75 seconds, on the first visit only. It is plain script over a page that is already complete and clickable. It does not play with reduced motion, data saving, a link to a section, or when the page took more than 3 seconds to arrive. `/?opening` replays it.
 6. **Sign in stays Google only.** The sign-in, business setup and invitation screens got a new frame (`src/ui/auth-frame.tsx`); their forms and rules are unchanged.
 7. **CSS modules for the website.** Its large type and layer shapes do not fit the app's utility scale. Colours still come only from tokens (`docs/design/tokens.md`, "Website").
-8. **HACTION** appears as "A product of" with its supplied logo. There is no copyright or ownership line until the founder confirms the legal company name.
-9. **Search.** `robots.txt` allows everything, because private pages carry a noindex tag, which crawlers must be able to read, or redirect to sign in. The sitemap lists the home, terms and privacy pages; stores join when search listing for them is built.
+8. **HACTION** appears as "A product of HACTION Business Solutions" with its supplied logo in DEALER's dark green, linked to haction.lk. The copyright line names only the DEALER brand and works out its own year. There is no ownership line until the founder confirms the legal company name.
+9. **Search.** `robots.txt` allows everything, because private pages carry a noindex tag, which crawlers must be able to read, or redirect to sign in. The sitemap lists the home, terms and privacy pages; stores join when search listing for them is built. The preferred address is `https://www.dealer.lk`. Structured data describes an organization, a website and a software platform, and leaves out everything unconfirmed: company, address, ratings and prices.
+10. **No industry of its own** (founder, 24 Dec 2026): DEALER is about how businesses trade, not what they trade. The hero shows the shared record, not a product. Samples are everyday goods sold by a distributor, an importer and a manufacturer to a retailer, and only explain a workflow.
 
 ## Pictures
 

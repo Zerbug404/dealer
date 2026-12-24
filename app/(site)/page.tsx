@@ -9,15 +9,16 @@ import { ManageSection } from "./home/manage";
 import { Opening } from "./home/opening";
 import { SellSection } from "./home/sell";
 import { SiteMotion } from "./home/site-motion";
+import { StructuredData } from "./structured-data";
 
-const { title, description } = site.seo;
+const { title, shareTitle, description } = site.seo;
 
 export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/" },
-  openGraph: { type: "website", siteName: "DEALER", url: "/", title, description },
-  twitter: { card: "summary_large_image", title, description },
+  openGraph: { type: "website", siteName: "DEALER", url: "/", title: shareTitle, description },
+  twitter: { card: "summary_large_image", title: shareTitle, description },
 };
 
 const sections: Record<SectionId, () => ReactNode> = {
@@ -33,7 +34,8 @@ const sections: Record<SectionId, () => ReactNode> = {
 
 export default function Home() {
   return (
-    <main>
+    <main id="content" tabIndex={-1}>
+      <StructuredData />
       <Hero />
       {site.sections
         .filter(({ on }) => on)

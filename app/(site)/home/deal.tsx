@@ -1,10 +1,9 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- small, already optimised files in public/assets/website */
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LayeredSymbol } from "@/ui/symbol";
-import { sample, site } from "../content";
+import { hero, sample, site } from "../content";
 import styles from "./deal.module.css";
 
 const news = [
@@ -75,17 +74,19 @@ export function Deal() {
           layerClassNames={[styles.back, styles.middle, styles.front]}
         />
       </div>
-      <img
-        src="/assets/website/pump-cut.webp"
-        alt=""
-        width={587}
-        height={720}
-        className={styles.goods}
-      />
       <div className={styles.record}>
         <small>{billed ? sample.total : "Both sides keep it"}</small>
         <strong key={String(billed)}>{billed ? sample.bill : "One record"}</strong>
       </div>
+      <ol className={styles.track} aria-label="What the record holds">
+        {hero.record.map((name, index) => (
+          <li key={name} data-done={index < step || undefined}>
+            <i>{index < step ? <Check aria-hidden="true" /> : null}</i>
+            {name}
+            {index < step ? <span className="sr-only">, done</span> : null}
+          </li>
+        ))}
+      </ol>
       <div className={styles.seller}>
         <small>Seller</small>
         <strong>{sample.seller.name}</strong>

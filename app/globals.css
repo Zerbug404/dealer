@@ -133,13 +133,13 @@
   --color-site-mint: #ddede4;
   --color-site-mint-line: #a9cbb9;
   --color-site-layer: #bfddcd;
+  --color-site-track: #4b7864;
   --color-site-leaf: #9bd3b5;
   --color-site-forest-2: #1b4e43;
   --color-site-forest-3: #246354;
   --color-site-on-forest: #b9cfc6;
   --color-site-logo: #035b5d;
   --color-site-logo-ink: #023130;
-  --color-haction: #ffcc00;
 }
 
 @theme inline {

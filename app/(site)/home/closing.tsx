@@ -9,7 +9,7 @@ import { IndustryIcon } from "./industry-icon";
 const photos = [
   { file: "port", x: 235, y: -10, width: 490, height: 610, textX: 548, textY: 470 },
   { file: "warehouse", x: 60, y: 235, width: 560, height: 410, textX: 330, textY: 556 },
-  { file: "lathe", x: -30, y: 385, width: 372, height: 265, textX: 26, textY: 606 },
+  { file: "shop", x: -30, y: 385, width: 372, height: 265, textX: 26, textY: 606 },
 ] as const;
 
 export function NetworkSection() {
@@ -24,7 +24,7 @@ export function NetworkSection() {
           <svg
             viewBox="0 0 712 644"
             role="img"
-            aria-label="The DEALER symbol: a workshop in front, its distributor behind it, and the importer behind them both"
+            aria-label="The DEALER symbol: a retailer in front, its distributor behind it, and the importer behind them both"
             className={styles.photoSymbol}
             data-arrive
           >

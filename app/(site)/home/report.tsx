@@ -28,7 +28,7 @@ export function Report() {
             {"image" in column ? <img src={`/assets/website/${column.image}.webp`} alt="" /> : null}
             <b>{column.value.toLocaleString("en-US")}</b>
             <span>{column.label}</span>
-            <i style={{ flexBasis: `${(column.value / most) * 100}%` }} />
+            <i style={{ flexBasis: `calc((100% - 10.5rem) * ${column.value / most})` }} />
           </li>
         ))}
       </ul>

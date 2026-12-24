@@ -18,6 +18,10 @@
   fill: var(--color-surface);
   stroke: var(--color-surface);
 }
+.handle {
+  fill: none;
+  stroke: var(--color-brand-900);
+}
 /* Only shapes drawn with a stroke width have an outline. */
 .icon :not([stroke-width]) {
   stroke: none;

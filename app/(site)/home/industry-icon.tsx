@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import styles from "./industry-icon.module.css";
 
-export type Industry = "importers" | "manufacturers" | "wholesalers" | "distributors" | "retailers";
+export type Industry =
+  "importers" | "manufacturers" | "wholesalers" | "distributors" | "retailers" | "buyers";
 
 const shapes: Record<Industry, ReactNode> = {
   importers: (
@@ -80,6 +81,18 @@ const shapes: Record<Industry, ReactNode> = {
       <path d="M40 17H56V41a8 8 0 0 1-16 0Z" className={styles.green} />
       <path d="M56 17H72V41a8 8 0 0 1-16 0Z" className={styles.leaf} />
       <path d="M72 17H88V41a8 8 0 0 1-16 0Z" className={styles.green} />
+    </>
+  ),
+  buyers: (
+    <>
+      <path
+        d="M35 33V24a6 6 0 0 1 6-6H55a6 6 0 0 1 6 6V33"
+        className={styles.handle}
+        strokeWidth="6"
+      />
+      <rect x="10" y="33" width="76" height="50" rx="7" className={styles.forest} />
+      <path d="M10 40a7 7 0 0 1 7-7H79a7 7 0 0 1 7 7V54L48 62 10 54Z" className={styles.green} />
+      <rect x="40" y="52" width="16" height="15" rx="4" className={styles.leaf} />
     </>
   ),
 };

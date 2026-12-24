@@ -16,9 +16,11 @@ export const site = {
   access: "pilot" as "pilot" | "open",
   motion: { opening: true, heroPlaysOnce: true },
   seo: {
-    title: "DEALER. A better way to deal.",
+    title: "DEALER | The B2B commerce platform. A better way to deal.",
+    /** Link previews show the headline; the picture and the description say the rest. */
+    shareTitle: "DEALER. A better way to deal.",
     description:
-      "The B2B commerce platform for importers, manufacturers, wholesalers and distributors. Products, prices, orders and bills in one account.",
+      "The B2B commerce platform connecting importers, manufacturers, wholesalers, distributors and retailers. Products, prices, orders and bills in one account.",
   },
   sections: [
     { id: "sell", on: true },
@@ -36,7 +38,11 @@ export const site = {
     { id: "manage", label: "Manage" },
     { id: "grow", label: "Grow" },
   ] satisfies { id: SectionId; label: string }[],
-  parent: { label: "A product of", name: "HACTION", href: "https://haction.lk" },
+  parent: {
+    label: "A product of",
+    name: "HACTION Business Solutions",
+    href: "https://haction.lk",
+  },
 } as const;
 
 /** Buttons that lead a new business in, by access mode. */
@@ -57,21 +63,23 @@ export const join = {
 
 /** Sample businesses. Invented names and figures, said so in the footer. */
 export const sample = {
-  seller: { name: "Halvern Industrial Supply", link: "halvern-industrial" },
-  buyer: "Orrinfield Engineering",
+  seller: { name: "Halvern Distributors", link: "halvern" },
+  buyer: "Orrinfield Stores",
   total: "Rs 1,622,000",
   order: "Order 1042",
   bill: "Bill 0218",
   lines: [
-    { quantity: 6, name: "Diaphragm pump", amount: "1,284,000" },
-    { quantity: 40, name: "Swivel castors, set of 4", amount: "338,000" },
+    { quantity: 120, name: "Headphones", amount: "1,068,000" },
+    { quantity: 40, name: "Pendant lamp", amount: "554,000" },
   ],
 } as const;
 
 export const hero = {
   title: ["A better", "way to", "deal."],
   statement: ["Built for the business", "behind every business."],
-  line: "Products, prices, orders and bills in one account.",
+  line: "The B2B commerce platform for importers, manufacturers, wholesalers, distributors and retailers.",
+  /** What the shared record holds, in the order it happens. */
+  record: ["Ordered", "Confirmed", "Billed"],
 } as const;
 
 export const sell = {
@@ -79,25 +87,25 @@ export const sell = {
   line: "One store. The right price for each customer.",
   products: [
     {
-      name: "Diaphragm pump",
-      unit: "Stainless steel, per piece",
-      image: "pump",
-      retail: "248,000",
-      trade: "214,000",
+      name: "Headphones",
+      unit: "Per piece, minimum 20",
+      image: "headphones",
+      retail: "10,900",
+      trade: "8,900",
     },
     {
-      name: "Swivel castors",
-      unit: "Set of 4, minimum 10 sets",
-      image: "castors",
-      retail: "9,900",
-      trade: "8,450",
+      name: "Pendant lamp",
+      unit: "Per piece",
+      image: "lamp",
+      retail: "16,500",
+      trade: "13,850",
     },
     {
-      name: "Workshop tool kit",
-      unit: "131 pieces, per case",
-      image: "tools",
-      retail: "33,500",
-      trade: "28,400",
+      name: "Wireless speakers",
+      unit: "Carton of 6",
+      image: "speaker",
+      retail: "89,400",
+      trade: "74,400",
     },
   ],
   points: [
@@ -112,17 +120,17 @@ export const buy = {
   line: "Every supplier. One place to order.",
   suppliers: [
     {
-      name: "Halvern Industrial Supply",
+      name: "Halvern Distributors",
       status: "Confirmed",
       waiting: false,
       total: "1,622,000",
       items: [
-        { image: "pump", name: "Diaphragm pump", quantity: "6 pieces" },
-        { image: "castors", name: "Swivel castors", quantity: "40 sets" },
+        { image: "headphones", name: "Headphones", quantity: "120 pieces" },
+        { image: "lamp", name: "Pendant lamp", quantity: "40 pieces" },
       ],
     },
     {
-      name: "Voltrane Electronics",
+      name: "Voltrane Imports",
       status: "Waiting for the seller",
       waiting: true,
       total: "684,000",
@@ -132,7 +140,7 @@ export const buy = {
       ],
     },
     {
-      name: "Packmere Packaging",
+      name: "Packmere Manufacturing",
       status: "Completed",
       waiting: false,
       total: "48,000",
@@ -173,9 +181,9 @@ export const grow = {
       note: "Pieces sold, last 30 days. Sample figures.",
       columns: [
         { value: 1840, label: "Headphones", image: "headphones" },
-        { value: 1260, label: "Keyboard sets", image: "keyboard" },
+        { value: 1260, label: "Pendant lamps", image: "lamp" },
         { value: 720, label: "Speakers", image: "speaker" },
-        { value: 415, label: "Monitor arms", image: "arm" },
+        { value: 415, label: "Keyboard sets", image: "keyboard" },
       ],
     },
   ],
@@ -184,13 +192,14 @@ export const grow = {
 export const network = {
   title: "Behind every business, another business.",
   line: "DEALER connects them, one order at a time.",
-  photos: ["Importer", "Distributor", "Workshop"],
+  photos: ["Importer", "Distributor", "Retailer"],
   industries: [
     { id: "importers", name: "Importers", text: "Supply dealers, each at their price" },
     { id: "manufacturers", name: "Manufacturers", text: "Sell straight to businesses" },
     { id: "wholesalers", name: "Wholesalers", text: "Take pack and carton orders" },
     { id: "distributors", name: "Distributors", text: "Keep regular customers in order" },
-    { id: "retailers", name: "Retailers", text: "Buy from every supplier, free" },
+    { id: "retailers", name: "Retailers", text: "Order from every supplier" },
+    { id: "buyers", name: "Business buyers", text: "Order for their own company" },
   ] satisfies { id: Industry; name: string; text: string }[],
 } as const;
 
@@ -242,7 +251,7 @@ export const footer = {
   credits: [
     { by: "Richard Eriksson", href: "https://www.flickr.com/photos/sillygwailo/352556660" },
     { by: "jaymarable", href: "https://www.flickr.com/photos/jaymarable/16669808084" },
-    { by: ".dh", href: "https://www.flickr.com/photos/25968780@N03/5055808361" },
-    { by: "246-You", href: "https://www.flickr.com/photos/fotois/5143559368" },
+    { by: "Patrick Finnegan", href: "https://www.flickr.com/photos/vax-o-matic/2545654709" },
+    { by: "EG Focus", href: "https://www.flickr.com/photos/egfocus/6143713246" },
   ],
 } as const;

@@ -14,7 +14,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "DEALER",
-  description: "B2B commerce for importers, wholesalers and distributors.",
+  description:
+    "The B2B commerce platform connecting importers, manufacturers, wholesalers, distributors and retailers.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

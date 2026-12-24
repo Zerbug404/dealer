@@ -11,6 +11,9 @@ export const metadata: Metadata = { metadataBase: new URL(publicOrigin) };
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
     <div className={`${displayFont.variable} ${styles.page}`}>
+      <a href="#content" className={styles.skip}>
+        Skip to content
+      </a>
       <SiteHeader />
       {children}
       <SiteFooter />

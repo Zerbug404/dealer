@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { LegalList, LegalPage, LegalSection } from "../legal";
 
-export const metadata: Metadata = { title: "Terms · DEALER", alternates: { canonical: "/terms" } };
+export const metadata: Metadata = {
+  title: "Terms · DEALER",
+  description: "The terms for businesses and buyers who use DEALER, the B2B commerce platform.",
+  alternates: { canonical: "/terms" },
+};
 
 export default function TermsPage() {
   return (
