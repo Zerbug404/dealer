@@ -263,6 +263,20 @@ describe("saving an outdated product form", () => {
     }
   });
 
+  it("never loses a price an import saves at the same instant", async () => {
+    const seller = await shop();
+    const headers = ["Name", "SKU", "Option 1 name", "Option 1 value", "Price"];
+    for (let round = 0; round < 10; round += 1) {
+      const opened = await seller.read();
+      const rupees = 2_000 + round;
+      await Promise.all([
+        seller.save({ ...formOf(opened), description: `Round ${round}` }, opened.version),
+        importCsv(seller, headers, ["T-shirt", "TS-S", "Size", "S", String(rupees)]),
+      ]);
+      expect((await seller.read()).variants[0]!.retailPrice).toBe(rupees * 100);
+    }
+  });
+
   it("keeps a size that is being added while the form saves", async () => {
     const seller = await shop();
     const opened = await seller.read();

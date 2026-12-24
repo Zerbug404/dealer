@@ -163,7 +163,7 @@ const variantFields: [VariantField, string, (text: string) => string][] = [
   ["barcode", "Barcode", shown],
   ["price", "Retail price", shownMoney],
   ["stock", "Stock", shownCount],
-  ["low", "Low stock level", shownCount],
+  ["low", "Low stock at", shownCount],
 ];
 
 /** What is different in `after`, one short sentence each, for the person to read. */
@@ -227,6 +227,8 @@ export type MergedDraft = {
   draft: ProductDraft;
   /** By field ("name", or "{variant key}.price"): what the newest version has instead. */
   notes: Record<string, string>;
+  /** The fields that have a note, in words. */
+  marked: string[];
   /** Things to know that belong to no single field. */
   remarks: string[];
 };
@@ -243,11 +245,17 @@ export function mergeDrafts(
   names: Names,
 ): MergedDraft {
   const notes: Record<string, string> = {};
+  const marked: string[] = [];
   const remarks: string[] = [];
+  const note = (path: string, label: string, now: string) => {
+    notes[path] = `Also changed to ${now}`;
+    marked.push(label);
+  };
 
   /** One field; `was` and `now` are undefined when that version has no such field. */
   function pick(
     path: string,
+    label: string,
     was: string | undefined,
     typed: string,
     now: string | undefined,
@@ -258,13 +266,25 @@ export function mergeDrafts(
     const alike =
       words === shown ? now?.trim() === typed.trim() : words(now ?? "") === words(typed);
     if (now !== undefined && now !== was && !alike) {
-      notes[path] = `Also changed to ${words(now)}`;
+      note(path, label, words(now));
     }
     return typed;
   }
 
-  const text = (field: TextField, words = shown) =>
-    pick(field, base[field], mine[field], latest[field], words);
+  const texts = Object.fromEntries(
+    productFields.map(([field, label, words]) => [
+      field,
+      pick(field, label, base[field], mine[field], latest[field], words),
+    ]),
+  ) as Record<TextField, string>;
+  const categoryId = pick(
+    "categoryId",
+    "Category",
+    base.categoryId,
+    mine.categoryId,
+    latest.categoryId,
+    (id) => shownCategory(id, names),
+  );
   // Two different changes of a two-way choice always agree, so they need no note.
   const status = mine.status === base.status ? latest.status : mine.status;
   const featured = mine.featured === base.featured ? latest.featured : mine.featured;
@@ -272,22 +292,15 @@ export function mergeDrafts(
   const { optionNames, variants } = mergeVariants();
   return {
     draft: {
-      name: text("name"),
-      description: text("description"),
-      brand: text("brand"),
-      tag: text("tag"),
-      unit: text("unit"),
-      packSize: text("packSize", shownCount),
-      minOrderQty: text("minOrderQty", shownCount),
-      categoryId: pick("categoryId", base.categoryId, mine.categoryId, latest.categoryId, (id) =>
-        shownCategory(id, names),
-      ),
+      ...texts,
+      categoryId,
       status,
       featured,
       optionNames,
       variants,
     },
     notes,
+    marked,
     remarks,
   };
 
@@ -366,14 +379,20 @@ export function mergeDrafts(
       optionNames = latest.optionNames;
       if (optionNames.length === 0 && extras.length > 0) {
         optionNames = mine.optionNames;
-        notes.optionNames = `Also changed to ${shownOptions(latest.optionNames)}`;
+        note("optionNames", "Options", shownOptions(latest.optionNames));
       }
     } else if (
       mine.optionNames.length === base.optionNames.length &&
       latest.optionNames.length === base.optionNames.length
     ) {
       optionNames = mine.optionNames.map((name, index) =>
-        pick(`optionNames.${index}`, base.optionNames[index], name, latest.optionNames[index]),
+        pick(
+          `optionNames.${index}`,
+          `Option ${index + 1}`,
+          base.optionNames[index],
+          name,
+          latest.optionNames[index],
+        ),
       );
     } else {
       optionNames = mine.optionNames;
@@ -381,7 +400,7 @@ export function mergeDrafts(
         !same(latest.optionNames, base.optionNames) &&
         !same(latest.optionNames, mine.optionNames)
       ) {
-        notes.optionNames = `Also changed to ${shownOptions(latest.optionNames)}`;
+        note("optionNames", "Options", shownOptions(latest.optionNames));
       }
     }
 
@@ -411,18 +430,20 @@ export function mergeDrafts(
         return [{ ...now, values: optionNames.map((_, i) => valueAt(latest, now, i) ?? "") }];
       }
       const path = (field: string) => `${typed.key}.${field}`;
-      const field = (name: VariantField, words: (text: string) => string) =>
-        pick(path(name), was?.[name], typed[name], now[name], words);
+      const about = (text: string) =>
+        latest.optionNames.length > 0 ? `${text}, ${label(latest, now)}` : text;
+      const fields = Object.fromEntries(
+        variantFields.map(([name, text, words]) => [
+          name,
+          pick(path(name), about(text), was?.[name], typed[name], now[name], words),
+        ]),
+      ) as Record<VariantField, string>;
       const lists = new Set([...Object.keys(typed.prices), ...Object.keys(now.prices)]);
       return [
         {
           key: typed.key,
           id: now.id,
-          sku: field("sku", shown),
-          barcode: field("barcode", shown),
-          price: field("price", shownMoney),
-          stock: field("stock", shownCount),
-          low: field("low", shownCount),
+          ...fields,
           values: optionNames.map((_, index) => {
             const mineValue = valueAt(mine, typed, index);
             const nowValue = valueAt(latest, now, index);
@@ -430,13 +451,20 @@ export function mergeDrafts(
             const matched = !typed.id && nowValue !== undefined;
             return mineValue === undefined || matched
               ? (nowValue ?? "")
-              : pick(path(`option${index}`), valueAt(base, was, index), mineValue, nowValue);
+              : pick(
+                  path(`option${index}`),
+                  about(optionNames[index]!),
+                  valueAt(base, was, index),
+                  mineValue,
+                  nowValue,
+                );
           }),
           prices: Object.fromEntries(
             [...lists].map((listId) => [
               listId,
               pick(
                 path(`prices.${listId}`),
+                about(`${listName(listId, names)} price`),
                 was ? (was.prices[listId] ?? "") : undefined,
                 typed.prices[listId] ?? "",
                 now.prices[listId] ?? "",

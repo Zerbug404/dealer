@@ -151,7 +151,7 @@ describe("mergeDrafts", () => {
       categoryId: "new",
       variants: [variant("S", { retailPrice: 110_000, prices: {} }), variant("M", { stockQty: 3 })],
     });
-    const { draft, notes } = merge(stored(), after, (mine) => {
+    const { draft, notes, marked } = merge(stored(), after, (mine) => {
       mine.name = "Shirt";
       mine.packSize = "6";
       mine.categoryId = "";
@@ -169,6 +169,14 @@ describe("mergeDrafts", () => {
       "id-S.prices.dealer": "Also changed to the list's rule",
       "id-M.stock": "Also changed to 3",
     });
+    expect(marked).toEqual([
+      "Name",
+      "Pack size",
+      "Category",
+      "Retail price, size S",
+      "Dealer price, size S",
+      "Stock, size M",
+    ]);
   });
 
   it("gives no note when both made the same change", () => {

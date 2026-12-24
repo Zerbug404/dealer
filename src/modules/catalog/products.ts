@@ -76,7 +76,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 /**
  * A product as its form shows it. With `lock`, the product and its variants stay
  * locked until the transaction ends, so bulk changes, imports and other saves wait
- * and the values are the newest ones.
+ * and the values are the newest ones. Checkouts, which only refer to them, do not wait.
  */
 async function readForEdit(
   tx: Transaction,
@@ -97,8 +97,9 @@ async function readForEdit(
       and(eq(productVariants.businessId, businessId), eq(productVariants.productId, productId)),
     )
     .orderBy(asc(productVariants.position), asc(productVariants.createdAt), productVariants.id);
-  const variants = lock ? await variantQuery.for("update") : await variantQuery;
-  // Read after the locks: whoever changes list prices holds the product or variant.
+  const variants = lock ? await variantQuery.for("no key update") : await variantQuery;
+  // Read after the locks: bulk changes, imports and saves of list prices hold the
+  // product or variant. A price list deleted right now makes the save fail instead.
   const entered = await enteredPricesIn(
     tx,
     businessId,

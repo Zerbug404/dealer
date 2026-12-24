@@ -66,10 +66,11 @@ for (const [device, viewport] of [
       "Stock: 10 is now 3",
     ]);
     await expectAccessible(page);
-    await page.screenshot({ path: test.info().outputPath(`changed-${device}.png`) });
 
     await notice.getByRole("button", { name: "Use the newest version and keep my edits" }).click();
-    await expect(form.getByRole("status").first()).toBeFocused();
+    const merged = form.getByRole("status").first();
+    await expect(merged).toBeFocused();
+    await expect(merged.getByRole("listitem")).toHaveText(["Retail price"]);
     await expect(form.getByLabel("Description")).toHaveValue("Warm light");
     await expect(form.getByLabel("Stock", { exact: true })).toHaveValue("3");
     await expect(form.getByLabel("Status")).toHaveValue("hidden");
@@ -78,9 +79,6 @@ for (const [device, viewport] of [
       "Also changed to Rs 1,100",
     );
     await expectAccessible(page);
-    await page.screenshot({ path: test.info().outputPath(`merged-${device}.png`) });
-    await form.getByLabel("Retail price (Rs)").scrollIntoViewIfNeeded();
-    await page.screenshot({ path: test.info().outputPath(`field-${device}.png`) });
 
     await form.getByRole("button", { name: "Save product" }).click();
     await expect(form).toBeHidden();
@@ -116,9 +114,9 @@ for (const [device, viewport] of [
     await page.keyboard.press("Escape");
     await expect(ask.getByRole("button", { name: "Keep editing" })).toBeFocused();
     await expectAccessible(page);
-    await page.screenshot({ path: test.info().outputPath(`discard-${device}.png`) });
     await page.keyboard.press("Escape");
     await expect(ask).toBeHidden();
+    await expect(form.getByLabel("Brand")).toBeFocused();
     await form.getByRole("button", { name: "Cancel" }).click();
     await ask.getByRole("button", { name: "Keep editing" }).click();
     await form.getByRole("button", { name: "Close", exact: true }).click();

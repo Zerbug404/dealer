@@ -23,6 +23,8 @@ type ContentProps = {
 };
 
 type DialogContentProps = ContentProps & {
+  /** Called as the dialog closes. One without a trigger must say where focus goes. */
+  onCloseAutoFocus?: (event: Event) => void;
   /** Where it sits on phones. "top" keeps results above the on-screen keyboard. */
   phoneEdge?: "top" | "bottom";
 };
@@ -84,12 +86,14 @@ export function DialogContent({
   children,
   className,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   phoneEdge = "bottom",
 }: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
       <Overlay />
       <DialogPrimitive.Content
+        onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={onOpenAutoFocus}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(

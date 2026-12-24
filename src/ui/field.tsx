@@ -41,7 +41,10 @@ export function Field({ id, label, hint, error, className, note, live, children 
         "aria-invalid": error ? true : undefined,
       })}
       {note ? (
-        <p id={`${id}-note`} className="text-small font-medium wrap-anywhere text-warning">
+        <p
+          id={`${id}-note`}
+          className="text-small font-medium wrap-anywhere text-warning tabular-nums"
+        >
           {note}
         </p>
       ) : null}

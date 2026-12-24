@@ -12,6 +12,7 @@ import {
   mergeDrafts,
   sameDraft,
   valuesOf,
+  type MergedDraft,
   type Names,
   type ProductDraft,
   type VariantDraft,
@@ -51,6 +52,7 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
 
   /** Shows errors and moves focus to the first field that has one. */
   function showErrors(next: Record<string, string>, message: string) {
@@ -58,7 +60,7 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
     setFormError(message);
     requestAnimationFrame(() => {
       const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-      (field ?? formRef.current?.querySelector<HTMLElement>('[role="alert"]'))?.focus();
+      (field ?? errorRef.current)?.focus();
     });
   }
 
@@ -78,8 +80,8 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
   // The newest version, after a save was refused because the product changed.
   const [latest, setLatest] = useState<EditableProduct | null>(null);
   // What the newest version has instead, by field, after its values were taken over.
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [remarks, setRemarks] = useState<string[] | null>(null);
+  const [merged, setMerged] = useState<MergedDraft | null>(null);
+  const notes = merged?.notes ?? {};
   const noticeRef = useRef<HTMLDivElement>(null);
   const focusNotice = () => requestAnimationFrame(() => noticeRef.current?.focus());
 
@@ -92,6 +94,8 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
   const typed = !sameDraft(draft, draftOf(opened));
   const [discarding, setDiscarding] = useState(false);
   const keepEditing = useRef<HTMLButtonElement>(null);
+  // Where the person was when asked, to go back to with Keep editing.
+  const askedFrom = useRef<Element | null>(null);
   useEffect(() => {
     if (!typed) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -111,17 +115,20 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
 
   const close = () => router.replace(closeHref, { scroll: false });
   /** Outside click, Escape, X and Cancel: asks first when something was typed. */
-  const requestClose = () => (typed ? setDiscarding(true) : close());
+  const requestClose = () => {
+    if (!typed) return close();
+    askedFrom.current = document.activeElement;
+    setDiscarding(true);
+  };
 
   /** The newest values, with the person's edits on top, to check and save. */
   function takeNewestVersion() {
     if (!latest) return;
-    const merged = mergeDrafts(draftOf(opened), draft, draftOf(latest), names);
+    const next = mergeDrafts(draftOf(opened), draft, draftOf(latest), names);
     setOpened(latest);
     setLatest(null);
-    setDraft(merged.draft);
-    setNotes(merged.notes);
-    setRemarks(merged.remarks);
+    setDraft(next.draft);
+    setMerged(next);
     setErrors({});
     setFormError(null);
     focusNotice();
@@ -177,10 +184,10 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
         ? variant
         : { ...variant, sku: generateSku(name, variant.values) },
     );
-    const sent = { ...draft, categoryId, variants: filled };
-    setDraft(sent);
+    setVariants(() => filled);
+    // The draft keeps a deleted category, so it is not taken for the person's choice.
     const values = valuesOf(
-      sent,
+      { ...draft, categoryId, variants: filled },
       priceLists.map((list) => list.id),
     );
     const parsed = productInput.safeParse(values);
@@ -206,10 +213,12 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
       if (!result) {
         showErrors(
           {},
-          "No answer came back, so this may not be saved. Check your connection and save again.",
+          product
+            ? "No answer came back, so this may not be saved. Check your connection and save again."
+            : "No answer came back, so this may already be added. Check your product list before you save again.",
         );
       } else if (!result.ok && result.latest) {
-        setRemarks(null);
+        setMerged(null);
         setLatest(result.latest);
         focusNotice();
       } else if (result.ok) {
@@ -256,7 +265,7 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
               changes={describeChanges(draftOf(opened), draftOf(latest), names)}
               onUseNewest={takeNewestVersion}
             />
-          ) : remarks ? (
+          ) : merged ? (
             <div
               ref={noticeRef}
               tabIndex={-1}
@@ -265,17 +274,19 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
             >
               <p>
                 This is the newest version with your edits.{" "}
-                {Object.keys(notes).length > 0
-                  ? "Check the fields marked “Also changed”, then save."
+                {merged.marked.length > 0
+                  ? "These fields changed there too. Check them, then save."
                   : "Check it, then save."}
               </p>
-              {remarks.map((remark) => (
+              <ShortList items={merged.marked} />
+              {merged.remarks.map((remark) => (
                 <p key={remark}>{remark}</p>
               ))}
             </div>
           ) : null}
           {formError ? (
             <p
+              ref={errorRef}
               role="alert"
               tabIndex={-1}
               className="rounded-md bg-danger-bg px-4 py-3 text-body text-danger"
@@ -456,10 +467,17 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
                   : "For example sizes or colours, each with its own SKU and price."
               }
               checked={hasOptions}
+              aria-describedby={[
+                `${fieldId("hasOptions")}-description`,
+                ...(notes.optionNames ? [fieldId("optionNames-note")] : []),
+              ].join(" ")}
               onChange={(event) => toggleOptions(event.target.checked)}
             />
             {notes.optionNames ? (
-              <p className="text-small font-medium wrap-anywhere text-warning">
+              <p
+                id={fieldId("optionNames-note")}
+                className="text-small font-medium wrap-anywhere text-warning"
+              >
                 Options: {notes.optionNames}
               </p>
             ) : null}
@@ -704,6 +722,10 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
               event.preventDefault();
               keepEditing.current?.focus();
             }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              if (askedFrom.current instanceof HTMLElement) askedFrom.current.focus();
+            }}
             footer={
               <>
                 <DialogClose asChild>
@@ -729,8 +751,21 @@ function useKeptNames(items: readonly { id: string; name: string }[]): Record<st
   return Object.fromEntries([...first, ...items].map((item) => [item.id, item.name]));
 }
 
-/** Differences shown before the rest is folded into a count. */
-const shownChanges = 8;
+/** Items shown before the rest is folded into a count. */
+const shownItems = 8;
+
+function ShortList({ items }: { items: string[] }) {
+  const more = items.length - shownItems;
+  if (items.length === 0) return null;
+  return (
+    <ul className="flex list-disc flex-col gap-1 pl-5 wrap-anywhere tabular-nums">
+      {items.slice(0, shownItems).map((item, index) => (
+        <li key={index}>{item}</li>
+      ))}
+      {more > 0 ? <li>And {more} more</li> : null}
+    </ul>
+  );
+}
 
 /** Said when a save was refused: what changed, and the way to go on without losing edits. */
 function ChangedNotice({
@@ -742,7 +777,6 @@ function ChangedNotice({
   changes: string[];
   onUseNewest: () => void;
 }) {
-  const more = changes.length - shownChanges;
   return (
     <div
       ref={ref}
@@ -753,12 +787,7 @@ function ChangedNotice({
       <p className="font-medium">
         This product changed while you had it open. Nothing was saved yet.
       </p>
-      <ul className="flex list-disc flex-col gap-1 pl-5 wrap-anywhere">
-        {changes.slice(0, shownChanges).map((change, index) => (
-          <li key={index}>{change}</li>
-        ))}
-        {more > 0 ? <li>And {more} more</li> : null}
-      </ul>
+      <ShortList items={changes} />
       <Button
         variant="secondary"
         className="self-start max-sm:h-auto max-sm:min-h-touch max-sm:py-2 max-sm:whitespace-normal"
