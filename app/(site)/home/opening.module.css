@@ -1,0 +1,35 @@
+.opening {
+  --fly: 0;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  pointer-events: none;
+}
+.opening[data-opening="play"] {
+  display: block;
+}
+.opening [data-ground] {
+  fill: var(--color-site-pale);
+}
+.opening [data-name] {
+  fill: var(--color-site-logo-ink);
+}
+/* The logo's own teal, turning into the colours of the hero as the symbol lands. */
+.opening [data-layer] {
+  stroke: var(--color-site-pale);
+  stroke-width: calc(28px * (1 - var(--fly)));
+  paint-order: stroke;
+  fill: color-mix(
+    in srgb,
+    var(--color-site-logo) calc(100% - 100% * var(--fly)),
+    var(--land, var(--color-brand-900))
+  );
+}
+.opening [data-layer]:nth-of-type(1) {
+  --land: var(--color-site-layer);
+  stroke: none;
+}
+.opening [data-layer]:nth-of-type(2) {
+  --land: var(--color-brand-600);
+}

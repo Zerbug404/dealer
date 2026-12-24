@@ -1,0 +1,132 @@
+/* The closing layer, light. HACTION signs it off, and the DEALER name stands on the page edge. */
+.footer {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  overflow: clip;
+  border-radius: var(--round-1) var(--round-2) 0 0;
+  background: var(--color-site-mist);
+  color: var(--color-site-ink);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.wrap {
+  width: min(80rem, 100% - clamp(2.25rem, 8vw, 8rem));
+  margin-inline: auto;
+}
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2.25rem clamp(2rem, 6vw, 6rem);
+  padding: clamp(2.75rem, 4.6vw, 4.5rem) 0 clamp(2rem, 3.4vw, 3.25rem);
+}
+.statement {
+  font-family: var(--font-archivo), Arial, sans-serif;
+  font-size: clamp(1.5rem, 2.3vw, 2.125rem);
+  font-stretch: 108%;
+  font-weight: 640;
+  letter-spacing: -0.026em;
+  line-height: 1.12;
+}
+.groups {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr auto;
+  gap: 1.5rem 2rem;
+  font-size: 0.9375rem;
+}
+.groups h2 {
+  margin-bottom: 0.375rem;
+  color: var(--color-site-text);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.groups a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.875rem;
+  font-weight: 550;
+}
+/* A finger needs more room than a pointer. */
+@media (pointer: coarse) {
+  .groups a {
+    min-height: 2.5rem;
+  }
+}
+.groups a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 1px;
+}
+/* The name stands on the page edge: whole at the top, letting go towards the bottom. */
+.name {
+  overflow: hidden;
+  aspect-ratio: 1746 / 326;
+  margin-top: clamp(2rem, 3.6vw, 3.5rem);
+  color: var(--color-brand-900);
+  mask-image: linear-gradient(to bottom, black 62%, transparent 132%);
+}
+.name svg {
+  width: 100%;
+  height: auto;
+}
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  border-top: 1px solid var(--color-site-line);
+  padding-top: 1rem;
+}
+.parent {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3rem;
+  margin-right: auto;
+  color: var(--color-site-text);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.parent svg {
+  width: auto;
+  height: 2rem;
+  fill: var(--color-brand-900);
+}
+.parent span {
+  border-left: 1px solid var(--color-site-mint-line);
+  padding-left: 1rem;
+}
+.parent b {
+  display: block;
+  color: var(--color-site-ink);
+  font-weight: 550;
+}
+.parent:hover b {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 1px;
+}
+.sample,
+.copyright {
+  color: var(--color-site-text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (width < 62.5rem) {
+  .top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+  }
+}
+@media (width < 40rem) {
+  .groups {
+    grid-template-columns: 1fr 1fr;
+  }
+  .groups > :nth-child(2) {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .parent svg {
+    height: 1.75rem;
+  }
+}

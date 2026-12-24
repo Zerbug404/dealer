@@ -1,0 +1,111 @@
+/* The form is the front layer; the DEALER symbol stands behind it. */
+.frame {
+  --round: clamp(4.75rem, 11vw, 10.5rem);
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+  background: var(--color-brand-900);
+}
+.side {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0 clamp(1.125rem, 5vw, 4.5rem);
+  border-radius: 0 var(--round) 0 0;
+  background: var(--color-surface);
+}
+.home {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  height: 4.5rem;
+  color: var(--color-site-logo-ink);
+}
+.main {
+  width: 100%;
+  max-width: 30rem;
+  margin: auto 0;
+  padding: 1.5rem 0 5rem;
+}
+.main h1 {
+  font-family: var(--font-archivo), Arial, sans-serif;
+  font-size: clamp(2.375rem, 4.2vw, 3.75rem);
+  font-stretch: 112%;
+  font-weight: 740;
+  letter-spacing: -0.036em;
+  line-height: 0.96;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.main h1 + p {
+  margin-top: 1rem;
+  font-size: 1.0625rem;
+}
+.panel {
+  position: relative;
+  overflow: hidden;
+  color: var(--color-surface);
+}
+.panel p {
+  position: absolute;
+  top: clamp(5rem, 12vh, 8rem);
+  left: clamp(1.5rem, 4vw, 4rem);
+  font-family: var(--font-archivo), Arial, sans-serif;
+  font-size: clamp(1.375rem, 2.3vw, 2.25rem);
+  font-stretch: 108%;
+  font-weight: 640;
+  letter-spacing: -0.026em;
+  line-height: 1.1;
+}
+.panel svg {
+  position: absolute;
+  bottom: 0;
+  left: clamp(1.5rem, 4vw, 4rem);
+  width: max(100%, 34rem);
+}
+.back {
+  fill: var(--color-site-forest-2);
+}
+.middle {
+  fill: var(--color-brand-600);
+}
+.front {
+  fill: var(--color-site-leaf);
+}
+
+@media (width < 62.5rem) {
+  .frame {
+    grid-template-rows: 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    border-radius: 0 0 var(--round) 0;
+  }
+  .home {
+    height: 4rem;
+  }
+  .main {
+    margin-inline: auto;
+    padding-bottom: 3.5rem;
+  }
+  .panel {
+    height: 11rem;
+  }
+  .panel p {
+    top: auto;
+    bottom: 1.5rem;
+    left: clamp(1.125rem, 5vw, 4.5rem);
+    font-size: 1.125rem;
+  }
+  .panel svg {
+    right: 1.125rem;
+    left: auto;
+    width: 8.25rem;
+  }
+}
+@media (width < 26rem) {
+  .panel svg {
+    width: 6rem;
+  }
+}

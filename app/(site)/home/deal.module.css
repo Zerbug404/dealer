@@ -1,0 +1,325 @@
+/* Everything inside scales with the symbol: 1u is one unit of its 712 x 644 drawing. */
+.deal {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 712 / 644;
+  container-type: inline-size;
+  color: var(--color-surface);
+}
+.symbol {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.back {
+  fill: var(--color-site-layer);
+}
+.middle {
+  fill: var(--color-brand-600);
+}
+.front {
+  fill: var(--color-brand-900);
+}
+.symbol path,
+.record,
+.track,
+.seller,
+.sellerAction,
+.buyer {
+  transition:
+    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.4s;
+}
+/* The side whose turn it is steps forward. */
+.deal[data-step="0"] :is(.front, .buyer),
+.deal[data-step="1"] :is(.middle, .seller, .sellerAction),
+.deal[data-step="2"] :is(.middle, .seller, .sellerAction),
+.deal[data-step="3"] :is(.back, .record, .track) {
+  transform: translateY(-1.4%);
+}
+.deal[data-step="0"] .buyer,
+.deal[data-step="1"] :is(.seller, .sellerAction),
+.deal[data-step="2"] :is(.seller, .sellerAction),
+.deal[data-step="3"] :is(.record, .track) {
+  transform: translateY(calc(-9 * 100cqw / 712));
+}
+.record,
+.seller,
+.sellerAction,
+.buyer,
+.track {
+  --u: calc(100cqw / 712);
+  position: absolute;
+}
+.deal small {
+  display: block;
+  font-size: max(0.8125rem, calc(15 * var(--u)));
+  line-height: 1.35;
+}
+.deal strong {
+  display: block;
+  font-family: var(--font-archivo), Arial, sans-serif;
+  font-size: calc(24 * var(--u));
+  font-stretch: 106%;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+/* The record itself: what has happened to the order so far, for both sides. */
+.track {
+  --dot: max(1.125rem, calc(26 * var(--u)));
+  top: 49%;
+  left: 77.2%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 31%;
+  color: var(--color-brand-900);
+  font-size: max(0.8125rem, calc(17 * var(--u)));
+  font-weight: 550;
+  line-height: 1;
+}
+.track li {
+  position: relative;
+  display: flex;
+  gap: calc(10 * var(--u));
+  align-items: center;
+  height: var(--dot);
+}
+.track i {
+  display: grid;
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  place-items: center;
+  border: 2px solid var(--color-brand-900);
+  border-radius: 50%;
+  color: var(--color-surface);
+  transition: background-color 0.3s;
+}
+.track li:not([data-done]) i {
+  border-color: var(--color-site-track);
+}
+.track [data-done] i {
+  background: var(--color-brand-900);
+}
+.track i svg {
+  width: 72%;
+  height: 72%;
+  stroke-width: 3;
+}
+/* The line down from the step before, drawn when this step is done. */
+.track li + li::before,
+.track li + li::after {
+  position: absolute;
+  bottom: 100%;
+  left: calc(var(--dot) / 2 - 1px);
+  width: 2px;
+  height: calc(15.5 * 6.44 * var(--u) - var(--dot) * 1.5);
+  background: var(--color-brand-900);
+  content: "";
+}
+.track li + li::before {
+  background: var(--color-site-track);
+}
+.track li + li::after {
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.track li[data-done]::after {
+  transform: none;
+}
+.record {
+  top: 18%;
+  left: 42.5%;
+  color: var(--color-brand-900);
+}
+.deal .record strong {
+  font-size: calc(40 * var(--u));
+  animation: arrive 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.seller {
+  top: 47%;
+  left: 24.5%;
+  width: 43%;
+}
+.sellerAction {
+  bottom: 13.5%;
+  left: 46.6%;
+  width: 20.2%;
+}
+.buyer {
+  bottom: 4.2%;
+  left: 4%;
+  display: flex;
+  flex-direction: column;
+  width: 32%;
+  height: 27%;
+}
+.deal .total {
+  margin-top: auto;
+  font-size: calc(35 * var(--u));
+  font-variant-numeric: tabular-nums;
+}
+.buyerAction,
+.sellerAction {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: max(2.75rem, calc(48 * var(--u)));
+  animation: arrive 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.buyerAction {
+  margin-top: calc(10 * var(--u));
+}
+.deal button {
+  width: 100%;
+  height: 100%;
+  border-radius: 0.625rem 1.125rem 0.625rem 0.625rem;
+  background: var(--color-surface);
+  color: var(--color-brand-900);
+  font-size: max(0.875rem, calc(17 * var(--u)));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.deal button:hover {
+  background: var(--color-site-mint);
+}
+.deal .again {
+  background: var(--color-site-forest-3);
+  color: var(--color-surface);
+}
+.deal .again:hover {
+  background: var(--color-site-forest-2);
+}
+.deal :focus-visible {
+  outline-color: var(--color-site-leaf);
+}
+.deal .sellerAction :focus-visible {
+  outline-color: var(--color-surface);
+}
+.done {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: max(0.875rem, calc(17 * var(--u)));
+  font-weight: 550;
+  white-space: nowrap;
+}
+.done svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.625rem);
+  }
+}
+/* In a small symbol the buttons are drawn smaller, but stay 44 px to touch. */
+@container (width < 38rem) {
+  .deal small {
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+  .deal strong {
+    line-height: 1.05;
+  }
+  .track {
+    left: 76.2%;
+    font-size: 0.75rem;
+    letter-spacing: -0.01em;
+  }
+  .track li {
+    gap: 0.3125rem;
+  }
+  .done {
+    gap: 0.25rem;
+    font-size: 0.8125rem;
+  }
+  .done svg {
+    width: 1rem;
+  }
+  .buyer {
+    bottom: 3%;
+    left: 4.6%;
+    width: 31.5%;
+    height: 29.5%;
+  }
+  .deal .total {
+    font-size: calc(34 * var(--u));
+    white-space: nowrap;
+  }
+  .buyerAction,
+  .sellerAction {
+    height: 2.125rem;
+  }
+  .buyerAction {
+    margin-top: 0.1875rem;
+  }
+  .deal button {
+    position: relative;
+    border-radius: 0.5rem 0.875rem 0.5rem 0.5rem;
+  }
+  .deal button::after {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 2.75rem;
+    transform: translateY(-50%);
+    content: "";
+  }
+}
+/* Phones and tablets: the names of the steps keep clear of the layer's edge. */
+@container (width < 26rem) {
+  .track {
+    --dot: 0.875rem;
+    left: 75.4%;
+    font-size: 0.6875rem;
+  }
+  .track li {
+    gap: 0.25rem;
+  }
+}
+/* The narrowest phones, 320 px. */
+@container (width < 20.5rem) {
+  .track {
+    left: 74.6%;
+  }
+  .deal .sellerAction button,
+  .done {
+    font-size: 0.75rem;
+  }
+  .done {
+    gap: 0.1875rem;
+  }
+  .done svg {
+    width: 0.8125rem;
+  }
+}
+@media (width < 40rem) {
+  .deal {
+    width: calc(100% + 1rem);
+    margin-inline: -0.5rem;
+  }
+  .deal strong {
+    font-size: calc(25 * var(--u));
+  }
+  .deal .record strong {
+    font-size: calc(42 * var(--u));
+  }
+  .seller {
+    top: 46%;
+    left: 23.5%;
+    white-space: nowrap;
+  }
+  .deal .total {
+    font-size: calc(34 * var(--u));
+  }
+}
