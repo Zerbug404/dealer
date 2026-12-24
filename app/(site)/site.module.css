@@ -930,11 +930,10 @@
   fill: var(--color-brand-600);
 }
 
-/* While the opening flies in, the places it lands on stay empty; the words follow it. */
-.page:has([data-opening="play"]) :is([data-site-logo] svg, [data-deal-symbol]) {
-  visibility: hidden;
-}
-.page:has([data-opening="play"]) [data-deal-symbol] ~ * {
+/* While the opening flies in, the places it lands on stay empty; the words follow it.
+   Opacity, not visibility: the logo link must keep its name for screen readers. */
+.page:has([data-opening="play"])
+  :is([data-site-logo] svg, [data-deal-symbol], [data-deal-symbol] ~ *) {
   opacity: 0;
 }
 

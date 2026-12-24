@@ -95,6 +95,7 @@ test.describe("home page", () => {
 
 test("the opening plays on the first visit only", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("banner").getByRole("link", { name: "DEALER" })).toHaveCount(1);
   expect(await page.evaluate(() => localStorage.getItem("dealer-opening"))).toBe("1");
   await expect(page.locator("[data-opening]")).toBeHidden({ timeout: 4000 });
   await page.reload();
