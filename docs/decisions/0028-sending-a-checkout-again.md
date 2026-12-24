@@ -24,3 +24,5 @@ An order is saved before its answer reaches the buyer. When the answer was lost 
 - The same person ordering from two phones or browsers still makes two orders.
 - If the server stops between saving and emailing, the seller gets no email, as before. The order is in their list.
 - If a seller edits a pending order before the buyer's repeat arrives, the buyer is told about an order saved before their changes, and can open it.
+- When a person's account is deleted, their own orders become guest orders, so for the rest of the 24 hours the id gives such an order back to whoever has that browser. Accepted: it takes the random id and a deletion on the same day.
+- A buyer who was signed out is told that a different account sent an order. The id is kept, so signing in again shows it.

@@ -78,8 +78,9 @@ const refusalText: Record<string, string> = {
   invalid: "Check your details and send again.",
   check: "The security check did not pass. Wait for it to finish and send again.",
   "check-unavailable": "Guest orders are not available right now. Try again later.",
-  used: "An order was already sent from this browser with a different account. Sign in with that account to see it, or send again to place a new order.",
 };
+const sentByAnother =
+  "An order was already sent from this browser with a different account. Sign in with that account to see it.";
 const notSaved = "Your order was not saved. Send it again.";
 const cannotCheck =
   "We can’t check yet. Send again when you are back online. It will not be ordered twice.";
@@ -140,8 +141,9 @@ export function CheckoutFlow({
   const submission = useRef<Submission | null>(null);
   // Whether an earlier visit's checkout has been looked up; nothing shows before that.
   const [looked, setLooked] = useState(false);
-  // An order this checkout saved before the buyer changed something.
-  const [earlier, setEarlier] = useState<OrderAnswer | null>(null);
+  // An order this checkout saved before the buyer changed something, or one that only another
+  // account may see. The checkout is kept until the buyer chooses to send a new order.
+  const [earlier, setEarlier] = useState<OrderAnswer | "another-account" | null>(null);
   const [checkToken, setCheckToken] = useState<string | null>(null);
   const [checkRound, setCheckRound] = useState(0);
   const [checkNudge, setCheckNudge] = useState(0);
@@ -200,8 +202,7 @@ export function CheckoutFlow({
         if (result.order.earlier === "changed" && lines.length > 0) setEarlier(result.order);
         else finish(result.order, false);
       } else if (result.status === "used") {
-        keepSubmission(null);
-        setProblem(refusalText.used!);
+        setEarlier("another-account");
       } else if (result.status === "unknown") {
         setProblem(cannotCheck);
       }
@@ -247,12 +248,13 @@ export function CheckoutFlow({
     (field ?? heading.current)?.focus();
   }, [step]);
 
+  const shown = cart !== null;
   // A refusal or an earlier order shows above the form; bring it into view where the buyer is.
   useEffect(() => {
-    if (!looked || (!problem && !earlier)) return;
+    if (!looked || !shown || (!problem && !earlier)) return;
     alert.current?.focus();
     alert.current?.scrollIntoView({ block: "center" });
-  }, [looked, problem, earlier]);
+  }, [looked, shown, problem, earlier]);
 
   if (sent) {
     return (
@@ -276,9 +278,15 @@ export function CheckoutFlow({
     );
   }
   if (lines.length === 0) {
+    const notice = problem ?? (earlier === "another-account" ? sentByAnother : null);
     return (
       <Card>
         <CardBody>
+          {notice ? (
+            <p role="alert" className="rounded-md bg-warning-bg px-4 py-3 text-body text-text">
+              {notice}
+            </p>
+          ) : null}
           <EmptyState
             icon={ShoppingCart}
             title="Your cart is empty"
@@ -325,7 +333,7 @@ export function CheckoutFlow({
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
-  const toReview = () => {
+  const toReview = (): boolean => {
     const found: Partial<Record<FieldName, string>> = {};
     if (!details.name.trim()) found.name = "Enter your name.";
     if (details.phone.replace(/\D/g, "").length < 9) {
@@ -338,10 +346,11 @@ export function CheckoutFlow({
     const first = Object.keys(found)[0];
     if (first) {
       document.getElementById(`checkout-${first}`)?.focus();
-      return;
+      return false;
     }
     setProblem(null);
     setStep("review");
+    return true;
   };
 
   const send = async () => {
@@ -408,8 +417,7 @@ export function CheckoutFlow({
       return;
     }
     if (lost === "used" || (result && !result.ok && result.reason === "used")) {
-      keepSubmission(null);
-      setProblem(refusalText.used!);
+      setEarlier("another-account");
       return;
     }
     if (!result || result.ok) {
@@ -438,15 +446,16 @@ export function CheckoutFlow({
 
   // The buyer has seen the earlier order and wants this one too.
   const sendAsNew = () => {
+    // Details that need fixing keep the notice, and with it the way to the earlier order.
+    if (step === "details" && !toReview()) return;
     keepSubmission(null);
     setEarlier(null);
     if (step === "review") void send();
-    else toReview();
   };
 
   const action =
     step === "details" ? (
-      <Button size="lg" className="w-full" onClick={toReview}>
+      <Button size="lg" className="w-full" onClick={() => toReview()}>
         Review order
       </Button>
     ) : (
@@ -492,17 +501,23 @@ export function CheckoutFlow({
               role="alert"
               className="flex flex-col gap-3 rounded-md bg-warning-bg px-4 py-3 text-body text-text outline-none"
             >
-              <p>
-                Order <span className="font-mono">{earlier.number}</span> was already saved before
-                your changes.
-              </p>
+              {earlier === "another-account" ? (
+                <p>{sentByAnother}</p>
+              ) : (
+                <p>
+                  Order <span className="font-mono">{earlier.number}</span> was already saved before
+                  your changes.
+                </p>
+              )}
               <div className="flex flex-col gap-3 sm:flex-row">
-                <a
-                  href={earlier.link}
-                  className={buttonClasses({ variant: "secondary", size: "lg" })}
-                >
-                  View order
-                </a>
+                {earlier === "another-account" ? null : (
+                  <a
+                    href={earlier.link}
+                    className={buttonClasses({ variant: "secondary", size: "lg" })}
+                  >
+                    View order
+                  </a>
+                )}
                 <Button variant="secondary" size="lg" onClick={sendAsNew}>
                   Send as a new order
                 </Button>
@@ -618,7 +633,10 @@ export function CheckoutFlow({
         />
       </div>
       {/* On phones the action stays in reach at the bottom, above the footer. */}
-      <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-border bg-surface px-4 pt-4 pb-safe-bottom sm:hidden">
+      <div
+        data-bottom-bar
+        className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-border bg-surface px-4 pt-4 pb-safe-bottom sm:hidden"
+      >
         <div
           aria-hidden
           className="flex justify-between text-body-lg font-semibold text-text tabular-nums"

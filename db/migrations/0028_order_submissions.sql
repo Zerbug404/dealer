@@ -64,7 +64,7 @@ begin
     return;
   end if;
   -- A guest's order goes to whoever holds the id, a signed-in person's only to them. An order
-  -- whose person or customer was deleted goes to nobody.
+  -- whose customer, or whose person buying for a business, was deleted goes to nobody.
   if found_order.submitted_at < now() - interval '24 hours' or found_order.customer_phone = ''
     or (found_order.buyer_user_id is null and found_order.source <> 'guest')
     or (found_order.buyer_user_id is not null

@@ -31,13 +31,14 @@ async function openBuyer(
   viewport: { width: number; height: number },
 ) {
   const context = await browser.newContext({ baseURL, viewport });
+  const user = buyer === "guest" ? null : await createUser("Nimal Perera");
   await context.route("https://wa.me/**", (route) =>
     route.fulfill({ status: 200, contentType: "text/html", body: "<title>WhatsApp</title>" }),
   );
-  if (buyer !== "guest") await signIn(context, await createUser("Nimal Perera"), baseURL);
+  if (user) await signIn(context, user, baseURL);
   const page = await context.newPage();
   if (buyer === "business") await createBusiness(page, "Kandy Traders", uniqueSlug("kandy"));
-  return { context, page };
+  return { context, page, user };
 }
 
 /**
@@ -181,3 +182,33 @@ for (const [label, viewport] of Object.entries(viewports)) {
     await context.close();
   });
 }
+
+test("a buyer who was signed out finds the order after signing in again", async ({
+  browser,
+  baseURL,
+}) => {
+  const slug = await openStore(browser, baseURL!);
+  const { context, page, user } = await openBuyer(browser, baseURL!, "person", viewports.phone);
+  await addLamp(page, slug);
+  await review(page, slug);
+  await dropConnection(page, "answer lost and offline");
+  await send(page, "person");
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("We can’t check yet.");
+  await page.unrouteAll();
+
+  await context.clearCookies();
+  await page.goto(`/${slug}/checkout`);
+  await expect(alert).toContainText("already sent from this browser with a different account");
+  await expect(alert.getByRole("link")).toHaveCount(0);
+  // Details still missing: the notice stays, so the way back to the order is not lost.
+  await alert.getByRole("button", { name: "Send as a new order" }).click();
+  await expect(page.getByText("Enter your name.")).toBeVisible();
+  await expect(alert).toContainText("Sign in with that account to see it.");
+
+  await signIn(context, user!, baseURL!);
+  await page.goto(`/${slug}/checkout`);
+  await expect(savedHeading(page, 1)).toBeVisible();
+  expect(await storeOrders(slug)).toHaveLength(1);
+  await context.close();
+});
