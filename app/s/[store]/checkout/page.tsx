@@ -10,6 +10,7 @@ import { loadStore } from "@/modules/storefront/queries";
 import { buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { CartSkeleton } from "../cart/cart-view";
+import { NotInPreview } from "../preview-strip";
 import { CheckoutFlow, type CheckoutPrefill } from "./checkout-flow";
 
 // Checkout (docs/specs/M4-orders.md, ticket 5): details, review, then the order is
@@ -41,6 +42,9 @@ async function Checkout({ params }: { params: PageProps<"/s/[store]/checkout">["
   const store = await loadStore(slug);
   // The layout shows the unavailable page.
   if (!store) return null;
+  if (store.preview) {
+    return <NotInPreview>Buyers can order here once the store is open.</NotInPreview>;
+  }
   const user = await getCurrentUser();
   const result = user ? await prefillFor(user.id, store.id) : null;
   if (result?.ownStore) {

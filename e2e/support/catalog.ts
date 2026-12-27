@@ -286,6 +286,19 @@ export async function inviteSeller(user: { id: string; email: string }) {
   }
 }
 
+/** Takes back the invitation `createUser` gave, for tests that invite on the page. */
+export async function withdrawInvitations(email: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to withdraw an invitation.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update seller_invitations set withdrawn_at = now(), withdrawn_by = invited_by
+      where email = ${email} and used_at is null`;
+  } finally {
+    await sql.end();
+  }
+}
+
 /** Makes a user a platform admin, as DEALER does by hand (decision 0013). */
 export async function addPlatformAdmin(userId: string) {
   const url = process.env.DATABASE_ADMIN_URL;

@@ -118,11 +118,27 @@ export async function withGuest<T>(fn: (context: { tx: Transaction }) => Promise
 
 export type StoreContext = { tx: Transaction; storeId: string };
 
-async function enterStore(tx: Transaction, slug: string): Promise<string> {
+/**
+ * Who asks to see a store before it opens (decision 0032). Both ids come from the verified
+ * session, never from the request; `sessionId` is null without two-step sign-in, which only
+ * platform admins need.
+ */
+export type StoreViewer = { userId: string; sessionId: string | null };
+
+async function enterStore(tx: Transaction, slug: string, viewer?: StoreViewer): Promise<string> {
   const normalized = slug.toLowerCase();
   if (!isStoreSlug(normalized)) throw new NotFoundError();
+  if (viewer) {
+    if (!uuidPattern.test(viewer.userId)) throw new NotFoundError();
+    await tx.execute(
+      sql`select set_config('app.preview_user_id', ${viewer.userId}, true),
+        set_config('app.session_id', ${viewer.sessionId ?? ""}, true)`,
+    );
+  }
   const rows = await tx.execute<{ id: string | null }>(
-    sql`select app.store_id_for_slug(${normalized}) as id`,
+    viewer
+      ? sql`select app.preview_store_id(${normalized}) as id`
+      : sql`select app.store_id_for_slug(${normalized}) as id`,
   );
   const storeId = rows[0]?.id;
   if (!storeId) throw new NotFoundError();
@@ -130,7 +146,7 @@ async function enterStore(tx: Transaction, slug: string): Promise<string> {
   return storeId;
 }
 
-/** True when the slug names an active store. Reads nothing else. */
+/** True when the slug names an open store of an active business. Reads nothing else. */
 export async function storeIsOpen(slug: string): Promise<boolean> {
   try {
     return await withStore(slug, async () => true);
@@ -142,16 +158,20 @@ export async function storeIsOpen(slug: string): Promise<boolean> {
 
 /**
  * Runs `fn` for a guest reading a store (docs/decisions/0009-storefront-read-path.md),
- * in a read-only transaction. The slug must name an active store; otherwise
- * NotFoundError. Only the store policies match inside: its categories with active
+ * in a read-only transaction. The slug must name an open store, or one that `viewer` may
+ * preview (its team, or an admin while it waits for approval); otherwise NotFoundError. Only the store policies match inside: its categories with active
  * products, its active products and their variants. The business itself is read
  * through `app.store_profile()`, which returns public fields only.
  */
-export async function withStore<T>(slug: string, fn: (context: StoreContext) => Promise<T>) {
+export async function withStore<T>(
+  slug: string,
+  fn: (context: StoreContext) => Promise<T>,
+  viewer?: StoreViewer,
+) {
   if (slug.length > 60) throw new NotFoundError();
   return inTransaction(async (tx) => {
     await tx.execute(sql`set transaction read only`);
-    const storeId = await enterStore(tx, slug);
+    const storeId = await enterStore(tx, slug, viewer);
     return fn({ tx, storeId });
   });
 }

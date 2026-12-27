@@ -48,6 +48,8 @@ export const businesses = pgTable("businesses", {
   status: text("status").$type<"active" | "suspended">().notNull().default("active"),
   // Whether buyers can use the store; "none" only buys (migration 0030). Changed by functions only.
   storeState: text("store_state").$type<StoreState>().notNull().default("closed"),
+  storeRequestedAt: timestamp("store_requested_at", { withTimezone: true }),
+  storeMessage: text("store_message"),
   nextOrderNo: bigint("next_order_no", { mode: "bigint" }).notNull().default(1n),
   nextBillNo: bigint("next_bill_no", { mode: "bigint" }).notNull().default(1n),
   // Typed and defaulted in settings.ts (migration 0009); storefront settings live under "storefront".

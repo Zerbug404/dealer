@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { loadStore } from "@/modules/storefront/queries";
 import { Skeleton } from "@/ui/skeleton";
+import { PreviewStrip } from "./preview-strip";
 import { StoreBeacon } from "./store-beacon";
 import { StoreBottomBar } from "./store-bottom-bar";
 import { StoreCartProvider } from "./store-cart";
@@ -14,11 +15,12 @@ export async function generateMetadata({ params }: LayoutProps<"/s/[store]">): P
   if (!store) return { title: "Store not available · DEALER", robots: { index: false } };
   return {
     title: { default: store.name, template: `%s · ${store.name}` },
+    ...(store.preview ? { robots: { index: false, follow: false } } : {}),
     description: store.description ?? `${store.name} on DEALER`,
   };
 }
 
-/** Same page for an unknown, suspended or mistyped store, so it reveals nothing. */
+/** Same page for an unknown, closed, suspended or mistyped store, so it reveals nothing. */
 function StoreUnavailable() {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16">
@@ -79,7 +81,7 @@ async function StoreFrame({
   return (
     <StoreCartProvider slug={store.slug} storeId={store.id}>
       <div data-accent={store.storefront.accent} className="flex flex-1 flex-col bg-bg">
-        <StoreBeacon slug={store.slug} />
+        {store.preview ? <PreviewStrip store={store} /> : <StoreBeacon slug={store.slug} />}
         <StoreHeader store={store} />
         <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 py-6 lg:px-6 lg:py-8">
           {children}

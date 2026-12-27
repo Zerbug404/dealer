@@ -256,7 +256,7 @@ describe("reading businesses", () => {
       .set({ status: "suspended" })
       .where(eq(businesses.id, a.businessId));
     const suspended = await listBusinesses(staff, { search: a.slug, status: "suspended" });
-    expect(suspended.counts).toEqual({ active: 0, suspended: 1 });
+    expect(suspended.counts).toEqual({ active: 0, suspended: 1, waiting: 0 });
     expect(suspended.rows).toHaveLength(1);
     expect((await listBusinesses(staff, { search: a.slug, status: "active" })).rows).toEqual([]);
   });

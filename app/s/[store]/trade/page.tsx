@@ -16,6 +16,7 @@ import { Card, CardBody } from "@/ui/card";
 import { Field } from "@/ui/field";
 import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
+import { NotInPreview } from "../preview-strip";
 import { TradeRequestForm } from "./trade-request-form";
 
 // The buyer's side of trade access (docs/specs/M3-pricing.md): sign in, choose
@@ -110,6 +111,12 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
   const store = await loadStore(slug);
   if (!store) return null;
   const here = storePath(store.slug, "/trade");
+
+  if (store.preview) {
+    return (
+      <NotInPreview>Buyers can ask for trade prices here once the store is open.</NotInPreview>
+    );
+  }
 
   const user = await getCurrentUser();
   if (!user) {

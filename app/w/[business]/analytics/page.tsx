@@ -197,7 +197,7 @@ async function Analytics({
                 className={buttonClasses({ variant: "secondary" })}
               >
                 <ExternalLink aria-hidden strokeWidth={1.5} />
-                View store
+                {business.storeState === "open" ? "View store" : "Preview store"}
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             }

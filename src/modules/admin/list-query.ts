@@ -1,10 +1,11 @@
 // The admin pages' URLs (client-safe): status tab, search and page
 // (docs/specs/M6-launch.md, ticket 4). Anything malformed falls back to the default.
 import { z } from "zod";
-import { businessStatuses, type BusinessStatus } from "./rules";
+import type { BusinessStatus } from "./rules";
 
-export type BusinessTab = BusinessStatus | "all";
-export const businessTabs = [...businessStatuses, "all"] as const;
+/** `waiting`: active businesses whose store waits for approval. */
+export type BusinessTab = BusinessStatus | "waiting" | "all";
+export const businessTabs = ["active", "waiting", "suspended", "all"] as const;
 export const maxAdminSearch = 200;
 
 /** The first value when a parameter is repeated. */
@@ -57,6 +58,14 @@ export function auditHref(query: AuditQuery): string {
   if (query.page > 1) params.set("page", String(query.page));
   const text = params.toString();
   return text ? `/admin/audit?${text}` : "/admin/audit";
+}
+
+export function parseInvitationQuery(params: Params): { page: number } {
+  return { page: pageParam.parse(params.page) };
+}
+
+export function invitationsHref(page: number): string {
+  return page > 1 ? `/admin/invitations?page=${page}` : "/admin/invitations";
 }
 
 export function parseAccessQuery(params: Params): { page: number } {
