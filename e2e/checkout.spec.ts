@@ -61,7 +61,7 @@ for (const [label, viewport] of [
     await expect.poll(() => chat.url()).toMatch(/^https:\/\/wa\.me\/94771234567\?text=/);
     const message = decodeURIComponent(new URL(chat.url()).searchParams.get("text") ?? "");
     expect(message).toMatch(
-      /^Hello Checkout Traders, I'd like to place order [A-Z]{2}-00001: 1 item, total Rs 990\. Order details: http.+\/o\/[A-Za-z0-9_-]{43}$/,
+      /^Hello Checkout Traders, I'd like to place order [A-Z]{2}-00001: 1 product, 1 piece, total Rs 990\. Order details: http.+\/o\/[A-Za-z0-9_-]{43}$/,
     );
     expect(await storeOrders(slug)).toEqual([
       { number: 1, customer_name: "Nimal Perera", total: 99_000, status: "pending" },

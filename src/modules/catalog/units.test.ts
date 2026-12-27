@@ -46,7 +46,7 @@ describe("unit words", () => {
   });
 
   it("shows only the number of a quantity saved without a unit", () => {
-    expect(savedQuantity(1200, null)).toBe("1,200");
+    expect(savedQuantity(1200, null)).toBe("1200");
     expect(savedQuantity(1200, "piece")).toBe("1,200 pieces");
   });
 });

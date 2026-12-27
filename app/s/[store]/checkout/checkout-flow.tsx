@@ -75,6 +75,7 @@ const steps = ["Cart", "Details", "Review", "Submit"] as const;
 const refusalText: Record<string, string> = {
   changed: "Prices changed since you opened checkout. Check the new total and send again.",
   unavailable: "Something in your order is no longer available. Check your order and send again.",
+  unit: "A product is now sold by a different unit. Check the quantities and send again.",
   quantity: "A quantity no longer fits the store's minimum or pack size. Check your order.",
   method: "The store changed how it takes orders. Choose pickup or delivery again.",
   limited: "Too many orders were sent just now. Wait a few minutes and try again.",
@@ -417,7 +418,11 @@ export function CheckoutFlow({
       whatsapp.opener = null;
       whatsapp.document.title = "Saving your order";
     }
-    const items = cart.lines.map(({ variantId, quantity }) => ({ variantId, quantity }));
+    const items = cart.lines.map(({ variantId, quantity, unit }) => ({
+      variantId,
+      quantity,
+      unit,
+    }));
     // The same id until an order is known to be saved, so a repeat finds the first order.
     const now = Date.now();
     const current = submission.current ?? readSubmission(storeId);
@@ -480,7 +485,7 @@ export function CheckoutFlow({
       return;
     }
     setProblem(refusalText[result.reason] ?? refusalText.invalid!);
-    if (["changed", "unavailable", "quantity"].includes(result.reason)) await refresh();
+    if (["changed", "unavailable", "unit", "quantity"].includes(result.reason)) await refresh();
     if (result.reason === "buyer" || result.reason === "choose") {
       // Shows who the order is for now.
       router.refresh();

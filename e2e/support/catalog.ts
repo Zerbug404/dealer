@@ -247,6 +247,19 @@ export async function setOrderRule(
   }
 }
 
+/** Changes what a product is sold by, as its seller would while a buyer checks out. */
+export async function setUnit(slug: string, name: string, unit: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change products.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update products set unit = ${unit}
+      where name = ${name} and business_id = (select id from businesses where slug = ${slug})`;
+  } finally {
+    await sql.end();
+  }
+}
+
 /** The store's saved orders, newest last, for checking that checkout saved one. */
 export async function storeOrders(slug: string) {
   const url = process.env.DATABASE_ADMIN_URL;

@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { createUser, signIn } from "./support/supabase";
 import { createBusiness, uniqueSlug } from "./support/workspace";
-import { seedProducts, seedTradeAccess } from "./support/catalog";
+import { seedProducts, seedTradeAccess, setUnit } from "./support/catalog";
 import { expectAccessible } from "./support/axe";
 
 // What one price covers, on every store page (decision 0034): the unit beside the price, and
@@ -110,6 +110,77 @@ for (const [label, viewport] of [
   });
 }
 
+test("an order and its bill keep the unit the buyer reviewed", async ({ browser, baseURL }) => {
+  test.slow();
+  const sellerContext = await browser.newContext({ baseURL });
+  const seller = await sellerContext.newPage();
+  await signIn(sellerContext, await createUser("Unit Biller"), baseURL!);
+  const store = uniqueSlug("unitkeep");
+  await createBusiness(seller, "Unit Keepers", store);
+  await seedProducts(store, [examples[2]!.product]);
+
+  const buyerContext = await browser.newContext({ baseURL, viewport: { width: 360, height: 780 } });
+  await buyerContext.route("https://wa.me/**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<title>WhatsApp</title>" }),
+  );
+  const buyer = await buyerContext.newPage();
+  await signIn(buyerContext, await createUser("Unit Buyer"), baseURL!);
+  await createBusiness(buyer, "Unit Buyers", uniqueSlug("unitbuyer"));
+  await buyer.goto(`/${store}/products`);
+  await buyer.getByRole("button", { name: "Add Soap to cart" }).click();
+  await expect(buyer.getByRole("banner").getByRole("link", { name: /^Cart, 1/ })).toBeVisible();
+  await buyer.goto(`/${store}/checkout`);
+  await buyer.getByLabel("Full name").fill("Nimal Perera");
+  await buyer.getByLabel("WhatsApp number").fill("077 123 4567");
+  await buyer.getByRole("button", { name: "Review order" }).click();
+  const seen = (text: string) => buyer.getByText(text).filter({ visible: true }).first();
+  await expect(seen("6 boxes × Rs 2,000")).toBeVisible();
+
+  // The seller changes the unit now: same price, same number, different goods.
+  await setUnit(store, "Soap", "carton");
+  await buyer.getByRole("button", { name: "Send order on WhatsApp" }).click();
+  await expect(seen("A product is now sold by a different unit.")).toBeVisible();
+  await expect(seen("6 cartons × Rs 2,000")).toBeVisible();
+  await expectAccessible(buyer);
+  const review = buyer.getByRole("button", { name: "Review order" });
+  if (await review.isVisible()) await review.click();
+  const chat = buyerContext.waitForEvent("page");
+  await buyer.getByRole("button", { name: "Send order on WhatsApp" }).click();
+  await expect(buyer.getByRole("heading", { name: /00001 is saved$/ })).toBeVisible();
+  const whatsapp = await chat;
+  await expect.poll(() => whatsapp.url()).toMatch(/^https:\/\/wa\.me\//);
+  const message = new URL(whatsapp.url()).searchParams.get("text")!;
+  expect(message).toContain(": 1 product, 6 cartons, total Rs 12,000.");
+
+  // Nothing after that alters the order, its link or its bill.
+  await setUnit(store, "Soap", "piece");
+  await buyer.goto(new URL(message.match(/http\S+$/)![0]).pathname);
+  await expect(seen("6 cartons × Rs 2,000")).toBeVisible();
+  await expect(seen("1 product")).toBeVisible();
+  await expectAccessible(buyer);
+
+  await seller.goto(`/w/${store}/orders`);
+  await seller.getByRole("link", { name: /00001/ }).filter({ visible: true }).click();
+  const panel = seller.getByRole("dialog", { name: /00001$/ });
+  await expect(panel.getByText("6 cartons × Rs 2,000")).toBeVisible();
+  await panel.getByRole("button", { name: "Edit items" }).click();
+  // The product's packs of 6 pieces are not asked of cartons.
+  await panel.getByLabel("Quantity of Soap, in cartons").fill("5");
+  await expectAccessible(seller);
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel.getByText("5 cartons × Rs 2,000")).toBeVisible();
+  await panel.getByRole("button", { name: "Confirm order" }).click();
+  await panel.getByRole("button", { name: "Generate bill" }).click();
+  await expect(seller.getByRole("heading", { name: /B00001/, level: 1 })).toBeVisible();
+  await expect(seller.getByRole("cell", { name: "5 cartons", exact: true })).toBeVisible();
+  await buyer.reload();
+  await buyer.getByRole("link", { name: "View bill" }).click();
+  await expect(seen("5 cartons × LKR 2,000.00")).toBeVisible();
+  await expectAccessible(buyer);
+  await sellerContext.close();
+  await buyerContext.close();
+});
+
 test("a seller sees what one price covers in the form and in an import", async ({
   page,
   context,
@@ -137,7 +208,9 @@ test("a seller sees what one price covers in the form and in an import", async (
   await expect(page.getByText("Product added").first()).toBeVisible();
 
   const choose = async (lines: string[]) => {
-    await page.goto(`/w/${slug}/products/import`);
+    // Through the link, so the page is ready before the file is chosen.
+    await page.goto(`/w/${slug}/products`);
+    await page.getByRole("link", { name: "Import" }).click();
     await page.getByLabel("Choose file").setInputFiles({
       name: "units.csv",
       mimeType: "text/csv",

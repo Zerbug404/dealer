@@ -20,6 +20,7 @@ import {
   defaultMessageTemplate,
   formatOrderNumber,
   maxLineQuantity,
+  orderContents,
   orderPhone,
 } from "./rules";
 import {
@@ -27,6 +28,7 @@ import {
   InvalidOrderError,
   submitOrder,
   type OrderDetails,
+  type OrderLine,
   type SubmitRefusal,
   type SubmitResult,
 } from "./submit";
@@ -49,7 +51,12 @@ const placeOrderInput = z.object({
   submissionId: z.uuid().optional(),
   lines: z
     .array(
-      z.object({ variantId: z.uuid(), quantity: z.number().int().min(1).max(maxLineQuantity) }),
+      z.object({
+        variantId: z.uuid(),
+        quantity: z.number().int().min(1).max(maxLineQuantity),
+        /** Missing only from a page opened before units were kept. */
+        unit: z.string().min(1).max(20).optional(),
+      }),
     )
     .min(1)
     .max(100)
@@ -170,7 +177,10 @@ export async function checkOrderAction(input: CheckOrderInput): Promise<CheckOrd
   if (found.outcome === "refused") return { status: "unknown" };
   if (found.outcome !== "saved") return { status: found.outcome };
   await rememberBrowser(found, browser.secret);
-  return { status: "saved", order: orderAnswer(store, found, await answerParts(store.slug)) };
+  return {
+    status: "saved",
+    order: orderAnswer(store, found, lines, await answerParts(store.slug)),
+  };
 }
 
 /**
@@ -211,7 +221,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
     });
     if (found.outcome === "saved") {
       await rememberBrowser(found, browser.secret);
-      return { ok: true, ...orderAnswer(store, found, await answerParts(store.slug)) };
+      return { ok: true, ...orderAnswer(store, found, lines, await answerParts(store.slug)) };
     }
     if (found.outcome !== "none") return { ok: false, reason: found.outcome };
   }
@@ -272,7 +282,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   // by an earlier send had its email then.
   const { outcome, token } = result;
   if (outcome === "created" && token) after(() => sendNewOrderEmail(token, parts.origin));
-  return { ok: true, ...orderAnswer(store, result, parts) };
+  return { ok: true, ...orderAnswer(store, result, lines, parts) };
 }
 
 /** Keeps the secret in this browser when the database recognised it for the order. */
@@ -307,6 +317,7 @@ async function answerParts(slug: string) {
 function orderAnswer(
   store: { name: string; whatsapp: string },
   order: Extract<SubmitResult, { outcome: "created" | "saved" }>,
+  sentLines: readonly OrderLine[],
   { origin, template }: { origin: string; template: string },
 ): OrderAnswer {
   const number = formatOrderNumber(order.prefix, order.number);
@@ -317,7 +328,8 @@ function orderAnswer(
   const message = checkoutMessage(template, {
     store: store.name,
     number,
-    items: order.lines,
+    // An order saved before the buyer changed something holds other quantities than these.
+    items: orderContents(order.lines, order.outcome === "created" || order.same ? sentLines : []),
     total: order.total,
     link,
   });

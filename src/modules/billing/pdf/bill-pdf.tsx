@@ -6,6 +6,7 @@ import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from "@r
 import { formatBillMoney } from "@/lib/money";
 import { formatDate } from "@/lib/time";
 import { formatWhatsapp } from "@/modules/accounts/rules";
+import { savedQuantity } from "@/modules/catalog/units";
 import { formatPercentOff } from "@/modules/pricing/rules";
 import type { BillDocument } from "../bill-document";
 import { balanceOf, billLabelWords, paymentStatusLabels } from "../rules";
@@ -109,6 +110,8 @@ function Amount({
 
 function BillPdf({ bill }: { bill: BillDocument }) {
   const s = styles();
+  // Wider when a quantity carries its unit; bills from before units were kept print as they did.
+  const qty = bill.lines.some((line) => line.unit) ? [s.qty, { width: 80 }] : s.qty;
   const name = billLabelWords[bill.label];
   const money = (cents: number) => formatBillMoney(cents, bill.currency);
   const seller = bill.seller;
@@ -176,7 +179,7 @@ function BillPdf({ bill }: { bill: BillDocument }) {
         <View style={s.tableHead}>
           <Text style={s.item}>Item</Text>
           <Text style={s.unit}>Unit price</Text>
-          <Text style={s.qty}>Qty</Text>
+          <Text style={qty}>Qty</Text>
           <Text style={s.total}>Total</Text>
         </View>
         {bill.lines.map((line, index) => (
@@ -189,7 +192,7 @@ function BillPdf({ bill }: { bill: BillDocument }) {
               </Text>
             </Text>
             <Text style={s.unit}>{money(line.unitPrice)}</Text>
-            <Text style={s.qty}>{line.quantity}</Text>
+            <Text style={qty}>{savedQuantity(line.quantity, line.unit)}</Text>
             <Text style={s.total}>{money(line.lineTotal)}</Text>
           </View>
         ))}

@@ -26,6 +26,7 @@ import {
   shareNewLinkAction,
   shareOrderAction,
 } from "@/modules/orders/panel-actions";
+import { savedQuantity } from "@/modules/catalog/units";
 import {
   maxNoteLength,
   maxReasonLength,
@@ -53,6 +54,7 @@ export type PanelLine = {
   sku: string;
   unitPrice: number;
   quantity: number;
+  unit: string | null;
   lineTotal: number;
   /** The product's current minimum order and pack size, for a changed quantity. */
   minOrderQty: number;
@@ -720,7 +722,7 @@ export function OrderPanel({
                           {[line.variantLabel, line.sku].filter(Boolean).join(" · ")}
                         </span>
                         <span className="text-small text-text-secondary tabular-nums">
-                          {line.quantity} × {formatMoney(line.unitPrice)}
+                          {savedQuantity(line.quantity, line.unit)} × {formatMoney(line.unitPrice)}
                         </span>
                       </div>
                       <span className="shrink-0 text-body font-medium text-text tabular-nums">

@@ -46,7 +46,7 @@ export function countUnits(count: number, unit: string): string {
 
 /** A quantity on an order or bill. One saved before units were kept has only its number. */
 export function savedQuantity(quantity: number, unit: string | null): string {
-  return unit === null ? quantity.toLocaleString("en-US") : countUnits(quantity, unit);
+  return unit === null ? String(quantity) : countUnits(quantity, unit);
 }
 
 /** Whether the unit is itself a pack, box, case or carton. */
