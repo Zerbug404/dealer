@@ -71,6 +71,7 @@ for (const width of [360, 1440]) {
     await field.press("Enter");
     await expect(guest.getByText("Nimal Perera")).toBeVisible();
     await expect(guest.getByLabel("WhatsApp number")).toHaveCount(0);
+    await expect(guest.getByRole("heading", { level: 1 })).toBeFocused();
     await expectAccessible(guest);
     await guest.reload();
     await expect(guest.getByText("Nimal Perera")).toBeVisible();

@@ -13,11 +13,27 @@ export function NumberCheck({ token }: { token: string }) {
     typed: "",
   });
   const input = useRef<HTMLInputElement>(null);
+  const sent = useRef(false);
   useEffect(() => {
-    if (state.error) input.current?.focus();
+    if (!state.error) return;
+    sent.current = false;
+    input.current?.focus();
   }, [state]);
+  // Once the number opens the order this form is gone, so the focus moves to the order's heading.
+  useEffect(
+    () => () => {
+      if (sent.current) document.getElementById("order-heading")?.focus();
+    },
+    [],
+  );
   return (
-    <form action={check} className="flex w-full flex-col gap-4">
+    <form
+      action={check}
+      onSubmit={() => {
+        sent.current = true;
+      }}
+      className="flex w-full flex-col gap-4"
+    >
       <Field id="order-number-check" label="WhatsApp number" error={state.error ?? undefined}>
         <Input
           ref={input}

@@ -66,7 +66,8 @@ create or replace function app.order_viewer(target_order uuid, browser_hash text
   $$;
 
 -- Lets one browser open an order. Refuses (false) when the link is no longer this one, and for
--- orders that a browser's secret never opens. An order keeps its 10 newest browsers.
+-- orders that a browser's secret never opens. An order keeps 10 browsers:
+-- the one that ordered, then the newest.
 create or replace function app.recognise_browser(
   current_token text, browser_hash text, how text, lasts interval
 ) returns boolean
@@ -95,7 +96,8 @@ begin
     or a.secret_hash in (
       select n.secret_hash from public.order_access n
       where n.business_id = target.business_id and n.order_id = target.id
-      order by (n.secret_hash = browser_hash) desc, n.created_at desc, n.secret_hash
+      order by (n.secret_hash = browser_hash) desc, (n.granted_by = 'order') desc,
+        n.created_at desc, n.secret_hash
       offset 10
     )
   );

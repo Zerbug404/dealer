@@ -33,6 +33,9 @@ import { orderLinkMetadata } from "./order-link-metadata";
 export const metadata = orderLinkMetadata("Your order · DEALER");
 
 function statusText(order: OrderLinkView): string {
+  if (order.viewer === "seller" && order.status === "pending") {
+    return "This order is waiting for you to confirm it.";
+  }
   const on = order.decidedAt ? ` on ${formatDateTime(order.decidedAt, order.timeZone)}` : "";
   switch (order.status) {
     case "pending":
@@ -201,7 +204,11 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
           {order.storeName}
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-value font-semibold text-text sm:text-title">
+          <h1
+            id="order-heading"
+            tabIndex={-1}
+            className="text-value font-semibold text-text sm:text-title"
+          >
             Order <span className="font-mono">{order.number}</span>
           </h1>
           <OrderStatusBadge status={order.status} />

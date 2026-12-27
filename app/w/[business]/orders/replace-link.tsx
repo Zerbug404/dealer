@@ -22,13 +22,15 @@ export function ReplaceLink({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (busy) return;
+        if (busy || (next && working)) return;
         setError(null);
         setOpen(next);
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="secondary">Replace link</Button>
+        <Button variant="secondary" aria-disabled={working || undefined}>
+          Replace link
+        </Button>
       </DialogTrigger>
       <DialogContent
         title="Replace this order’s link?"

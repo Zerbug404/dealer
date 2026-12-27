@@ -15,7 +15,7 @@ Date: 2026-12-24 · Status: plan approved by the founder. Each database change, 
    | Its customer was deleted | The seller's team |
 
 3. **The database decides and leaves out the rest.** `app.open_order` and `app.open_order_bill` return empty values, or no row, for what the caller may not see.
-4. **A browser is recognised by a random secret** in a cookie that scripts cannot read, sent only to that order's address. `order_access` holds its SHA-256 hash: 90 days after ordering, 7 days after the number check, and at most 10 browsers for an order.
+4. **A browser is recognised by a random secret** in a cookie that scripts cannot read, sent only to that order's address. `order_access` holds its SHA-256 hash: 90 days after ordering, 7 days after the number check, and at most 10 browsers for an order (the one that ordered stays, then the newest).
 5. **The number check** allows 5 tries an hour and 15 a day for a link, counted before comparing. No guest needs an account.
 6. **A seller's owner or staff can replace a link.** The old one then answers like an unknown link, everywhere. Buyers with an account find the order in Purchases. A checkout sent again (decision 0028) still says that the order was saved, without a link.
 7. **While a seller is suspended**, the link alone says nothing about the order and offers only the way in. The buyer still opens the order, bill and PDF. The seller's team does not.

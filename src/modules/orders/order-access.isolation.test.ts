@@ -315,7 +315,7 @@ describe("the number check", () => {
     await expectDatabaseError(check(token, phone, "secret"), /not a number check/);
   });
 
-  it("keeps an order's 10 newest browsers", async () => {
+  it("keeps 10 browsers for an order: the one that ordered, then the newest", async () => {
     const s = await store();
     const order = await place(s);
     await admin().execute(sql`update order_access set created_at = now() - interval '1 day'
@@ -323,13 +323,17 @@ describe("the number check", () => {
     await admin().execute(sql`insert into order_access
         (business_id, order_id, secret_hash, granted_by, expires_at, created_at)
       select ${s.businessId}, ${order.id}, encode(sha256(n::text::bytea), 'hex'), 'number',
-        now() + interval '1 day', now() - interval '1 hour' from generate_series(1, 9) n`);
+        now() + interval '1 day', now() - n * interval '1 hour' from generate_series(1, 9) n`);
     expect((await open(order.token, null, order.browser))?.viewer).toBe("buyer");
     const newest = secret();
     expect(await check(order.token, phone, newest)).toBe("opened");
     expect(await browsers(order.id)).toBe(10);
-    expect((await open(order.token, null, order.browser))?.viewer).toBeNull();
+    expect((await open(order.token, null, order.browser))?.viewer).toBe("buyer");
     expect((await open(order.token, null, newest))?.viewer).toBe("buyer");
+    const left = await admin().execute<{ hash: string }>(sql`select secret_hash as hash
+      from order_access where order_id = ${order.id}`);
+    const oldest = createHash("sha256").update("9").digest("hex");
+    expect(left.map((row) => row.hash)).not.toContain(oldest);
   });
 });
 
