@@ -33,7 +33,7 @@ function FormSkeleton() {
     <div className="flex flex-col gap-5" aria-hidden>
       <Skeleton className="h-9 w-64 max-w-full" />
       <Skeleton className="mb-3 h-5 w-full" />
-      {Array.from({ length: 4 }, (_, index) => (
+      {Array.from({ length: 3 }, (_, index) => (
         <div key={index} className="flex flex-col gap-2">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-touch w-full sm:h-10" />

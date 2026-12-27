@@ -199,7 +199,12 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
         {access ? <Status access={access} store={store} now={now} /> : null}
       </div>
       {canAsk ? (
-        <TradeRequestForm slug={store.slug} buyerId={buyer.id} storeName={store.name} />
+        <TradeRequestForm
+          slug={store.slug}
+          buyerId={buyer.id}
+          storeName={store.name}
+          hasType={buyer.storeState !== "none"}
+        />
       ) : null}
     </Panel>
   );

@@ -27,9 +27,11 @@ type DetailsFormProps = {
   initial: Record<DetailsField, string>;
   /** False for a business that only buys: details that only a store or a bill shows stay out. */
   sells: boolean;
+  /** Another form on the page has the primary button. */
+  quiet?: boolean;
 };
 
-export function DetailsForm({ slug, initial, sells }: DetailsFormProps) {
+export function DetailsForm({ slug, initial, sells, quiet }: DetailsFormProps) {
   const [state, formAction, saving] = useActionState<DetailsState, FormData>(
     updateBusinessDetailsAction.bind(null, slug),
     {},
@@ -149,7 +151,7 @@ export function DetailsForm({ slug, initial, sells }: DetailsFormProps) {
             Details saved.
           </p>
         ) : null}
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" variant={quiet ? "secondary" : "primary"} disabled={saving}>
           {saving ? "Saving" : "Save details"}
         </Button>
       </div>

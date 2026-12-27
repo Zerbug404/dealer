@@ -9,6 +9,8 @@ import { withGuest } from "./tenancy";
 export const rateLimits = {
   // Room for a few taken addresses: every attempt that reaches the database counts.
   createBusiness: { max: 10, seconds: 3_600 },
+  // Checks while typing a store link, per person. Without a limit they could list every store.
+  checkSlug: { max: 120, seconds: 3_600 },
   // Every beacon of one open store, so sessions minted per request stop somewhere.
   storeEvents: { max: 3_000, seconds: 600 },
   storeSessionEvents: { max: 120, seconds: 600 },

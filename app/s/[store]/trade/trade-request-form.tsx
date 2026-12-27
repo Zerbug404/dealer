@@ -12,10 +12,13 @@ export function TradeRequestForm({
   slug,
   buyerId,
   storeName,
+  hasType,
 }: {
   slug: string;
   buyerId: string;
   storeName: string;
+  /** A business that only buys was never asked for its type. */
+  hasType: boolean;
 }) {
   const [state, formAction, sending] = useActionState<TradeRequestState, FormData>(
     requestTradeAccessAction,
@@ -33,7 +36,8 @@ export function TradeRequestForm({
         <Textarea name="message" maxLength={maxTradeRequestMessage} defaultValue={state.message} />
       </Field>
       <p className="max-w-prose text-body text-text-secondary">
-        {storeName} sees your business name, city and WhatsApp number, to check who asks.
+        {storeName} sees your business name, {hasType ? "type, " : ""}city and WhatsApp number, to
+        check who asks.
       </p>
       {state.error ? (
         <p role="alert" className="rounded-sm bg-danger-bg px-3 py-2 text-small text-danger">

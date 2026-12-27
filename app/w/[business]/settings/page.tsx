@@ -40,7 +40,7 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
       <div className="flex flex-col gap-6">
         <h1 className="text-title font-semibold text-text">Settings</h1>
         {invited ? (
-          <Card id="sell" className="max-w-3xl scroll-mt-24">
+          <Card className="max-w-3xl">
             <CardHeader
               title="Add your store"
               description="DEALER invited you to sell. Your purchases and team stay, and your store opens after DEALER checks it."
@@ -56,7 +56,7 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
             description="Stores you ask for trade prices see your business name, city and WhatsApp number."
           />
           <CardBody>
-            <DetailsForm slug={business.slug} initial={initial} sells={false} />
+            <DetailsForm slug={business.slug} initial={initial} sells={false} quiet={invited} />
           </CardBody>
         </Card>
       </div>
@@ -120,10 +120,7 @@ function SettingsSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy="true">
       <Skeleton className="h-9 w-40" />
-      <Skeleton className="h-80 w-full max-w-3xl rounded-lg sm:h-52" />
-      <Skeleton className="h-96 w-full max-w-3xl rounded-lg" />
-      <Skeleton className="h-96 w-full max-w-3xl rounded-lg" />
-      {emailConfigured() ? <Skeleton className="h-60 w-full max-w-3xl rounded-lg" /> : null}
+      <Skeleton className="h-80 w-full max-w-3xl rounded-lg" />
     </div>
   );
 }

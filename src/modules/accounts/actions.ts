@@ -140,8 +140,11 @@ export async function startSellingAction(
   if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
 
   try {
+    if (!(await mayCreateBusiness(user.id))) {
+      return { formError: "Too many tries in a short time. Try again in an hour.", values };
+    }
     const business = (await listMyBusinesses(user.id)).find(
-      (item) => item.slug === rawSlug && item.status === "active",
+      (item) => item.slug === String(rawSlug) && item.status === "active",
     );
     if (business?.role !== "owner" || business.storeState !== "none") {
       return { formError: "Only an owner can add a store, once.", values };
@@ -155,14 +158,20 @@ export async function startSellingAction(
 
 export type SlugCheck = { slug: string; available: boolean; message?: string };
 
-/** Checks a store address while the person types. Signed-in users only. */
-export async function checkSlugAction(rawSlug: string): Promise<SlugCheck> {
+/**
+ * Checks a store address while the person types. Signed-in users only. Null after too many
+ * checks, so nobody can list the stores that are not open yet; the form is still checked
+ * when it is sent.
+ */
+export async function checkSlugAction(rawSlug: string): Promise<SlugCheck | null> {
   const user = await requireUser("/w/new");
   const parsed = z.string().max(60).safeParse(rawSlug);
   if (!parsed.success) return { slug: "", available: false, message: "Enter a store address." };
   const slug = parsed.data.trim().toLowerCase();
   const problem = slugProblem(slug);
   if (problem) return { slug, available: false, message: problem };
+  const key = rateLimitKey("check-slug", "user", user.id);
+  if (!(await hitRateLimit(key, rateLimits.checkSlug))) return null;
   const available = await isSlugAvailable(user.id, slug);
   return available
     ? { slug, available }

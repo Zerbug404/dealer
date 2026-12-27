@@ -42,7 +42,9 @@ export function StoreLinkField({
     const timer = setTimeout(() => {
       startCheck(async () => {
         try {
-          setCheck(await checkSlugAction(slug));
+          const result = await checkSlugAction(slug);
+          if (result) setCheck(result);
+          else setFailedCheck(slug);
         } catch {
           setFailedCheck(slug);
         }

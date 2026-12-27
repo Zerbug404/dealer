@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import {
   addMember,
   admin,
@@ -194,6 +195,15 @@ describe("checkSlugAction", () => {
     expect(await checkSlugAction(`free-${randomUUID().slice(0, 8)}`)).toMatchObject({
       available: true,
     });
+  });
+
+  it("stops answering after too many checks in an hour", async () => {
+    session.userId = (await createUser()).id;
+    const key = rateLimitKey("check-slug", "user", session.userId);
+    for (let hit = 0; hit < rateLimits.checkSlug.max; hit += 1) {
+      await hitRateLimit(key, rateLimits.checkSlug);
+    }
+    expect(await checkSlugAction("any-shop")).toBeNull();
   });
 });
 
@@ -399,7 +409,7 @@ async function newBuyingBusiness() {
   const { id } = await createUser();
   session.userId = id;
   const digest = await redirectOf(createBuyingBusinessAction({}, buying()));
-  const slug = /\/w\/(buyer-[0-9a-f]{16})\/purchases/.exec(digest ?? "")?.[1];
+  const slug = /\/w\/(buyer-\w{16})\/purchases/.exec(digest ?? "")?.[1];
   if (!slug) throw new Error(`No buying business: ${digest}`);
   return { userId: id, slug };
 }
