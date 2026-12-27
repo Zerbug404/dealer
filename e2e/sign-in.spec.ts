@@ -92,6 +92,27 @@ test("one press is sent once, and a lost connection can be tried again", async (
   expect(sent).toBe(2);
 });
 
+test("says at once when Google sign-in is not available", async ({ page }) => {
+  await page.goto("/sign-in", { waitUntil: "networkidle" });
+  // The answer the action gives when Supabase cannot start sign-in.
+  await page.route("**/sign-in", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 303,
+          headers: { "x-action-redirect": "/sign-in?error=unavailable&next=%2Fw;push" },
+        })
+      : route.fallback(),
+  );
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+  await expect(page.getByText("Google sign-in is not available right now.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+});
+
+test("an unknown error in the address shows the plain form", async ({ page }) => {
+  await page.goto("/sign-in?error=constructor");
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+});
+
 test("a form sent from another site is refused", async ({ page, request, baseURL }) => {
   await page.goto("/sign-in");
   const form = page.locator("form").filter({ has: page.getByRole("button") });

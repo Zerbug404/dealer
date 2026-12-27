@@ -5,7 +5,7 @@ import { AuthFrame } from "@/ui/auth-frame";
 import Link from "next/link";
 import { joinHref } from "../../(site)/join-link";
 import { GoogleForm } from "../google-form";
-import { newAccounts, signInErrors, signInWords } from "../words";
+import { newAccounts, signInError, signInWords } from "../words";
 
 // The address can carry ?next=/invite/{token}, so keep it from other sites and search engines.
 // Not "no-referrer": see GoogleForm.
@@ -22,7 +22,7 @@ async function SignInForm({
 }) {
   const params = await searchParams;
   const next = safeNextPath(typeof params.next === "string" ? params.next : undefined);
-  const error = typeof params.error === "string" ? signInErrors[params.error] : undefined;
+  const error = signInError(params.error);
   return <GoogleForm next={next} label="Sign in with Google" error={error} />;
 }
 

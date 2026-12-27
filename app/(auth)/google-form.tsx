@@ -57,11 +57,10 @@ export function GoogleForm({
     try {
       await signInWithGoogle(new FormData(event.currentTarget));
     } catch (failure) {
-      if (!isRedirect(failure)) {
-        ready();
-        setUnreachable(true);
-        return;
-      }
+      const target = redirectTarget(failure);
+      if (target === null) setUnreachable(true);
+      // Back to this site's own error message, not on to Google.
+      if (target === null || target.startsWith("/")) return ready();
     }
     timer.current = setTimeout(ready, giveUpAfter);
   }
@@ -70,6 +69,9 @@ export function GoogleForm({
   return (
     <form action={signInWithGoogle} onSubmit={submit} className="flex flex-col gap-4">
       <input type="hidden" name="next" value={next} />
+      <p role="status" className="sr-only">
+        {opening ? "Opening Google" : ""}
+      </p>
       {message ? (
         <p role="alert" className="rounded-sm bg-danger-bg px-3 py-2 text-small text-danger">
           {message}
@@ -89,12 +91,13 @@ export function GoogleForm({
   );
 }
 
-/** The action answers by leaving for Google, which reaches the caller as a thrown redirect. */
-function isRedirect(failure: unknown): boolean {
+/** Where the action sends the person, which reaches its caller as a thrown redirect; null for a failure. */
+function redirectTarget(failure: unknown): string | null {
   try {
     unstable_rethrow(failure);
-    return false;
+    return null;
   } catch {
-    return true;
+    // "NEXT_REDIRECT;{push|replace};{address};{status};"
+    return String((failure as { digest?: unknown }).digest).split(";")[2] ?? "";
   }
 }
