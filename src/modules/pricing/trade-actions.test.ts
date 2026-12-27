@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addMember, admin, createBusiness, createUser } from "@/test/tenancy";
-import { buyingAsCookie, pickBuyer } from "./buying-as";
-import { chooseBuyingAsAction, requestTradeAccessAction } from "./trade-actions";
+import { buyingAsCookie } from "./buying-as";
+import { chooseBuyerAction, chooseBuyingAsAction, requestTradeAccessAction } from "./trade-actions";
 import { myTradeAccess } from "./trade-access";
 
 // The signed-in user for each test (null when signed out) and the cookie jar.
@@ -29,6 +29,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/auth", () => ({
+  getCurrentUser: async () =>
+    session.userId ? { id: session.userId, email: "person@example.test" } : null,
   requireUser: async (next?: string) => {
     if (!session.userId) throw new Error(`redirect:/sign-in?next=${next ?? ""}`);
     return { id: session.userId, email: "person@example.test" };
@@ -238,16 +240,6 @@ describe("chooseBuyingAsAction", () => {
   });
 });
 
-describe("pickBuyer", () => {
-  it("uses the remembered business only while it is still a candidate", () => {
-    const list = [{ id: "a" }, { id: "b" }];
-    expect(pickBuyer(list, "b")).toEqual({ id: "b" });
-    expect(pickBuyer(list, "z")).toEqual({ id: "a" });
-    expect(pickBuyer(list, undefined)).toEqual({ id: "a" });
-    expect(pickBuyer([], "a")).toBeNull();
-  });
-});
-
 describe("myTradeAccess", () => {
   it("returns nothing to someone outside the buyer business", async () => {
     const store = await createBusiness();
@@ -256,5 +248,54 @@ describe("myTradeAccess", () => {
     await requestTradeAccessAction({}, form({ store: store.slug, buyer: buyer.businessId }));
     const stranger = await createUser();
     expect(await myTradeAccess(stranger.id, store.slug, buyer.businessId)).toBeNull();
+  });
+});
+
+describe("chooseBuyerAction", () => {
+  it("remembers a business the person belongs to, as owner or staff", async () => {
+    const store = await createBusiness();
+    const first = await createBusiness();
+    const second = await createBusiness();
+    await admin().execute(
+      sql`insert into memberships (business_id, user_id, role) values (${second.businessId}, ${first.userId}, 'staff')`,
+    );
+    session.userId = first.userId;
+    for (const buyer of [first.businessId, second.businessId]) {
+      expect(await chooseBuyerAction({ store: store.slug, buyer })).toEqual({ ok: true });
+      expect(session.cookies.get(buyingAsCookie)).toBe(buyer);
+    }
+  });
+
+  it("refuses everything else and keeps the earlier choice", async () => {
+    const store = await createBusiness();
+    const mine = await createBusiness();
+    const theirs = await createBusiness();
+    const suspended = await createBusiness();
+    await admin().execute(
+      sql`insert into memberships (business_id, user_id, role) values (${suspended.businessId}, ${mine.userId}, 'staff')`,
+    );
+    await admin().execute(
+      sql`update businesses set status = 'suspended' where id = ${suspended.businessId}`,
+    );
+    const refused = { ok: false };
+    // Signed out.
+    expect(await chooseBuyerAction({ store: store.slug, buyer: mine.businessId })).toEqual(refused);
+    expect(session.cookies.has(buyingAsCookie)).toBe(false);
+
+    session.userId = mine.userId;
+    session.cookies.set(buyingAsCookie, mine.businessId);
+    for (const input of [
+      { store: store.slug, buyer: theirs.businessId },
+      { store: store.slug, buyer: suspended.businessId },
+      { store: suspended.slug, buyer: mine.businessId },
+      { store: "no-such-store", buyer: mine.businessId },
+      { store: "Not a slug!", buyer: mine.businessId },
+      { store: store.slug, buyer: "not-a-uuid" },
+    ]) {
+      expect(await chooseBuyerAction(input)).toEqual(refused);
+    }
+    // Their own store is not a buyer there.
+    expect(await chooseBuyerAction({ store: mine.slug, buyer: mine.businessId })).toEqual(refused);
+    expect(session.cookies.get(buyingAsCookie)).toBe(mine.businessId);
   });
 });

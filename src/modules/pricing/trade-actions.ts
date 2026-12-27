@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
+import { getCurrentUser, requireUser } from "@/lib/auth";
 import { siteOrigin } from "@/lib/site-origin";
 import { isStoreSlug, storePath } from "@/lib/store-path";
 import { NotFoundError, withStore } from "@/lib/tenancy";
@@ -83,12 +83,35 @@ export async function chooseBuyingAsAction(formData: FormData): Promise<void> {
   if (!parsed.success) redirect("/");
   const { store, buyer } = parsed.data;
   const user = await requireUser(tradePath(store));
+  await rememberOwnBusiness(user.id, store, buyer);
+  redirect(tradePath(store));
+}
+
+/**
+ * Chooses which of the person's businesses their orders are for, from the cart or checkout.
+ * Setting the cookie renders the page again with the new choice. Not ok when the business
+ * is not one they can buy as now; nothing is remembered then.
+ */
+export async function chooseBuyerAction(input: {
+  store: string;
+  buyer: string;
+}): Promise<{ ok: boolean }> {
+  const parsed = chooseInput.safeParse(input);
+  if (!parsed.success) return { ok: false };
+  const user = await getCurrentUser();
+  if (!user) return { ok: false };
+  return { ok: await rememberOwnBusiness(user.id, parsed.data.store, parsed.data.buyer) };
+}
+
+/** Remembers the business if the person can buy as it at this store now. */
+async function rememberOwnBusiness(userId: string, store: string, buyer: string) {
   const storeId = await withStore(store, async ({ storeId }) => storeId).catch((error) => {
     if (error instanceof NotFoundError) return null;
     throw error;
   });
-  if (!storeId) redirect(tradePath(store));
-  const { candidates } = await buyerBusinessesFor(user.id, storeId);
-  if (candidates.some((business) => business.id === buyer)) await rememberBuyer(buyer);
-  redirect(tradePath(store));
+  if (!storeId) return false;
+  const { candidates } = await buyerBusinessesFor(userId, storeId);
+  if (!candidates.some((business) => business.id === buyer)) return false;
+  await rememberBuyer(buyer);
+  return true;
 }
