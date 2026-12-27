@@ -7,7 +7,7 @@ import { getStoreCartVariants, type StoreCartVariant } from "@/modules/catalog/s
 import { getStoreCheckout, type StoreCheckout } from "@/modules/orders/checkout";
 import { fitQuantity, smallestQuantity } from "@/modules/orders/rules";
 import { storePrices } from "@/modules/pricing/trade-prices";
-import { loadStoreBuyer } from "./buyer";
+import { approvedBuyer, loadBuying } from "./buyer";
 import { cartSubtotal, type CartLine } from "./cart-store";
 import { stockStatus, type StockStatus } from "./rules";
 
@@ -25,6 +25,12 @@ export type CartViewLine = Omit<StoreCartVariant, "stockQty" | "lowStockLevel" |
 };
 
 export type CartView = {
+  /**
+   * The business the order would be for, from the same check as the prices. Null for a guest, a
+   * person buying for themselves, one who has not chosen yet, and members of the store. Pages
+   * show the prices only when this is the buyer they name.
+   */
+  pricedFor: string | null;
   lines: CartViewLine[];
   /** Variant ids in the cart that cannot be ordered now (hidden, removed, out of stock). */
   unavailable: string[];
@@ -54,7 +60,8 @@ export async function loadStoreCart(
     throw error;
   }
   const byId = new Map(read.variants.map((variant) => [variant.variantId, variant]));
-  const buyer = await loadStoreBuyer(slug, read.storeId);
+  const buying = await loadBuying(read.storeId);
+  const buyer = await approvedBuyer(slug, buying);
   // Prices are read only for an approved buyer, in a separate user transaction.
   const trade =
     buyer && read.variants.length > 0
@@ -95,5 +102,6 @@ export async function loadStoreCart(
   }
   // Throws RangeError for totals past the safe integer range; the action refuses those.
   const subtotal = cartSubtotal(lines);
-  return { lines, unavailable, label, subtotal, checkout: read.checkout };
+  const pricedFor = buying && !buying.ownStore ? (buying.buyer?.id ?? null) : null;
+  return { pricedFor, lines, unavailable, label, subtotal, checkout: read.checkout };
 }

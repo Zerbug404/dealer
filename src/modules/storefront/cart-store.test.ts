@@ -6,6 +6,7 @@ import {
   cartKey,
   maxCartLines,
   parseCart,
+  pricesDiffer,
   quantityChanges,
   setLine,
   writeStoredCart,
@@ -95,6 +96,14 @@ describe("telling the buyer what happened", () => {
     expect(quantityChanges(asked, priced)).toEqual([
       { variantId: a, name: "Polo shirt, Size: M", from: 10, to: 12 },
     ]);
+  });
+
+  it("tells whether an item kept its price when the buyer changed", () => {
+    const at = (variantId: string, unitPrice: number) => ({ variantId, unitPrice });
+    expect(pricesDiffer([at(a, 100), at(b, 50)], [at(b, 50), at(a, 100)])).toBe(false);
+    expect(pricesDiffer([at(a, 100)], [at(a, 80)])).toBe(true);
+    // An item only one of the carts has says nothing about prices.
+    expect(pricesDiffer([at(a, 100)], [at(b, 50)])).toBe(false);
   });
 
   afterEach(() => vi.unstubAllGlobals());

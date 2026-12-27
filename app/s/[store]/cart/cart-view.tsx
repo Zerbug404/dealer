@@ -3,15 +3,18 @@
 import { Package, ShoppingCart, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
 import { productImageUrl } from "@/lib/storage";
 import { storePath } from "@/lib/store-path";
 import { freeDeliveryShortfall } from "@/modules/orders/rules";
+import type { BuyingChoice } from "@/modules/pricing/buying-as";
 import type { CartView as Cart, CartViewLine } from "@/modules/storefront/cart";
 import { loadCartAction } from "@/modules/storefront/cart-actions";
 import {
   cartSubtotal,
+  pricesDiffer,
   quantityChanges,
   setLine,
   type QuantityChange,
@@ -23,6 +26,7 @@ import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
+import { BuyerChoice, useBuyerChoice, type PriceNote } from "../buyer-choice";
 import { CartNotes } from "../cart-notes";
 import { QuantityStepper } from "../quantity-stepper";
 import { Skeleton } from "@/ui/skeleton";
@@ -47,11 +51,20 @@ export function CartView({
   slug,
   storeId,
   storeName,
+  buying,
 }: {
   slug: string;
   storeId: string;
   storeName: string;
+  /** Who the order would be for; null for guests and members of the store. */
+  buying: BuyingChoice | null;
 }) {
+  const router = useRouter();
+  const choice = useBuyerChoice(slug, buying);
+  const buyerId = buying?.current?.id ?? null;
+  // The last prices shown, to tell the buyer when another business has different ones.
+  const priced = useRef<Cart | null>(null);
+  const [priceNote, setPriceNote] = useState<PriceNote | null>(null);
   const { lines, ready, update } = useCart(storeId);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [removed, setRemoved] = useState(0);
@@ -77,6 +90,19 @@ export function CartView({
             return;
           }
           setLoad({ status: "ready", cart: result.cart });
+          if (result.cart.pricedFor !== buyerId) {
+            // Another tab changed the buyer. These prices stay hidden until the page names them.
+            router.refresh();
+            return;
+          }
+          const before = priced.current;
+          if (before && before.pricedFor !== result.cart.pricedFor) {
+            setPriceNote({
+              buyerId,
+              changed: pricesDiffer(before.lines, result.cart.lines),
+            });
+          }
+          priced.current = result.cart;
           const { unavailable } = result.cart;
           const adjusted = result.cart.lines.filter((line) => line.adjusted);
           if (unavailable.length > 0 || adjusted.length > 0) {
@@ -101,9 +127,10 @@ export function CartView({
       );
     }, 250);
     return () => window.clearTimeout(timer);
-    // `key` stands for the lines; `attempt` retries after an error.
+    // `key` stands for the lines; `attempt` retries after an error. `buying` is new whenever the
+    // server rendered the page again, so prices that did not fit the page are asked for again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ready, slug, attempt]);
+  }, [key, ready, slug, attempt, buying]);
 
   // After a remove, keep keyboard focus in the list: the next line, else the previous
   // one, else the empty cart's link.
@@ -134,6 +161,19 @@ export function CartView({
           lines.some((line) => line.variantId === change.variantId && line.quantity === change.to),
         )}
       />
+      {buying && ready && lines.length > 0 ? (
+        <Card>
+          <CardBody>
+            <BuyerChoice
+              id="cart-buyer"
+              buying={buying}
+              choice={choice}
+              updating={choice.busy || (load.status === "ready" && load.cart.pricedFor !== buyerId)}
+              priceNote={priceNote}
+            />
+          </CardBody>
+        </Card>
+      ) : null}
       {body()}
     </>
   );
@@ -176,7 +216,10 @@ export function CartView({
         </Card>
       );
     }
-    if (load.status === "loading") return <CartSkeleton />;
+    // Never the prices of a buyer other than the one named above.
+    if (load.status === "loading" || choice.busy || load.cart.pricedFor !== buyerId) {
+      return <CartSkeleton />;
+    }
 
     const { cart } = load;
     const shown = cart.lines.filter((line) =>
