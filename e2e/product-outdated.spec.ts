@@ -123,6 +123,8 @@ for (const [device, viewport] of [
     await expect(ask).toBeVisible();
     await ask.getByRole("button", { name: "Keep editing" }).click();
     if (device === "desktop") {
+      // A click in the same moment as the question closes still belongs to the question.
+      await expect(ask).toBeHidden();
       await page.mouse.click(100, 400);
       await expect(ask).toBeVisible();
       await ask.getByRole("button", { name: "Keep editing" }).click();
