@@ -301,7 +301,7 @@ export async function seedGuestOrder(slug: string, product: string): Promise<str
       join products p on p.id = v.product_id join businesses b on b.id = p.business_id
       where b.slug = ${slug} and p.name = ${product}`;
     const lines = [{ variantId: variant!.id, quantity: 1 }];
-    const details = { name: "Nimal Perera", phone: "94771234567", method: "pickup" };
+    const details = { name: "Nimal Perera", phone: "94778889990", method: "pickup" };
     const [order] = await sql<{ outcome: string; order_token: string }[]>`
       select outcome, order_token from app.submit_order(${slug}, null, ${randomUUID()},
         ${sql.json(lines)}, ${sql.json(details)}, ${variant!.price}::bigint)`;

@@ -261,7 +261,9 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
                   <p className="text-body text-text-secondary">
                     {order.wayIn === "number"
                       ? "Enter the WhatsApp number used for this order. No account needed."
-                      : "Sign in to see prices, delivery details and the bill."}
+                      : amounts
+                        ? "Sign in to see delivery details and the bill."
+                        : "Sign in to see prices, delivery details and the bill."}
                   </p>
                 </div>
                 <OpenFully token={token} email={visitor.email} wayIn={order.wayIn} />

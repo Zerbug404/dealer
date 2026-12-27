@@ -7,11 +7,11 @@ import { createBusiness, uniqueSlug } from "./support/workspace";
 // Who an order link opens for (decision 0030): the link alone, the number check, the seller's
 // team, and a replaced link. The database tests cover every kind of order and visitor.
 
-const personal = /Perera|77 123 4567|94771234567/;
+const personal = /Perera|77 888 9990|778889990/;
 
 /** What the page holds for the visitor, not only what it shows. */
 async function expectNothingPersonal(page: Page) {
-  expect(await page.content()).not.toMatch(personal);
+  expect((await page.content()).match(personal)?.[0]).toBeUndefined();
 }
 
 for (const width of [360, 1440]) {
@@ -67,7 +67,7 @@ for (const width of [360, 1440]) {
     await expect(field).toHaveValue("0770000000");
     await expectNothingPersonal(guest);
     await expectAccessible(guest);
-    await field.fill("+94 77 123 4567");
+    await field.fill("+94 77 888 9990");
     await field.press("Enter");
     await expect(guest.getByText("Nimal Perera")).toBeVisible();
     await expect(guest.getByLabel("WhatsApp number")).toHaveCount(0);
@@ -102,7 +102,7 @@ for (const width of [360, 1440]) {
     await expect(send).toBeVisible();
     await expectAccessible(seller);
     const [chat] = await Promise.all([sellerContext.waitForEvent("page"), send.click()]);
-    await expect.poll(() => chat.url()).toMatch(/^https:\/\/wa\.me\/94771234567\?text=/);
+    await expect.poll(() => chat.url()).toMatch(/^https:\/\/wa\.me\/94778889990\?text=/);
     const message = new URL(chat.url()).searchParams.get("text")!;
     const newLink = message.match(/\/o\/[\w-]{43}$/)![0];
     expect(newLink).not.toBe(link);
