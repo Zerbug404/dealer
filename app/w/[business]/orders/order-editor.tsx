@@ -205,7 +205,7 @@ export function OrderEditor({
                   </span>
                   <span className="text-small text-text-secondary tabular-nums">
                     {formatMoney(line.unitPrice)} {line.unit === null ? "each" : perUnit(line.unit)}
-                    {line.packSize > 1 ? ` · ${packWords(line)}` : null}
+                    {line.packSize > 1 ? ` · sold in ${packWords(line)}` : null}
                   </span>
                 </div>
                 <span className="shrink-0 text-body font-medium text-text tabular-nums">
