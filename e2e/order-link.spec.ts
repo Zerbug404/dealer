@@ -122,3 +122,26 @@ for (const width of [360, 1440]) {
     await guestContext.close();
   });
 }
+
+test("the number check works when it is sent before the page's scripts load", async ({
+  browser,
+  baseURL,
+}) => {
+  const sellerContext = await browser.newContext();
+  const seller = await sellerContext.newPage();
+  await signIn(sellerContext, await createUser("Early Seller"), baseURL!);
+  const slug = uniqueSlug("early");
+  await createBusiness(seller, "Early Traders", slug);
+  await seedProducts(slug, [{ name: "Desk lamp", sku: "LAMP-1", price: 99_000 }]);
+  const link = `/o/${await seedGuestOrder(slug, "Desk lamp")}`;
+  await sellerContext.close();
+
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  await guest.route("**/_next/static/chunks/*.js", (route) => route.abort());
+  await guest.goto(link);
+  await guest.getByLabel("WhatsApp number").fill("077 888 9990");
+  await guest.getByRole("button", { name: "Show details" }).click();
+  await expect(guest.getByText("Nimal Perera")).toBeVisible();
+  await guestContext.close();
+});

@@ -77,7 +77,7 @@ for (const [label, viewport] of [
     const response = await guest.goto(orderLink);
     expect(response!.headers()["cache-control"]).toMatch(/no-store/);
     expect(response!.headers()["x-robots-tag"]).toBe("noindex, nofollow");
-    expect(response!.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(response!.headers()["referrer-policy"]).toBe("same-origin");
     await expect(guest.getByRole("heading", { name: /^Order [A-Z]{2}-00001$/ })).toBeVisible();
     await expect(guest.getByText("Pending", { exact: true })).toBeVisible();
     await expect(guest.getByText("Desk lamp")).toBeVisible();

@@ -199,6 +199,7 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
       <div className="flex flex-col gap-3">
         <Link
           href={storePath(order.storeSlug)}
+          referrerPolicy="no-referrer"
           className="inline-flex min-h-touch items-center self-start text-body font-medium text-accent underline-offset-4 hover:underline"
         >
           {order.storeName}

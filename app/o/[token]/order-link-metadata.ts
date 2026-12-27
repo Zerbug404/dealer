@@ -13,7 +13,9 @@ export function orderLinkMetadata(title: string): Metadata {
     title,
     description: preview.description,
     robots: { index: false, follow: false },
-    referrer: "no-referrer",
+    // Never to another site. Our own needs it: a form sent before the scripts load has no origin
+    // under "no-referrer", and Next.js refuses it.
+    referrer: "same-origin",
     openGraph: {
       type: "website",
       siteName: "DEALER",
