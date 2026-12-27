@@ -14,7 +14,9 @@ export async function GET(request: NextRequest) {
   }
 
   const failed = new URL("/sign-in", request.nextUrl.origin);
-  failed.searchParams.set("error", "failed");
+  // Supabase's code for a Google account it has no user for, while sign-ups are closed.
+  const closed = request.nextUrl.searchParams.get("error_code") === "signup_disabled";
+  failed.searchParams.set("error", closed ? "closed" : "failed");
   failed.searchParams.set("next", next);
   return NextResponse.redirect(failed);
 }
