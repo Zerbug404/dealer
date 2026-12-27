@@ -16,6 +16,7 @@ import {
   createBusiness,
   isSlugAvailable,
   listMyBusinesses,
+  NotInvitedError,
   setBusinessLogo,
   SlugTakenError,
   updateBusinessDetails,
@@ -75,6 +76,9 @@ export async function createBusinessAction(
     }
     if (error instanceof BusinessLimitError) {
       return { formError: "You already own 10 businesses, the most allowed.", values };
+    }
+    if (error instanceof NotInvitedError) {
+      return { formError: "Setting up a store is by invitation for now.", values };
     }
     // Log no input values: database errors can carry the submitted details.
     logFailure("createBusinessAction failed", error);

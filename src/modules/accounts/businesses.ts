@@ -6,7 +6,7 @@ import {
   type BusinessDetailsInput,
   type CreateBusinessInput,
 } from "./rules";
-import { businesses, users, type Role } from "./schema";
+import { businesses, users, type Role, type StoreState } from "./schema";
 import {
   isBannerPath,
   maxStoreBanners,
@@ -33,6 +33,14 @@ export class BusinessLimitError extends Error {
   }
 }
 
+/** DEALER has not invited the person's Google account to set up a store. */
+export class NotInvitedError extends Error {
+  constructor() {
+    super("Setting up a store is by invitation.");
+    this.name = "NotInvitedError";
+  }
+}
+
 function databaseError(error: unknown): { code?: string; constraint_name?: string } {
   const cause = error instanceof Error && error.cause ? error.cause : error;
   return typeof cause === "object" && cause !== null ? cause : {};
@@ -52,7 +60,8 @@ export async function isSlugAvailable(userId: string, slug: string): Promise<boo
 /**
  * Creates a business owned by the user, with its Retail price list
  * (app.create_business does all of it in one call). `input` must come from
- * `createBusinessInput`, which also refuses reserved addresses and bad numbers.
+ * `createBusinessInput`, which also refuses reserved addresses and bad numbers. Uses up the
+ * person's seller invitation; the store starts closed (decision 0032).
  */
 export async function createBusiness(userId: string, input: CreateBusinessInput) {
   try {
@@ -67,6 +76,7 @@ export async function createBusiness(userId: string, input: CreateBusinessInput)
     const { code, constraint_name } = databaseError(error);
     if (code === "23505" && constraint_name === "businesses_slug_key") throw new SlugTakenError();
     if (code === "DL001") throw new BusinessLimitError();
+    if (code === "DL004") throw new NotInvitedError();
     throw error;
   }
 }
@@ -77,13 +87,14 @@ export type MyBusiness = {
   name: string;
   role: Role;
   status: "active" | "suspended";
+  storeState: StoreState;
 };
 
 /** The businesses the user belongs to, by name. */
 export function listMyBusinesses(userId: string): Promise<MyBusiness[]> {
   return withUser(userId, async ({ tx }) => {
     const rows = await tx.execute<MyBusiness>(
-      sql`select id, slug, name, role, status from app.my_businesses()`,
+      sql`select id, slug, name, role, status, store_state as "storeState" from app.my_businesses()`,
     );
     return [...rows];
   });
