@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth";
-import { signInWithGoogle } from "@/modules/accounts/auth-actions";
 import { previewInvitation, type InvitationStatus } from "@/modules/accounts/team";
 import { AuthFrame } from "@/ui/auth-frame";
-import { Button } from "@/ui/button";
-import { GoogleMark } from "@/ui/google-mark";
 import { Skeleton } from "@/ui/skeleton";
+import { GoogleForm } from "../../google-form";
+import { newAccounts, signInWords } from "../../words";
 import { AcceptForm } from "./accept-form";
 
 // The token is in the address, so do not send it to other sites or let search engines keep it.
+// Not "no-referrer": see GoogleForm.
 export const metadata: Metadata = {
   title: "Join a business · Dealer",
-  referrer: "no-referrer",
+  referrer: "same-origin",
   robots: { index: false, follow: false },
 };
 
@@ -57,16 +57,10 @@ async function Invite({ params }: { params: PageProps<"/invite/[token]">["params
       {user ? (
         <AcceptForm token={token} businessName={preview.businessName} />
       ) : (
-        <form action={signInWithGoogle} className="flex flex-col gap-3">
-          <input type="hidden" name="next" value={`/invite/${token}`} />
-          <Button type="submit" size="lg" className="w-full">
-            <GoogleMark />
-            Sign in with Google to join
-          </Button>
-          <p className="text-small text-text-secondary">
-            New to DEALER? Signing in creates your account.
-          </p>
-        </form>
+        <div className="flex flex-col gap-3">
+          <GoogleForm next={`/invite/${token}`} label="Sign in with Google to join" />
+          <p className="text-small text-text-secondary">{signInWords[newAccounts].invite}</p>
+        </div>
       )}
     </>
   );

@@ -1,22 +1,18 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { safeNextPath } from "@/lib/auth-paths";
-import { signInWithGoogle } from "@/modules/accounts/auth-actions";
 import { AuthFrame } from "@/ui/auth-frame";
-import { Button } from "@/ui/button";
-import { GoogleMark } from "@/ui/google-mark";
 import Link from "next/link";
+import { joinHref } from "../../(site)/join-link";
+import { GoogleForm } from "../google-form";
+import { newAccounts, signInErrors, signInWords } from "../words";
 
-// The address can carry ?next=/invite/{token}, so keep it out of referrers and search engines.
+// The address can carry ?next=/invite/{token}, so keep it from other sites and search engines.
+// Not "no-referrer": see GoogleForm.
 export const metadata: Metadata = {
   title: "Sign in · Dealer",
-  referrer: "no-referrer",
+  referrer: "same-origin",
   robots: { index: false, follow: false },
-};
-
-const errors: Record<string, string> = {
-  failed: "Sign-in did not finish. Try again.",
-  unavailable: "Google sign-in is not available right now. Try again in a minute.",
 };
 
 async function SignInForm({
@@ -26,20 +22,21 @@ async function SignInForm({
 }) {
   const params = await searchParams;
   const next = safeNextPath(typeof params.next === "string" ? params.next : undefined);
-  const error = typeof params.error === "string" ? errors[params.error] : undefined;
+  const error = typeof params.error === "string" ? signInErrors[params.error] : undefined;
+  return <GoogleForm next={next} label="Sign in with Google" error={error} />;
+}
+
+/** The website's "Request access" email, while new accounts are closed and there is an address. */
+function RequestAccess() {
+  const href = joinHref();
+  if (newAccounts === "open" || !href.startsWith("mailto:")) return null;
   return (
-    <form action={signInWithGoogle} className="flex flex-col gap-4">
-      <input type="hidden" name="next" value={next} />
-      {error ? (
-        <p role="alert" className="rounded-sm bg-danger-bg px-3 py-2 text-small text-danger">
-          {error}
-        </p>
-      ) : null}
-      <Button type="submit" size="lg" className="w-full">
-        <GoogleMark />
-        Sign in with Google
-      </Button>
-    </form>
+    <>
+      {" "}
+      <a href={href} className="text-brand-600 underline underline-offset-2">
+        Request access
+      </a>
+    </>
   );
 }
 
@@ -48,7 +45,8 @@ export default function SignInPage(props: PageProps<"/sign-in">) {
     <AuthFrame>
       <h1>Sign in to DEALER</h1>
       <p className="text-text-secondary">
-        Use your Google account. New here? Signing in creates your account.
+        {signInWords[newAccounts].account}
+        <RequestAccess />
       </p>
       <div className="mt-8 flex flex-col gap-4">
         <Suspense fallback={<div className="h-touch rounded-md bg-muted" />}>
