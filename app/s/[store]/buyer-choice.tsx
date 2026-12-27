@@ -14,9 +14,6 @@ import {
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
 
-/** The id of the button that chooses the business, to send the buyer to it. */
-export const buyerChoiceId = "buyer-choice";
-
 /** The person has several businesses and has not said which one the order is for. */
 export function mustChoose(buying: BuyingChoice | null): boolean {
   return buying !== null && buying.current === null && buying.businesses.length > 0;
@@ -61,12 +58,18 @@ export type PriceNote = { buyerId: string | null; changed: boolean };
 
 /** Who the order is for, with a way to change it for someone with several businesses. */
 export function BuyerChoice({
+  id,
   buying,
   choice,
   error,
   updating,
   priceNote,
 }: {
+  /**
+   * The id of the button that chooses. Each page has its own: after a link is followed, Next
+   * keeps the page before it in the document, hidden.
+   */
+  id: string;
   buying: BuyingChoice;
   choice: ReturnType<typeof useBuyerChoice>;
   error?: string;
@@ -112,11 +115,11 @@ export function BuyerChoice({
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
-                  id={buyerChoiceId}
+                  id={id}
                   variant="secondary"
                   size="lg"
                   className="shrink-0"
-                  aria-describedby={problem ? `${buyerChoiceId}-error` : undefined}
+                  aria-describedby={problem ? `${id}-error` : undefined}
                 >
                   {current ? "Change" : "Choose a business"}
                   {current ? (
@@ -145,7 +148,7 @@ export function BuyerChoice({
           ) : null}
         </div>
         {problem ? (
-          <p id={`${buyerChoiceId}-error`} role="alert" className="text-small text-danger">
+          <p id={`${id}-error`} role="alert" className="text-small text-danger">
             {problem}
           </p>
         ) : !current ? (

@@ -82,8 +82,10 @@ for (const [label, viewport] of Object.entries(viewports)) {
 
     // Nothing is chosen for them: Retail prices, and checkout does not go on.
     await addLamp(page, store);
-    await page.goto(`/${store}/checkout`);
-    await expect(page.getByText("Which business is this order for?")).toBeVisible();
+    await page.goto(`/${store}/cart`);
+    await page.getByRole("link", { name: "Check out", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Your details" })).toBeVisible();
+    await expect(seen(page, "Which business is this order for?")).toBeVisible();
     await expect(seen(page, "Rs 1,000").first()).toBeVisible();
     await page.getByRole("button", { name: "Review order" }).click();
     await expect(page.getByText("Choose which business this order is for.")).toBeVisible();

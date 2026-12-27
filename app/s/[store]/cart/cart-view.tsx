@@ -164,6 +164,7 @@ export function CartView({
         <Card>
           <CardBody>
             <BuyerChoice
+              id="cart-buyer"
               buying={buying}
               choice={choice}
               updating={choice.busy || (load.status === "ready" && load.cart.pricedFor !== buyerId)}

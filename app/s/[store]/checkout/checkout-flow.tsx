@@ -40,13 +40,7 @@ import { Input, Textarea } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { CartSkeleton } from "../cart/cart-view";
-import {
-  BuyerChoice,
-  buyerChoiceId,
-  mustChoose,
-  useBuyerChoice,
-  type PriceNote,
-} from "../buyer-choice";
+import { BuyerChoice, mustChoose, useBuyerChoice, type PriceNote } from "../buyer-choice";
 import { CartNotes } from "../cart-notes";
 import { useStoreCart } from "../store-cart";
 import { TurnstileCheck } from "./turnstile-check";
@@ -397,7 +391,7 @@ export function CheckoutFlow({
     setErrors(found);
     const first = Object.keys(found)[0];
     if (first) {
-      document.getElementById(first === "buyer" ? buyerChoiceId : `checkout-${first}`)?.focus();
+      document.getElementById(`checkout-${first}`)?.focus();
       return false;
     }
     setProblem(null);
@@ -589,6 +583,7 @@ export function CheckoutFlow({
                 </h3>
                 {prefill ? (
                   <BuyerChoice
+                    id="checkout-buyer"
                     buying={prefill.buying}
                     choice={{
                       ...choice,
