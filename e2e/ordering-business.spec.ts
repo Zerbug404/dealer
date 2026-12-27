@@ -108,6 +108,26 @@ for (const [label, viewport] of Object.entries(viewports)) {
     await expect(change(page)).toBeFocused();
     await expectAccessible(page);
 
+    // What was said about one business is not said about the next before its prices are here.
+    let calls = 0;
+    await page.route("**/cart", async (route) => {
+      // The first call saves the choice; the second asks for the prices.
+      if (route.request().method() === "POST" && ++calls === 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+      }
+      await route.continue().catch(() => {});
+    });
+    await change(page).click();
+    await choose(page, "Galle Hardware");
+    await expect(page.getByText("Ordering for Galle Hardware")).toBeVisible();
+    await expect(page.getByText("Updating prices.")).toBeVisible();
+    await expect(page.getByText(/^Prices changed/)).toHaveCount(0);
+    await expect(page.getByText("Prices changed for Galle Hardware.")).toBeVisible();
+    await page.unrouteAll({ behavior: "wait" });
+    await change(page).click();
+    await choose(page, "Kandy Traders");
+    await expect(seen(page, "Rs 800").first()).toBeVisible();
+
     // Checkout has the same buyer, and their number.
     await page.getByRole("link", { name: "Check out", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Your details" })).toBeVisible();

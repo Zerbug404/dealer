@@ -25,7 +25,7 @@ import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
-import { BuyerChoice, useBuyerChoice } from "../buyer-choice";
+import { BuyerChoice, useBuyerChoice, type PriceNote } from "../buyer-choice";
 import { CartNotes } from "../cart-notes";
 import { QuantityStepper } from "../quantity-stepper";
 import { Skeleton } from "@/ui/skeleton";
@@ -63,7 +63,7 @@ export function CartView({
   const buyerId = buying?.current?.id ?? null;
   // The last prices shown, to tell the buyer when another business has different ones.
   const priced = useRef<Cart | null>(null);
-  const [pricesChanged, setPricesChanged] = useState<boolean | null>(null);
+  const [priceNote, setPriceNote] = useState<PriceNote | null>(null);
   const { lines, ready, update } = useCart(storeId);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [removed, setRemoved] = useState(0);
@@ -96,7 +96,10 @@ export function CartView({
           }
           const before = priced.current;
           if (before && before.pricedFor !== result.cart.pricedFor) {
-            setPricesChanged(pricesDiffer(before.lines, result.cart.lines));
+            setPriceNote({
+              buyerId,
+              changed: pricesDiffer(before.lines, result.cart.lines),
+            });
           }
           priced.current = result.cart;
           const { unavailable } = result.cart;
@@ -123,9 +126,10 @@ export function CartView({
       );
     }, 250);
     return () => window.clearTimeout(timer);
-    // `key` stands for the lines; `attempt` retries after an error.
+    // `key` stands for the lines; `attempt` retries after an error. `buying` is new whenever the
+    // server rendered the page again, so prices that did not fit the page are asked for again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ready, slug, attempt, buyerId]);
+  }, [key, ready, slug, attempt, buying]);
 
   // After a remove, keep keyboard focus in the list: the next line, else the previous
   // one, else the empty cart's link.
@@ -159,7 +163,12 @@ export function CartView({
       {buying && ready && lines.length > 0 ? (
         <Card>
           <CardBody>
-            <BuyerChoice buying={buying} choice={choice} pricesChanged={pricesChanged} />
+            <BuyerChoice
+              buying={buying}
+              choice={choice}
+              updating={choice.busy || (load.status === "ready" && load.cart.pricedFor !== buyerId)}
+              priceNote={priceNote}
+            />
           </CardBody>
         </Card>
       ) : null}

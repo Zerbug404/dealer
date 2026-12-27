@@ -40,7 +40,13 @@ import { Input, Textarea } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { CartSkeleton } from "../cart/cart-view";
-import { BuyerChoice, buyerChoiceId, mustChoose, useBuyerChoice } from "../buyer-choice";
+import {
+  BuyerChoice,
+  buyerChoiceId,
+  mustChoose,
+  useBuyerChoice,
+  type PriceNote,
+} from "../buyer-choice";
 import { CartNotes } from "../cart-notes";
 import { useStoreCart } from "../store-cart";
 import { TurnstileCheck } from "./turnstile-check";
@@ -117,7 +123,7 @@ export function CheckoutFlow({
   const [cart, setCart] = useState<CartView | null>(null);
   // The last prices shown, to tell the buyer when another business has different ones.
   const priced = useRef<CartView | null>(null);
-  const [pricesChanged, setPricesChanged] = useState<boolean | null>(null);
+  const [priceNote, setPriceNote] = useState<PriceNote | null>(null);
   // Quantities the store changed in this cart, told to the buyer before they send.
   const [changes, setChanges] = useState<QuantityChange[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -135,7 +141,10 @@ export function CheckoutFlow({
   // When the buyer changes under an open checkout, what was filled in for the old one goes;
   // what they typed stays.
   const [filledFrom, setFilledFrom] = useState(prefill);
-  if (buyerId !== (filledFrom?.buying.current?.id ?? null)) {
+  if (
+    buyerId !== (filledFrom?.buying.current?.id ?? null) ||
+    mustChoose(prefill?.buying ?? null) !== mustChoose(filledFrom?.buying ?? null)
+  ) {
     setFilledFrom(prefill);
     setDetails((current) => ({
       ...current,
@@ -196,7 +205,7 @@ export function CheckoutFlow({
     }
     const before = priced.current;
     if (before && before.pricedFor !== result.cart.pricedFor) {
-      setPricesChanged(pricesDiffer(before.lines, result.cart.lines));
+      setPriceNote({ buyerId, changed: pricesDiffer(before.lines, result.cart.lines) });
     }
     priced.current = result.cart;
     return result.cart;
@@ -263,9 +272,10 @@ export function CheckoutFlow({
     if (!ready || lines.length === 0 || sent) return;
     const timer = window.setTimeout(() => void refresh(), 0);
     return () => window.clearTimeout(timer);
-    // `key` stands for the lines. Another buyer has other prices.
+    // `key` stands for the lines. `prefill` is new whenever the server rendered the page again,
+    // for example for another buyer, who has other prices.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ready, buyerId]);
+  }, [key, ready, prefill]);
 
   // Counts that checkout opened, once, for the store's analytics. Nothing personal.
   useEffect(() => {
@@ -588,7 +598,8 @@ export function CheckoutFlow({
                       },
                     }}
                     error={errors.buyer}
-                    pricesChanged={pricesChanged}
+                    updating={!pricesReady}
+                    priceNote={priceNote}
                   />
                 ) : null}
                 <Field id="checkout-name" label="Full name" error={errors.name}>

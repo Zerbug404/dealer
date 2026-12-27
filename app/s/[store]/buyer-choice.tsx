@@ -56,18 +56,23 @@ export function useBuyerChoice(slug: string, buying: BuyingChoice | null) {
   return { choose, busy, failed };
 }
 
+/** Whether a newly chosen business has other prices than the buyer before it. */
+export type PriceNote = { buyerId: string | null; changed: boolean };
+
 /** Who the order is for, with a way to change it for someone with several businesses. */
 export function BuyerChoice({
   buying,
   choice,
   error,
-  pricesChanged,
+  updating,
+  priceNote,
 }: {
   buying: BuyingChoice;
   choice: ReturnType<typeof useBuyerChoice>;
   error?: string;
-  /** Set once the prices of a newly chosen business are shown: whether any is different. */
-  pricesChanged: boolean | null;
+  /** The prices of the business named here are not on the page yet. */
+  updating: boolean;
+  priceNote: PriceNote | null;
 }) {
   const { businesses, current } = buying;
   if (businesses.length === 0) {
@@ -78,79 +83,86 @@ export function BuyerChoice({
     );
   }
   const problem = choice.failed ? "This business could not be chosen. Try again." : error;
-  const status = choice.busy
+  // A note about an earlier choice says nothing about this one.
+  const note = current && !updating && priceNote?.buyerId === current.id ? priceNote : null;
+  const status = updating
     ? "Updating prices."
-    : pricesChanged === null || !current
+    : !note || !current
       ? null
-      : pricesChanged
+      : note.changed
         ? `Prices changed for ${current.name}. Check the new total.`
         : `Now ordering for ${current.name}.`;
   return (
-    <div className="flex flex-col gap-2">
-      <div
-        className={cn(
-          "flex gap-x-4 gap-y-2",
-          current ? "items-center justify-between" : "flex-col items-start",
-        )}
-      >
-        {current ? (
-          <p className="min-w-0 text-body wrap-anywhere text-text-secondary">
-            Ordering for <span className="font-medium text-text">{current.name}</span>
-          </p>
-        ) : (
-          <p className="text-body font-medium text-text">Which business is this order for?</p>
-        )}
-        {businesses.length > 1 ? (
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                id={buyerChoiceId}
-                variant="secondary"
-                size="lg"
-                className="shrink-0"
-                aria-describedby={problem ? `${buyerChoiceId}-error` : undefined}
-              >
-                {current ? "Change" : "Choose a business"}
-                {current ? <span className="sr-only"> the business this order is for</span> : null}
-                <ChevronDown aria-hidden strokeWidth={1.5} />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align={current ? "end" : "start"}
-              className="max-h-96 max-w-80 overflow-y-auto"
-            >
-              {businesses.map((business) => (
-                <DropdownMenuCheckboxItem
-                  key={business.id}
-                  checked={business.id === current?.id}
-                  onSelect={() => choice.choose(business.id)}
-                  className="py-3 wrap-anywhere"
+    <div>
+      <div className="flex flex-col gap-2">
+        <div
+          className={cn(
+            "flex gap-x-4 gap-y-2",
+            current ? "items-center justify-between" : "flex-col items-start",
+          )}
+        >
+          {current ? (
+            <p className="min-w-0 text-body wrap-anywhere text-text-secondary">
+              Ordering for <span className="font-medium text-text">{current.name}</span>
+            </p>
+          ) : (
+            <p className="text-body font-medium text-text">Which business is this order for?</p>
+          )}
+          {businesses.length > 1 ? (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  id={buyerChoiceId}
+                  variant="secondary"
+                  size="lg"
+                  className="shrink-0"
+                  aria-describedby={problem ? `${buyerChoiceId}-error` : undefined}
                 >
-                  {business.name}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  {current ? "Change" : "Choose a business"}
+                  {current ? (
+                    <span className="sr-only"> the business this order is for</span>
+                  ) : null}
+                  <ChevronDown aria-hidden strokeWidth={1.5} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align={current ? "end" : "start"}
+                className="max-h-96 max-w-80 overflow-y-auto"
+              >
+                {businesses.map((business) => (
+                  <DropdownMenuCheckboxItem
+                    key={business.id}
+                    checked={business.id === current?.id}
+                    disabled={choice.busy}
+                    onSelect={() => choice.choose(business.id)}
+                    className="py-3 wrap-anywhere"
+                  >
+                    {business.name}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
+        {problem ? (
+          <p id={`${buyerChoiceId}-error`} role="alert" className="text-small text-danger">
+            {problem}
+          </p>
+        ) : !current ? (
+          <p className="text-small text-text-secondary">
+            Prices can differ between businesses. The order stays with the one you choose.
+          </p>
         ) : null}
       </div>
-      {problem ? (
-        <p id={`${buyerChoiceId}-error`} role="alert" className="text-small text-danger">
-          {problem}
-        </p>
-      ) : !current ? (
-        <p className="text-small text-text-secondary">
-          Prices can differ between businesses. The order stays with the one you choose.
-        </p>
-      ) : null}
       {/* Stays on the page, so screen readers announce what appears in it. */}
       <div role="status">
         {status ? (
           <p
             className={
-              choice.busy
-                ? "text-small text-text-secondary"
-                : pricesChanged
-                  ? "rounded-md bg-muted px-4 py-3 text-body text-text"
+              updating
+                ? "mt-2 text-small text-text-secondary"
+                : note?.changed
+                  ? "mt-2 rounded-md bg-muted px-4 py-3 text-body text-text"
                   : "sr-only"
             }
           >
