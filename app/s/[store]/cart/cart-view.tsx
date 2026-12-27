@@ -237,7 +237,7 @@ export function CartView({
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <section aria-labelledby="cart-lines" className="flex flex-col gap-3 lg:col-span-2">
           <h3 id="cart-lines" className="sr-only">
-            Items
+            Products
           </h3>
           {cart.label ? (
             <p className="flex flex-wrap items-center gap-2 text-body text-text-secondary">

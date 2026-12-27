@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { createUser, signIn } from "./support/supabase";
+import { plainText } from "./support/text";
 import { createBusiness, uniqueSlug } from "./support/workspace";
 import { seedProducts, seedTradeAccess, setUnit } from "./support/catalog";
 import { expectAccessible } from "./support/axe";
@@ -100,7 +101,7 @@ for (const [label, viewport] of [
     await buyerContext.close();
 
     // The guest's page data has none of those amounts.
-    const html = await (await guest.goto(`/${store}/products`))!.text();
+    const html = plainText(await (await guest.goto(`/${store}/products`))!.text());
     for (const { trade } of examples) {
       for (const text of [trade.price, ...trade.sizes]) {
         expect(html).not.toContain(text.match(/Rs [\d,]+/)![0]);

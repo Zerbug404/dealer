@@ -133,7 +133,7 @@ for (const [label, viewport] of [
     for (const body of await Promise.all(received)) {
       // "Wholesaler" is the store's business type, so the list name is matched as a word.
       expect(body).not.toMatch(/\bWholesale\b/);
-      expect(body).not.toMatch(/\b80000\b|Rs 800\b/);
+      expect(body).not.toMatch(/\b80000\b|Rs\s800\b/);
     }
     await guestContext.close();
 

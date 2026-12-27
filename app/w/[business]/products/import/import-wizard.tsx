@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { Fragment, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import {
@@ -572,6 +572,7 @@ function PreviewStep({
 }) {
   const { counts, errors, report, sample } = step.preview;
   const finished = step.name === "done";
+  const unitInFile = step.name === "preview" && step.mapping.unit !== undefined;
   const importable = counts.new + counts.updated;
   const shown = errors.slice(0, shownErrors);
   return (
@@ -613,20 +614,30 @@ function PreviewStep({
       </ul>
 
       {!finished && sample ? (
-        <section
-          aria-label="What buyers will read"
-          className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-5 py-4 text-body text-text"
-        >
-          <h2 className="font-medium">Check one price</h2>
-          <p className="tabular-nums">
-            {sample.name}: {formatMoney(sample.price)} {perUnit(sample.unit)}.
-            {orderSizeLines(sample, sample.price).map(
-              ({ label, amount }) => ` ${label}: ${amount}.`,
-            )}
-          </p>
-          <p className="text-small text-text-secondary">
-            If this price is for a whole pack or box, change the price or the unit in your file.
-          </p>
+        <section aria-label="What buyers will read">
+          <Card>
+            <CardHeader
+              title="What buyers will read"
+              description={
+                unitInFile
+                  ? "If this price is for a whole pack or box, change the price or the unit in your file."
+                  : "If this price is for a whole pack or box, change the price in your file, or the unit under Change columns."
+              }
+            />
+            <CardBody className="pt-3 sm:pt-3">
+              <p className="text-body text-text tabular-nums">
+                {sample.name}:{" "}
+                <span className="whitespace-nowrap">{formatMoney(sample.price)}</span>{" "}
+                {perUnit(sample.unit)}.
+                {orderSizeLines(sample, sample.price).map(({ label, amount }) => (
+                  <Fragment key={label}>
+                    {" "}
+                    {label}: <span className="whitespace-nowrap">{amount}</span>.
+                  </Fragment>
+                ))}
+              </p>
+            </CardBody>
+          </Card>
         </section>
       ) : null}
 

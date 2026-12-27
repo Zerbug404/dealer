@@ -14,13 +14,19 @@ function viewerPrice({ trade, minPrice, maxPrice }: StoreCard): { low: number; h
   return trade ?? { low: minPrice, high: maxPrice };
 }
 
+/** "Rs" stays with its number; only an amount wider than the card, with large text, breaks. */
+function unbroken(cents: number): string {
+  return formatMoney(cents).replace(" ", "\u00a0");
+}
+
 /** "Rs 12,990 / piece", or "From Rs 12,990 / piece" when variants differ. */
 function UnitPrice({ product }: { product: StoreCard }) {
   const { low, high } = viewerPrice(product);
   return (
     <>
       <span className="text-body-lg font-semibold text-text">
-        {high > low ? `From ${formatMoney(low)}` : formatMoney(low)}
+        {high > low ? "From " : null}
+        {unbroken(low)}
       </span>{" "}
       <span className="text-small text-text-secondary">
         {/* The slash stays with the unit when a narrow card breaks the line. */}
@@ -34,13 +40,13 @@ function UnitPrice({ product }: { product: StoreCard }) {
 function CardPrice({ product }: { product: StoreCard }) {
   if (!product.trade) {
     return (
-      <p className="tabular-nums">
+      <p className="max-w-full wrap-break-word tabular-nums">
         <UnitPrice product={product} />
       </p>
     );
   }
   return (
-    <p className="flex flex-col tabular-nums sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
+    <p className="flex max-w-full flex-col wrap-break-word tabular-nums sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
       <span className="sr-only">Your price </span>
       <span>
         <UnitPrice product={product} />
@@ -48,7 +54,7 @@ function CardPrice({ product }: { product: StoreCard }) {
       {product.trade.strikeRetail ? (
         <s className="text-small text-text-secondary">
           <span className="sr-only">Retail </span>
-          {formatMoney(product.minPrice)}
+          {unbroken(product.minPrice)}
         </s>
       ) : null}
     </p>
@@ -94,7 +100,7 @@ export function ProductCard({ product, href }: { product: StoreCard; href: strin
         {product.brand ? <p className="text-small text-text-secondary">{product.brand}</p> : null}
         <div className="mt-auto flex flex-wrap items-end gap-2 pt-2">
           {/* A price too long for a phone card sends the button to the next row. */}
-          <div className="flex flex-1 flex-wrap items-center gap-2">
+          <div className="flex max-w-full flex-1 flex-wrap items-center gap-2">
             <CardPrice product={product} />
             {product.outOfStock ? <Badge tone="danger">Out of stock</Badge> : null}
           </div>

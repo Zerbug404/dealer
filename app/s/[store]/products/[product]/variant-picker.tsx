@@ -225,10 +225,7 @@ function AddToCart({
           </Button>
         </div>
       </div>
-      <p
-        aria-live="polite"
-        className="text-body-lg font-medium text-text tabular-nums sm:text-body"
-      >
+      <p className="text-body-lg font-medium text-text tabular-nums sm:text-body">
         {quantityTotal(rule, quantity, price)}
       </p>
       <div className="flex flex-wrap items-center gap-x-2 text-body text-text">

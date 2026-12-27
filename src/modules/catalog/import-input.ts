@@ -10,6 +10,7 @@ import {
   skuKey,
 } from "./rules";
 import { importModes } from "./schema";
+import { displaysAsTyped } from "./validation";
 
 // Server-side validation of import batches. The browser checks rows with
 // import-rules.ts for the preview; the server never trusts that and checks every
@@ -20,11 +21,8 @@ export const importBatchRows = 250;
 
 const reserved = new Set(["__proto__", "constructor", "prototype"]);
 
-// Control characters (Postgres cannot store NUL) and bidirectional overrides,
-// which can make a name display as something else.
-const unsafe = /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/;
 const unsafeLong = /[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/;
-const safe = (text: string) => !unsafe.test(text);
+const safe = displaysAsTyped;
 
 const optionName = z
   .string()

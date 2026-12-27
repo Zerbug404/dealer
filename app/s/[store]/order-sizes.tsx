@@ -15,7 +15,7 @@ export function OrderSizes({
     <ul id={id} className={cn("flex flex-col tabular-nums", className)}>
       {sizes.map(({ label, amount }) => (
         <li key={label}>
-          {label}: <span className="whitespace-nowrap">{amount}</span>
+          {label}: <span className="wrap-break-word">{amount.replace(" ", "\u00a0")}</span>
         </li>
       ))}
     </ul>

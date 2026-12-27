@@ -188,7 +188,9 @@ for (const [label, viewport] of [
     await expect(guest.getByRole("button", { name: "S", exact: true })).toBeDisabled();
     await guest.getByRole("button", { name: "Black", exact: true }).click();
     await guest.getByRole("button", { name: "S", exact: true }).click();
-    await expect(guest.getByText("Rs 1,500", { exact: true })).toBeVisible();
+    await expect(
+      guest.getByText("Rs 1,500", { exact: true }).filter({ visible: true }),
+    ).toBeVisible();
     await expect(guest.getByText("Out of stock")).toBeVisible();
 
     const share = guest.getByRole("link", { name: "Share on WhatsApp" });
