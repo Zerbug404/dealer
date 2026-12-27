@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { io } from "next/cache";
 import { Suspense } from "react";
 import { cn } from "@/lib/cn";
@@ -186,6 +187,8 @@ async function Overview({
 }) {
   const [{ business: slug }, raw] = await Promise.all([params, searchParams]);
   const { user, role, business } = await loadWorkspace(slug);
+  // A business that only buys starts at its purchases.
+  if (business.storeState === "none") redirect(`/w/${business.slug}/purchases`);
   const days = parseRangeDays(raw.range);
   const chart = parseChart(raw.chart);
   const range = { days, timeZone: business.timeZone };

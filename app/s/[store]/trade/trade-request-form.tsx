@@ -32,6 +32,9 @@ export function TradeRequestForm({
       >
         <Textarea name="message" maxLength={maxTradeRequestMessage} defaultValue={state.message} />
       </Field>
+      <p className="max-w-prose text-body text-text-secondary">
+        {storeName} sees your business name, city and WhatsApp number, to check who asks.
+      </p>
       {state.error ? (
         <p role="alert" className="rounded-sm bg-danger-bg px-3 py-2 text-small text-danger">
           {state.error}

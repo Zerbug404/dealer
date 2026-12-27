@@ -15,6 +15,7 @@ async function Team({ params }: { params: PageProps<"/w/[business]/team">["param
   const { business: slug } = await params;
   const { user, role, business } = await loadWorkspace(slug);
   const isOwner = role === "owner";
+  const sells = business.storeState !== "none";
   const [members, pending] = await Promise.all([
     listMembers(business.id, user.id),
     isOwner ? listPendingInvitations(business.id, user.id) : Promise.resolve([]),
@@ -26,7 +27,9 @@ async function Team({ params }: { params: PageProps<"/w/[business]/team">["param
         <h1 className="text-title font-semibold text-text">Team</h1>
         <p className="text-body text-text-secondary">
           {isOwner
-            ? "Owners can change everything. Staff manage products and orders."
+            ? sells
+              ? "Owners can change everything. Staff manage products and orders."
+              : "Owners can change everything. Staff can order and see purchases."
             : "People who work in this business."}
         </p>
       </div>
@@ -40,6 +43,7 @@ async function Team({ params }: { params: PageProps<"/w/[business]/team">["param
           <CardBody>
             <InviteForm
               slug={business.slug}
+              sells={sells}
               businessName={business.name}
               timeZone={business.timeZone}
               liveLinkIds={pending.map((link) => link.id)}

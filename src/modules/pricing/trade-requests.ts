@@ -11,6 +11,7 @@ export type TradeRequestRow = {
   buyerName: string;
   buyerType: string;
   buyerCity: string;
+  buyerWhatsapp: string;
   message: string | null;
   requestedAt: Date;
 };
@@ -28,7 +29,7 @@ export class UnknownTradeListError extends Error {
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Open requests, newest first, with each buyer's public name, type and city. */
+/** Open requests, newest first, with each buyer's name, type, city and WhatsApp number. */
 export function listTradeRequests(businessId: string, userId: string): Promise<TradeRequestRow[]> {
   return withBusiness(
     businessId,
@@ -39,10 +40,11 @@ export function listTradeRequests(businessId: string, userId: string): Promise<T
         name: string;
         business_type: string;
         city: string;
+        whatsapp: string;
         message: string | null;
         requested_at: string | Date;
       }>(sql`
-        select t.id, b.name, b.business_type, b.city, t.message, t.requested_at
+        select t.id, b.name, b.business_type, b.city, b.whatsapp, t.message, t.requested_at
         from trade_access t
         join app.trade_buyers() b on b.id = t.buyer_business_id
         where t.business_id = ${businessId} and t.status = 'requested'
@@ -54,6 +56,7 @@ export function listTradeRequests(businessId: string, userId: string): Promise<T
         buyerName: row.name,
         buyerType: row.business_type,
         buyerCity: row.city,
+        buyerWhatsapp: row.whatsapp,
         message: row.message,
         requestedAt: new Date(row.requested_at),
       }));

@@ -16,20 +16,24 @@ import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import {
   BusinessLimitError,
   createBusiness,
+  createBuyingBusiness,
   isSlugAvailable,
   listMyBusinesses,
   NotInvitedError,
   setBusinessLogo,
   SlugTakenError,
+  startSelling,
   updateBusinessDetails,
 } from "./businesses";
 import {
   businessDetailsInput,
+  buyingBusinessInput,
   createBusinessInput,
   formatWhatsapp,
   logoImageType,
   maxLogoBytes,
   slugProblem,
+  startSellingInput,
 } from "./rules";
 import type { StoreState } from "./schema";
 import { sendStoreRenamedEmail } from "./store-opening";
@@ -44,51 +48,109 @@ export type CreateBusinessState = {
 
 const fields: CreateBusinessField[] = ["name", "slug", "whatsapp", "businessType", "city"];
 
-/** Creates a business for the signed-in user and opens its workspace. */
+function readFields(formData: FormData, names: readonly CreateBusinessField[]) {
+  return Object.fromEntries(
+    names.map((field) => [field, String(formData.get(field) ?? "").slice(0, 200)]),
+  ) as Partial<Record<CreateBusinessField, string>>;
+}
+
+/** The first problem of each field. */
+function fieldErrors(error: z.ZodError): CreateBusinessState["errors"] {
+  const errors: CreateBusinessState["errors"] = {};
+  for (const issue of error.issues) {
+    errors[issue.path[0] as CreateBusinessField] ??= issue.message;
+  }
+  return errors;
+}
+
+/** What the form says when the business was not made. */
+function creationFailure(name: string, error: unknown): CreateBusinessState {
+  if (error instanceof SlugTakenError) {
+    return { errors: { slug: "This link is taken. Choose another." } };
+  }
+  if (error instanceof BusinessLimitError) {
+    return { formError: "You already own 10 businesses, the most allowed." };
+  }
+  if (error instanceof NotInvitedError) {
+    return { formError: "Setting up a store is by invitation for now." };
+  }
+  // Log no input values: database errors can carry the submitted details.
+  logFailure(`${name} failed`, error);
+  return { formError: "The business was not saved. Try again." };
+}
+
+async function mayCreateBusiness(userId: string) {
+  return hitRateLimit(rateLimitKey("create-business", "user", userId), rateLimits.createBusiness);
+}
+
+const tooManyNew = "Too many new businesses in a short time. Try again in an hour.";
+
+/** Creates a business with a store for the signed-in, invited user and opens its workspace. */
 export async function createBusinessAction(
   _previous: CreateBusinessState,
   formData: FormData,
 ): Promise<CreateBusinessState> {
   const user = await requireUser("/w/new");
-  const values = Object.fromEntries(
-    fields.map((field) => [field, String(formData.get(field) ?? "").slice(0, 200)]),
-  ) as Record<CreateBusinessField, string>;
-
+  const values = readFields(formData, fields);
   const parsed = createBusinessInput.safeParse(values);
-  if (!parsed.success) {
-    const errors: CreateBusinessState["errors"] = {};
-    for (const issue of parsed.error.issues) {
-      const field = issue.path[0] as CreateBusinessField;
-      errors[field] ??= issue.message;
-    }
-    return { errors, values };
-  }
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
 
   let slug: string;
   try {
-    const key = rateLimitKey("create-business", "user", user.id);
-    if (!(await hitRateLimit(key, rateLimits.createBusiness))) {
-      return {
-        formError: "Too many new businesses in a short time. Try again in an hour.",
-        values,
-      };
-    }
+    if (!(await mayCreateBusiness(user.id))) return { formError: tooManyNew, values };
     ({ slug } = await createBusiness(user.id, parsed.data));
   } catch (error) {
-    if (error instanceof SlugTakenError) {
-      return { errors: { slug: "This link is taken. Choose another." }, values };
-    }
-    if (error instanceof BusinessLimitError) {
-      return { formError: "You already own 10 businesses, the most allowed.", values };
-    }
-    if (error instanceof NotInvitedError) {
-      return { formError: "Setting up a store is by invitation for now.", values };
-    }
-    // Log no input values: database errors can carry the submitted details.
-    logFailure("createBusinessAction failed", error);
-    return { formError: "The business was not created. Try again.", values };
+    return { ...creationFailure("createBusinessAction", error), values };
   }
   redirect(storeReturnPath(String(formData.get("next") ?? "")) ?? `/w/${slug}`);
+}
+
+/**
+ * Creates a business that only buys for the signed-in user, then returns to the store they
+ * came from or opens its purchases. Anyone may (decision 0032).
+ */
+export async function createBuyingBusinessAction(
+  _previous: CreateBusinessState,
+  formData: FormData,
+): Promise<CreateBusinessState> {
+  const user = await requireUser("/w/new");
+  const values = readFields(formData, ["name", "whatsapp", "city"]);
+  const parsed = buyingBusinessInput.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+
+  let slug: string;
+  try {
+    if (!(await mayCreateBusiness(user.id))) return { formError: tooManyNew, values };
+    ({ slug } = await createBuyingBusiness(user.id, parsed.data));
+  } catch (error) {
+    return { ...creationFailure("createBuyingBusinessAction", error), values };
+  }
+  redirect(storeReturnPath(String(formData.get("next") ?? "")) ?? `/w/${slug}/purchases`);
+}
+
+/** Gives a buying-only business a store. Its invited owner only; opens the new workspace. */
+export async function startSellingAction(
+  rawSlug: string,
+  _previous: CreateBusinessState,
+  formData: FormData,
+): Promise<CreateBusinessState> {
+  const user = await requireUser(`/w/${encodeURIComponent(String(rawSlug))}/settings`);
+  const values = readFields(formData, ["slug", "businessType"]);
+  const parsed = startSellingInput.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+
+  try {
+    const business = (await listMyBusinesses(user.id)).find(
+      (item) => item.slug === rawSlug && item.status === "active",
+    );
+    if (business?.role !== "owner" || business.storeState !== "none") {
+      return { formError: "Only an owner can add a store, once.", values };
+    }
+    await startSelling(business.id, user.id, parsed.data);
+  } catch (error) {
+    return { ...creationFailure("startSellingAction", error), values };
+  }
+  redirect(`/w/${parsed.data.slug}`);
 }
 
 export type SlugCheck = { slug: string; available: boolean; message?: string };

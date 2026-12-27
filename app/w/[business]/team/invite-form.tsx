@@ -13,13 +13,15 @@ type CreatedLink = { id: string; link: string; role: "owner" | "staff"; expires:
 
 type InviteFormProps = {
   slug: string;
+  /** False for a business that only buys. */
+  sells: boolean;
   businessName: string;
   timeZone: string;
   /** Links that still work. A new link leaves the form once it is used or cancelled. */
   liveLinkIds: string[];
 };
 
-export function InviteForm({ slug, businessName, timeZone, liveLinkIds }: InviteFormProps) {
+export function InviteForm({ slug, sells, businessName, timeZone, liveLinkIds }: InviteFormProps) {
   const [role, setRole] = useState<"staff" | "owner">("staff");
   const [created, setCreated] = useState<CreatedLink | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,8 +66,8 @@ export function InviteForm({ slug, businessName, timeZone, liveLinkIds }: Invite
           label="Role"
           hint={
             role === "owner"
-              ? "Owners can change settings, prices and the team. Owner links work for 24 hours."
-              : "Staff manage products and orders. Staff links work for 7 days."
+              ? `Owners can change settings${sells ? ", prices" : ""} and the team. Owner links work for 24 hours.`
+              : `Staff ${sells ? "manage products and orders" : "can order and see purchases"}. Staff links work for 7 days.`
           }
           className="w-full sm:max-w-sm"
         >

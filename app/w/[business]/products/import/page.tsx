@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { listPriceLists } from "@/modules/pricing/price-lists";
 import { Skeleton } from "@/ui/skeleton";
-import { loadWorkspace } from "../../workspace";
+import { loadSellerWorkspace } from "../../workspace";
 import { ImportWizard } from "./import-wizard";
 
 export const metadata: Metadata = { title: "Import products · DEALER" };
@@ -15,7 +15,7 @@ async function ImportPage({
   params: PageProps<"/w/[business]/products/import">["params"];
 }) {
   const { business: slug } = await params;
-  const { user, business } = await loadWorkspace(slug);
+  const { user, business } = await loadSellerWorkspace(slug);
   const lists = (await listPriceLists(business.id, user.id)).filter((list) => !list.isRetail);
   return (
     <div className="flex flex-col gap-6">

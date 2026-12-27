@@ -97,6 +97,20 @@ export const createBusinessInput = z.object({
     .refine(visible, hiddenMessage),
 });
 
+/** What a business that only buys gives: no store link, no business type. */
+export const buyingBusinessInput = createBusinessInput.pick({
+  name: true,
+  whatsapp: true,
+  city: true,
+});
+
+export type BuyingBusinessInput = z.infer<typeof buyingBusinessInput>;
+
+/** What a buying-only business adds to get a store. */
+export const startSellingInput = createBusinessInput.pick({ slug: true, businessType: true });
+
+export type StartSellingInput = z.infer<typeof startSellingInput>;
+
 export type CreateBusinessInput = z.infer<typeof createBusinessInput>;
 
 /** Optional text: trimmed, at most `max` characters, and null when empty. */
