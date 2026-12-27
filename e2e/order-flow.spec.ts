@@ -64,7 +64,7 @@ async function placeOrder(
   await page.getByRole("button", { name: "Add Desk lamp to cart" }).click();
   await page
     .getByRole("banner")
-    .getByRole("link", { name: /^Cart, 1 item/ })
+    .getByRole("link", { name: /^Cart, 1 product/ })
     .click();
   await page.getByRole("link", { name: "Check out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your details" })).toBeVisible();

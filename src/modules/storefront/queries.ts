@@ -16,6 +16,7 @@ import {
   type StoreProductCard,
   type StoreProductDetail,
 } from "@/modules/catalog/store";
+import { smallestQuantity } from "@/modules/orders/rules";
 import { storeOffersTrade } from "@/modules/pricing/store";
 import {
   storePrices,
@@ -206,7 +207,7 @@ export const loadStoreProduct = cache(
         ...product,
         variants: product.variants.map(({ stockQty, lowStockLevel, ...variant }) => ({
           ...variant,
-          stock: stockStatus({ stockQty, lowStockLevel }),
+          stock: stockStatus({ stockQty, lowStockLevel }, smallestQuantity(product)),
         })),
       };
     } catch (error) {

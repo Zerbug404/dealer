@@ -7,7 +7,16 @@ import postgres from "postgres";
  */
 export async function seedProducts(
   slug: string,
-  products: { name: string; sku: string; price: number; stock?: number | null; hidden?: boolean }[],
+  products: {
+    name: string;
+    sku: string;
+    price: number;
+    stock?: number | null;
+    hidden?: boolean;
+    unit?: string;
+    minOrderQty?: number;
+    packSize?: number;
+  }[],
 ) {
   const url = process.env.DATABASE_ADMIN_URL;
   if (!url) throw new Error("DATABASE_ADMIN_URL must be set to seed products.");
@@ -17,8 +26,9 @@ export async function seedProducts(
     if (!business) throw new Error(`No business ${slug}`);
     for (const [index, product] of products.entries()) {
       const [row] = await sql<{ id: string }[]>`
-        insert into products (business_id, name, status, created_at)
+        insert into products (business_id, name, status, unit, min_order_qty, pack_size, created_at)
         values (${business.id}, ${product.name}, ${product.hidden ? "hidden" : "active"},
+          ${product.unit ?? "piece"}, ${product.minOrderQty ?? 1}, ${product.packSize ?? 1},
           now() - make_interval(secs => ${index}))
         returning id`;
       await sql`

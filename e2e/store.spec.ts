@@ -87,7 +87,7 @@ test("a guest searches, filters and sorts the store's products", async ({
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
   await guest.goto(`/${slug}`);
-  await guest.getByRole("link", { name: "Products" }).click();
+  await guest.getByRole("link", { name: "Products", exact: true }).click();
   await expect(guest.getByRole("heading", { name: "All products" })).toBeVisible();
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
   await expect(guest.getByText("Secret item")).toHaveCount(0);
@@ -174,7 +174,9 @@ for (const [label, viewport] of [
     // The first variant in stock is chosen: M, Black, low stock.
     await expect(guest.getByText("Rs 1,600", { exact: true })).toBeVisible();
     await expect(guest.getByText("Low stock")).toBeVisible();
-    await expect(guest.getByText("Minimum order 6 pieces")).toBeVisible();
+    await expect(
+      guest.getByRole("listitem").filter({ hasText: "Min 6 pieces: Rs 9,600" }),
+    ).toBeVisible();
     await expect(guest.getByText("Cotton pique.")).toBeVisible();
     // After a client navigation the title streams in after the content.
     await expect(guest).toHaveTitle(/^Polo shirt/);
@@ -198,7 +200,7 @@ for (const [label, viewport] of [
     await expect(ogTitle).toHaveAttribute("content", "Polo shirt");
     await expect(guest.locator('meta[property="og:description"]')).toHaveAttribute(
       "content",
-      "From Rs 1,500",
+      "From Rs 1,500 / piece",
     );
 
     // A made-up id shows the store's own not-found page (other stores' ids: unit tests).
@@ -231,7 +233,7 @@ test("the bottom bar opens the store's main pages on a phone", async ({
     .getByRole("button", { name: /^Add Bar cable/ })
     .first()
     .click();
-  await bar.getByRole("link", { name: "Cart, 1 item" }).click();
+  await bar.getByRole("link", { name: "Cart, 1 product" }).click();
   await expect(guest).toHaveURL(new RegExp(`/${slug}/cart$`));
 
   // Checkout keeps the bottom of the screen for its own button.

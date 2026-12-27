@@ -5,7 +5,7 @@
 import { NotFoundError, withStore } from "@/lib/tenancy";
 import { getStoreCartVariants, type StoreCartVariant } from "@/modules/catalog/store";
 import { getStoreCheckout, type StoreCheckout } from "@/modules/orders/checkout";
-import { fitQuantity } from "@/modules/orders/rules";
+import { fitQuantity, smallestQuantity } from "@/modules/orders/rules";
 import { storePrices } from "@/modules/pricing/trade-prices";
 import { loadStoreBuyer } from "./buyer";
 import { cartSubtotal, type CartLine } from "./cart-store";
@@ -71,7 +71,7 @@ export async function loadStoreCart(
   let label: string | null = null;
   for (const item of cart) {
     const variant = byId.get(item.variantId.toLowerCase());
-    const stock = variant ? stockStatus(variant) : null;
+    const stock = variant ? stockStatus(variant, smallestQuantity(variant)) : null;
     if (!variant || stock === "out_of_stock") {
       unavailable.push(item.variantId);
       continue;

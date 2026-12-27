@@ -32,7 +32,7 @@ for (const [label, viewport] of [
     await guest.getByRole("button", { name: "Add Desk lamp to cart" }).click();
     await guest
       .getByRole("banner")
-      .getByRole("link", { name: /^Cart, 1 item/ })
+      .getByRole("link", { name: /^Cart, 1 product/ })
       .click();
     await guest.getByRole("link", { name: "Check out", exact: true }).click();
 
@@ -68,7 +68,7 @@ for (const [label, viewport] of [
     ]);
     // The cart is empty once the order is saved.
     await expect(
-      guest.getByRole("banner").getByRole("link", { name: /^Cart, 0 items/ }),
+      guest.getByRole("banner").getByRole("link", { name: /^Cart, 0 products/ }),
     ).toBeVisible();
     await expectAccessible(guest);
 

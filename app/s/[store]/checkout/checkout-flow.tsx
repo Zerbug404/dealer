@@ -29,6 +29,8 @@ import {
   quantityChanges,
   type QuantityChange,
 } from "@/modules/storefront/cart-store";
+import { quantityLabel } from "@/modules/storefront/price-lines";
+import { productCountLabel } from "@/modules/storefront/rules";
 import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
@@ -805,7 +807,7 @@ function Review({
                   <span className="text-small text-text-secondary">{line.variantLabel}</span>
                 ) : null}
                 <span className="text-small text-text-secondary tabular-nums">
-                  {line.quantity.toLocaleString("en-US")} × {formatMoney(line.unitPrice)}
+                  {quantityLabel(line, line.quantity)} × {formatMoney(line.unitPrice)}
                 </span>
               </div>
               <span className="text-body-lg font-medium text-text tabular-nums sm:text-body">
@@ -876,9 +878,7 @@ function Totals({
       ) : null}
       <dl className="flex flex-col gap-2 text-body tabular-nums">
         <div className="flex justify-between gap-4">
-          <dt className="text-text-secondary">
-            Subtotal ({cart.lines.length === 1 ? "1 item" : `${cart.lines.length} items`})
-          </dt>
+          <dt className="text-text-secondary">Subtotal ({productCountLabel(cart.lines.length)})</dt>
           <dd className="text-text">{formatMoney(subtotal)}</dd>
         </div>
         <div className="flex justify-between gap-4">

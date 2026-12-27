@@ -69,7 +69,7 @@ export function addOutcome(lines: readonly CartLine[], line: CartLine): AddOutco
 
 /** What the buyer reads when nothing was added. */
 export const addProblemText: Record<Exclude<AddOutcome, "added"> | "not-saved", string> = {
-  full: `Not added. Your cart is full (${maxCartLines} items).`,
+  full: `Not added. Your cart is full (${maxCartLines} products).`,
   limit: "Not added. Your cart already has the most you can order of this.",
   "not-saved": "Not added. This browser could not save your cart.",
 };
@@ -111,7 +111,7 @@ export function setLine(
   );
 }
 
-/** How many items a cart holds, for the header button: one per line, as in the order message. */
+/** How many products a cart holds, for the header button: one per line, as in the order message. */
 export function cartItemCount(lines: readonly CartLine[]): number {
   return lines.length;
 }
