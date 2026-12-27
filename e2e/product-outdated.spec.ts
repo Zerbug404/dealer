@@ -37,7 +37,7 @@ for (const [device, viewport] of [
     // In a second tab: another Retail price and stock, then hidden by a bulk change.
     const other = await context.newPage();
     await openProduct(other, slug, "Desk lamp");
-    await panel(other).getByLabel("Retail price (Rs)").fill("1100");
+    await panel(other).getByLabel("Price for one piece (Rs)").fill("1100");
     await panel(other).getByLabel("Stock", { exact: true }).fill("3");
     await panel(other).getByRole("button", { name: "Save product" }).click();
     await expect(panel(other)).toBeHidden();
@@ -55,7 +55,7 @@ for (const [device, viewport] of [
     // The first tab changed the price too, and the description.
     const form = panel(page);
     await form.getByLabel("Description").fill("Warm light");
-    await form.getByLabel("Retail price (Rs)").fill("1200");
+    await form.getByLabel("Price for one piece (Rs)").fill("1200");
     await form.getByRole("button", { name: "Save product" }).click();
     const notice = form.getByRole("alert");
     await expect(notice).toBeFocused();
@@ -74,8 +74,8 @@ for (const [device, viewport] of [
     await expect(form.getByLabel("Description")).toHaveValue("Warm light");
     await expect(form.getByLabel("Stock", { exact: true })).toHaveValue("3");
     await expect(form.getByLabel("Status")).toHaveValue("hidden");
-    await expect(form.getByLabel("Retail price (Rs)")).toHaveValue("1200");
-    await expect(form.getByLabel("Retail price (Rs)")).toHaveAccessibleDescription(
+    await expect(form.getByLabel("Price for one piece (Rs)")).toHaveValue("1200");
+    await expect(form.getByLabel("Price for one piece (Rs)")).toHaveAccessibleDescription(
       "Also changed to Rs 1,100",
     );
     await expectAccessible(page);
@@ -83,7 +83,7 @@ for (const [device, viewport] of [
     await form.getByRole("button", { name: "Save product" }).click();
     await expect(form).toBeHidden();
     await openProduct(page, slug, "Desk lamp");
-    await expect(form.getByLabel("Retail price (Rs)")).toHaveValue("1200");
+    await expect(form.getByLabel("Price for one piece (Rs)")).toHaveValue("1200");
     await expect(form.getByLabel("Stock", { exact: true })).toHaveValue("3");
     await expect(form.getByLabel("Status")).toHaveValue("hidden");
     await expect(form.getByLabel("Description")).toHaveValue("Warm light");

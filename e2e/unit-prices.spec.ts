@@ -109,3 +109,65 @@ for (const [label, viewport] of [
     await guestContext.close();
   });
 }
+
+test("a seller sees what one price covers in the form and in an import", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Unit Owner"), baseURL!);
+  const slug = uniqueSlug("unitform");
+  await createBusiness(page, "Unit Owners", slug);
+
+  await page.goto(`/w/${slug}/products?new=1`);
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Name").fill("USB cable");
+  await form.getByLabel("Price for one piece (Rs)").fill("390");
+  await form.getByLabel("Pack size").fill("12");
+  await form.getByLabel("Minimum order").fill("20");
+  await expect(form.getByText("Smallest order 24 pieces: Rs 9,360")).toBeVisible();
+  await form.getByLabel("Unit").fill("pcs");
+  await expect(form.getByLabel("Price for one pcs (Rs)")).toBeVisible();
+  await form.getByRole("button", { name: "Use piece" }).click();
+  await expect(form.getByLabel("Unit")).toHaveValue("piece");
+  await expectAccessible(page);
+  await form.getByLabel("Unit").fill("box");
+  await expect(form.getByText("Smallest order 24 boxes: Rs 9,360")).toBeVisible();
+  await form.getByRole("button", { name: "Add product" }).click();
+  await expect(page.getByText("Product added").first()).toBeVisible();
+
+  const choose = async (lines: string[]) => {
+    await page.goto(`/w/${slug}/products/import`);
+    await page.getByLabel("Choose file").setInputFiles({
+      name: "units.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(lines.join("\n")),
+    });
+  };
+  const sample = page.getByRole("region", { name: "What buyers will read" });
+
+  // No unit column: the seller says what new products are sold by.
+  await choose(["Name,SKU,Price,Pack size", "Soap,SOAP-1,2000,6"]);
+  await expect(page.getByText(/new products will be sold by the piece/)).toBeVisible();
+  await page.getByLabel("Unit for new products").fill("box");
+  await expect(page.getByText(/new products will be sold by the box/)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Check rows" }).click();
+  await expect(sample).toContainText("Soap: Rs 2,000 / box. Sold in 6s: Rs 12,000.");
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Import 1 row" }).click();
+  await expect(page.getByText("Import finished. 1 added, 0 updated.")).toBeVisible();
+
+  // Short forms are changed only when the seller says so.
+  await choose(["Name,SKU,Price,Unit", "Mug,MUG-1,450,pcs"]);
+  await page.getByLabel("Save pc, pcs and nos as piece").check();
+  await page.getByRole("button", { name: "Check rows" }).click();
+  await expect(sample).toContainText("Mug: Rs 450 / piece.");
+  await page.getByRole("button", { name: "Import 1 row" }).click();
+  await expect(page.getByText("Import finished. 1 added, 0 updated.")).toBeVisible();
+
+  await page.goto(`/${slug}/products`);
+  const card = (name: string) => page.getByRole("article").filter({ hasText: name });
+  await expect(card("Soap").getByText("Rs 2,000 / box")).toBeVisible();
+  await expect(card("Mug").getByText("Rs 450 / piece")).toBeVisible();
+});

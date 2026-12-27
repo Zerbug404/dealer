@@ -11,8 +11,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type ChangeEvent } from "react";
+import { useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/money";
 import {
   finishImportAction,
   previewImportAction,
@@ -37,32 +38,61 @@ import {
   type SavedImportMapping,
   type Sheet,
 } from "@/modules/catalog/import-rules";
+import {
+  shortUnitCount,
+  unitSample,
+  withFullUnits,
+  type UnitSample,
+} from "@/modules/catalog/import-units";
 import type { RowOutcome } from "@/modules/catalog/imports";
 import type { ImportMode } from "@/modules/catalog/schema";
 import { readSpreadsheet, SpreadsheetError } from "@/modules/catalog/spreadsheet";
+import { unitName } from "@/modules/catalog/units";
+import { orderSizeLines, perUnit } from "@/modules/storefront/price-lines";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
+import { Checkbox } from "@/ui/checkbox";
+import { Field } from "@/ui/field";
+import { Input } from "@/ui/input";
 import { Select } from "@/ui/select";
 import { StatCard } from "@/ui/stat-card";
 import type { SavedImages } from "@/modules/catalog/import-save";
 import { addPhotosFromLinksAction } from "@/modules/catalog/image-link-actions";
 import { addLinkedPhotos, type PhotoSummary } from "@/modules/catalog/linked-photos";
+import { UnitOptions } from "../unit-options";
 import { PhotoProgress, PhotoResults } from "./photo-links";
 
+/** How this file's units are read (decision 0034). */
+type UnitChoice = {
+  /** The unit of new products when the file has no unit column. */
+  newUnit: string;
+  /** Whether to save "pc", "pcs" and "nos" as "piece". */
+  fullWords: boolean;
+};
 type Loaded = { fileName: string; sheet: Sheet };
 type Preview = {
   counts: Record<RowOutcome, number>;
   errors: ImportRowError[];
   report: string;
+  /** One product read back in full, so a price for a whole pack is noticed. */
+  sample: UnitSample | null;
 };
 type Step =
   | { name: "upload"; error?: string; reading?: boolean }
-  | { name: "map"; file: Loaded; mapping: ImportMapping; mode: ImportMode; error?: string }
+  | {
+      name: "map";
+      file: Loaded;
+      mapping: ImportMapping;
+      mode: ImportMode;
+      units: UnitChoice;
+      error?: string;
+    }
   | {
       name: "checking";
       file: Loaded;
       mapping: ImportMapping;
       mode: ImportMode;
+      units: UnitChoice;
       done: number;
       total: number;
     }
@@ -71,12 +101,25 @@ type Step =
       file: Loaded;
       mapping: ImportMapping;
       mode: ImportMode;
+      units: UnitChoice;
       preview: Preview;
       error?: string;
     }
   | { name: "importing"; file: Loaded; done: number; total: number }
   | { name: "photos"; file: Loaded; done: number; total: number }
   | { name: "done"; file: Loaded; preview: Preview; photos?: PhotoSummary };
+
+/** The unit new products get when the file does not name one. */
+function newUnitOf(mapping: ImportMapping, { newUnit }: UnitChoice): string | undefined {
+  return mapping.unit === undefined ? newUnit.trim() || undefined : undefined;
+}
+
+/** The checked rows and the batches to send, with the seller's choice of units. */
+function readRows(sheet: Sheet, mapping: ImportMapping, units: UnitChoice) {
+  const checked = checkImport(sheet, mapping);
+  const products = units.fullWords ? withFullUnits(checked.products) : checked.products;
+  return { checked, products, batches: importBatches(products) };
+}
 
 const count = new Intl.NumberFormat("en-US");
 const shownErrors = 50;
@@ -246,12 +289,14 @@ function MapStep({
   step,
   listNames,
   onChange,
+  onUnits,
   onCheck,
   onRestart,
 }: {
   step: Extract<Step, { name: "map" }>;
   listNames: string[];
   onChange: (mapping: ImportMapping, mode: ImportMode) => void;
+  onUnits: (units: UnitChoice) => void;
   onCheck: () => void;
   onRestart: () => void;
 }) {
@@ -401,7 +446,13 @@ function MapStep({
               }
             </p>
           ) : null}
+          <p className="text-small text-text-secondary">
+            Every price in the file is for one unit, such as one piece or one box. Stock, pack size
+            and minimum order count the same unit.
+          </p>
         </div>
+
+        <UnitStep step={step} onUnits={onUnits} />
 
         {problems.length > 0 || step.error ? (
           <ul role="alert" className="flex flex-col gap-1 text-body text-danger">
@@ -421,6 +472,55 @@ function MapStep({
         </div>
       </CardBody>
     </Card>
+  );
+}
+
+/** What one price in the file covers: a unit for new products, or short forms written out. */
+function UnitStep({
+  step,
+  onUnits,
+}: {
+  step: Extract<Step, { name: "map" }>;
+  onUnits: (units: UnitChoice) => void;
+}) {
+  const { mapping, units, mode } = step;
+  const { sheet } = step.file;
+  const short = useMemo(
+    () => (mapping.unit === undefined ? 0 : shortUnitCount(checkImport(sheet, mapping).products)),
+    [sheet, mapping],
+  );
+  if (mapping.unit === undefined) {
+    if (mode === "update_only") return null;
+    const unit = units.newUnit.trim() || "piece";
+    return (
+      <>
+        <Field
+          id="new-unit"
+          label="Unit for new products"
+          hint={`Your file has no unit column, so new products will be sold by the ${unitName(unit)}. Saved products keep their unit.`}
+          live
+        >
+          <Input
+            list="new-unit-options"
+            className="sm:w-64"
+            value={units.newUnit}
+            maxLength={20}
+            onChange={(event) => onUnits({ ...units, newUnit: event.target.value })}
+          />
+        </Field>
+        <UnitOptions id="new-unit-options" />
+      </>
+    );
+  }
+  if (short === 0) return null;
+  return (
+    <Checkbox
+      id="full-units"
+      label="Save pc, pcs and nos as piece"
+      description={`${count.format(short)} ${short === 1 ? "product uses" : "products use"} a short form. Buyers read the unit after the price, as in “Rs 390 / piece”.`}
+      checked={units.fullWords}
+      onChange={(event) => onUnits({ ...units, fullWords: event.target.checked })}
+    />
   );
 }
 
@@ -470,7 +570,7 @@ function PreviewStep({
   onImport: () => void;
   onRestart: () => void;
 }) {
-  const { counts, errors, report } = step.preview;
+  const { counts, errors, report, sample } = step.preview;
   const finished = step.name === "done";
   const importable = counts.new + counts.updated;
   const shown = errors.slice(0, shownErrors);
@@ -511,6 +611,24 @@ function PreviewStep({
           />
         </li>
       </ul>
+
+      {!finished && sample ? (
+        <section
+          aria-label="What buyers will read"
+          className="flex flex-col gap-1 rounded-lg border border-border bg-surface px-5 py-4 text-body text-text"
+        >
+          <h2 className="font-medium">Check one price</h2>
+          <p className="tabular-nums">
+            {sample.name}: {formatMoney(sample.price)} {perUnit(sample.unit)}.
+            {orderSizeLines(sample, sample.price).map(
+              ({ label, amount }) => ` ${label}: ${amount}.`,
+            )}
+          </p>
+          <p className="text-small text-text-secondary">
+            If this price is for a whole pack or box, change the price or the unit in your file.
+          </p>
+        </section>
+      ) : null}
 
       <Card>
         <CardHeader
@@ -612,7 +730,13 @@ export function ImportWizard({ slug, listNames }: { slug: string; listNames: str
       const sheet = await readSpreadsheet(file, await file.arrayBuffer());
       const restored = restoreMapping(sheet.headers, loadSavedMapping(slug));
       const mapping = { ...restored, lists: autoMapLists(sheet.headers, listNames, restored) };
-      setStep({ name: "map", file: { fileName: file.name, sheet }, mapping, mode: "upsert" });
+      setStep({
+        name: "map",
+        file: { fileName: file.name, sheet },
+        mapping,
+        mode: "upsert",
+        units: { newUnit: "piece", fullWords: false },
+      });
     } catch (error) {
       setStep({
         name: "upload",
@@ -625,10 +749,10 @@ export function ImportWizard({ slug, listNames }: { slug: string; listNames: str
   }
 
   async function check(current: Extract<Step, { name: "map" }>) {
-    const { file, mapping, mode } = current;
+    const { file, mapping, mode, units } = current;
     storeMapping(slug, saveMapping(file.sheet.headers, mapping));
-    const checked = checkImport(file.sheet, mapping);
-    const batches = importBatches(checked.products);
+    const { checked, products: rowsRead, batches } = readRows(file.sheet, mapping, units);
+    const newProductUnit = newUnitOf(mapping, units);
     const id = ++run.current;
     const counts: Record<RowOutcome, number> = {
       new: 0,
@@ -638,16 +762,17 @@ export function ImportWizard({ slug, listNames }: { slug: string; listNames: str
       error: 0,
     };
     const errors = [...checked.errors];
+    const newLines = new Set<number>();
     const total = batches.reduce(
       (sum, batch) => sum + batch.reduce((rows, product) => rows + product.variants.length, 0),
       0,
     );
     let done = 0;
-    setStep({ name: "checking", file, mapping, mode, done, total });
+    setStep({ name: "checking", file, mapping, mode, units, done, total });
     for (const products of batches) {
       let result: Awaited<ReturnType<typeof previewImportAction>>;
       try {
-        result = await previewImportAction(slug, { mode, products });
+        result = await previewImportAction(slug, { mode, newProductUnit, products });
       } catch {
         result = {
           ok: false,
@@ -661,10 +786,11 @@ export function ImportWizard({ slug, listNames }: { slug: string; listNames: str
       }
       for (const row of result.rows) {
         counts[row.outcome] += 1;
+        if (row.outcome === "new") newLines.add(row.line);
         if (row.outcome === "error") errors.push({ line: row.line, message: row.message ?? "" });
       }
       done += products.reduce((rows, product) => rows + product.variants.length, 0);
-      setStep({ name: "checking", file, mapping, mode, done, total });
+      setStep({ name: "checking", file, mapping, mode, units, done, total });
     }
     counts.error += checked.errors.length;
     errors.sort((a, b) => a.line - b.line);
@@ -673,14 +799,20 @@ export function ImportWizard({ slug, listNames }: { slug: string; listNames: str
       file,
       mapping,
       mode,
-      preview: { counts, errors, report: errorReportCsv(file.sheet, errors) },
+      units,
+      preview: {
+        counts,
+        errors,
+        report: errorReportCsv(file.sheet, errors),
+        sample: unitSample(rowsRead, newLines, newProductUnit ?? "piece"),
+      },
     });
   }
 
   async function save(current: Extract<Step, { name: "preview" }>) {
-    const { file, mapping, mode } = current;
-    const checked = checkImport(file.sheet, mapping);
-    const batches = importBatches(checked.products);
+    const { file, mapping, mode, units } = current;
+    const { checked, batches } = readRows(file.sheet, mapping, units);
+    const newProductUnit = newUnitOf(mapping, units);
     const total = batches.reduce(
       (sum, batch) => sum + batch.reduce((rows, product) => rows + product.variants.length, 0),
       0,
@@ -713,7 +845,11 @@ export function ImportWizard({ slug, listNames }: { slug: string; listNames: str
       const rows = products.reduce((sum, product) => sum + product.variants.length, 0);
       let result: Awaited<ReturnType<typeof saveImportBatchAction>>;
       try {
-        result = await saveImportBatchAction(slug, started.jobId, { mode, products });
+        result = await saveImportBatchAction(slug, started.jobId, {
+          mode,
+          newProductUnit,
+          products,
+        });
       } catch {
         result = { ok: false, error: "This part of the import was not saved." };
       }
@@ -762,7 +898,7 @@ export function ImportWizard({ slug, listNames }: { slug: string; listNames: str
     setStep({
       name: "done",
       file,
-      preview: { counts, errors, report: errorReportCsv(file.sheet, errors) },
+      preview: { counts, errors, report: errorReportCsv(file.sheet, errors), sample: null },
       photos,
     });
   }
@@ -804,6 +940,7 @@ export function ImportWizard({ slug, listNames }: { slug: string; listNames: str
           step={step}
           listNames={listNames}
           onChange={(mapping, mode) => setStep({ ...step, mapping, mode, error: undefined })}
+          onUnits={(units) => setStep({ ...step, units })}
           onCheck={() => void check(step)}
           onRestart={restart}
         />
@@ -816,7 +953,8 @@ export function ImportWizard({ slug, listNames }: { slug: string; listNames: str
           productsHref={`/w/${slug}/products`}
           onBack={() => {
             if (step.name === "preview") {
-              setStep({ name: "map", file: step.file, mapping: step.mapping, mode: step.mode });
+              const { file, mapping, mode, units } = step;
+              setStep({ name: "map", file, mapping, mode, units });
             }
           }}
           onImport={() => {

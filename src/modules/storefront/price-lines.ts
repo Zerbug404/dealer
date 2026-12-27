@@ -48,6 +48,13 @@ export function orderSizeLines(rule: SellingRule, cents: number, from = false): 
   }));
 }
 
+/** For the seller: "Smallest order 24 pieces: Rs 9,360", or null when one unit can be bought. */
+export function smallestOrderLine(rule: SellingRule, cents: number): string | null {
+  const smallest = smallestQuantity(rule);
+  if (smallest <= 1) return null;
+  return `Smallest order ${countUnits(smallest, rule.unit)}: ${formatMoney(cents * smallest)}`;
+}
+
 /** "10 pieces", "24 pieces (2 packs)", "6 boxes": a quantity in the cart. */
 export function quantityLabel({ unit, packSize }: SellingRule, quantity: number): string {
   const units = countUnits(quantity, unit);

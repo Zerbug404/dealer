@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { orderSizeLines as sizeLines, perUnit, quantityLabel, quantityTotal } from "./price-lines";
+import {
+  orderSizeLines as sizeLines,
+  perUnit,
+  quantityLabel,
+  quantityTotal,
+  smallestOrderLine,
+} from "./price-lines";
 
 /** The lines as they read on the page. */
 const orderSizeLines = (...args: Parameters<typeof sizeLines>) =>
@@ -55,4 +61,12 @@ it("starts the totals with from when sizes have different prices", () => {
     "Pack of 12: from Rs 4,680",
     "Min 24 pieces: from Rs 9,360",
   ]);
+});
+
+it("tells the seller what the smallest order costs", () => {
+  expect(smallestOrderLine(packs, 39_000)).toBe("Smallest order 24 pieces: Rs 9,360");
+  expect(smallestOrderLine({ unit: "piece", minOrderQty: 10, packSize: 12 }, 39_000)).toBe(
+    "Smallest order 12 pieces: Rs 4,680",
+  );
+  expect(smallestOrderLine({ unit: "piece", minOrderQty: 1, packSize: 1 }, 39_000)).toBeNull();
 });

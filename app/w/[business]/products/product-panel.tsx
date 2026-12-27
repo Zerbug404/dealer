@@ -21,8 +21,10 @@ import type { EditableProduct } from "@/modules/catalog/products";
 import type { CategoryOption } from "@/modules/catalog/queries";
 import type { PriceListRow } from "@/modules/pricing/price-lists";
 import { formatPercentOff, resolvePrices } from "@/modules/pricing/rules";
-import { generateSku, maxOptionsPerProduct } from "@/modules/catalog/rules";
+import { generateSku, maxOptionsPerProduct, parseWholeNumber } from "@/modules/catalog/rules";
+import { suggestedUnit, unitName } from "@/modules/catalog/units";
 import { fieldErrors, maxVariantsPerProduct, productInput } from "@/modules/catalog/validation";
+import { smallestOrderLine } from "@/modules/storefront/price-lines";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, SidePanelContent } from "@/ui/dialog";
@@ -32,6 +34,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { Select } from "@/ui/select";
 import { useToast } from "@/ui/toast";
 import { ProductImages } from "./product-images";
+import { UnitOptions } from "./unit-options";
 
 type PanelProps = {
   slug: string;
@@ -90,6 +93,18 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
     categories: useKeptNames(categories),
     priceLists: useKeptNames(priceLists),
   };
+
+  const unit = unitName(draft.unit);
+  /** The whole word to offer when the unit is a short form, such as "pcs". */
+  const fullUnit = suggestedUnit(draft.unit);
+  /** What the smallest order costs at a typed price, once the numbers can be read. */
+  function smallestOrder(price: string): string | undefined {
+    const cents = price.trim() === "" ? null : parseMoney(price);
+    const packSize = parseWholeNumber(draft.packSize);
+    const minOrderQty = parseWholeNumber(draft.minOrderQty);
+    if (cents === null || !packSize || !minOrderQty) return undefined;
+    return smallestOrderLine({ unit, packSize, minOrderQty }, cents) ?? undefined;
+  }
 
   const typed = !sameDraft(draft, draftOf(opened));
   const [discarding, setDiscarding] = useState(false);
@@ -367,11 +382,12 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
               <Field
                 id={fieldId("unit")}
                 label="Unit"
-                hint="Such as piece, box or kg"
+                hint="What one price buys. Stock, pack size and minimum order count it too."
                 error={errors.unit}
                 note={notes.unit}
               >
                 <Input
+                  list={fieldId("units")}
                   value={draft.unit}
                   onChange={(event) => {
                     clearError("unit");
@@ -380,6 +396,7 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
                   maxLength={20}
                 />
               </Field>
+              <UnitOptions id={fieldId("units")} />
               <Field
                 id={fieldId("tag")}
                 label="Tag"
@@ -440,6 +457,20 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
                 </Select>
               </Field>
             </div>
+            {fullUnit ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-3 rounded-md bg-muted px-4 py-3 text-body text-text"
+              >
+                <p className="flex-1">
+                  Buyers will read “/ {draft.unit.trim()}” after the price. Use “{fullUnit}”
+                  instead?
+                </p>
+                <Button variant="secondary" onClick={() => set({ unit: fullUnit })}>
+                  Use {fullUnit}
+                </Button>
+              </div>
+            ) : null}
             <Checkbox
               id={fieldId("featured")}
               label="Featured"
@@ -611,7 +642,9 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
                       </Field>
                       <Field
                         id={fieldId(`variants.${index}.retailPrice`)}
-                        label="Retail price (Rs)"
+                        label={`Price for one ${unit} (Rs)`}
+                        hint={smallestOrder(variant.price)}
+                        live
                         error={variantError(index, "retailPrice")}
                         note={notes[`${variant.key}.price`]}
                       >
@@ -663,6 +696,7 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
                     {priceLists.length > 0 ? (
                       <ListPrices
                         lists={priceLists}
+                        unit={unit}
                         draft={variant}
                         fieldId={(listId) => fieldId(`variants.${index}.prices.${listId}`)}
                         error={(listId) => variantError(index, `prices.${listId}`)}
@@ -816,6 +850,7 @@ function ruleHint(list: PriceListRow, retailText: string) {
 /** One price field per price list for a variant. Empty fields use the list's rule. */
 function ListPrices({
   lists,
+  unit,
   draft,
   fieldId,
   error,
@@ -823,6 +858,7 @@ function ListPrices({
   onChange,
 }: {
   lists: PriceListRow[];
+  unit: string;
   draft: VariantDraft;
   fieldId: (listId: string) => string;
   error: (listId: string) => string | undefined;
@@ -832,7 +868,7 @@ function ListPrices({
   return (
     <fieldset className="border-t border-border pt-4">
       <legend className="float-left mb-3 w-full text-body font-semibold text-text">
-        Price lists
+        Price lists, for one {unit}
       </legend>
       <div className="clear-left grid gap-4 sm:grid-cols-2">
         {lists.map((list) => {

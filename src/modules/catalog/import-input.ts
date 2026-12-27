@@ -142,6 +142,8 @@ export const importProductInput = z
 export const importBatchInput = z
   .object({
     mode: z.enum(importModes),
+    /** The unit of new products, for a file without a unit column. Saved products keep theirs. */
+    newProductUnit: optionalText(20),
     products: z.array(importProductInput).min(1).max(importBatchRows),
   })
   .strict()
