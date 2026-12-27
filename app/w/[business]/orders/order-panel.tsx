@@ -22,6 +22,8 @@ import {
   addOrderNoteAction,
   moveOrderAction,
   type PanelResult,
+  replaceOrderLinkAction,
+  shareNewLinkAction,
   shareOrderAction,
 } from "@/modules/orders/panel-actions";
 import {
@@ -42,6 +44,7 @@ import { useToast } from "@/ui/toast";
 import { OrderStatusBadge } from "../../../order-status-badge";
 import { DeleteDetails } from "../delete-details";
 import { OrderEditor } from "./order-editor";
+import { ReplaceLink } from "./replace-link";
 
 export type PanelLine = {
   id: string;
@@ -163,7 +166,7 @@ function CopyNumber({ number }: { number: string }) {
 }
 
 type Move = "confirmed" | "declined" | "completed" | "cancelled";
-type Busy = Move | "share" | "note" | "bill" | "paid" | null;
+type Busy = Move | "share" | "link" | "new-link" | "note" | "bill" | "paid" | null;
 
 const movedWords: Record<Move, string> = {
   confirmed: "confirmed",
@@ -289,13 +292,31 @@ export function OrderPanel({
       refresh();
     });
 
-  const share = () => {
+  // Set once this member replaced the link, to offer sending the new one.
+  const [linkReplaced, setLinkReplaced] = useState(false);
+  const replaceLink = (done: (error: string | null) => void) =>
+    run("link", async () => {
+      const result = await replaceOrderLinkAction(slug, order.id, order.version).catch(() => null);
+      if (result && !result.ok && result.code === "conflict") done(null);
+      if (conflicted(result)) return;
+      if (!result?.ok) {
+        done(result?.error ?? "The link was not replaced. Check your connection and try again.");
+        return;
+      }
+      done(null);
+      setLinkReplaced(true);
+      toast({ tone: "success", title: `Link of order ${order.number} replaced` });
+      refresh();
+    });
+
+  const share = (kind: "share" | "new-link" = "share") => {
     if (working) return;
     // Opened during the tap so the browser allows it; pointed at WhatsApp once ready.
     const whatsapp = window.open("", "_blank");
     if (whatsapp) whatsapp.opener = null;
-    run("share", async () => {
-      const result = await shareOrderAction(slug, order.id).catch(() => null);
+    run(kind, async () => {
+      const send = kind === "share" ? shareOrderAction : shareNewLinkAction;
+      const result = await send(slug, order.id).catch(() => null);
       if (!result?.ok) {
         whatsapp?.close();
         if (result && result.code === "conflict") {
@@ -453,7 +474,7 @@ export function OrderPanel({
         <Button
           aria-disabled={working || undefined}
           aria-busy={busy === "share" || undefined}
-          onClick={share}
+          onClick={() => share()}
         >
           <WhatsAppMark />
           {busy === "share" ? "Opening WhatsApp" : "Send on WhatsApp"}
@@ -801,6 +822,32 @@ export function OrderPanel({
               </Row>
               {order.note ? <Row term="Buyer's note">{order.note}</Row> : null}
             </dl>
+            <div className="flex flex-col items-start gap-3 border-t border-border pt-4">
+              <div className="flex flex-col gap-1">
+                <h3 className="text-body font-medium text-text">Order link</h3>
+                <p className="text-body text-text-secondary">
+                  {!linkReplaced
+                    ? "Replace the link if it reached someone who should not have it."
+                    : order.customerWhatsapp
+                      ? "The old link stopped working. Send the buyer the new one."
+                      : "The old link stopped working."}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                {linkReplaced && order.customerWhatsapp ? (
+                  <Button
+                    variant="secondary"
+                    aria-disabled={working || undefined}
+                    aria-busy={busy === "new-link" || undefined}
+                    onClick={() => share("new-link")}
+                  >
+                    <WhatsAppMark />
+                    {busy === "new-link" ? "Opening WhatsApp" : "Send new link on WhatsApp"}
+                  </Button>
+                ) : null}
+                <ReplaceLink working={working} busy={busy === "link"} onReplace={replaceLink} />
+              </div>
+            </div>
             {order.guest && order.customerWhatsapp ? (
               <div className="border-t border-border pt-4">
                 <div className="-ml-4">

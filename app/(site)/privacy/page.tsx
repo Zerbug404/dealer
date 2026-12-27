@@ -59,6 +59,10 @@ export default function PrivacyPage() {
           <li>a cookie that remembers which of your businesses you are buying for;</li>
           <li>a cookie with the random number for a store&apos;s visit counts;</li>
           <li>
+            a cookie that opens your order again on the device you ordered with, for 90 days, or
+            where you entered its WhatsApp number, for 7 days;
+          </li>
+          <li>
             your browser&apos;s own storage for your cart and for some display and import choices in
             the workspace. We read the cart to show current prices, and save it only when you order.
           </li>
@@ -124,8 +128,14 @@ export default function PrivacyPage() {
             responsible for how they use them to deliver and stay in touch.
           </li>
           <li>
-            Anyone with the link to an order can see it, with your name, number, delivery address
-            and bill, so share it only with people who should see them.
+            The link to an order shows anyone who has it the store, the order&apos;s status, its
+            products and quantities, and the first letter of your name. Prices show too, unless they
+            are business prices or have a discount.
+          </li>
+          <li>
+            Your name, number, address, note and bill open only for you and the store&apos;s team:
+            on the device you ordered with, after signing in, or after entering the order&apos;s
+            WhatsApp number. An order for a business opens for its members when they sign in.
           </li>
           <li>
             The owners of a store you ask for trade prices see your business&apos;s name, type and

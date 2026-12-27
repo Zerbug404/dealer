@@ -316,6 +316,11 @@ export function shareMessage(values: ShareMessage): string {
   return `${greeting}, total ${formatMoney(values.total)}. Order details: ${values.link}`;
 }
 
+/** The seller's message with an order's new link, whatever its status. */
+export function newLinkMessage(values: { store: string; number: string; link: string }): string {
+  return `Hello from ${singleLine(values.store)}. Here is the new link to your order ${values.number}: ${values.link}`;
+}
+
 /** Text from people on one line, without control or direction-changing characters. */
 export function singleLine(text: string): string {
   return text

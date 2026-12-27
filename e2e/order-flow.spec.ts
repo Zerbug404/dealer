@@ -302,7 +302,14 @@ for (const [label, viewport] of [
     expect(buyerPdf.status()).toBe(200);
     expect(buyerPdf.headers()["cache-control"]).toBe("private, no-store");
     const wrongPath = `${orderPath.slice(0, -1)}${orderPath.endsWith("A") ? "B" : "A"}`;
-    expect((await buyer.request.get(`${wrongPath}/bill/pdf`)).status()).toBe(404);
+    const wrongPdf = await buyer.request.get(`${wrongPath}/bill/pdf`, { maxRedirects: 0 });
+    expect(wrongPdf.status()).toBe(303);
+    // Someone who only has the link goes to the order page instead of the bill.
+    const other = await browser.newContext({ viewport });
+    const linkOnly = await other.request.get(`${orderPath}/bill/pdf`, { maxRedirects: 0 });
+    expect(linkOnly.status()).toBe(303);
+    expect(linkOnly.headers()["location"]).toBe(orderPath);
+    await other.close();
 
     // The Overview counts the confirmed sale and lists the order.
     await seller.goto(`/w/${store}?range=7`);

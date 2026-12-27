@@ -1,14 +1,17 @@
-// The buyer's bill (docs/specs/M5-billing.md, ticket 7), read through app.bill_by_token
-// by anyone holding the order link. It returns buyer-safe fields only: no payments,
-// references, void reasons or internal notes.
+// The buyer's bill (docs/specs/M5-billing.md, ticket 7), read through
+// app.open_order_bill by someone who may open the order in full (decision 0030). It returns
+// buyer-safe fields only: no payments, references, void reasons or internal notes.
 import { sql } from "drizzle-orm";
-import { withGuest } from "@/lib/tenancy";
-import { orderTokenPattern } from "@/modules/orders/order-link";
+import { asVisitor, orderTokenPattern } from "@/modules/orders/order-link";
+import type { OrderVisitor } from "@/modules/orders/order-visitor";
+import { formatOrderNumber } from "@/modules/orders/rules";
 import type { BillDocument, BillDocumentLine } from "./bill-document";
 import { formatBillNumber } from "./rules";
 import type { BillBuyer, BillLabel, BillSeller, PaymentStatus } from "./schema";
 
 type Row = {
+  order_number: string | number;
+  order_prefix: string;
   number: string | number;
   number_prefix: string;
   label: BillLabel;
@@ -33,20 +36,20 @@ type Row = {
 const json = <T>(value: T | string): T =>
   typeof value === "string" ? (JSON.parse(value) as T) : value;
 
-/** The bill of the order with this link token, or null when it has none. */
-export async function getBillByToken(
+/** The bill for an order link, or null when there is none or this visitor may not see it. */
+export async function openOrderBill(
   token: string,
-  orderNumber: string | null,
+  visitor: OrderVisitor,
 ): Promise<BillDocument | null> {
   if (!orderTokenPattern.test(token)) return null;
-  const rows = await withGuest(({ tx }) =>
-    tx.execute<Row>(sql`select * from app.bill_by_token(${token})`),
+  const rows = await asVisitor(visitor, ({ tx }) =>
+    tx.execute<Row>(sql`select * from app.open_order_bill(${token}, ${visitor.browserHash})`),
   );
   const row = rows[0];
   if (!row) return null;
   return {
     number: formatBillNumber(row.number_prefix, Number(row.number)),
-    orderNumber,
+    orderNumber: formatOrderNumber(row.order_prefix, Number(row.order_number)),
     label: row.label,
     issuedAt: new Date(row.issued_at),
     timeZone: row.store_time_zone,

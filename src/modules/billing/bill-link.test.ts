@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { order } from "@/test/orders";
 import { createBusiness } from "@/test/tenancy";
-import { getBillByToken } from "./bill-link";
+import { openOrderBill } from "./bill-link";
 import { issueBill } from "./bills";
 import { recordPayment } from "./payments";
 
 // The buyer's bill by order link (docs/specs/M5-billing.md, ticket 7).
-describe("getBillByToken", () => {
-  it("reads the bill of the order with the token, and nothing for other tokens", async () => {
+describe("openOrderBill", () => {
+  it("reads the bill of the order with the token, and nothing for other tokens or the link alone", async () => {
     const a = await createBusiness({ name: "Link Lighting" });
     const placed = await order(a, { deliveryFee: 500_00 });
-    expect(await getBillByToken(placed.token, "TB-00001")).toBeNull();
+    const seller = { userId: a.userId, browserHash: null };
+    expect(await openOrderBill(placed.token, seller)).toBeNull();
     const issued = await issueBill(a.businessId, a.userId, placed.id);
     if (!issued.ok) throw new Error("not issued");
     await recordPayment(a.businessId, a.userId, {
@@ -21,7 +22,7 @@ describe("getBillByToken", () => {
       reference: "SECRET-REF",
     });
 
-    const bill = await getBillByToken(placed.token, "TB-00001");
+    const bill = await openOrderBill(placed.token, seller);
     expect(bill).toMatchObject({
       number: "LI-B00001",
       orderNumber: "TB-00001",
@@ -42,8 +43,9 @@ describe("getBillByToken", () => {
     expect(JSON.stringify(bill)).not.toMatch(/SECRET-REF|bank_transfer/);
 
     const other = await order(a);
-    expect(await getBillByToken(other.token, null)).toBeNull();
-    expect(await getBillByToken(placed.token.slice(0, 42), null)).toBeNull();
-    expect(await getBillByToken("not a token", null)).toBeNull();
+    expect(await openOrderBill(other.token, seller)).toBeNull();
+    expect(await openOrderBill(placed.token.slice(0, 42), seller)).toBeNull();
+    expect(await openOrderBill("not a token", seller)).toBeNull();
+    expect(await openOrderBill(placed.token, { userId: null, browserHash: null })).toBeNull();
   });
 });

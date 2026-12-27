@@ -115,15 +115,6 @@ describe("a suspended business", () => {
     expect(bills).toHaveLength(0);
   });
 
-  it("keeps the buyer's order and bill links open", async () => {
-    const [orderRows, billRows] = await asGuest(async (tx) => [
-      [...(await tx.execute(sql`select 1 from app.order_by_token(${placed.token})`))],
-      [...(await tx.execute(sql`select 1 from app.bill_by_token(${placed.token})`))],
-    ]);
-    expect(orderRows).toHaveLength(1);
-    expect(billRows).toHaveLength(1);
-  });
-
   it("does not affect other businesses, and comes back whole when restored", async () => {
     const names = (business: Business) =>
       asMember(business, async ({ tx }) =>

@@ -1,16 +1,29 @@
-// The buyer's bill as a PDF, for anyone holding the order link (docs/specs/M5-billing.md,
-// ticket 7). Made on request, never cached or indexed (decision 0012).
+// The buyer's bill as a PDF, for whoever may open the order in full (docs/specs/M5-billing.md,
+// ticket 7; decision 0030). Anyone else goes to the order page, whether or not there is a bill.
+// Made on request, never cached or indexed (decision 0012).
 import { createHash } from "node:crypto";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { billPdfHeaders } from "@/modules/billing/bill-document";
-import { getBillByToken } from "@/modules/billing/bill-link";
+import { openOrderBill } from "@/modules/billing/bill-link";
 import { renderBillPdf } from "@/modules/billing/pdf/bill-pdf";
-import { getOrderByToken } from "@/modules/orders/order-link";
+import { openOrder } from "@/modules/orders/order-link";
+import { currentOrderVisitor } from "@/modules/orders/order-visitor";
 
 export async function GET(_request: Request, context: RouteContext<"/o/[token]/bill/pdf">) {
   const { token } = await context.params;
-  const order = await getOrderByToken(token);
-  const bill = order ? await getBillByToken(token, order.number) : null;
+  const visitor = await currentOrderVisitor();
+  const order = await openOrder(token, visitor);
+  if (!order?.viewer) {
+    return new Response(null, {
+      status: 303,
+      headers: {
+        Location: `/o/${encodeURIComponent(token)}`,
+        "Cache-Control": "private, no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+  const bill = await openOrderBill(token, visitor);
   if (!bill) {
     return new Response("Not found", {
       status: 404,

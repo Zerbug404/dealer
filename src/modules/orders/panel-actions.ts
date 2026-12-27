@@ -16,8 +16,15 @@ import {
   OrderNotFoundError,
   OrderNotShareableError,
   recordOrderShared,
+  replaceOrderLink,
 } from "./order-detail";
-import { maxLineQuantity, maxNoteLength, maxReasonLength, shareMessage } from "./rules";
+import {
+  maxLineQuantity,
+  maxNoteLength,
+  maxReasonLength,
+  newLinkMessage,
+  shareMessage,
+} from "./rules";
 
 // Server actions for the order panel. Owners and staff both work orders
 // (docs/glossary.md). Every id is looked up inside the current business.
@@ -220,6 +227,49 @@ export async function shareOrderAction(slug: unknown, orderId: unknown): Promise
   } catch (error) {
     if (error instanceof OrderNotShareableError) return conflict;
     const result = failed(error, "shareOrderAction");
+    return result.ok ? notFound : result;
+  }
+}
+
+/** Replaces the order's link; the old one stops working at once. */
+export async function replaceOrderLinkAction(
+  slug: unknown,
+  orderId: unknown,
+  seen: unknown,
+): Promise<PanelResult> {
+  const { user, business } = await start(slug);
+  const id = idInput.safeParse(orderId);
+  const version = seenInput.safeParse(seen);
+  if (!business || !id.success) return notFound;
+  try {
+    if (!version.success) return conflict;
+    const result = await replaceOrderLink(business.id, user.id, id.data, version.data);
+    if (!result.ok) return conflict;
+  } catch (error) {
+    return failed(error, "replaceOrderLinkAction");
+  }
+  refresh(business.slug);
+  return { ok: true };
+}
+
+/** Records the share and returns the WhatsApp address with the order's new link. */
+export async function shareNewLinkAction(slug: unknown, orderId: unknown): Promise<ShareResult> {
+  const { user, business } = await start(slug);
+  const id = idInput.safeParse(orderId);
+  if (!business || !id.success) return notFound;
+  try {
+    const origin = await siteOrigin();
+    const order = await recordOrderShared(business.id, user.id, id.data, { linkOnly: true });
+    const text = newLinkMessage({
+      store: order.storeName,
+      number: order.number,
+      link: `${origin}/o/${order.token}`,
+    });
+    refresh(business.slug);
+    return { ok: true, url: `https://wa.me/${order.phone}?text=${encodeURIComponent(text)}` };
+  } catch (error) {
+    if (error instanceof OrderNotShareableError) return conflict;
+    const result = failed(error, "shareNewLinkAction");
     return result.ok ? notFound : result;
   }
 }

@@ -40,7 +40,7 @@ const nextConfig: NextConfig = {
   },
   // Every response: no other site may show our pages in a frame, and browsers must not
   // guess file types. Where two rules set the same header, the later one wins.
-  // Order links carry a secret token: never indexed, never sent on as a referrer,
+  // Order links carry a secret token: never indexed, never sent to another site as a referrer,
   // for every response under /o/ (page, data and errors), not only the HTML.
   async headers() {
     return [
@@ -57,7 +57,7 @@ const nextConfig: NextConfig = {
         source: "/o/:token*",
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
-          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Referrer-Policy", value: "same-origin" },
         ],
       },
     ];

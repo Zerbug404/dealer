@@ -414,8 +414,34 @@ export async function addOrderNote(
   });
 }
 
-/** Records that a member shared the order with the buyer, and returns what to send. */
-export async function recordOrderShared(businessId: string, userId: string, orderId: string) {
+/**
+ * Gives the order a new link: the old one stops working everywhere (decision 0030). When the
+ * order changed since `seen`, a colleague may have just replaced it, so nothing happens.
+ */
+export async function replaceOrderLink(
+  businessId: string,
+  userId: string,
+  orderId: string,
+  seen: Date,
+): Promise<{ ok: true } | { ok: false; reason: "changed" }> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const order = await lockOrder(tx, businessId, orderId);
+    if (changedSince(order, seen)) return { ok: false, reason: "changed" };
+    await tx.execute(sql`select app.replace_order_link(${orderId}::uuid)`);
+    return { ok: true };
+  });
+}
+
+/**
+ * Records that a member shared the order with the buyer, and returns what to send. The link
+ * alone (`linkOnly`) can be sent for every status.
+ */
+export async function recordOrderShared(
+  businessId: string,
+  userId: string,
+  orderId: string,
+  { linkOnly = false } = {},
+) {
   return withBusiness(businessId, userId, async ({ tx }) => {
     const locked = await lockOrder(tx, businessId, orderId);
     const [row] = await tx
@@ -431,7 +457,7 @@ export async function recordOrderShared(businessId: string, userId: string, orde
       .from(orders)
       .where(and(eq(orders.businessId, businessId), eq(orders.id, orderId)));
     // No number to send to once the customer's details were deleted.
-    if (!orderActions(locked.status).includes("share") || !row!.phone) {
+    if (!(linkOnly || orderActions(locked.status).includes("share")) || !row!.phone) {
       throw new OrderNotShareableError();
     }
     await insertActivity(tx, [

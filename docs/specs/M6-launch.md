@@ -12,7 +12,7 @@ M6 ends with the acceptance check from the MVP plan: **every acceptance criterio
 
 | Area | What works at the end of M6 |
 | --- | --- |
-| Suspended business (workspace) | Members of a suspended business see one page, "This business is suspended", with DEALER's contact address once it is set. Nothing else in the workspace opens and no action runs. Its store already shows the neutral "not available" page. Order links keep working for buyers. Its members get no trade prices from other stores while it is suspended (already the case); sellers still see it in their customer lists, so nothing vanishes without a reason. |
+| Suspended business (workspace) | Members of a suspended business see one page, "This business is suspended", with DEALER's contact address once it is set. Nothing else in the workspace opens and no action runs. Its store already shows the neutral "not available" page. Buyers still open their orders and bills; an order link alone shows nothing about the order (decision 0030). Its members get no trade prices from other stores while it is suspended (already the case); sellers still see it in their customer lists, so nothing vanishes without a reason. |
 | Platform admin sign-in | `/admin` is for platform admins only; everyone else gets the normal 404 page. A signed-in person sets up an authenticator app at `/account/two-step` (scan a code, enter the 6 digits), and is added as an admin after that. Every later session asks for a code before `/admin` opens. |
 | Businesses (admin) | `/admin`: search by name, store address or owner email; tabs Active, Suspended, All with counts; table with name, store address, owner, created date, products, orders in the last 30 days, status. |
 | Business detail (admin) | `/admin/businesses/{id}`: details, owner and staff (name, email, role), counts (products, orders, bills), last order date, store link, status with "Suspend business" or "Restore business". Both ask for a reason (required, up to 500 characters) and confirm. No other business data (no prices, orders or customers). |
@@ -63,7 +63,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 8. New-order email and its setting.
 9. Store address `dealer.lk/{store}` with redirects and link updates.
 10. Launch checks: dependency audit in CI, security review fixes, speed, accessibility and 768 px pass, README check.
-11. End-to-end flow at 360 px and 1,440 px: an admin with a code suspends a business (its workspace and store close, its order links still open, the audit log shows it), then restores it.
+11. End-to-end flow at 360 px and 1,440 px: an admin with a code suspends a business (its workspace and store close, an order link alone shows nothing while the buyer still opens the order, the audit log shows it), then restores it.
 12. Migration 0026 (needs approval) and the trade request email: `app.trade_request_email(store_slug, buyer_id)` gives the server the owners of a store the caller just asked for trade prices. It names the business that asks, not its message, and links to Trade requests. It goes to at most five owners. One email per request; at most 5 a day from one person, 15 recipients a day for one store and 30 in all, inside the daily limits above. Owners turn it off or on in Settings (`businesses.settings.tradeNotifications.requestEmail`, on by default).
 13. Founder protection (added 2026-12-22, decision 0014): migration 0025 with admin levels, a protected founder and a log of admin access; the code is asked for again after 12 hours; super admins see the access log.
 
@@ -71,7 +71,7 @@ Staff see the bell (without trade requests), search and the suspended page. Only
 
 - Platform staff can find, suspend and restore any business; a suspended store shows a neutral unavailable page; every admin action is in the audit log (from the MVP plan).
 - A non-admin gets a 404 for every admin page, an admin without a code this session gets the code screen, and both are refused by every admin function (tests).
-- While suspended, a business's members can read or change none of its rows (database tests), and its buyers' order links still open.
+- While suspended, a business's members can read or change none of its rows (database tests), and its buyers still open their orders (decision 0030).
 - Deleting a customer's details leaves every order and bill total, number and line unchanged (database test).
 - Storefront meets Google's "good" Core Web Vitals on a phone profile (content within 2.5 s, layout shift under 0.1); every screen passes axe at 360, 768 and 1,440 px with no sideways scrolling on phones.
 - No high-severity issues in the dependency audit or the security review.

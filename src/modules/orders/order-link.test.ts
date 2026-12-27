@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { withBusiness } from "@/lib/tenancy";
 import { priceLists } from "@/modules/pricing/schema";
 import { addMember, admin, createBusiness, createUser } from "@/test/tenancy";
-import { getOrderByToken, listOwnPurchases, listPurchases } from "./order-link";
+import { listOwnPurchases, listPurchases, openOrder } from "./order-link";
+import { newBrowserSecret } from "./order-visitor";
 import { submitOrder } from "./submit";
 
 // The buyer's order page and Purchases (docs/specs/M4-orders.md, ticket 6): the link
@@ -30,6 +31,7 @@ async function store() {
 async function place(
   s: Awaited<ReturnType<typeof store>>,
   buyer: { userId: string; businessId?: string } | null = null,
+  browserHash: string | null = null,
 ) {
   const result = await submitOrder({
     userId: buyer?.userId ?? null,
@@ -46,33 +48,91 @@ async function place(
       note: "",
     },
     expectedTotal: 200000,
+    browserHash,
   });
   if (result.outcome !== "created") throw new Error(result.outcome);
   return result;
 }
 
-describe("getOrderByToken", () => {
-  it("returns the order with its lines, the store's time zone and no internal fields", async () => {
+const guest = { userId: null, browserHash: null };
+
+describe("openOrder", () => {
+  it("gives the seller the order with its lines and the store's time zone", async () => {
     const s = await store();
-    const { token } = await place(s);
-    const order = await getOrderByToken(token);
-    expect(order).toMatchObject({
+    const { token, orderId } = await place(s);
+    const order = await openOrder(token!, { ...guest, userId: s.userId });
+    expect(order).toEqual({
+      shown: true,
+      viewer: "seller",
+      wayIn: null,
+      orderId,
       number: "LL-00001",
       status: "pending",
       storeName: "Lanka Lighting",
       storeSlug: s.slug,
       storeWhatsapp: "94771234567",
       timeZone: "Asia/Dubai",
-      method: "delivery",
-      address: "12 Temple Road, Kandy",
-      priceListLabel: "Retail",
-      subtotal: 200000,
-      total: 200000,
+      customerInitial: "N",
+      customer: {
+        name: "Nimal Perera",
+        phone: "94771234567",
+        shopName: null,
+        method: "delivery",
+        address: "12 Temple Road, Kandy",
+        note: null,
+      },
+      amounts: {
+        priceListLabel: "Retail",
+        delivery: true,
+        subtotal: 200000,
+        deliveryFee: 0,
+        discount: 0,
+        total: 200000,
+      },
       reason: null,
+      submittedAt: expect.any(Date),
       decidedAt: null,
-      lines: [{ productName: "Desk lamp", quantity: 2, unitPrice: 100000, lineTotal: 200000 }],
+      lines: [
+        {
+          productName: "Desk lamp",
+          variantLabel: "",
+          quantity: 2,
+          unitPrice: 100000,
+          lineTotal: 200000,
+        },
+      ],
     });
-    expect(Object.keys(order!)).not.toContain("priceListName");
+  });
+
+  it("gives someone with the link alone the short view, and the ordering browser the rest", async () => {
+    const s = await store();
+    const browser = newBrowserSecret();
+    const placed = await place(s, null, browser.hash);
+    expect(placed.recognised).toBe(true);
+    const token = placed.token!;
+    expect(await openOrder(token, guest)).toMatchObject({
+      viewer: null,
+      wayIn: "number",
+      orderId: null,
+      customer: null,
+      customerInitial: "N",
+      amounts: { total: 200000 },
+    });
+    expect(await openOrder(token, { ...guest, browserHash: browser.hash })).toMatchObject({
+      viewer: "buyer",
+      wayIn: null,
+      customer: { name: "Nimal Perera" },
+    });
+    await admin().execute(sql`update orders set discount = 100, total = total - 100
+      where token = ${token}`);
+    expect(await openOrder(token, guest)).toMatchObject({
+      amounts: null,
+      lines: [{ productName: "Desk lamp", quantity: 2, unitPrice: null, lineTotal: null }],
+    });
+    await admin().execute(
+      sql`update businesses set status = 'suspended' where id = ${s.businessId}`,
+    );
+    expect(await openOrder(token, guest)).toEqual({ shown: false, viewer: null, wayIn: "number" });
   });
 
   it("shows the store's reason and time once an order is declined", async () => {
@@ -80,18 +140,21 @@ describe("getOrderByToken", () => {
     const { token, orderId } = await place(s);
     await admin().execute(sql`update orders set status = 'declined',
         decline_reason = 'Out of stock this week' where id = ${orderId}`);
-    const order = await getOrderByToken(token);
-    expect(order?.status).toBe("declined");
-    expect(order?.reason).toBe("Out of stock this week");
-    expect(order?.decidedAt).toBeInstanceOf(Date);
+    const order = await openOrder(token!, { ...guest, userId: s.userId });
+    expect(order).toMatchObject({ status: "declined", reason: "Out of stock this week" });
+    expect(await openOrder(token!, guest)).toMatchObject({
+      status: "declined",
+      reason: null,
+      decidedAt: expect.any(Date),
+    });
   });
 
   it("returns null for a malformed or unknown token", async () => {
     const s = await store();
-    const { token } = await place(s);
+    const token = (await place(s)).token!;
     const other = `${token.slice(0, 42)}${token.endsWith("A") ? "B" : "A"}`;
     for (const wrong of [other, token.slice(1), `${token}A`, "", "../x"]) {
-      expect(await getOrderByToken(wrong)).toBeNull();
+      expect(await openOrder(wrong, guest)).toBeNull();
     }
   });
 });
@@ -180,6 +243,6 @@ describe("listOwnPurchases", () => {
       tx.execute(sql`select app.delete_guest_order_details('94771234567')`),
     );
     expect(await listOwnPurchases(person.id, 1)).toEqual(none);
-    expect(await getOrderByToken(token)).not.toBeNull();
+    expect(await openOrder(token!, guest)).not.toBeNull();
   });
 });

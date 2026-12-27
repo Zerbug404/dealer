@@ -16,7 +16,7 @@ const copy = {
     busy: "Suspending",
     done: "Business suspended",
     description:
-      "Its store and workspace close at once. Nothing is deleted, and buyers can still open their order links.",
+      "Its store and workspace close at once. Nothing is deleted. Buyers can still open their orders by signing in or entering the order’s WhatsApp number.",
     hint: "Up to 500 characters. Kept in the audit log; the business does not see it.",
   },
   restore: {

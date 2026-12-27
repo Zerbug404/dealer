@@ -1,24 +1,23 @@
 import { ArrowLeft, Download } from "lucide-react";
-import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { getBillByToken } from "@/modules/billing/bill-link";
+import { openOrderBill } from "@/modules/billing/bill-link";
 import { billLabelWords, paymentStatusLabels } from "@/modules/billing/rules";
-import { getOrderByToken } from "@/modules/orders/order-link";
+import { openOrder } from "@/modules/orders/order-link";
+import { currentOrderVisitor } from "@/modules/orders/order-visitor";
 import { Badge, type BadgeTone } from "@/ui/badge";
 import { buttonClasses } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import { StatusPage } from "@/ui/status-page";
 import { BillSheet } from "../../../bill-sheet";
+import { orderLinkMetadata } from "../order-link-metadata";
 
 // The buyer's bill (docs/specs/M5-billing.md, ticket 7): the same bill the seller
-// issued, read-only, for anyone holding the order link. Buyer-safe fields only.
+// issued, read-only, for whoever may open the order in full (decision 0030). Buyer-safe fields
+// only. Anyone else goes to the order page, whether or not there is a bill.
 
-export const metadata: Metadata = {
-  title: "Your bill · DEALER",
-  robots: { index: false, follow: false },
-  referrer: "no-referrer",
-};
+export const metadata = orderLinkMetadata("Your bill · DEALER");
 
 const tones: Record<"unpaid" | "part_paid" | "paid", BadgeTone> = {
   unpaid: "warning",
@@ -28,23 +27,18 @@ const tones: Record<"unpaid" | "part_paid" | "paid", BadgeTone> = {
 
 async function BuyerBill({ params }: { params: PageProps<"/o/[token]/bill">["params"] }) {
   const { token } = await params;
-  const order = await getOrderByToken(token);
-  const bill = order ? await getBillByToken(token, order.number) : null;
-  if (!order || !bill) {
+  const visitor = await currentOrderVisitor();
+  const order = await openOrder(token, visitor);
+  if (!order?.shown || !order.viewer) redirect(`/o/${encodeURIComponent(token)}`);
+  const bill = await openOrderBill(token, visitor);
+  if (!bill) {
     return (
       <StatusPage
-        title={order ? "There is no bill for this order yet" : "This order link is not valid"}
-        description={
-          order
-            ? `${order.storeName} has not issued a bill for this order yet.`
-            : "Check the link in your WhatsApp chat with the store."
-        }
+        title="There is no bill for this order yet"
+        description={`${order.storeName} has not issued a bill for this order yet.`}
       >
-        <Link
-          href={order ? `/o/${token}` : "/"}
-          className={buttonClasses({ variant: "secondary", size: "lg" })}
-        >
-          {order ? "Back to the order" : "Go to DEALER"}
+        <Link href={`/o/${token}`} className={buttonClasses({ variant: "secondary", size: "lg" })}>
+          Back to the order
         </Link>
       </StatusPage>
     );

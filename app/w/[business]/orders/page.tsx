@@ -148,6 +148,8 @@ function activityEntries(
       }
       case "customer_deleted":
         return { id: entry.id, text: `Customer details deleted${by}`, detail: null, when };
+      case "link_replaced":
+        return { id: entry.id, text: `Order link replaced${by}`, detail: null, when };
     }
   });
 }
