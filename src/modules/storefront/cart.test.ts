@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { priceLists } from "@/modules/pricing/schema";
-import { admin, createBusiness } from "@/test/tenancy";
+import { admin, createBusiness, createUser } from "@/test/tenancy";
 import { loadStoreCart } from "./cart";
 import { loadCartAction } from "./cart-actions";
 
@@ -104,6 +104,32 @@ describe("loadStoreCart", () => {
       freeDeliveryOver: 1_000_000,
       messageTemplate: null,
     });
+  });
+
+  it("prices for the chosen business only, and says whose prices they are", async () => {
+    const s = await store();
+    const approved = await buyerAt(s);
+    const plain = await createBusiness({ name: "Plain" });
+    await admin().execute(sql`insert into memberships (business_id, user_id, role)
+      values (${approved.businessId}, ${plain.userId}, 'staff')`);
+    const read = async () => {
+      const cart = await loadStoreCart(s.slug, [line(s.desk.variantId)]);
+      return [cart?.pricedFor, cart?.label, cart?.lines[0]?.unitPrice];
+    };
+    expect(await read()).toEqual([null, null, 20_000]);
+    session.userId = plain.userId;
+    // Not chosen yet: Retail, and nothing about the approved business.
+    const cart = await loadStoreCart(s.slug, [line(s.desk.variantId)]);
+    expect(await read()).toEqual([null, null, 20_000]);
+    expect(JSON.stringify(cart)).not.toContain("Reseller price");
+    session.buyingAs = approved.businessId;
+    expect(await read()).toEqual([approved.businessId, "Reseller price", 5_000]);
+    session.buyingAs = plain.businessId;
+    expect(await read()).toEqual([plain.businessId, null, 20_000]);
+    // Someone else's cookie value is ignored.
+    session.userId = (await createUser()).id;
+    session.buyingAs = approved.businessId;
+    expect(await read()).toEqual([null, null, 20_000]);
   });
 
   it("gives an approved buyer their list's prices, and a revoked one Retail", async () => {

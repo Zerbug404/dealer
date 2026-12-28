@@ -1,4 +1,5 @@
-import { MapPin, Package } from "lucide-react";
+import { MapPin, Package, UserRound } from "lucide-react";
+import Link from "next/link";
 import { logoUrl } from "@/lib/storage";
 import { businessTypeLabels } from "@/modules/accounts/business-types";
 import { productCountLabel, storeGreeting, whatsappChatLink } from "@/modules/storefront/rules";
@@ -58,6 +59,18 @@ export function StoreHeader({ store }: { store: StoreSummary }) {
         <div className="flex gap-2">
           <ContactOnWhatsApp store={store} className="min-w-0 flex-1 sm:flex-none" />
           <CartButton />
+          {/* The bottom bar's Account, for screens without that bar. The same for everyone, so
+              store pages don't depend on who is looking. */}
+          <div className="hidden lg:block">
+            <Link
+              href="/w"
+              prefetch={false}
+              className={buttonClasses({ variant: "ghost", size: "lg" })}
+            >
+              <UserRound aria-hidden strokeWidth={1.5} />
+              Account
+            </Link>
+          </div>
         </div>
       </div>
       <StoreNav slug={store.slug} offersTrade={store.offersTrade} />

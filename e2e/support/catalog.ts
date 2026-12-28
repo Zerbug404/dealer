@@ -160,6 +160,35 @@ export async function seedTradeAccess(
   }
 }
 
+/**
+ * Adds another business with the same members as an existing one, so one person belongs to
+ * several. Its WhatsApp number is its own.
+ */
+export async function seedAnotherBusiness(
+  memberOfSlug: string,
+  business: { name: string; slug: string; whatsapp: string },
+) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to seed a business.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const [made] = await sql<{ id: string }[]>`
+      insert into businesses (slug, name, business_type, city, whatsapp)
+      values (${business.slug}, ${business.name}, 'retailer', 'Kandy', ${business.whatsapp})
+      returning id`;
+    await sql`insert into price_lists (business_id, name, label, is_retail)
+      values (${made!.id}, 'Retail', 'Retail', true)`;
+    const members = await sql`
+      insert into memberships (business_id, user_id, role)
+      select ${made!.id}, m.user_id, m.role from memberships m
+      join businesses b on b.id = m.business_id where b.slug = ${memberOfSlug}
+      returning user_id`;
+    if (members.length === 0) throw new Error(`No members of ${memberOfSlug}`);
+  } finally {
+    await sql.end();
+  }
+}
+
 /** Revokes a buyer's approved trade access, as the seller's Customers page does. */
 export async function revokeTradeAccess(storeSlug: string, buyerSlug: string) {
   const url = process.env.DATABASE_ADMIN_URL;
