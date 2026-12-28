@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { withBusiness, type BusinessContext } from "@/lib/tenancy";
 import type { Transaction } from "@/lib/db";
 import { moneyForExport } from "@/lib/money";
@@ -254,6 +254,23 @@ export function productTotals(businessId: string, userId: string): Promise<Produ
       low: Number(row?.low ?? 0),
       out: Number(row?.out ?? 0),
     };
+  });
+}
+
+/** How many products buyers can see are marked as featured. */
+export function countFeaturedProducts(businessId: string, userId: string): Promise<number> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const [row] = await tx
+      .select({ count: count() })
+      .from(products)
+      .where(
+        and(
+          eq(products.businessId, businessId),
+          eq(products.featured, true),
+          eq(products.status, "active"),
+        ),
+      );
+    return row?.count ?? 0;
   });
 }
 

@@ -9,9 +9,19 @@ import { publicStorePath, storePath } from "@/lib/store-path";
  * Store tabs on computers; phones and tablets have the bottom bar. Only pages that exist
  * are listed, and Categories only while no category column shows them already.
  */
-export function StoreNav({ slug, categories }: { slug: string; categories: boolean }) {
-  const pathname = publicStorePath(usePathname());
+export function StoreNav({
+  slug,
+  categories,
+  home = false,
+}: {
+  slug: string;
+  categories: boolean;
+  /** Shown as the store's home, whatever the address: the preview in the workspace. */
+  home?: boolean;
+}) {
+  const here = publicStorePath(usePathname());
   const base = storePath(slug);
+  const pathname = home ? base : here;
   const items = [
     { href: base, label: "Home", active: pathname === base },
     ...["products", ...(categories ? ["categories"] : []), "about"].map((page) => ({

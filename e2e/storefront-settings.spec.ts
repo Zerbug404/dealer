@@ -197,3 +197,55 @@ test("unsaved changes stay in view and are not lost without asking", async ({
   await expect(page).not.toHaveURL(new RegExp(`/w/${slug}/storefront$`));
   await expect(question).toHaveCount(0);
 });
+
+test("the storefront page leads to every store setting and previews unsaved changes", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Preview Owner"), baseURL!);
+  const slug = uniqueSlug("preview");
+  await createBusiness(page, "Preview Traders", slug);
+  await seedProducts(slug, [{ name: "Tea tray", sku: "TEA-1", price: 125_000 }]);
+  await page.goto(`/w/${slug}/storefront`);
+
+  for (const [title, path] of [
+    ["Logo, name and description", "settings"],
+    ["WhatsApp and city", "settings"],
+    ["Categories", "products/categories"],
+    ["Featured products", "products"],
+    ["Price lists for business buyers", "price-lists"],
+    ["Pickup and delivery", "checkout"],
+  ]) {
+    await expect(page.getByRole("main").getByRole("link", { name: title })).toHaveAttribute(
+      "href",
+      `/w/${slug}/${path}`,
+    );
+  }
+  await expect(page.getByText("Preview Traders, no logo or description yet")).toBeVisible();
+
+  // The preview follows the form before anything is saved.
+  const phone = page.frameLocator('iframe[title="Store preview, phone"]');
+  await expect(phone.getByText("Tea tray")).toBeVisible();
+  await page.getByLabel("Announcement text").fill("Closed for Vesak");
+  await expect(phone.getByText("Closed for Vesak")).toBeVisible();
+  await page.getByText("Blue", { exact: true }).click();
+  await expect(phone.locator('[data-accent="blue"]')).toHaveCount(1);
+  await page.getByRole("checkbox", { name: /^New arrivals/ }).uncheck();
+  await expect(phone.getByText("Tea tray")).toHaveCount(0);
+  // The tabs belong to the computer layout.
+  await expect(phone.getByText("Products", { exact: true }).first()).toBeHidden();
+  await page.getByRole("button", { name: "Computer" }).click();
+  const computer = page.frameLocator('iframe[title="Store preview, computer"]');
+  await expect(computer.getByText("Products", { exact: true }).first()).toBeVisible();
+  await expectAccessible(page);
+
+  // On a phone it opens from the save bar.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Preview" });
+  await expect(panel.frameLocator("iframe").getByText("Closed for Vesak")).toBeVisible();
+  await expectAccessible(page);
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByLabel("Announcement text")).toHaveValue("Closed for Vesak");
+});

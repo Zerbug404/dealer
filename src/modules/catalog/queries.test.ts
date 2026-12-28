@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { admin, createBusiness } from "@/test/tenancy";
-import { listCategoryOptions, listProducts, productNames, productTotals } from "./queries";
+import {
+  countFeaturedProducts,
+  listCategoryOptions,
+  listProducts,
+  productNames,
+  productTotals,
+} from "./queries";
 import { parseProductListQuery } from "./rules";
 import { categories, products, productVariants } from "./schema";
 
@@ -179,6 +185,24 @@ describe("productTotals", () => {
       low: 0,
       out: 0,
     });
+  });
+});
+
+describe("countFeaturedProducts", () => {
+  it("counts only this business's featured products that buyers can see", async () => {
+    const a = await createBusiness();
+    const b = await createBusiness();
+    await admin()
+      .insert(products)
+      .values([
+        { businessId: a.businessId, name: "Shown", featured: true },
+        { businessId: a.businessId, name: "Hidden", featured: true, status: "hidden" },
+        { businessId: a.businessId, name: "Plain" },
+        { businessId: b.businessId, name: "Theirs", featured: true },
+        { businessId: b.businessId, name: "Theirs too", featured: true },
+      ]);
+    expect(await countFeaturedProducts(a.businessId, a.userId)).toBe(1);
+    await expect(countFeaturedProducts(b.businessId, a.userId)).rejects.toThrow();
   });
 });
 
