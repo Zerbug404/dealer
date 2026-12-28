@@ -120,6 +120,7 @@ export default function PrivacyPage() {
           <li>Supabase, for the database, sign-in and file storage, in Singapore;</li>
           <li>Google, for sign-in;</li>
           <li>Vercel, for hosting the website;</li>
+          <li>Hostinger, for emails you send to our support address;</li>
           <li>
             Cloudflare, to check at checkout that a guest is a person. It sees your internet address
             and details of your browser, and also uses them to improve that check;
