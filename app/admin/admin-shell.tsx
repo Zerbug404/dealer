@@ -18,7 +18,7 @@ const levelLabels: Record<AdminLevel, string> = {
   restricted: "Restricted admin",
 };
 
-/** Finds any business from any page. Phones use the search on the Businesses page. */
+/** Finds any business from any other page. Phones use the search on the Businesses page. */
 function AdminSearch() {
   return (
     <form
@@ -37,8 +37,8 @@ function AdminSearch() {
       <Input
         name="q"
         type="search"
-        aria-label="Find a business or owner"
-        placeholder="Find a business or owner"
+        aria-label="Name, store address or owner email"
+        placeholder="Name, store address or owner email"
         className="pl-10"
       />
     </form>
@@ -73,7 +73,7 @@ export function AdminShell({
       )}
       topBar={
         <>
-          <AdminSearch />
+          {pathname === "/admin/businesses" ? null : <AdminSearch />}
           <span aria-hidden className="hidden flex-1 lg:block" />
           <UserMenu
             user={user}

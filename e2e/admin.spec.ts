@@ -86,7 +86,7 @@ for (const width of [360, 1440]) {
       await main.getByRole("searchbox", { name: "Search" }).fill(slug);
       await main.getByRole("button", { name: "Search" }).click();
     } else {
-      await page.getByRole("searchbox", { name: "Find a business or owner" }).fill(slug);
+      await page.getByRole("searchbox", { name: "Name, store address or owner email" }).fill(slug);
       await page.keyboard.press("Enter");
     }
     await expect(main.getByText("Showing 1–1 of 1 business")).toBeVisible();
