@@ -29,7 +29,7 @@ export function GuestList({
   guests: GuestItem[];
 }) {
   return (
-    <Card className="max-w-3xl">
+    <Card>
       {guests.length === 0 ? (
         <EmptyState
           icon={User}

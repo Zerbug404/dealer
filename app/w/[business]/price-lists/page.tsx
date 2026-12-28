@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { listPriceLists } from "@/modules/pricing/price-lists";
 import { countBuyersByList } from "@/modules/pricing/trade-customers";
-import { Skeleton } from "@/ui/skeleton";
+import { PageSkeleton } from "@/ui/page";
 import { loadSellerWorkspace } from "../workspace";
 import { PriceListManager } from "./price-list-manager";
 
@@ -31,23 +31,7 @@ async function PriceLists({
 }
 
 function PriceListsSkeleton() {
-  return (
-    <div
-      className="flex flex-col gap-6"
-      role="status"
-      aria-busy="true"
-      aria-label="Loading price lists"
-    >
-      <div className="flex max-w-3xl flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-9 w-44" />
-          <Skeleton className="h-5 w-96 max-w-full" />
-        </div>
-        <Skeleton className="h-10 w-36 rounded-md" />
-      </div>
-      <Skeleton className="h-72 w-full max-w-3xl rounded-lg" />
-    </div>
-  );
+  return <PageSkeleton label="Loading price lists" action />;
 }
 
 export default function PriceListsPage(props: PageProps<"/w/[business]/price-lists">) {

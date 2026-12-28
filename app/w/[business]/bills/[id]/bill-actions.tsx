@@ -43,7 +43,7 @@ export function BillActions({
   };
 
   return (
-    <div className="flex flex-col-reverse gap-3 sm:flex-row">
+    <>
       <a
         href={`/w/${slug}/bills/${billId}/pdf`}
         download
@@ -66,6 +66,6 @@ export function BillActions({
           {pending ? "Opening WhatsApp" : "Send on WhatsApp"}
         </Button>
       ) : null}
-    </div>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { formatMoney } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
@@ -6,12 +6,12 @@ import { purchasesPageSize, type Purchase } from "@/modules/orders/order-link";
 import { buttonClasses } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
+import { Pager } from "@/ui/pager";
+import { RowList, rowLinkClasses, Table, TableBody, TableHead, TableRow, Td, Th } from "@/ui/table";
 import { OrderStatusBadge } from "./order-status-badge";
 
 // The list of orders a buyer placed: a business's Purchases and a person's own purchases.
 // Each opens the buyer's order page.
-
-const count = new Intl.NumberFormat("en-GB");
 
 /** The page number in the address, or 1 for anything else. */
 export function purchasesPageParam(value: string | string[] | undefined): number {
@@ -19,56 +19,21 @@ export function purchasesPageParam(value: string | string[] | undefined): number
   return Number.isInteger(page) && page >= 1 && page <= 2000 ? page : 1;
 }
 
-function PageLink({
-  path,
-  page,
-  direction,
-}: {
-  path: string;
-  page: number;
-  direction: "previous" | "next";
-}) {
-  const Icon = direction === "next" ? ChevronRight : ChevronLeft;
-  const target = direction === "next" ? page + 1 : page - 1;
-  return (
-    <Link
-      href={target === 1 ? path : `${path}?page=${target}`}
-      aria-label={direction === "next" ? "Next page" : "Previous page"}
-      className={buttonClasses({ variant: "secondary", className: "w-touch px-0 sm:w-10" })}
-    >
-      <Icon aria-hidden strokeWidth={1.5} />
-    </Link>
-  );
-}
-
 function PurchaseTable({ purchases, timeZone }: { purchases: Purchase[]; timeZone: string }) {
   return (
     <>
-      <table className="hidden w-full text-left lg:table">
-        <caption className="sr-only">Purchases</caption>
-        <thead className="border-b border-border bg-bg text-small font-medium text-text-secondary">
-          <tr>
-            <th scope="col" className="py-3 pr-3 pl-5 font-medium">
-              Order
-            </th>
-            <th scope="col" className="px-3 py-3 font-medium">
-              Store
-            </th>
-            <th scope="col" className="px-3 py-3 font-medium">
-              Placed
-            </th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">
-              Total
-            </th>
-            <th scope="col" className="py-3 pr-5 pl-3 font-medium">
-              Status
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border text-body text-text">
+      <Table caption="Purchases">
+        <TableHead>
+          <Th>Order</Th>
+          <Th>Store</Th>
+          <Th>Placed</Th>
+          <Th numeric>Total</Th>
+          <Th>Status</Th>
+        </TableHead>
+        <TableBody>
           {purchases.map((purchase) => (
-            <tr key={purchase.token} className="h-14 hover:bg-bg">
-              <td className="py-2 pr-3 pl-5">
+            <TableRow key={purchase.token}>
+              <Td>
                 <Link
                   href={`/o/${purchase.token}`}
                   prefetch={false}
@@ -76,27 +41,23 @@ function PurchaseTable({ purchases, timeZone }: { purchases: Purchase[]; timeZon
                 >
                   {purchase.number}
                 </Link>
-              </td>
-              <td className="px-3 py-2">{purchase.storeName}</td>
-              <td className="px-3 py-2 text-text-secondary">
+              </Td>
+              <Td>{purchase.storeName}</Td>
+              <Td className="text-text-secondary">
                 {formatDateTime(purchase.submittedAt, timeZone)}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatMoney(purchase.total)}</td>
-              <td className="py-2 pr-5 pl-3">
+              </Td>
+              <Td numeric>{formatMoney(purchase.total)}</Td>
+              <Td>
                 <OrderStatusBadge status={purchase.status} />
-              </td>
-            </tr>
+              </Td>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-      <ul className="divide-y divide-border lg:hidden">
+        </TableBody>
+      </Table>
+      <RowList>
         {purchases.map((purchase) => (
           <li key={purchase.token}>
-            <Link
-              href={`/o/${purchase.token}`}
-              prefetch={false}
-              className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-bg"
-            >
+            <Link href={`/o/${purchase.token}`} prefetch={false} className={rowLinkClasses}>
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="text-body text-text">{purchase.storeName}</span>
                 <span className="text-small text-text-secondary">
@@ -115,7 +76,7 @@ function PurchaseTable({ purchases, timeZone }: { purchases: Purchase[]; timeZon
             </Link>
           </li>
         ))}
-      </ul>
+      </RowList>
     </>
   );
 }
@@ -136,10 +97,8 @@ export function PurchaseList({
   timeZone: string;
   emptyDescription: string;
 }) {
-  const pages = Math.max(1, Math.ceil(total / purchasesPageSize));
-  const first = (page - 1) * purchasesPageSize + 1;
   return (
-    <Card className="max-w-5xl overflow-hidden">
+    <Card className="overflow-hidden">
       {purchases.length === 0 ? (
         total === 0 && page === 1 ? (
           <EmptyState icon={ShoppingBag} title="No purchases yet" description={emptyDescription} />
@@ -158,16 +117,15 @@ export function PurchaseList({
       ) : (
         <>
           <PurchaseTable purchases={purchases} timeZone={timeZone} />
-          {pages > 1 ? (
-            <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-3 sm:px-5">
-              <span className="mr-auto text-body text-text-secondary tabular-nums">
-                {count.format(first)}–{count.format(first + purchases.length - 1)} of{" "}
-                {count.format(total)}
-              </span>
-              {page > 1 ? <PageLink path={path} page={page} direction="previous" /> : null}
-              {page < pages ? <PageLink path={path} page={page} direction="next" /> : null}
-            </div>
-          ) : null}
+          <Pager
+            page={page}
+            pageSize={purchasesPageSize}
+            shown={purchases.length}
+            total={total}
+            one="purchase"
+            many="purchases"
+            hrefFor={(target) => (target === 1 ? path : `${path}?page=${target}`)}
+          />
         </>
       )}
     </Card>

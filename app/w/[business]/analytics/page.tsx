@@ -16,6 +16,7 @@ import { buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { DailyChart } from "@/ui/chart";
 import { EmptyState } from "@/ui/empty-state";
+import { Page, PageHeader, PageSkeleton } from "@/ui/page";
 import { Skeleton } from "@/ui/skeleton";
 import { RangePicker } from "../range-picker";
 import { loadSellerWorkspace } from "../workspace";
@@ -94,16 +95,14 @@ async function Analytics({
   const widest = Math.max(1, ...funnelSteps.map((step) => funnel[step.kind]));
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-title font-semibold text-text">Analytics</h1>
-          <p className="text-body text-text-secondary">
-            How shoppers moved through your store in the last {days} days.
-          </p>
-        </div>
-        <RangePicker days={days} hrefFor={(option) => analyticsHref(business.slug, option)} />
-      </div>
+    <Page>
+      <PageHeader
+        title="Analytics"
+        description={`How shoppers moved through your store in the last ${days} days.`}
+        actions={
+          <RangePicker days={days} hrefFor={(option) => analyticsHref(business.slug, option)} />
+        }
+      />
 
       {anything ? (
         <>
@@ -204,25 +203,16 @@ async function Analytics({
           />
         </Card>
       )}
-    </div>
+    </Page>
   );
 }
 
 function AnalyticsSkeleton() {
   return (
-    <div
-      className="flex flex-col gap-6"
-      role="status"
-      aria-busy="true"
-      aria-label="Loading analytics"
-    >
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-5 w-96 max-w-full" />
-      </div>
+    <PageSkeleton label="Loading analytics" action>
       <Skeleton className="h-96 w-full rounded-lg" />
       <Skeleton className="h-80 w-full rounded-lg" />
-    </div>
+    </PageSkeleton>
   );
 }
 

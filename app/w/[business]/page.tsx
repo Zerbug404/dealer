@@ -46,6 +46,7 @@ import { productTotals } from "@/modules/catalog/queries";
 import { hasTradePriceList } from "@/modules/pricing/price-lists";
 import { buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
+import { Page, PageHeader, PageSkeleton } from "@/ui/page";
 import { Skeleton } from "@/ui/skeleton";
 import { storeDomain } from "@/lib/site";
 import { getCheckoutSettings } from "@/modules/orders/checkout";
@@ -72,7 +73,7 @@ function SetupChecklist({ steps }: { steps: SetupStep[] }) {
   const remaining = steps.filter((step) => !step.done).length;
   if (remaining === 0) return null;
   return (
-    <Card id="setup" className="max-w-2xl scroll-mt-24">
+    <Card id="setup" className="max-w-3xl scroll-mt-24">
       <CardHeader
         title="Set up your business"
         description={
@@ -276,7 +277,7 @@ async function Overview({
 
   const checklist = <SetupChecklist steps={steps} />;
   const quickActions = (
-    <Card className={totals.anyOrders ? "self-start" : "max-w-2xl"}>
+    <Card className={totals.anyOrders ? "self-start" : "max-w-3xl"}>
       <CardHeader title="Quick actions" />
       <CardBody>
         <ul className="flex flex-wrap gap-3">
@@ -326,25 +327,23 @@ async function Overview({
     </Card>
   );
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-title font-semibold text-text">
-            {firstName ? `${hello}, ${firstName}` : hello}
-          </h1>
-          <p className="text-body text-text-secondary">
-            {totals.anyOrders
-              ? `${business.name} over the last ${days} days.`
-              : `This is the workspace for ${business.name}.`}
-          </p>
-        </div>
-        {totals.anyOrders ? (
-          <RangePicker
-            days={days}
-            hrefFor={(option) => overviewHref(business.slug, option, chart)}
-          />
-        ) : null}
-      </div>
+    <Page>
+      <PageHeader
+        title={firstName ? `${hello}, ${firstName}` : hello}
+        description={
+          totals.anyOrders
+            ? `${business.name} over the last ${days} days.`
+            : `This is the workspace for ${business.name}.`
+        }
+        actions={
+          totals.anyOrders ? (
+            <RangePicker
+              days={days}
+              hrefFor={(option) => overviewHref(business.slug, option, chart)}
+            />
+          ) : null
+        }
+      />
 
       <StoreOpeningCard
         slug={business.slug}
@@ -528,7 +527,7 @@ async function Overview({
 
       {totals.anyOrders ? checklist : null}
 
-      <Card className="max-w-2xl">
+      <Card className="max-w-3xl">
         <CardHeader title="Your store" />
         <CardBody>
           <dl className="grid gap-5 sm:grid-cols-2">
@@ -554,22 +553,13 @@ async function Overview({
           </dl>
         </CardBody>
       </Card>
-    </div>
+    </Page>
   );
 }
 
 function OverviewSkeleton() {
   return (
-    <div
-      className="flex flex-col gap-6"
-      role="status"
-      aria-busy="true"
-      aria-label="Loading overview"
-    >
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-72 max-w-full" />
-        <Skeleton className="h-5 w-56" />
-      </div>
+    <PageSkeleton label="Loading overview" action>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         {[0, 1, 2, 3].map((key) => (
           <Skeleton key={key} className="h-24 rounded-lg" />
@@ -583,7 +573,7 @@ function OverviewSkeleton() {
         <Skeleton className="h-80 rounded-lg" />
         <Skeleton className="h-80 rounded-lg" />
       </div>
-    </div>
+    </PageSkeleton>
   );
 }
 

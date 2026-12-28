@@ -1,14 +1,18 @@
 import { emailConfigured } from "@/lib/email";
+import { PageHeader } from "@/ui/page";
 import { TabNav } from "@/ui/tab-nav";
 
+type SettingsTab = "business" | "bills" | "team" | "notifications";
+
+const descriptions: Record<SettingsTab, string> = {
+  business: "Your logo and business details.",
+  bills: "What your bills say and how they are numbered.",
+  team: "Owners can change everything. Staff manage products and orders.",
+  notifications: "The emails DEALER sends you.",
+};
+
 /** The Settings title and its tabs, for an owner of a business that sells. */
-export function SettingsHeader({
-  slug,
-  tab,
-}: {
-  slug: string;
-  tab: "business" | "bills" | "team" | "notifications";
-}) {
+export function SettingsHeader({ slug, tab }: { slug: string; tab: SettingsTab }) {
   const base = `/w/${slug}`;
   const tabs = [
     { key: "business", label: "Business", href: `${base}/settings` },
@@ -22,7 +26,7 @@ export function SettingsHeader({
   ];
   return (
     <>
-      <h1 className="text-title font-semibold text-text">Settings</h1>
+      <PageHeader title="Settings" description={descriptions[tab]} />
       <TabNav
         label="Settings pages"
         tabs={tabs.map(({ key, label, href }) => ({ label, href, active: key === tab }))}

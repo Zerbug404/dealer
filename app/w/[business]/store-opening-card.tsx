@@ -55,7 +55,7 @@ export function StoreOpeningCard({
       }
     : states[state];
   return (
-    <Card id="store-opening" tabIndex={-1} className="max-w-2xl scroll-mt-24">
+    <Card id="store-opening" tabIndex={-1} className="max-w-3xl scroll-mt-24">
       <CardHeader
         title={words.title}
         description={words.text}

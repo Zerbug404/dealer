@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getBillingSettings } from "@/modules/billing/settings";
 import { Card, CardBody, CardHeader } from "@/ui/card";
+import { Page, PageColumn } from "@/ui/page";
 import { loadSellerWorkspace } from "../../workspace";
 import { BillingForm } from "../billing-form";
 import { SettingsHeader } from "../settings-header";
@@ -19,18 +20,20 @@ async function BillSettings({ params }: Pick<Props, "params">) {
   if (role !== "owner") notFound();
   const billing = await getBillingSettings(business.id, user.id);
   return (
-    <div className="flex flex-col gap-6">
+    <Page>
       <SettingsHeader slug={business.slug} tab="bills" />
-      <Card className="max-w-3xl">
-        <CardHeader
-          title="Billing"
-          description="Bills show your legal name (or business name), address and WhatsApp number from the Business tab."
-        />
-        <CardBody>
-          <BillingForm slug={business.slug} initial={billing} />
-        </CardBody>
-      </Card>
-    </div>
+      <PageColumn>
+        <Card>
+          <CardHeader
+            title="Billing"
+            description="Bills show your legal name (or business name), address and WhatsApp number from the Business tab."
+          />
+          <CardBody>
+            <BillingForm slug={business.slug} initial={billing} />
+          </CardBody>
+        </Card>
+      </PageColumn>
+    </Page>
   );
 }
 

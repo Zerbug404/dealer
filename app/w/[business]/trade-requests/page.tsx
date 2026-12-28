@@ -8,7 +8,7 @@ import { countOrderCustomers } from "@/modules/orders/order-customers";
 import { listPriceLists } from "@/modules/pricing/price-lists";
 import { countCustomers } from "@/modules/pricing/trade-customers";
 import { listTradeRequests } from "@/modules/pricing/trade-requests";
-import { Skeleton } from "@/ui/skeleton";
+import { Page, PageSkeleton } from "@/ui/page";
 import { CustomersHeader } from "../customers/customers-header";
 import { loadSellerWorkspace } from "../workspace";
 import { TradeRequestList } from "./trade-request-list";
@@ -31,7 +31,7 @@ async function TradeRequests({
     countOrderCustomers(business.id, user.id),
   ]);
   return (
-    <div className="flex flex-col gap-6">
+    <Page>
       <CustomersHeader
         slug={business.slug}
         tab="requests"
@@ -57,26 +57,12 @@ async function TradeRequests({
           requestedAt: formatDateTime(request.requestedAt, business.timeZone),
         }))}
       />
-    </div>
+    </Page>
   );
 }
 
 function TradeRequestsSkeleton() {
-  return (
-    <div
-      className="flex flex-col gap-6"
-      role="status"
-      aria-busy="true"
-      aria-label="Loading trade requests"
-    >
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-5 w-96 max-w-full" />
-      </div>
-      <Skeleton className="h-touch w-96 max-w-full rounded-md" />
-      <Skeleton className="h-72 w-full max-w-3xl rounded-lg" />
-    </div>
-  );
+  return <PageSkeleton label="Loading trade requests" action tabs />;
 }
 
 export default function TradeRequestsPage(props: PageProps<"/w/[business]/trade-requests">) {
