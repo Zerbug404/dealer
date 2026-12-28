@@ -88,6 +88,7 @@
   --spacing-store-bar: 4rem;
   --spacing-store-column: calc(100dvh - 7rem);
   --spacing-safe-bottom: env(safe-area-inset-bottom);
+  --spacing-above-bar: calc(var(--spacing-bottom-bar) + var(--spacing-safe-bottom));
 
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --animate-fade-in: fade-in 200ms var(--ease-out);
@@ -164,6 +165,10 @@
   /* The same for the store bar, when focus moves up a page. */
   html:has([data-store-bar]) {
     scroll-padding-top: calc(var(--spacing-store-bar) + 1rem);
+  }
+  /* The same for the save bar of a form, above the bottom bar where there is one. */
+  html:has([data-save-bar]) {
+    scroll-padding-bottom: calc(var(--spacing-bottom-bar) * 5 + var(--spacing-safe-bottom));
   }
   [data-accent="green"] {
     --color-accent: #087f4f;

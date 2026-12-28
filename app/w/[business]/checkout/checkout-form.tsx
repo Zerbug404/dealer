@@ -20,6 +20,7 @@ import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
 import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
+import { SaveForm } from "@/ui/save-form";
 import { Badge } from "@/ui/badge";
 import { useToast } from "@/ui/toast";
 import { MessagePreview } from "./message-preview";
@@ -29,6 +30,8 @@ type Props = {
   storeName: string;
   defaultPrefix: string;
   initial: CheckoutSettings;
+  /** The owner has saved this page before. */
+  everSaved: boolean;
 };
 
 /** The required message parts, with the names owners read. */
@@ -46,6 +49,16 @@ function listWords(words: string[]): string {
     : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
+/** What the owner typed or chose. */
+type Values = {
+  prefix: string;
+  pickup: boolean;
+  delivery: boolean;
+  fee: string;
+  freeOver: string;
+  template: string;
+};
+
 type FieldName = NonNullable<Extract<CheckoutSettingsResult, { ok: false }>["field"]>;
 
 /** Rupees for an input, without "Rs" or thousands separators: 35000 -> "350". */
@@ -58,15 +71,23 @@ function rupees(cents: number | null): string {
 }
 
 /** Order numbers, delivery and the WhatsApp message, saved together. */
-export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props) {
-  const [prefix, setPrefix] = useState(initial.orderPrefix ?? "");
-  const [pickup, setPickup] = useState(initial.pickup);
-  const [delivery, setDelivery] = useState(initial.delivery);
-  const [fee, setFee] = useState(rupees(initial.delivery ? initial.deliveryFee : null));
-  const [freeOver, setFreeOver] = useState(rupees(initial.freeDeliveryOver));
-  const [template, setTemplate] = useState(initial.messageTemplate);
-  // What buyers send now: the last template the server accepted.
-  const [savedTemplate, setSavedTemplate] = useState(initial.messageTemplate);
+export function CheckoutForm({ slug, storeName, defaultPrefix, initial, everSaved }: Props) {
+  const [first, setFirst] = useState(!everSaved);
+  // What buyers get now: the last values the server accepted.
+  const [saved, setSaved] = useState<Values>(() => ({
+    prefix: initial.orderPrefix ?? "",
+    pickup: initial.pickup,
+    delivery: initial.delivery,
+    fee: rupees(initial.delivery ? initial.deliveryFee : null),
+    freeOver: rupees(initial.freeDeliveryOver),
+    template: initial.messageTemplate,
+  }));
+  const [values, setValues] = useState(saved);
+  const set = (change: Partial<Values>) => setValues((current) => ({ ...current, ...change }));
+  const { prefix, pickup, delivery, fee, freeOver, template } = values;
+  const unsaved = (Object.keys(values) as (keyof Values)[]).some(
+    (field) => values[field] !== saved[field],
+  );
   const [error, setError] = useState<{ message: string; field?: FieldName } | null>(null);
   const [pending, startTransition] = useTransition();
   const toast = useToast();
@@ -101,7 +122,8 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
         messageTemplate: template,
       }).catch(() => null);
       if (result?.ok) {
-        setSavedTemplate(cleanTemplate(template));
+        setSaved(values);
+        setFirst(false);
         toast({ tone: "success", title: "Checkout saved" });
         return;
       }
@@ -117,12 +139,19 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
   }
 
   return (
-    <form
-      className="flex max-w-3xl flex-col gap-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save();
+    <SaveForm
+      label="Checkout settings"
+      saveLabel="Save checkout"
+      unsaved={unsaved}
+      first={first}
+      pending={pending}
+      error={error && !error.field ? error.message : null}
+      onSave={save}
+      onUndo={() => {
+        setValues(saved);
+        setError(null);
       }}
+      className="max-w-3xl"
     >
       <Card>
         <CardHeader
@@ -140,7 +169,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
           >
             <Input
               value={prefix}
-              onChange={(event) => setPrefix(event.target.value)}
+              onChange={(event) => set({ prefix: event.target.value })}
               placeholder={defaultPrefix}
               maxLength={6}
               autoComplete="off"
@@ -163,7 +192,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
               description="Buyers collect the order from you."
               checked={pickup}
               aria-invalid={fieldError("pickup") ? true : undefined}
-              onChange={(event) => setPickup(event.target.checked)}
+              onChange={(event) => set({ pickup: event.target.checked })}
             />
             <Checkbox
               id="checkout-delivery"
@@ -171,7 +200,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
               description="Buyers give an address and you deliver."
               checked={delivery}
               aria-invalid={fieldError("pickup") ? true : undefined}
-              onChange={(event) => setDelivery(event.target.checked)}
+              onChange={(event) => set({ delivery: event.target.checked })}
             />
             {fieldError("pickup") ? (
               <p id="checkout-pickup-error" role="alert" className="text-small text-danger">
@@ -189,7 +218,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
               >
                 <Input
                   value={fee}
-                  onChange={(event) => setFee(event.target.value)}
+                  onChange={(event) => set({ fee: event.target.value })}
                   inputMode="decimal"
                   placeholder="0"
                   autoComplete="off"
@@ -203,7 +232,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
               >
                 <Input
                   value={freeOver}
-                  onChange={(event) => setFreeOver(event.target.value)}
+                  onChange={(event) => set({ freeOver: event.target.value })}
                   inputMode="decimal"
                   autoComplete="off"
                 />
@@ -243,7 +272,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
           >
             <Textarea
               value={template}
-              onChange={(event) => setTemplate(event.target.value)}
+              onChange={(event) => set({ template: event.target.value })}
               rows={4}
               maxLength={maxTemplateLength}
             />
@@ -261,7 +290,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
                 <p className="text-small font-medium text-text-secondary">
                   Add {listWords(missing)} to see your message. Until then buyers send
                 </p>
-                <MessagePreview text={checkoutMessage(savedTemplate, example)} />
+                <MessagePreview text={checkoutMessage(cleanTemplate(saved.template), example)} />
               </>
             )}
           </div>
@@ -270,7 +299,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => setTemplate(defaultMessageTemplate)}
+                onClick={() => set({ template: defaultMessageTemplate })}
               >
                 Use the default message
               </Button>
@@ -278,17 +307,6 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
           ) : null}
         </CardBody>
       </Card>
-
-      {error && !error.field ? (
-        <p role="alert" className="rounded-md bg-danger-bg px-4 py-3 text-body text-danger">
-          {error.message}
-        </p>
-      ) : null}
-      <div className="flex">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving" : "Save checkout"}
-        </Button>
-      </div>
-    </form>
+    </SaveForm>
   );
 }

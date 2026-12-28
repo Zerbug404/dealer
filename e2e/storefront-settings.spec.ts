@@ -118,3 +118,82 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await expect(page.getByLabel("Banner 1 button text")).toHaveValue("Shop lamps");
   await guestContext.close();
 });
+
+test("unsaved changes stay in view and are not lost without asking", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, await createUser("Careful Owner"), baseURL!);
+  const slug = uniqueSlug("unsaved");
+  await createBusiness(page, "Careful Traders", slug);
+  await seedProducts(slug, [{ name: "Ledger book", sku: "LED-1", price: 45_000 }]);
+  await page.goto(`/w/${slug}`);
+  await page.getByRole("link", { name: "Style store" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Storefront" })).toBeVisible();
+  const text = page.getByLabel("Announcement text");
+  const save = page.getByRole("button", { name: "Save storefront" });
+  const question = page.getByRole("dialog", { name: "Leave without saving?" });
+  const checkoutTab = page.getByRole("link", { name: "Checkout", exact: true });
+
+  // The starting settings can be kept as they are, once.
+  await save.click();
+  await expect(save).toHaveCount(0);
+
+  // Undo takes a change back.
+  await text.fill("Closed on Monday");
+  await expect(save).toBeInViewport();
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Undo changes" }).click();
+  await expect(text).toHaveValue("");
+  await expect(save).toHaveCount(0);
+
+  // A link asks first, and keeps the text when the person stays.
+  await text.fill("Open late");
+  await checkoutTab.click();
+  await expect(question).toBeVisible();
+  await expect(question.getByRole("button", { name: "Keep editing" })).toBeFocused();
+  await expectAccessible(page);
+  await question.getByRole("button", { name: "Keep editing" }).click();
+  await expect(page).toHaveURL(new RegExp(`/w/${slug}/storefront$`));
+  await expect(text).toHaveValue("Open late");
+
+  // So does Back, as often as it is pressed.
+  for (let press = 0; press < 2; press += 1) {
+    await page.evaluate(() => window.history.back());
+    await expect(question.getByRole("button", { name: "Keep editing" })).toBeFocused();
+    // Escape in the same frame as the opening can come before the dialog listens for it.
+    await expect(async () => {
+      await page.keyboard.press("Escape");
+      await expect(question).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+    await expect(text).toHaveValue("Open late");
+  }
+
+  // And a result picked in the workspace search.
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").fill("Ledger");
+  await page.getByRole("option", { name: /Ledger book/ }).click();
+  await question.getByRole("button", { name: "Keep editing" }).click();
+  await expect(text).toHaveValue("Open late");
+  // The search is gone, so the form has the focus.
+  await expect(page.getByRole("form", { name: "Store design" })).toBeFocused();
+
+  // Leaving goes on to the page that was asked for, and Back returns in one step.
+  await checkoutTab.click();
+  await question.getByRole("button", { name: "Leave page" }).click();
+  await expect(page).toHaveURL(new RegExp(`/w/${slug}/checkout$`));
+  await page.getByLabel("Prefix").fill("CT");
+  await page.getByRole("link", { name: "Design", exact: true }).click();
+  await question.getByRole("button", { name: "Leave page" }).click();
+  await expect(page).toHaveURL(new RegExp(`/w/${slug}/storefront$`));
+  await expect(text).toHaveValue("");
+
+  // Once saved nothing is asked, and Back leaves the page.
+  await text.fill("Open late");
+  await save.click();
+  await expect(page.getByText("Not saved yet.", { exact: true })).toHaveCount(0);
+  await page.evaluate(() => window.history.back());
+  await expect(page).not.toHaveURL(new RegExp(`/w/${slug}/storefront$`));
+  await expect(question).toHaveCount(0);
+});

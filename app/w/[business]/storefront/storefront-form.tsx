@@ -19,13 +19,39 @@ import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
+import { SaveForm } from "@/ui/save-form";
 import { useToast } from "@/ui/toast";
 import { bannerLinkErrors, BannersCard } from "./banners-card";
 
-type Props = { slug: string; initial: StorefrontSettings };
+/** Whether nothing differs that a save would change. */
+function sameSettings(a: StorefrontSettings, b: StorefrontSettings): boolean {
+  return JSON.stringify(settingsKey(a)) === JSON.stringify(settingsKey(b));
+}
+
+/** The settings in a fixed order of fields, so two copies can be compared as text. */
+function settingsKey({ accent, announcement, sections, banners }: StorefrontSettings) {
+  return [
+    accent,
+    announcement,
+    sections.map(({ kind, enabled }) => [kind, enabled]),
+    banners.enabled,
+    // Phone pictures are left out: they save on their own.
+    banners.slides.map(({ path, alt, link, label }) => [path, alt, link, label]),
+  ];
+}
+
+type Props = {
+  slug: string;
+  initial: StorefrontSettings;
+  /** The owner has saved this page before. */
+  everSaved: boolean;
+};
 
 /** Accent colour, announcement, banners and home sections, saved together. */
-export function StorefrontForm({ slug, initial }: Props) {
+export function StorefrontForm({ slug, initial, everSaved }: Props) {
+  const [first, setFirst] = useState(!everSaved);
+  // What the store has now: the last version the server accepted.
+  const [saved, setSaved] = useState(initial);
   const [accent, setAccent] = useState<StoreAccent>(initial.accent);
   const [announcement, setAnnouncement] = useState(initial.announcement);
   const [sections, setSections] = useState<HomeSection[]>(initial.sections);
@@ -35,6 +61,8 @@ export function StorefrontForm({ slug, initial }: Props) {
   const [pending, startTransition] = useTransition();
   const [moved, setMoved] = useState("");
   const toast = useToast();
+  const values: StorefrontSettings = { accent, announcement, sections, banners };
+  const unsaved = !sameSettings(values, saved);
   const moveButtons = useRef(new Map<string, HTMLButtonElement | null>());
 
   function move(index: number, by: -1 | 1) {
@@ -54,6 +82,15 @@ export function StorefrontForm({ slug, initial }: Props) {
     }
   }
 
+  function undo() {
+    setAccent(saved.accent);
+    setAnnouncement(saved.announcement);
+    setSections(saved.sections);
+    setBanners(saved.banners);
+    setError(null);
+    setCheckBanners(false);
+  }
+
   function save() {
     setError(null);
     const broken = banners.slides.findIndex(
@@ -67,13 +104,11 @@ export function StorefrontForm({ slug, initial }: Props) {
       return;
     }
     startTransition(async () => {
-      const result = await saveStorefrontSettingsAction(slug, {
-        accent,
-        announcement,
-        sections,
-        banners,
-      }).catch(() => null);
+      const result = await saveStorefrontSettingsAction(slug, values).catch(() => null);
       if (result?.ok) {
+        setSaved(values);
+        setFirst(false);
+        setCheckBanners(false);
         toast({ tone: "success", title: "Storefront saved" });
       } else {
         setError(result?.error ?? "The storefront was not saved. Try again.");
@@ -82,12 +117,16 @@ export function StorefrontForm({ slug, initial }: Props) {
   }
 
   return (
-    <form
-      className="flex max-w-3xl flex-col gap-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save();
-      }}
+    <SaveForm
+      label="Store design"
+      saveLabel="Save storefront"
+      unsaved={unsaved}
+      first={first}
+      pending={pending}
+      error={error}
+      onSave={save}
+      onUndo={undo}
+      className="max-w-3xl"
     >
       <Card>
         <CardHeader
@@ -157,7 +196,13 @@ export function StorefrontForm({ slug, initial }: Props) {
         </CardBody>
       </Card>
 
-      <BannersCard slug={slug} banners={banners} onChange={setBanners} showErrors={checkBanners} />
+      <BannersCard
+        slug={slug}
+        banners={banners}
+        onChange={setBanners}
+        onStored={(stored) => setSaved((current) => ({ ...current, banners: stored }))}
+        showErrors={checkBanners}
+      />
 
       <Card>
         <CardHeader
@@ -222,17 +267,6 @@ export function StorefrontForm({ slug, initial }: Props) {
           </p>
         </CardBody>
       </Card>
-
-      {error ? (
-        <p role="alert" className="rounded-md bg-danger-bg px-4 py-3 text-body text-danger">
-          {error}
-        </p>
-      ) : null}
-      <div className="flex">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving" : "Save storefront"}
-        </Button>
-      </div>
-    </form>
+    </SaveForm>
   );
 }
