@@ -1,6 +1,5 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -11,12 +10,11 @@ import {
   useTransition,
   type Ref,
 } from "react";
-import { formatMoney, parseMoney } from "@/lib/money";
+import { parseMoney } from "@/lib/money";
 import { saveProductAction } from "@/modules/catalog/actions";
 import {
   describeChanges,
   draftOf,
-  emptyVariant,
   mergeDrafts,
   sameDraft,
   valuesOf,
@@ -28,10 +26,9 @@ import {
 import type { EditableProduct } from "@/modules/catalog/products";
 import type { CategoryOption } from "@/modules/catalog/queries";
 import type { PriceListRow } from "@/modules/pricing/price-lists";
-import { formatPercentOff, resolvePrices } from "@/modules/pricing/rules";
-import { generateSku, maxOptionsPerProduct, parseWholeNumber } from "@/modules/catalog/rules";
+import { generateSku, parseWholeNumber } from "@/modules/catalog/rules";
 import { suggestedUnit, unitName } from "@/modules/catalog/units";
-import { fieldErrors, maxVariantsPerProduct, productInput } from "@/modules/catalog/validation";
+import { fieldErrors, productInput } from "@/modules/catalog/validation";
 import { smallestOrderLine } from "@/modules/storefront/price-lines";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
@@ -42,6 +39,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { Select } from "@/ui/select";
 import { useToast } from "@/ui/toast";
 import { ProductImages } from "./product-images";
+import { ProductVariants } from "./product-variants";
 import { UnitOptions } from "./unit-options";
 
 type PanelProps = {
@@ -79,7 +77,7 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
   const [opened, setOpened] = useState(product);
   const [draft, setDraft] = useState<ProductDraft>(() => draftOf(product));
   const set = (change: Partial<ProductDraft>) => setDraft((current) => ({ ...current, ...change }));
-  const { optionNames, variants } = draft;
+  const { variants } = draft;
   const setVariants = (next: (current: VariantDraft[]) => VariantDraft[]) =>
     setDraft((current) => ({ ...current, variants: next(current.variants) }));
   // A category deleted meanwhile is no longer in the list, so the field shows none.
@@ -136,15 +134,12 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
     return () => window.removeEventListener("beforeunload", warn);
   }, [typed]);
 
-  const hasOptions = optionNames.length > 0;
-
-  const clearError = (path: string) =>
+  const clearErrors = (matches: (path: string) => boolean) =>
     setErrors((current) => {
-      if (!(path in current)) return current;
-      const { [path]: _cleared, ...rest } = current;
-      void _cleared;
-      return rest;
+      const left = Object.entries(current).filter(([path]) => !matches(path));
+      return left.length === Object.keys(current).length ? current : Object.fromEntries(left);
     });
+  const clearError = (path: string) => clearErrors((item) => item === path);
 
   const close = () => router.replace(closeHref, { scroll: false });
   /** Outside click, Escape, X and Cancel: asks first when something was typed. */
@@ -165,47 +160,6 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
     setErrors({});
     setFormError(null);
     focusNotice();
-  }
-
-  const updateVariant = (key: string, change: Partial<VariantDraft>) =>
-    setVariants((current) =>
-      current.map((variant) => (variant.key === key ? { ...variant, ...change } : variant)),
-    );
-
-  function renameOption(index: number, next: string) {
-    set({ optionNames: optionNames.map((item, i) => (i === index ? next : item)) });
-  }
-
-  function removeOption(index: number) {
-    const remaining = optionNames.filter((_, i) => i !== index);
-    set({ optionNames: remaining });
-    setVariants((current) => {
-      const next = current.map((variant) => ({
-        ...variant,
-        values: variant.values.filter((_, i) => i !== index),
-      }));
-      // Without options a product has exactly one variant.
-      return remaining.length === 0 ? next.slice(0, 1) : next;
-    });
-  }
-
-  function addOption() {
-    set({
-      optionNames: [...optionNames, optionNames.includes("Colour") ? "Style" : "Colour"],
-    });
-    setVariants((current) =>
-      current.map((variant) => ({ ...variant, values: [...variant.values, ""] })),
-    );
-  }
-
-  function toggleOptions(on: boolean) {
-    set({ optionNames: on ? ["Size"] : [] });
-    setVariants((current) =>
-      (on ? current : current.slice(0, 1)).map((variant) => ({
-        ...variant,
-        values: on ? [""] : [],
-      })),
-    );
   }
 
   function submit() {
@@ -264,11 +218,11 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
   }
 
   const fieldId = (path: string) => `${formId}-${path.replace(/\./g, "-")}`;
-  const variantError = (index: number, field: string) => errors[`variants.${index}.${field}`];
 
   return (
     <Dialog open onOpenChange={(open) => (open ? null : requestClose())}>
       <SidePanelContent
+        wide
         title={product ? "Edit product" : "Add product"}
         description={product ? product.name : "Details, options and Retail prices."}
         footer={
@@ -498,253 +452,18 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
             />
           </section>
 
-          <section className="flex flex-col gap-4" aria-labelledby={`${formId}-variants`}>
-            <div className="flex flex-col gap-1">
-              <h3 id={`${formId}-variants`} className="text-body font-semibold text-text">
-                {hasOptions ? "Variants" : "SKU, price and stock"}
-              </h3>
-              <p className="text-small text-text-secondary">
-                Retail prices in Rs. Leave stock empty if you do not track it.
-              </p>
-            </div>
-            <Checkbox
-              id={fieldId("hasOptions")}
-              label="This product has options"
-              description={
-                hasOptions && variants.length > 1
-                  ? `Unticking keeps only the first variant. The other ${variants.length - 1} are removed when you save.`
-                  : "For example sizes or colours, each with its own SKU and price."
-              }
-              checked={hasOptions}
-              aria-describedby={[
-                `${fieldId("hasOptions")}-description`,
-                ...(notes.optionNames ? [fieldId("optionNames-note")] : []),
-              ].join(" ")}
-              onChange={(event) => toggleOptions(event.target.checked)}
-            />
-            {notes.optionNames ? (
-              <p
-                id={fieldId("optionNames-note")}
-                className="text-small font-medium wrap-anywhere text-warning"
-              >
-                Options: {notes.optionNames}
-              </p>
-            ) : null}
-
-            {hasOptions ? (
-              <div className="flex flex-col gap-3">
-                {optionNames.map((option, index) => (
-                  <div key={index} className="flex items-end gap-2">
-                    <Field
-                      id={fieldId(`optionNames.${index}`)}
-                      label={`Option ${index + 1}`}
-                      error={errors[`optionNames.${index}`]}
-                      note={notes[`optionNames.${index}`]}
-                      className="flex-1"
-                    >
-                      <Input
-                        value={option}
-                        onChange={(event) => renameOption(index, event.target.value)}
-                        maxLength={30}
-                      />
-                    </Field>
-                    <Button
-                      variant="ghost"
-                      aria-label={`Remove option ${option || index + 1}`}
-                      className="w-touch px-0 sm:w-10"
-                      onClick={() => removeOption(index)}
-                    >
-                      <Trash2 aria-hidden strokeWidth={1.5} />
-                    </Button>
-                  </div>
-                ))}
-                {optionNames.length < maxOptionsPerProduct ? (
-                  <Button variant="secondary" className="self-start" onClick={addOption}>
-                    <Plus aria-hidden strokeWidth={1.5} />
-                    Add another option
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-
-            <ol className="flex flex-col gap-3">
-              {variants.map((variant, index) => {
-                const label = hasOptions
-                  ? variant.values.filter(Boolean).join(" / ") || `Variant ${index + 1}`
-                  : null;
-                return (
-                  <li
-                    key={variant.key}
-                    className={
-                      hasOptions
-                        ? "flex flex-col gap-4 rounded-lg border border-border p-4"
-                        : "flex flex-col gap-4"
-                    }
-                  >
-                    {hasOptions ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-body font-medium text-text">{label}</span>
-                        {variants.length > 1 ? (
-                          <Button
-                            variant="ghost"
-                            aria-label={`Remove ${label}`}
-                            className="w-touch px-0 sm:w-10"
-                            onClick={() =>
-                              setVariants((current) =>
-                                current.filter((item) => item.key !== variant.key),
-                              )
-                            }
-                          >
-                            <Trash2 aria-hidden strokeWidth={1.5} />
-                          </Button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {optionNames.map((option, optionIndex) => (
-                        <Field
-                          key={optionIndex}
-                          id={fieldId(`variants.${index}.option${optionIndex}`)}
-                          label={option || "Option"}
-                          error={
-                            variantError(index, `options.${option.trim()}`) ??
-                            variantError(index, "options")
-                          }
-                          note={notes[`${variant.key}.option${optionIndex}`]}
-                        >
-                          <Input
-                            value={variant.values[optionIndex] ?? ""}
-                            onChange={(event) =>
-                              updateVariant(variant.key, {
-                                values: variant.values.map((value, i) =>
-                                  i === optionIndex ? event.target.value : value,
-                                ),
-                              })
-                            }
-                            maxLength={50}
-                          />
-                        </Field>
-                      ))}
-                      <Field
-                        id={fieldId(`variants.${index}.sku`)}
-                        label="SKU"
-                        hint="Made from the name if left empty"
-                        error={variantError(index, "sku")}
-                        note={notes[`${variant.key}.sku`]}
-                      >
-                        <Input
-                          className="font-mono"
-                          value={variant.sku}
-                          onChange={(event) => {
-                            clearError(`variants.${index}.sku`);
-                            updateVariant(variant.key, { sku: event.target.value });
-                          }}
-                          maxLength={64}
-                        />
-                      </Field>
-                      <Field
-                        id={fieldId(`variants.${index}.barcode`)}
-                        label="Barcode"
-                        hint="Optional"
-                        error={variantError(index, "barcode")}
-                        note={notes[`${variant.key}.barcode`]}
-                      >
-                        <Input
-                          value={variant.barcode}
-                          onChange={(event) => {
-                            clearError(`variants.${index}.barcode`);
-                            updateVariant(variant.key, { barcode: event.target.value });
-                          }}
-                          maxLength={64}
-                        />
-                      </Field>
-                      <Field
-                        id={fieldId(`variants.${index}.retailPrice`)}
-                        label={`Price for one ${unit} (Rs)`}
-                        hint={smallestOrder(variant.price)}
-                        live
-                        error={variantError(index, "retailPrice")}
-                        note={notes[`${variant.key}.price`]}
-                      >
-                        <Input
-                          inputMode="decimal"
-                          className="tabular-nums"
-                          value={variant.price}
-                          onChange={(event) => {
-                            clearError(`variants.${index}.retailPrice`);
-                            updateVariant(variant.key, { price: event.target.value });
-                          }}
-                        />
-                      </Field>
-                      <Field
-                        id={fieldId(`variants.${index}.stockQty`)}
-                        label="Stock"
-                        hint="Optional"
-                        error={variantError(index, "stockQty")}
-                        note={notes[`${variant.key}.stock`]}
-                      >
-                        <Input
-                          inputMode="numeric"
-                          className="tabular-nums"
-                          value={variant.stock}
-                          onChange={(event) => {
-                            clearError(`variants.${index}.stockQty`);
-                            updateVariant(variant.key, { stock: event.target.value });
-                          }}
-                        />
-                      </Field>
-                      <Field
-                        id={fieldId(`variants.${index}.lowStockLevel`)}
-                        label="Low stock at"
-                        hint="Optional"
-                        error={variantError(index, "lowStockLevel")}
-                        note={notes[`${variant.key}.low`]}
-                      >
-                        <Input
-                          inputMode="numeric"
-                          className="tabular-nums"
-                          value={variant.low}
-                          onChange={(event) => {
-                            clearError(`variants.${index}.lowStockLevel`);
-                            updateVariant(variant.key, { low: event.target.value });
-                          }}
-                        />
-                      </Field>
-                    </div>
-                    {priceLists.length > 0 ? (
-                      <ListPrices
-                        lists={priceLists}
-                        unit={unit}
-                        draft={variant}
-                        fieldId={(listId) => fieldId(`variants.${index}.prices.${listId}`)}
-                        error={(listId) => variantError(index, `prices.${listId}`)}
-                        note={(listId) => notes[`${variant.key}.prices.${listId}`]}
-                        onChange={(listId, text) => {
-                          clearError(`variants.${index}.prices.${listId}`);
-                          updateVariant(variant.key, {
-                            prices: { ...variant.prices, [listId]: text },
-                          });
-                        }}
-                      />
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ol>
-
-            {hasOptions && variants.length < maxVariantsPerProduct ? (
-              <Button
-                variant="secondary"
-                className="self-start"
-                onClick={() =>
-                  setVariants((current) => [...current, emptyVariant(optionNames.length)])
-                }
-              >
-                <Plus aria-hidden strokeWidth={1.5} />
-                Add variant
-              </Button>
-            ) : null}
-          </section>
+          <ProductVariants
+            formId={formId}
+            fieldId={fieldId}
+            draft={draft}
+            set={set}
+            unit={unit}
+            priceLists={priceLists}
+            smallestOrder={smallestOrder}
+            errors={errors}
+            clearErrors={clearErrors}
+            notes={notes}
+          />
         </form>
         <div className="mt-8 border-t border-border pt-8">
           {product ? (
@@ -848,69 +567,6 @@ function ChangedNotice({
         Use the newest version and keep my edits
       </Button>
     </div>
-  );
-}
-
-/** The hint under an empty price list field: what the buyer sees without an entered price. */
-function ruleHint(list: PriceListRow, retailText: string) {
-  const rule =
-    list.percentOffBp === null ? "Retail" : `${formatPercentOff(list.percentOffBp)} off Retail`;
-  const retail = retailText.trim() === "" ? null : parseMoney(retailText);
-  const resolved =
-    retail === null
-      ? undefined
-      : resolvePrices(list, [{ id: "draft", retailPrice: retail }], new Map()).get("draft");
-  return resolved
-    ? `Leave empty to use ${rule}, ${formatMoney(resolved.price)}.`
-    : `Leave empty to use ${rule}.`;
-}
-
-/** One price field per price list for a variant. Empty fields use the list's rule. */
-function ListPrices({
-  lists,
-  unit,
-  draft,
-  fieldId,
-  error,
-  note,
-  onChange,
-}: {
-  lists: PriceListRow[];
-  unit: string;
-  draft: VariantDraft;
-  fieldId: (listId: string) => string;
-  error: (listId: string) => string | undefined;
-  note: (listId: string) => string | undefined;
-  onChange: (listId: string, text: string) => void;
-}) {
-  return (
-    <fieldset className="border-t border-border pt-4">
-      <legend className="float-left mb-3 w-full text-body font-semibold text-text">
-        Price lists, for one {unit}
-      </legend>
-      <div className="clear-left grid gap-4 sm:grid-cols-2">
-        {lists.map((list) => {
-          const text = draft.prices[list.id] ?? "";
-          return (
-            <Field
-              key={list.id}
-              id={fieldId(list.id)}
-              label={`${list.name} (Rs)`}
-              hint={text.trim() === "" ? ruleHint(list, draft.price) : undefined}
-              error={error(list.id)}
-              note={note(list.id)}
-            >
-              <Input
-                inputMode="decimal"
-                className="tabular-nums"
-                value={text}
-                onChange={(event) => onChange(list.id, event.target.value)}
-              />
-            </Field>
-          );
-        })}
-      </div>
-    </fieldset>
   );
 }
 

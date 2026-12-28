@@ -13,6 +13,8 @@ type FieldProps = {
   hint?: string;
   error?: string;
   className?: string;
+  /** For a label that a table heading replaces on wider screens. */
+  labelClassName?: string;
   /** Something to weigh before saving, shown above the hint or error. */
   note?: string;
   /** Announce changes to the hint or error as they happen (for checks while typing). */
@@ -22,7 +24,17 @@ type FieldProps = {
 };
 
 /** Label, hint and error message around one input. */
-export function Field({ id, label, hint, error, className, note, live, children }: FieldProps) {
+export function Field({
+  id,
+  label,
+  hint,
+  error,
+  className,
+  labelClassName,
+  note,
+  live,
+  children,
+}: FieldProps) {
   const messageId = live
     ? `${id}-message`
     : error
@@ -32,7 +44,7 @@ export function Field({ id, label, hint, error, className, note, live, children 
         : undefined;
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <label htmlFor={id} className="text-body font-medium text-text">
+      <label htmlFor={id} className={cn("text-body font-medium text-text", labelClassName)}>
         {label}
       </label>
       {cloneElement(children, {
