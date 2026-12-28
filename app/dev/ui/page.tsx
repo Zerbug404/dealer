@@ -16,6 +16,7 @@ import { PageHeader, PageSkeleton } from "@/ui/page";
 import { Pager } from "@/ui/pager";
 import { Table, TableBody, TableHead, TableRow, Td, Th } from "@/ui/table";
 import { Field } from "@/ui/field";
+import { CodeInput } from "@/ui/code-input";
 import { Input, PrefixInput, Textarea } from "@/ui/input";
 import { Logo } from "@/ui/logo";
 import { Select } from "@/ui/select";
@@ -172,6 +173,9 @@ export default function ComponentCatalogue() {
                 <option value="wholesaler">Wholesaler</option>
                 <option value="distributor">Distributor</option>
               </Select>
+            </Field>
+            <Field id="code" label="6-digit code">
+              <CodeInput />
             </Field>
             <Field id="description" label="Description">
               <Textarea />
