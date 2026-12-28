@@ -26,7 +26,8 @@ describe("website content", () => {
     expect(renderToStaticMarkup(createElement(WhatsAppLink))).toBe("");
     vi.stubEnv("NEXT_PUBLIC_CONTACT_WHATSAPP", "+94 00 000 0000");
     const link = renderToStaticMarkup(createElement(WhatsAppLink));
-    expect(link).toContain('href="https://wa.me/94000000000?text=Hello%2C%20I%20would%20like');
+    expect(link).toContain('href="https://wa.me/94000000000?text=Hello%20DEALER%20team%2C%0A%0A');
+    expect(link).toContain("*Business%20name%3A*%20%0A*My%20name%3A*");
     expect(link).toContain(join.pilot.whatsapp);
   });
 
