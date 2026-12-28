@@ -7,7 +7,9 @@ import { after } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { storeReturnPath } from "@/lib/auth-paths";
+import { looksLikeAcceptedImage, toLogoWebp, UnreadableImageError } from "@/lib/images";
 import { logFailure } from "@/lib/log-failure";
+import { clearResizedCopies, storedFileCacheSeconds } from "@/lib/photo-cache";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { siteOrigin } from "@/lib/site-origin";
 import { logoUrl } from "@/lib/storage";
@@ -30,7 +32,6 @@ import {
   buyingBusinessInput,
   createBusinessInput,
   formatWhatsapp,
-  logoImageType,
   maxLogoBytes,
   slugProblem,
   startSellingInput,
@@ -314,11 +315,12 @@ async function removeFiles(storage: LogoStorage, paths: string[]) {
   } catch (error) {
     logFailure("removing logo files failed", error);
   }
+  await clearResizedCopies(paths.map(logoUrl));
 }
 
 const logoSlug = z.string().min(1).max(60);
 
-/** Saves an uploaded logo: PNG, JPG or WebP up to 2 MB, checked by its bytes. Owners only. */
+/** Saves an uploaded logo: PNG, JPG or WebP up to 2 MB, rebuilt as a clean WebP. Owners only. */
 export async function uploadLogoAction(slug: string, formData: FormData): Promise<LogoResult> {
   const user = await requireUser(`/w/${encodeURIComponent(String(slug))}/settings`);
   const input = z
@@ -328,17 +330,27 @@ export async function uploadLogoAction(slug: string, formData: FormData): Promis
   const { file } = input.data;
   if (file.size > maxLogoBytes) return { ok: false, error: "The image must be 2 MB or smaller." };
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const type = logoImageType(bytes);
-  if (!type) return { ok: false, error: "Use a PNG, JPG or WebP image." };
+  if (!looksLikeAcceptedImage(bytes)) {
+    return { ok: false, error: "Use a PNG, JPG or WebP image." };
+  }
 
   const businessId = await ownedBusinessId(user.id, input.data.slug);
   if (!businessId) return { ok: false, error: "Only an owner can change the logo." };
 
-  const path = `${businessId}/${randomUUID()}.${type.extension}`;
+  // Rebuilt here, so what is stored never holds camera or location data (decision 0040).
+  let webp: Buffer;
+  try {
+    webp = await toLogoWebp(bytes);
+  } catch (error) {
+    if (!(error instanceof UnreadableImageError)) logFailure("logo conversion failed", error);
+    return { ok: false, error: "This image could not be read. Try another file." };
+  }
+
+  const path = `${businessId}/${randomUUID()}.webp`;
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.storage.from(logoBucket).upload(path, bytes, {
-    contentType: type.contentType,
-    cacheControl: "31536000",
+  const { error } = await supabase.storage.from(logoBucket).upload(path, webp, {
+    contentType: "image/webp",
+    cacheControl: storedFileCacheSeconds,
     upsert: false,
   });
   if (error) {

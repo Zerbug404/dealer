@@ -61,8 +61,20 @@ function CardPrice({ product }: { product: StoreCard }) {
   );
 }
 
+/** How many of a page's first product photos load at once: the first rows on a phone. */
+export const eagerCards = 4;
+
 /** A product tile; the whole card links to the product page. */
-export function ProductCard({ product, href }: { product: StoreCard; href: string }) {
+export function ProductCard({
+  product,
+  href,
+  eager = false,
+}: {
+  product: StoreCard;
+  href: string;
+  /** Loads the photo at once instead of when it scrolls near: for a page's first products. */
+  eager?: boolean;
+}) {
   const image = productImageUrl(product.coverPath);
   const { low, high } = viewerPrice(product);
   const sizes = orderSizeLines(product, low, high > low);
@@ -75,6 +87,7 @@ export function ProductCard({ product, href }: { product: StoreCard; href: strin
             alt=""
             fill
             sizes="(min-width: 1280px) 20vw, (min-width: 640px) 30vw, 50vw"
+            loading={eager ? "eager" : "lazy"}
             className="object-cover"
           />
         ) : (

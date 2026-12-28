@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
+import { bannerUrl } from "@/lib/storage";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import {
   removeStoreBannerAction,
@@ -18,6 +19,12 @@ const storage = vi.hoisted(() => ({
   lastBody: null as Uint8Array | null,
 }));
 
+// The resized copies that would be cleared, by address.
+const cleared = vi.hoisted(() => [] as (string | null)[]);
+vi.mock("@/lib/photo-cache", () => ({
+  storedFileCacheSeconds: "60",
+  clearResizedCopies: async (urls: (string | null)[]) => void cleared.push(...urls),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
@@ -65,6 +72,8 @@ function bannerForm(bytes: Uint8Array<ArrayBuffer> = new Uint8Array(wide)) {
 const ownerOnly = { ok: false, error: "Only an owner can change the storefront." };
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+  cleared.length = 0;
   session.userId = null;
   storage.files.clear();
   storage.created.clear();
@@ -100,6 +109,7 @@ describe("store banner actions", () => {
       banners: { enabled: false, slides: [] },
     });
     expect(storage.files.size).toBe(0);
+    expect(cleared).toEqual([bannerUrl(path)]);
     expect(await removeStoreBannerAction(a.slug, path)).toMatchObject({ ok: false });
   });
 
@@ -138,6 +148,7 @@ describe("store banner actions", () => {
     const added = await uploadStoreBannerAction(a.slug, bannerForm());
     if (!added.ok) throw new Error(added.error);
     expect(storage.files.has(old)).toBe(false);
+    expect(cleared).toEqual([bannerUrl(old)]);
     expect(storage.files.has(recent)).toBe(true);
     expect(storage.files.has(added.banners.slides[0]!.path)).toBe(true);
   });

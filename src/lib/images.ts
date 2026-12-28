@@ -9,9 +9,10 @@ export const productImageMaxSide = 1600;
 // The browser shrinks photos to 1,600 px before upload, so 2,048 x 2,048 leaves
 // headroom while bounding the memory one decode can take.
 const maxInputPixels = 2048 * 2048;
-// Linked images (imports) come straight from supplier sites, unshrunk, so they may
-// be larger; 4,096 x 4,096 still bounds one decode to about 64 MB.
-const maxLinkedInputPixels = 4096 * 4096;
+// Linked images (imports) come straight from supplier sites, unshrunk, so they may be
+// larger: up to 25 megapixels. One conversion of that size used 30 to 100 MB
+// for ordinary files and at most about 300 MB for the most demanding ones (16-bit PNG).
+const maxLinkedInputPixels = 25_000_000;
 const acceptedFormats = new Set(["jpeg", "png", "webp"]);
 const acceptedLinkedFormats = new Set([...acceptedFormats, "gif"]);
 
@@ -50,9 +51,17 @@ export class UnreadableImageError extends Error {
   }
 }
 
+/** A linked photo has more pixels than one conversion may take. */
+export class TooManyPixelsError extends UnreadableImageError {
+  constructor() {
+    super();
+    this.name = "TooManyPixelsError";
+  }
+}
+
 /**
  * Decodes a JPEG, PNG or WebP image of at most 2,048 x 2,048 pixels (links: also
- * single-frame GIF, up to 4,096 x 4,096), turns it upright, fits it within
+ * single-frame GIF, up to 25 megapixels, or TooManyPixelsError), turns it upright, fits it within
  * 1,600 x 1,600 px (never enlarging) and encodes it as WebP.
  */
 export async function toProductWebp(
@@ -62,6 +71,11 @@ export async function toProductWebp(
   if (!looksLikeAcceptedImage(bytes, source)) throw new UnreadableImageError();
   const formats = source === "link" ? acceptedLinkedFormats : acceptedFormats;
   try {
+    if (source === "link") {
+      // Reads the file's header only.
+      const { width, height } = await sharp(bytes, { limitInputPixels: false }).metadata();
+      if (width * height > maxLinkedInputPixels) throw new TooManyPixelsError();
+    }
     const image = sharp(bytes, {
       limitInputPixels: source === "link" ? maxLinkedInputPixels : maxInputPixels,
       failOn: "error",
@@ -82,6 +96,34 @@ export async function toProductWebp(
     throw new UnreadableImageError();
   }
 }
+
+/** Longest side, in pixels, of a stored logo. */
+export const logoMaxSide = 512;
+
+/**
+ * Decodes a JPEG, PNG or WebP logo of at most 2,048 x 2,048 pixels, turns it upright, fits
+ * the whole of it within 512 px (never enlarging, never cropping) and encodes it as WebP,
+ * keeping transparency.
+ */
+export async function toLogoWebp(bytes: Uint8Array): Promise<Buffer> {
+  if (!looksLikeAcceptedImage(bytes)) throw new UnreadableImageError();
+  try {
+    const image = sharp(bytes, { limitInputPixels: maxInputPixels, failOn: "error" });
+    const { format, pages } = await image.metadata();
+    if (!format || !acceptedFormats.has(format) || (pages ?? 1) > 1) {
+      throw new UnreadableImageError();
+    }
+    return await image
+      .rotate()
+      .resize(logoMaxSide, logoMaxSide, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 90 })
+      .toBuffer();
+  } catch (error) {
+    if (error instanceof UnreadableImageError) throw error;
+    throw new UnreadableImageError();
+  }
+}
+
 /** Size of link preview images (Open Graph), the size WhatsApp and others crop to. */
 export const linkPreviewSize = { width: 1200, height: 630 };
 

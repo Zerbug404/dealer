@@ -1,59 +1,48 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { shrinkImage } from "@/lib/shrink-image";
 import { removeLogoAction, uploadLogoAction } from "@/modules/accounts/actions";
+import { cn } from "@/lib/cn";
 import { initials } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 
 const acceptedTypes = ["image/png", "image/jpeg", "image/webp"];
-// The chosen file may be up to 5 MB: the browser crops and shrinks it to a 512 px
-// square before upload, so what reaches the server stays far below its 2 MB limit.
+// The chosen file may be up to 5 MB: the browser fits the whole of it within 512 px before
+// upload, so what reaches the server stays far below its 2 MB limit.
 const maxBytes = 5 * 1024 * 1024;
 const outputSize = 512;
 
-/** Crops the image to a centred square and scales it to 512 px, as WebP (PNG where WebP is unsupported). */
-async function squareLogo(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const size = Math.min(side, outputSize);
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Canvas is not available");
-  context.imageSmoothingQuality = "high";
-  context.drawImage(
-    bitmap,
-    (bitmap.width - side) / 2,
-    (bitmap.height - side) / 2,
-    side,
-    side,
-    0,
-    0,
-    size,
-    size,
-  );
-  bitmap.close();
-  const encode = (type: string) =>
-    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.9));
-  const webp = await encode("image/webp");
-  if (webp?.type === "image/webp") return webp;
-  const png = await encode("image/png");
-  if (!png) throw new Error("The image could not be encoded");
-  return png;
-}
-
+type Work = "read" | "save" | "remove";
 type LogoFormProps = { slug: string; businessName: string; initialUrl: string | null };
 
 export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
   const [url, setUrl] = useState(initialUrl);
   const [message, setMessage] = useState<{ kind: "error" | "status"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
-  const [action, setAction] = useState<"upload" | "remove" | null>(null);
+  const [action, setAction] = useState<Work | null>(null);
+  /** The chosen logo, shown before it is saved. */
+  const [chosen, setChosen] = useState<{ logo: Blob; url: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const chooseButton = useRef<HTMLButtonElement>(null);
 
-  function run(kind: "upload" | "remove", work: () => Promise<void>) {
+  const saveButton = useRef<HTMLButtonElement>(null);
+
+  // A pressed button is disabled while it works, or goes away. The focus then moves to the
+  // button that comes next, once that one is enabled.
+  const working = useRef(false);
+  useEffect(() => {
+    if (pending || !working.current) return;
+    working.current = false;
+    (saveButton.current ?? chooseButton.current)?.focus();
+  }, [pending]);
+
+  // Frees the preview when it is replaced, saved or left.
+  useEffect(() => (chosen ? () => URL.revokeObjectURL(chosen.url) : undefined), [chosen]);
+
+  function run(kind: Work, work: () => Promise<void>) {
+    working.current = true;
     setAction(kind);
     setMessage(null);
     startTransition(async () => {
@@ -76,24 +65,37 @@ export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
       setMessage({ kind: "error", text: "The image must be 5 MB or smaller." });
       return;
     }
-    run("upload", async () => {
-      let logo: Blob;
+    run("read", async () => {
       try {
-        logo = await squareLogo(file);
+        const logo = await shrinkImage(file, outputSize, "logo");
+        setChosen({ logo, url: URL.createObjectURL(logo) });
+        setMessage({ kind: "status", text: "This is how your logo will look. Save it to use it." });
       } catch {
         setMessage({ kind: "error", text: "This image could not be read. Try another file." });
-        return;
       }
+    });
+  }
+
+  function onSave() {
+    if (!chosen) return;
+    run("save", async () => {
       const data = new FormData();
-      data.set("logo", logo, "logo");
+      data.set("logo", chosen.logo, "logo");
       const result = await uploadLogoAction(slug, data);
       if (result.ok) {
         setUrl(result.logoUrl);
+        setChosen(null);
         setMessage({ kind: "status", text: "Logo saved." });
       } else {
         setMessage({ kind: "error", text: result.error });
       }
     });
+  }
+
+  function onCancel() {
+    setChosen(null);
+    setMessage(null);
+    chooseButton.current?.focus();
   }
 
   function onRemove() {
@@ -108,16 +110,26 @@ export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
     });
   }
 
+  const shown = chosen?.url ?? url;
+
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
-      <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-brand-50 text-title font-semibold text-brand-700">
-        {url ? (
+      <div
+        className={cn(
+          "flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border text-title font-semibold text-brand-700",
+          shown ? "bg-surface" : "bg-brand-50",
+        )}
+      >
+        {shown ? (
           <Image
-            src={url}
-            alt={`${businessName} logo`}
-            width={80}
-            height={80}
-            className="size-full object-cover"
+            src={shown}
+            alt={chosen ? "Preview of your new logo" : `${businessName} logo`}
+            // Half as large again as the box, so it is sharp on 3x phones.
+            width={120}
+            height={120}
+            // The preview is a file in this browser; only stored logos can be resized.
+            unoptimized={chosen !== null}
+            className="size-full object-contain"
           />
         ) : (
           <span role="img" aria-label={`${businessName}, no logo yet`}>
@@ -128,7 +140,8 @@ export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
 
       <div className="flex flex-col gap-3">
         <p id="logo-hint" className="text-small text-text-secondary">
-          PNG, JPG or WebP, up to 5 MB. We crop it to a square from the centre.
+          PNG, JPG or WebP, up to 5 MB. The whole logo is shown. A square one that shows on white
+          looks best.
         </p>
         <div className="flex flex-wrap gap-2">
           <input
@@ -140,15 +153,32 @@ export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
             aria-hidden="true"
             onChange={(event) => onFile(event.target.files?.[0])}
           />
+          {chosen ? (
+            <>
+              <Button ref={saveButton} variant="secondary" disabled={pending} onClick={onSave}>
+                {pending && action === "save" ? "Saving..." : "Save logo"}
+              </Button>
+              <Button variant="ghost" disabled={pending} onClick={onCancel}>
+                Cancel
+              </Button>
+            </>
+          ) : null}
           <Button
-            variant="secondary"
+            ref={chooseButton}
+            variant={chosen ? "ghost" : "secondary"}
             disabled={pending}
             aria-describedby="logo-hint"
             onClick={() => input.current?.click()}
           >
-            {pending && action === "upload" ? "Uploading..." : url ? "Change logo" : "Upload logo"}
+            {pending && action === "read"
+              ? "Reading..."
+              : chosen
+                ? "Choose another"
+                : url
+                  ? "Change logo"
+                  : "Upload logo"}
           </Button>
-          {url ? (
+          {url && !chosen ? (
             <Button variant="ghost" disabled={pending} onClick={onRemove}>
               {pending && action === "remove" ? "Removing..." : "Remove logo"}
             </Button>

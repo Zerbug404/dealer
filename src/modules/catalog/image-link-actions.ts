@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { toProductWebp, UnreadableImageError } from "@/lib/images";
+import { TooManyPixelsError, toProductWebp, UnreadableImageError } from "@/lib/images";
 import { logFailure } from "@/lib/log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { fetchRemoteImage, isFetchableUrl, RemoteImageError } from "@/lib/remote-image";
@@ -49,7 +49,7 @@ const downloadWithinMs = 90_000;
 const convertWithinMs = 200_000;
 const running = new Set<string>();
 
-// A decode can take 64 MB, so conversions wait for each other across calls, whatever has
+// A conversion can take 300 MB, so conversions wait for each other across calls, whatever has
 // downloaded.
 let lastConversion: Promise<unknown> = Promise.resolve();
 
@@ -74,6 +74,9 @@ async function download(href: string, callStarted: number): Promise<Converted> {
     return webp ? { ok: true, webp } : couldNotAdd;
   } catch (error) {
     if (error instanceof RemoteImageError) return { ok: false, error: error.message };
+    if (error instanceof TooManyPixelsError) {
+      return { ok: false, error: "This photo is larger than 25 megapixels. Use a smaller one." };
+    }
     if (error instanceof UnreadableImageError) {
       return { ok: false, error: "This link is not a PNG, JPG, WebP or GIF image." };
     }

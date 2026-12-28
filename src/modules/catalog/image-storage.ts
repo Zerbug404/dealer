@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { logFailure } from "@/lib/log-failure";
+import { clearResizedCopies, storedFileCacheSeconds } from "@/lib/photo-cache";
+import { productImageUrl } from "@/lib/storage";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
@@ -58,6 +60,7 @@ export async function checkImageRoom(found: ImageTarget): Promise<ImagesResult |
   }
 }
 
+/** Deletes a photo and the resized copies made from it. */
 export async function removeImageFile(path: string) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -66,6 +69,7 @@ export async function removeImageFile(path: string) {
   } catch (error) {
     logFailure("removing a product image failed", error);
   }
+  await clearResizedCopies([productImageUrl(path)]);
 }
 
 /** Stores a converted WebP at the end of the product's images. */
@@ -77,8 +81,7 @@ export async function storeProductImage(found: ImageTarget, webp: Buffer): Promi
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.storage.from(bucket).upload(path, webp, {
     contentType: "image/webp",
-    // One day, so a removed photo stops being served soon after.
-    cacheControl: "86400",
+    cacheControl: storedFileCacheSeconds,
     upsert: false,
   });
   if (error) {

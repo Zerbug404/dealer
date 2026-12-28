@@ -10,7 +10,7 @@ import { loadStore, loadStoreHome, type StoreCard } from "@/modules/storefront/q
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { CategoryTiles, CategoryTilesSkeleton } from "./category-tiles";
-import { ProductCard } from "./product-card";
+import { eagerCards, ProductCard } from "./product-card";
 import { TradePricesLink } from "./trade-prices-link";
 import { StoreBanners } from "./store-banners";
 
@@ -45,12 +45,24 @@ function Section({
   );
 }
 
-function ProductGrid({ slug, products }: { slug: string; products: StoreCard[] }) {
+function ProductGrid({
+  slug,
+  products,
+  first,
+}: {
+  slug: string;
+  products: StoreCard[];
+  first: boolean;
+}) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
-      {products.map((product) => (
+      {products.map((product, index) => (
         <li key={product.id} className="flex">
-          <ProductCard product={product} href={storePath(slug, `/products/${product.id}`)} />
+          <ProductCard
+            product={product}
+            href={storePath(slug, `/products/${product.id}`)}
+            eager={first && index < eagerCards}
+          />
         </li>
       ))}
     </ul>
@@ -66,12 +78,15 @@ function HomeSection({
   categories,
   featured,
   newArrivals,
+  first,
 }: {
   kind: HomeSectionKind;
   slug: string;
   categories: StoreCategoryTile[];
   featured: StoreCard[];
   newArrivals: StoreCard[];
+  /** The first products on a page without banners, so their photos are the first thing seen. */
+  first: boolean;
 }) {
   switch (kind) {
     case "categories":
@@ -91,7 +106,7 @@ function HomeSection({
     case "featured":
       return featured.length > 0 ? (
         <Section id="home-featured" title="Featured">
-          <ProductGrid slug={slug} products={featured} />
+          <ProductGrid slug={slug} products={featured} first={first} />
         </Section>
       ) : null;
     case "new_arrivals":
@@ -104,7 +119,7 @@ function HomeSection({
             label: "See all",
           }}
         >
-          <ProductGrid slug={slug} products={newArrivals} />
+          <ProductGrid slug={slug} products={newArrivals} first={first} />
         </Section>
       ) : null;
   }
@@ -132,6 +147,8 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
   );
 
   const banners = visibleBanners(store.id, store.storefront.banners);
+  const firstProducts =
+    banners.length === 0 ? shown.find((section) => section.kind !== "categories")?.kind : undefined;
 
   return (
     <div className="flex flex-col gap-8 lg:gap-10">
@@ -144,7 +161,13 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
       {banners.length > 0 ? <StoreBanners slides={banners} /> : null}
       {shown.length > 0 ? (
         shown.map((section) => (
-          <HomeSection key={section.kind} kind={section.kind} slug={slug} {...home} />
+          <HomeSection
+            key={section.kind}
+            kind={section.kind}
+            slug={slug}
+            first={section.kind === firstProducts}
+            {...home}
+          />
         ))
       ) : store.productCount > 0 ? (
         <Section

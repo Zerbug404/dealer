@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
+import { logoUrl } from "@/lib/storage";
 import {
   addMember,
   admin,
@@ -37,15 +39,23 @@ vi.mock("./store-opening", () => ({
 const storage = vi.hoisted(() => ({
   files: new Set<string>(),
   failUpload: false,
+  lastBody: null as Uint8Array | null,
+}));
+// The resized copies that would be cleared, by address.
+const cleared = vi.hoisted(() => [] as (string | null)[]);
+vi.mock("@/lib/photo-cache", () => ({
+  storedFileCacheSeconds: "60",
+  clearResizedCopies: async (urls: (string | null)[]) => void cleared.push(...urls),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     storage: {
       from: () => ({
-        upload: async (path: string) => {
+        upload: async (path: string, body: Uint8Array) => {
           if (storage.failUpload) return { error: new Error("upload failed") };
           storage.files.add(path);
+          storage.lastBody = body;
           return { error: null };
         },
         list: async (folder: string) => ({
@@ -94,6 +104,8 @@ async function redirectOf(promise: Promise<unknown>) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+  cleared.length = 0;
   session.userId = null;
   storage.files.clear();
   storage.failUpload = false;
@@ -302,9 +314,16 @@ describe("updateBusinessDetailsAction, protected fields", () => {
   });
 });
 
+const wideLogo = await sharp({
+  create: { width: 900, height: 300, channels: 4, background: { r: 8, g: 127, b: 79, alpha: 0.5 } },
+})
+  .withExif({ IFD0: { Copyright: "secret" } })
+  .webp()
+  .toBuffer();
+
 describe("logo actions", () => {
-  const webp = () =>
-    new Uint8Array([0x52, 0x49, 0x46, 0x46, 8, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0, 0, 0, 0]);
+  // A wide logo with a camera tag, as a browser that skips our own step could send it.
+  const webp = () => new Uint8Array(wideLogo);
   const logoForm = (bytes: Uint8Array<ArrayBuffer>, type = "image/webp") => {
     const data = new FormData();
     data.set("logo", new File([bytes], "logo", { type }));
@@ -331,11 +350,18 @@ describe("logo actions", () => {
     const firstPath = await storedLogo(a.businessId);
     expect(firstPath).toMatch(new RegExp(`^${a.businessId}/[0-9a-f-]{36}\\.webp$`));
     expect([...storage.files]).toEqual([firstPath]);
+    expect(cleared).toEqual([]);
+    // Whole, transparent, and without the camera tag.
+    const stored = await sharp(storage.lastBody!).metadata();
+    expect([stored.format, stored.width, stored.height]).toEqual(["webp", 512, 171]);
+    expect(stored.hasAlpha).toBe(true);
+    expect(stored.exif).toBeUndefined();
 
     await uploadLogoAction(a.slug, logoForm(webp()));
     const secondPath = await storedLogo(a.businessId);
     expect(secondPath).not.toBe(firstPath);
     expect([...storage.files]).toEqual([secondPath]);
+    expect(cleared).toEqual([logoUrl(firstPath)]);
 
     expect(await removeLogoAction(a.slug)).toEqual({ ok: true, logoUrl: null });
     expect(await storedLogo(a.businessId)).toBe(null);
@@ -349,6 +375,11 @@ describe("logo actions", () => {
     expect(await uploadLogoAction(a.slug, logoForm(svg, "image/png"))).toEqual({
       ok: false,
       error: "Use a PNG, JPG or WebP image.",
+    });
+    const broken = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+    expect(await uploadLogoAction(a.slug, logoForm(broken))).toEqual({
+      ok: false,
+      error: "This image could not be read. Try another file.",
     });
     const large = new Uint8Array(2 * 1024 * 1024 + 1);
     large.set(webp());
