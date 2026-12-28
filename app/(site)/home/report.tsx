@@ -4,7 +4,7 @@ import { useState } from "react";
 import { grow } from "../content";
 import styles from "../site.module.css";
 import { useGoods } from "./goods";
-import { ProductArt } from "./product-art";
+import { SamplePhoto } from "./sample-photo";
 import { rupees } from "./samples";
 import { Segments } from "./segments";
 
@@ -32,7 +32,7 @@ export function Report() {
             <li key={position}>
               {product ? (
                 <em>
-                  <ProductArt art={product.art} />
+                  <SamplePhoto photo={product.photo} />
                 </em>
               ) : null}
               <b>{rupees(value)}</b>

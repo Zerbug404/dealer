@@ -9,7 +9,7 @@ The founder approved the complete website design as the foundation for the real 
 ## Decision
 
 1. **One content file.** Words, section order, what is switched on, sample figures, links and search text live in `app/(site)/content.ts`. Components only lay them out. A later admin panel can store the same object with drafts and versions.
-2. **Access mode.** `site.access` is `pilot`: new businesses write to DEALER ("Request access"). `open` offers account creation, and is only for after open registration is approved. This changes the website's words, not who can sign in.
+2. **Access mode.** `site.access` is `pilot`: new businesses write to DEALER ("Request access"), by email or, once `NEXT_PUBLIC_CONTACT_WHATSAPP` is set, by WhatsApp for people without an email app. `open` offers account creation, and is only for after open registration is approved. This changes the website's words, not who can sign in.
 3. **No plans or prices.** When they are approved they need one source that the website, the app and billing all read. They never go in `content.ts`.
 4. **What is always free for buyers** (founder, 24 Dec 2026): ordering, purchase history, supplier connections, asking for business prices, browsing stores, and their own bills. The website promises nothing beyond that.
 5. **The opening** is 1.75 seconds, each time the home page is opened or refreshed (founder, 24 Dec 2026), and never when moving between pages of the site or going back. It stores nothing in the browser. It is plain script over a page that is already complete and clickable. It does not play with reduced motion, data saving, a link to a section, or when the page took more than 3 seconds to arrive. `/?opening` replays it.
@@ -23,4 +23,4 @@ The founder approved the complete website design as the foundation for the real 
 
 ## Pictures
 
-There are no photographs. Every section shows the product at work, or DEALER's own drawings (`home/product-art.tsx`, `home/industry-icon.tsx`) in the two brand greens. Photographs of goods made the page look like one industry's store, and photographs of ports and cartons said nothing about buying. The footer says that products and figures are examples.
+The sample goods in Sell, Buy and Grow are real product photographs (founder, 28 Dec 2026), from several industries so the page never looks like one industry's store. They show no brand name and no face. Sources, licence and changes are in `home/photos/README.md`; the licence (CC BY 4.0) needs the credit in the footer. The first screen has no photographs, and there is no decorative stock: everything else is the product at work or DEALER's own business icons (`home/industry-icon.tsx`). The footer says that products and figures are examples.

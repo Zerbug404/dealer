@@ -1,14 +1,15 @@
 import Link from "next/link";
-import { contactEmail } from "@/lib/site";
+import { contactEmail, contactWhatsApp } from "@/lib/site";
 import { hactionPath } from "@/ui/brand-paths";
 import { Logo } from "@/ui/logo";
 import { footer, site } from "./content";
 import { CopyrightYear } from "./copyright-year";
-import { JoinLink } from "./join-link";
+import { JoinLink, WhatsAppLink } from "./join-link";
 import styles from "./site-footer.module.css";
 
 export function SiteFooter() {
   const email = contactEmail();
+  const hasWhatsApp = site.access === "pilot" && contactWhatsApp();
   return (
     <footer className={styles.footer}>
       <div className={styles.wrap}>
@@ -48,6 +49,11 @@ export function SiteFooter() {
                     </li>
                   </>
                 ) : null}
+                {hasWhatsApp ? (
+                  <li>
+                    <WhatsAppLink short />
+                  </li>
+                ) : null}
               </ul>
             </div>
             <div>
@@ -72,7 +78,12 @@ export function SiteFooter() {
               {site.parent.label} <b>{site.parent.name}</b>
             </span>
           </a>
-          <p className={styles.sample}>{footer.sample}</p>
+          <p className={styles.sample}>
+            {footer.sample} {footer.photos.label}{" "}
+            <a href={footer.photos.href}>{footer.photos.source}</a>,{" "}
+            <a href={footer.photos.licenceHref}>{footer.photos.licence}</a>, {footer.photos.changes}
+            .
+          </p>
           <p className={styles.copyright}>
             © <CopyrightYear /> DEALER
           </p>

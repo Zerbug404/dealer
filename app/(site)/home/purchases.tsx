@@ -5,7 +5,7 @@ import { buy } from "../content";
 import styles from "../site.module.css";
 import { useGoods } from "./goods";
 import { IndustryIcon } from "./industry-icon";
-import { ProductArt } from "./product-art";
+import { SamplePhoto } from "./sample-photo";
 import { purchases, rupees, total } from "./samples";
 
 /** The buyer's list: one order with each kind of supplier. */
@@ -31,7 +31,7 @@ export function Purchases() {
           <ul>
             {orders[index]?.map(({ product, quantity }) => (
               <li key={product.name}>
-                <ProductArt art={product.art} />
+                <SamplePhoto photo={product.photo} />
                 <span>
                   <b>
                     {quantity} × {product.name}

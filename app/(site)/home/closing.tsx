@@ -1,7 +1,7 @@
 import { Check, ChevronDown } from "lucide-react";
 import { LayeredSymbol } from "@/ui/symbol";
 import { free, network, questions, start } from "../content";
-import { JoinLink } from "../join-link";
+import { JoinLink, WhatsAppLink } from "../join-link";
 import styles from "../site.module.css";
 import { IndustryIcon } from "./industry-icon";
 
@@ -80,7 +80,10 @@ export function StartSection() {
             </span>
           ))}
         </h2>
-        <JoinLink className={`${styles.button} ${styles.white}`} />
+        <div className={styles.startLinks}>
+          <JoinLink className={`${styles.button} ${styles.white}`} />
+          <WhatsAppLink className={`${styles.button} ${styles.outline}`} />
+        </div>
         <div className={styles.startSymbol} data-arrive>
           <LayeredSymbol
             layerClassNames={[styles.startBack, styles.startMiddle, styles.startFront]}
