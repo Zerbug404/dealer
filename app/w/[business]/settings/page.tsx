@@ -65,7 +65,7 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
       <SettingsHeader slug={business.slug} tab="business" />
       <PageColumn>
         <Card>
-          <CardHeader title="Logo" description="Shown in your workspace." />
+          <CardHeader title="Logo" description="Shown in your workspace and your store." />
           <CardBody>
             <LogoForm
               slug={business.slug}

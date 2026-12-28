@@ -57,9 +57,11 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
         className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {shown.map((slide, index) => {
+          // A phone shows the middle of a wide picture (3:1) in a 2:1 frame, so the picture has
+          // to be half as wide again as the frame to stay sharp.
           const sizes = several
-            ? "(min-width: 1440px) 1392px, (min-width: 640px) calc(100vw - 3rem), 92vw"
-            : "(min-width: 1440px) 1392px, 100vw";
+            ? "(min-width: 1440px) 1392px, (min-width: 640px) calc(100vw - 3rem), 138vw"
+            : "(min-width: 1440px) 1392px, (min-width: 640px) 100vw, 150vw";
           const { props: wide } = getImageProps({
             src: slide.url,
             alt: slide.alt,

@@ -6,6 +6,8 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { toBannerWebp, UnreadableImageError } from "@/lib/images";
 import { logFailure } from "@/lib/log-failure";
+import { clearResizedCopies, storedFileCacheSeconds } from "@/lib/photo-cache";
+import { bannerUrl } from "@/lib/storage";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { NotFoundError } from "@/lib/tenancy";
 import {
@@ -56,6 +58,7 @@ async function removeFile(businessId: string, ...paths: string[]) {
   } catch (error) {
     logFailure("removing a store banner failed", error);
   }
+  await clearResizedCopies(files.map(bannerUrl));
 }
 
 // Files no slide points to (a failed delete, or a crash between upload and save)
@@ -83,6 +86,7 @@ async function removeOrphanFiles(businessId: string, stored: StoreBanners) {
     if (orphans.length > 0) {
       const removed = await supabase.storage.from(bucket).remove(orphans);
       if (removed.error) throw removed.error;
+      await clearResizedCopies(orphans.map(bannerUrl));
     }
   } catch (error) {
     logFailure("removing unused store banners failed", error);
@@ -124,7 +128,7 @@ async function storeBannerFile(businessId: string, stored: StoreBanners, webp: B
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.storage.from(bucket).upload(path, webp, {
     contentType: "image/webp",
-    cacheControl: "86400",
+    cacheControl: storedFileCacheSeconds,
     upsert: false,
   });
   if (error) {

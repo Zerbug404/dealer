@@ -30,6 +30,9 @@ const nextConfig: NextConfig = {
     "/o/[token]/bill/pdf": ["./assets/fonts/**", "./app/globals.css"],
   },
   images: {
+    // 31 days, so each resized copy is made once, not daily (Vercel's free plan allows 5,000 a
+    // month). Only safe with src/lib/photo-cache.ts, which clears the copies of removed photos.
+    minimumCacheTTL: 60 * 60 * 24 * 31,
     // Google profile pictures (only these URLs are stored, see migration 0002), logos and product photos.
     remotePatterns: [
       new URL("https://lh3.googleusercontent.com/**"),

@@ -21,7 +21,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
-import { ProductCard } from "../product-card";
+import { eagerCards, ProductCard } from "../product-card";
 import { FilterPanel, ProductsForm, SubmitOnChangeSelect } from "./product-filters";
 
 export const metadata: Metadata = { title: "Products" };
@@ -242,9 +242,13 @@ async function StoreProducts({
           </div>
           {page.rows.length > 0 ? (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
-              {page.rows.map((product) => (
+              {page.rows.map((product, index) => (
                 <li key={product.id} className="flex">
-                  <ProductCard product={product} href={`${base}/${product.id}`} />
+                  <ProductCard
+                    product={product}
+                    href={`${base}/${product.id}`}
+                    eager={index < eagerCards}
+                  />
                 </li>
               ))}
             </ul>

@@ -1,0 +1,41 @@
+import { dangerouslyDeleteBySrcImage } from "@vercel/functions";
+import { logFailure } from "./log-failure";
+
+// Vercel keeps the resized copies of a photo for 31 days (images.minimumCacheTTL in
+// next.config.ts), so whatever removes or replaces a stored file also clears its copies here
+// (docs/decisions/0040-keeping-and-clearing-photos.md).
+
+/**
+ * How long, in seconds, Supabase's own copies of a stored file may live. Short, because the
+ * free plan does not clear them when a file is deleted. Visitors get the resized copies, so
+ * this costs almost nothing.
+ */
+export const storedFileCacheSeconds = "60";
+
+// Vercel's limit per call for clearing by tag; a source image is a kind of tag.
+const perCall = 16;
+const waitsMs = [0, 300, 1200];
+
+/**
+ * Clears every resized copy of these photo addresses, as `next/image` was given them. Tries
+ * three times, then raises an alert; it never throws. Outside Vercel it does nothing.
+ */
+export async function clearResizedCopies(addresses: (string | null)[]): Promise<void> {
+  const urls = addresses.filter((address) => address !== null);
+  for (let from = 0; from < urls.length; from += perCall) {
+    const batch = urls.slice(from, from + perCall);
+    let failure: unknown;
+    let cleared = false;
+    for (const wait of waitsMs) {
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      try {
+        await dangerouslyDeleteBySrcImage(batch);
+        cleared = true;
+        break;
+      } catch (error) {
+        failure = error;
+      }
+    }
+    if (!cleared) logFailure("clearing resized photos failed", failure);
+  }
+}
