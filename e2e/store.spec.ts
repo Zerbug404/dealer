@@ -109,10 +109,10 @@ test("a guest searches, filters and sorts the store's products", async ({
 
   await guest.goto(`/${slug}/products?q=nothing-like-this`);
   await expect(guest.getByRole("heading", { name: "No products match" })).toBeVisible();
-  await guest.getByRole("link", { name: "Clear filters" }).first().click();
+  await guest.getByRole("link", { name: "See all products" }).click();
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
 
-  // Clearing empties every field, so the next choice does not send the old ones again.
+  // Clearing empties the filters, so the next choice does not send the old ones again.
   const search = guest.getByLabel("Search products");
   const inStock = guest.getByLabel("In stock only");
   await expect(search).toHaveValue("");
@@ -123,9 +123,12 @@ test("a guest searches, filters and sorts the store's products", async ({
   await guest.getByRole("button", { name: "Apply filters" }).click();
   await expect(guest).toHaveURL(/\?q=earbuds&stock=in$/);
   await guest.getByRole("link", { name: "Clear filters" }).click();
-  await expect(guest).toHaveURL(new RegExp(`/${slug}/products$`));
-  await expect(search).toHaveValue("");
+  // The search stays: it has its own way out.
+  await expect(guest).toHaveURL(/\/products\?q=earbuds$/);
   await expect(inStock).not.toBeChecked();
+  await guest.getByRole("button", { name: "Clear search" }).click();
+  await search.press("Enter");
+  await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
   await guest.getByLabel("Sort").selectOption("price_asc");
   await expect(guest).toHaveURL(new RegExp(`/${slug}/products\\?sort=price_asc$`));
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();

@@ -32,7 +32,7 @@ export function FilterButton({ activeCount }: { activeCount: number }) {
       aria-expanded={open}
       aria-controls={id}
       onClick={toggle}
-      className={buttonClasses({ variant: "secondary", className: "grow lg:hidden" })}
+      className={buttonClasses({ variant: "secondary", className: "min-h-touch grow lg:hidden" })}
     >
       <SlidersHorizontal aria-hidden strokeWidth={1.5} />
       {activeCount > 0 ? `Filters (${activeCount})` : "Filters"}

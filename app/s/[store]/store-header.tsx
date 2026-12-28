@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useRef, type ReactNode, type RefObject } from "react";
 import { publicStorePath, storePath } from "@/lib/store-path";
 import { Avatar } from "@/ui/avatar";
-import { CheckoutBar, StoreBar } from "./store-bar";
+import { CheckoutBar, StoreBar, useStoreTrail } from "./store-bar";
 import { StoreNav } from "./store-nav";
 
 /** What the header shows of a store. Nothing about the person looking. */
@@ -143,12 +143,13 @@ export function StoreHeader({
 }) {
   const pathname = publicStorePath(usePathname());
   const mark = useRef<HTMLSpanElement>(null);
+  const trail = useStoreTrail();
   const base = storePath(store.slug);
-  if (pathname.startsWith(`${base}/checkout`)) return <CheckoutBar store={store} />;
+  if (pathname.startsWith(`${base}/checkout`)) return <CheckoutBar store={store} trail={trail} />;
   const home = pathname === base || pathname.startsWith(`${base}/about`);
   return (
     <>
-      <StoreBar store={store} mark={mark} home={home} account={account} />
+      <StoreBar store={store} mark={mark} home={home} trail={trail} account={account} />
       {home ? (
         <StoreIdentity store={store} mark={mark} actions={actions} />
       ) : (

@@ -27,22 +27,41 @@ function DealerSymbol({ className }: { className?: string }) {
 const frame = "sticky top-0 z-30 border-b border-border bg-surface max-xs:static";
 const row = "relative mx-auto flex w-full max-w-content items-center gap-2.5 px-4 py-2 lg:px-6";
 
-/** Back within the store. A visitor who arrived on this page goes to the store's home. */
-function BackLink({ base }: { base: string }) {
-  const router = useRouter();
+/**
+ * The pages seen since the visitor arrived. Kept by the header, which stays while pages change,
+ * so every Back link knows whether the page before this one was in the store.
+ */
+export function useStoreTrail(): RefObject<string[]> {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const address = search ? `${pathname}?${search}` : pathname;
   const trail = useRef<string[]>([]);
+  // Only the browser's own Back and Forward shorten the trail; a link to an earlier page is a step on.
+  const moved = useRef(false);
+  useEffect(() => {
+    const note = () => {
+      moved.current = true;
+    };
+    window.addEventListener("popstate", note);
+    return () => window.removeEventListener("popstate", note);
+  }, []);
   useEffect(() => {
     const pages = trail.current;
+    const back = moved.current ? pages.lastIndexOf(address, -2) : -1;
+    moved.current = false;
     if (pages.at(-1) === address) return;
-    if (pages.at(-2) === address) pages.pop();
+    if (back >= 0) pages.length = back + 1;
     else pages.push(address);
   }, [address]);
+  return trail;
+}
+
+/** Back within the store. A visitor who arrived on this page goes to `fallback` instead. */
+function BackLink({ fallback, trail }: { fallback: string; trail: RefObject<string[]> }) {
+  const router = useRouter();
   return (
     <Link
-      href={base}
+      href={fallback}
       aria-label="Back"
       onClick={(event) => {
         if (trail.current.length < 2 || event.metaKey || event.ctrlKey) return;
@@ -95,6 +114,7 @@ export function StoreBar({
   store,
   mark,
   home,
+  trail,
   account,
 }: {
   store: BarStore;
@@ -102,6 +122,7 @@ export function StoreBar({
   mark: RefObject<HTMLElement | null>;
   /** Pages that show the store's header on phones too. */
   home: boolean;
+  trail: RefObject<string[]>;
   account: ReactNode;
 }) {
   const bar = useRef<HTMLElement>(null);
@@ -117,7 +138,7 @@ export function StoreBar({
       <div className={cn(row, "flex-wrap lg:flex-nowrap lg:gap-6")}>
         {home ? null : (
           <div className="lg:hidden">
-            <BackLink base={base} />
+            <BackLink fallback={base} trail={trail} />
           </div>
         )}
         <div className={cn("relative h-touch shrink-0 lg:w-sidebar", home ? "w-23" : "w-11")}>
@@ -178,13 +199,13 @@ export function StoreBar({
 }
 
 /** Checkout keeps only the way back and the two names, so nothing distracts from the order. */
-export function CheckoutBar({ store }: { store: BarStore }) {
+export function CheckoutBar({ store, trail }: { store: BarStore; trail: RefObject<string[]> }) {
   const base = storePath(store.slug);
   return (
     <header data-store-bar className={frame}>
       <div className={cn(row, "min-h-15 lg:min-h-16 lg:gap-6")}>
         <div className="lg:hidden">
-          <BackLink base={base} />
+          <BackLink fallback={`${base}/cart`} trail={trail} />
         </div>
         <span className="hidden text-site-logo-ink lg:block">
           <Logo height="h-7" />

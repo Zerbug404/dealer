@@ -100,7 +100,7 @@ export function CategoryChips({
   ];
   return (
     <nav aria-label="Categories" className={cn("-mx-4 lg:mx-0", className)}>
-      <ul className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-0.5 lg:px-0.5">
+      <ul className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-1 lg:px-1">
         {chips.map(({ key, href, name, active }) => (
           <li key={key} className="shrink-0">
             <CurrentChip href={href} active={active}>

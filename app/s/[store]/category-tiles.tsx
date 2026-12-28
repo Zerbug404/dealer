@@ -17,7 +17,7 @@ const frame =
 export function CategoryTiles({ slug, tiles }: { slug: string; tiles: StoreCategoryTile[] }) {
   return (
     <div className={cn("-mx-4 lg:mx-0", styles.tiles)}>
-      <ul className="no-scrollbar flex snap-x snap-proximity scroll-px-4 gap-2 overflow-x-auto px-4 py-0.5 lg:px-0.5">
+      <ul className="no-scrollbar flex snap-x snap-proximity scroll-px-4 gap-2 overflow-x-auto px-4 py-1 lg:px-1">
         {tiles.length > 4 ? (
           <li className={cn("shrink-0 snap-start", styles.tile)}>
             <Link href={storePath(slug, "/categories")} className={tile}>

@@ -114,6 +114,7 @@ function Pagination({
 }) {
   const pages = Math.max(1, Math.ceil(total / storePageSize));
   if (pages <= 1) return null;
+  const pageButton = buttonClasses({ variant: "secondary", className: "min-h-touch" });
   const link = (page: number) => `${base}${storeProductSearch({ ...query, page })}`;
   return (
     <nav aria-label="Pages" className="flex items-center justify-between gap-3">
@@ -122,13 +123,13 @@ function Pagination({
       </p>
       <div className="flex gap-2">
         {query.page > 1 ? (
-          <Link href={link(query.page - 1)} className={buttonClasses({ variant: "secondary" })}>
+          <Link href={link(query.page - 1)} className={pageButton}>
             <ChevronLeft aria-hidden strokeWidth={1.5} />
             Previous
           </Link>
         ) : null}
         {query.page < pages ? (
-          <Link href={link(query.page + 1)} className={buttonClasses({ variant: "secondary" })}>
+          <Link href={link(query.page + 1)} className={pageButton}>
             Next
             <ChevronRight aria-hidden strokeWidth={1.5} />
           </Link>
@@ -178,6 +179,9 @@ async function StoreProducts({
   const column = hasCategoryColumn(categories.length);
   const currentCategory = query.search && !query.category ? undefined : query.category;
   const filters = activeFilters(query);
+  // The search and the category stay: the page shows both, and each has its own way out.
+  const { search, category, sort } = query;
+  const withoutFilters = `${base}${storeProductSearch({ search, category, sort })}`;
 
   return (
     <div className="flex flex-col gap-3 lg:gap-4">
@@ -249,9 +253,9 @@ async function StoreProducts({
           <FilterPanel>
             <Filters query={query} page={page} />
           </FilterPanel>
-          {(filters > 0 || query.search) && page.rows.length > 0 ? (
+          {filters > 0 && page.rows.length > 0 ? (
             <Link
-              href={base}
+              href={withoutFilters}
               className="inline-flex min-h-touch items-center self-start text-body font-medium text-accent hover:underline"
             >
               Clear filters
@@ -282,8 +286,11 @@ async function StoreProducts({
                 title="No products match"
                 description="Try another search or fewer filters."
                 action={
-                  <Link href={base} className={buttonClasses({ variant: "secondary" })}>
-                    Clear filters
+                  <Link
+                    href={filters > 0 ? withoutFilters : base}
+                    className={buttonClasses({ variant: "secondary", className: "min-h-touch" })}
+                  >
+                    {filters > 0 ? "Clear filters" : "See all products"}
                   </Link>
                 }
               />

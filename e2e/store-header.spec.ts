@@ -85,6 +85,32 @@ test("a guest browses by category, searches from any page and goes back", async 
   await guest.getByRole("link", { name: "Back", exact: true }).click();
   await expect(guest).toHaveURL(new RegExp(`/${slug}/categories$`));
 
+  // A link to an earlier page is a step on, not a step back.
+  await guest.getByRole("link", { name: /^All products/ }).click();
+  await chips.getByRole("link").nth(1).click();
+  await expect(guest).toHaveURL(/\?category=range-1$/);
+  await chips.getByRole("link", { name: "All", exact: true }).click();
+  await expect(guest).toHaveURL(new RegExp(`/${slug}/products$`));
+  await guest.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(guest).toHaveURL(/\?category=range-1$/);
+
+  // From a product, Back finds the home page where the buyer left it.
+  await guest.goto(`/${slug}`);
+  const card = guest.getByRole("main").getByRole("heading", { level: 3 }).nth(4);
+  await card.scrollIntoViewIfNeeded();
+  const scrolled = await guest.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(200);
+  await card.getByRole("link").click();
+  await expect(guest).toHaveURL(/\/products\/[0-9a-f-]{36}$/);
+  await guest.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(guest).toHaveURL(new RegExp(`/${slug}$`));
+  await expect.poll(() => guest.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled - 100);
+
+  // From checkout, Back goes to the cart, even for someone who arrived there.
+  await guest.goto(`/${slug}/checkout`);
+  await guest.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(guest).toHaveURL(new RegExp(`/${slug}/cart$`));
+
   // The one search works from pages that list nothing.
   await guest.goto(`/${slug}/cart`);
   await guest.getByLabel("Search products").fill("nothing-like-this");
