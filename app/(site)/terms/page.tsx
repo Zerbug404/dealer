@@ -79,7 +79,7 @@ export default function TermsPage() {
           <li>tell you without delay if we learn that they were leaked or lost;</li>
           <li>
             give your business a copy if it asks when it leaves, then delete them, except what the
-            law makes us keep;
+            law makes us keep and the purchase history of buyers with their own DEALER account;
           </li>
           <li>give you the information you need to check that we do this.</li>
         </LegalList>

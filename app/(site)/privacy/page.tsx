@@ -189,7 +189,7 @@ export default function PrivacyPage() {
           owner can remove a guest&apos;s details from its orders and bills: they are replaced with
           &quot;Deleted customer&quot; and the totals stay. Ask the store, or ask us at the contact
           address below. For an order placed for a business, or for your account, ask us at the same
-          address.{" "}
+          address. If a store leaves DEALER, your account and your own purchase history stay.
         </p>
       </LegalSection>
 
