@@ -71,9 +71,10 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await page.getByRole("button", { name: "Save storefront" }).click();
   await expect(page.getByText("Storefront saved").first()).toBeVisible();
   const add = page.getByLabel("Add banner");
+  const waits = page.getByRole("form", { name: "Store design" }).getByText("Shown after you save");
   await add.setInputFiles({ name: "sale.png", mimeType: "image/png", buffer: wide });
   await expect(page.getByRole("heading", { name: /Banner 1 of 1/ })).toBeVisible();
-  await expect(page.getByText("Shown after you save")).toBeVisible();
+  await expect(waits).toBeVisible();
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
   const banners = guest.getByRole("region", { name: "Store banners" });
@@ -81,10 +82,11 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await expect(guest.getByRole("link", { name: "Banner Traders" }).first()).toBeVisible();
   await expect(banners).toHaveCount(0);
 
-  // It is still there, and still waiting, after a reload. Undo deletes it.
+  // It is still there, and still waiting, after a reload. Undo asks, then deletes it.
   await page.reload();
-  await expect(page.getByText("Shown after you save")).toBeVisible();
+  await expect(waits).toBeVisible();
   await page.getByRole("button", { name: "Undo changes" }).click();
+  await page.getByRole("button", { name: "Undo and delete" }).click();
   await expect(page.getByRole("heading", { name: /Banner 1/ })).toHaveCount(0);
   await expect(async () => {
     await page.reload();
@@ -108,7 +110,7 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await expectAccessible(page);
   await page.getByRole("button", { name: "Save storefront" }).click();
   await expect(page.getByText("Not saved yet.", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Shown after you save")).toHaveCount(0);
+  await expect(waits).toHaveCount(0);
 
   // Phones show the side the owner chose.
   await guest.setViewportSize({ width: 360, height: 740 });
@@ -121,8 +123,8 @@ test("an owner adds a banner with a link and can hide it again", async ({
     mimeType: "image/png",
     buffer: wide,
   });
-  await expect(page.getByText("Phone image added.")).toBeVisible();
-  await expect(page.getByRole("img", { name: "Phone image for banner 1" })).toBeVisible();
+  await expect(page.getByText("Phone picture added.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Phone picture for banner 1" })).toBeVisible();
 
   await guest.reload();
   const link = banners.getByRole("link", { name: /Shop lamps/ });

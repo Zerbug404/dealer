@@ -354,6 +354,29 @@ export async function removeStoreBanner(
 }
 
 /**
+ * Deletes those of the banners at `paths` that still wait for a save, for "Undo
+ * changes". One that was saved meanwhile, in another tab, is what buyers see: it stays.
+ * Returns the banners left and the removed slides; the caller deletes their files.
+ */
+export async function discardWaitingBanners(
+  businessId: string,
+  userId: string,
+  paths: string[],
+): Promise<{ banners: StoreBanners; removed: StoreBanner[] }> {
+  let banners: StoreBanners = { enabled: false, slides: [] };
+  let removed: StoreBanner[] = [];
+  await changeStorefront(businessId, userId, (current) => {
+    removed = current.banners.slides.filter((slide) => slide.waiting && paths.includes(slide.path));
+    banners = {
+      ...current.banners,
+      slides: current.banners.slides.filter((slide) => !removed.includes(slide)),
+    };
+    return { ...current, banners };
+  });
+  return { banners, removed };
+}
+
+/**
  * Sets or clears (`phonePath` empty) the phone picture of one slide. Returns the
  * banners and the phone picture it replaced, if any; the caller deletes that file.
  */
