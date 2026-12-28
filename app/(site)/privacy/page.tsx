@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { operator } from "@/lib/site";
 import { LegalList, LegalPage, LegalSection } from "../legal";
 
 export const metadata: Metadata = {
@@ -9,11 +10,11 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="24 Dec 2026">
+    <LegalPage title="Privacy policy" updated="28 Dec 2026">
       <LegalSection title="Summary">
         <p>
           DEALER keeps the personal data it needs to run accounts, stores and orders, and nothing
-          more. We do not sell personal data or use it for advertising. This policy follows Sri
+          more. We do not sell personal data or use it for advertising. The law that applies is Sri
           Lanka&apos;s Personal Data Protection Act, No. 9 of 2022.
         </p>
       </LegalSection>
@@ -36,7 +37,8 @@ export default function PrivacyPage() {
           <li>
             <strong className="font-medium">When you order from a store:</strong> your name and
             WhatsApp number, and if you give them, your shop name, delivery address and note, with
-            what you ordered. You do not need an account to order.
+            what you ordered. You do not need an account to order. Without your name and number, the
+            store cannot take the order.
           </li>
           <li>
             <strong className="font-medium">When you ask a store for trade prices:</strong> which
@@ -80,6 +82,29 @@ export default function PrivacyPage() {
           <li>to show a store how many visits and orders it gets;</li>
           <li>to keep the service secure and fix problems.</li>
         </LegalList>
+      </LegalSection>
+
+      <LegalSection title="Our legal reasons">
+        <LegalList>
+          <li>
+            <strong className="font-medium">To provide what you asked for:</strong> signing you in,
+            running your business&apos;s workspace and store, passing on orders and trade price
+            requests, and sending emails about them.
+          </li>
+          <li>
+            <strong className="font-medium">Our legitimate interests:</strong> keeping DEALER
+            secure, fixing problems, checking that a guest is a person, and counting store visits
+            without naming anyone.
+          </li>
+          <li>
+            <strong className="font-medium">A legal duty:</strong> keeping or giving records when
+            the law requires it.
+          </li>
+        </LegalList>
+        <p>
+          A store decides how it uses the details its buyers give it. We handle them for the store.
+          We are responsible for account details and for how DEALER itself works.
+        </p>
       </LegalSection>
 
       <LegalSection title="Who else handles it">
@@ -156,6 +181,14 @@ export default function PrivacyPage() {
           &quot;Deleted customer&quot; and the totals stay. Ask the store, or ask us at the contact
           address below. For an order placed for a business, or for your account, ask us at the same
           address.{" "}
+        </p>
+      </LegalSection>
+
+      <LegalSection title="When DEALER becomes a company">
+        <p>
+          We plan to move DEALER to a private limited company owned by {operator.name}. That company
+          will then be responsible for the personal data described here, for the same uses. We will
+          email account holders its name and the date at least 14 days before, and update this page.
         </p>
       </LegalSection>
 
