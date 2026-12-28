@@ -1,50 +1,35 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { signOut } from "@/modules/accounts/auth-actions";
-import { Badge } from "@/ui/badge";
-import { Logo } from "@/ui/logo";
+import { getMyProfile } from "@/modules/accounts/businesses";
+import { countWaitingStores } from "@/modules/admin/queries";
 import { Skeleton } from "@/ui/skeleton";
-import { ToastProvider } from "@/ui/toast";
-import { loadAdminLevel } from "./admin";
-import { AdminNav } from "./admin-nav";
+import { loadAdmin, loadAdminLevel, orNotFound } from "./admin";
+import { AdminShell } from "./admin-shell";
 
 // Platform admin (docs/specs/M6-launch.md, ticket 4; decision 0013).
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-// Tighter than a button, so both fit beside the name at 360 px.
-const headerAction =
-  "inline-flex h-touch items-center rounded-md px-2 text-body font-medium text-text transition-colors hover:bg-muted";
-
 async function Frame({ children }: { children: React.ReactNode }) {
+  const session = await loadAdmin();
   const level = await loadAdminLevel();
+  const [profile, waitingStores] = await Promise.all([
+    getMyProfile(session.id),
+    orNotFound(countWaitingStores(session)),
+  ]);
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto w-full max-w-content px-4 lg:px-6">
-          <div className="flex h-16 items-center gap-2">
-            <Logo compact className="text-brand-900" />
-            <Badge>Admin</Badge>
-            <div className="-mr-2 ml-auto flex items-center">
-              <Link href="/w" className={headerAction}>
-                Workspace
-              </Link>
-              <form action={signOut}>
-                <button type="submit" className={headerAction}>
-                  Sign out
-                </button>
-              </form>
-            </div>
-          </div>
-          <AdminNav showAccess={level === "super"} />
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-content flex-1 px-4 py-6 lg:px-6 lg:py-8">
-        <ToastProvider>{children}</ToastProvider>
-      </main>
-    </div>
+    <AdminShell
+      user={{
+        name: profile?.name || session.email,
+        email: profile?.email ?? session.email,
+        avatarUrl: profile?.avatarUrl ?? null,
+      }}
+      level={level}
+      waitingStores={waitingStores}
+    >
+      {children}
+    </AdminShell>
   );
 }
 

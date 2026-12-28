@@ -38,7 +38,7 @@ export function businessListHref(query: BusinessListQuery): string {
   if (query.search) params.set("q", query.search);
   if (query.page > 1) params.set("page", String(query.page));
   const text = params.toString();
-  return text ? `/admin?${text}` : "/admin";
+  return text ? `/admin/businesses?${text}` : "/admin/businesses";
 }
 
 export type AuditQuery = { businessId: string | null; page: number };

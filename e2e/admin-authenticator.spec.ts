@@ -30,7 +30,7 @@ test("another authenticator never opens the admin pages, even after it is remove
   const page = await context.newPage();
   await addTo(context, baseURL!);
   await page.goto("/admin");
-  await expect(page.getByRole("heading", { name: "Businesses" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 
   const rival = await setUp("Rival");
   await addTo(context, baseURL!);

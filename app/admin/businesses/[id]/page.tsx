@@ -102,7 +102,7 @@ async function BusinessDetail({ params }: Pick<PageProps<"/admin/businesses/[id]
   return (
     <div className="flex flex-col gap-6">
       <Link
-        href="/admin"
+        href="/admin/businesses"
         className="inline-flex min-h-touch items-center gap-1 self-start text-body text-text-secondary hover:text-text sm:min-h-0"
       >
         <ChevronLeft aria-hidden className="size-4" strokeWidth={1.5} />

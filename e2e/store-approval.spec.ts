@@ -96,7 +96,15 @@ for (const width of [360, 1440]) {
     await expect(
       sellerPage.getByRole("heading", { name: "DEALER is checking your store" }),
     ).toBeVisible();
+    // The Overview starts with waiting stores. Other tests add some, so this one may be further
+    // down the full list. An address saved before the Overview existed still finds it.
+    await page.goto("/admin");
+    await expect(main.getByRole("heading", { name: "Stores waiting to open" })).toBeVisible();
+    await expect(main.getByRole("link", { name: /^Review / }).first()).toBeVisible();
+    await expect(main.getByText(/invitations? not used yet|No unused invitations/)).toBeVisible();
+    await expectAccessible(page);
     await page.goto(`/admin?status=waiting&q=${slug}`);
+    await expect(page).toHaveURL(new RegExp(`/admin/businesses\\?status=waiting&q=${slug}$`));
     await expect(main.getByText("Showing 1–1 of 1 business")).toBeVisible();
     await expectAccessible(page);
     await main.getByRole("link", { name }).filter({ visible: true }).click();
