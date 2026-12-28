@@ -20,7 +20,15 @@ import {
   expectDatabaseError,
   makeAdmin,
 } from "@/test/tenancy";
-import { getBusinessForAdmin, listAuditLog, listBusinesses } from "./queries";
+import {
+  countWaitingStores,
+  getAdminOverview,
+  getBusinessForAdmin,
+  listAuditLog,
+  listBusinesses,
+  overviewRows,
+  readAdminOverview,
+} from "./queries";
 
 // Platform admin (migration 0021, decision 0013): only people in platform_admins, with
 // two-step sign-in, reach businesses, and only through the app.admin_* functions.
@@ -132,6 +140,8 @@ describe("who can use the admin functions", () => {
   it("refuses every read without two-step sign-in, and to people who are not admins", async () => {
     for (const read of [
       (who: AdminSession) => listBusinesses(who, {}),
+      (who: AdminSession) => countWaitingStores(who),
+      (who: AdminSession) => getAdminOverview(who),
       (who: AdminSession) => getBusinessForAdmin(who, a.businessId),
       (who: AdminSession) => listAuditLog(who),
     ]) {
@@ -274,6 +284,48 @@ describe("reading businesses", () => {
     const [row] = (await listBusinesses(staff, { search: a.slug })).rows;
     expect(row).toMatchObject({ recentOrders: 1, ownerEmail: `${a.userId}@example.test` });
     expect(JSON.stringify([detail, row])).not.toMatch(/Nimal|94771234567|Lamp|2039/);
+  });
+
+  it("gives the Overview waiting stores, open stores and unused invitations, past 100 rows", async () => {
+    // One snapshot that is rolled back, so tests running beside this one neither change the
+    // totals nor see 205 more businesses.
+    const undo = new Error("undo");
+    const reading = admin().transaction(
+      async (tx) => {
+        await tx.execute(sql`select set_config('app.user_id', ${staff.id}, true),
+          set_config('app.session_id', ${staff.sessionId}, true),
+          set_config('app.two_step', 'on', true)`);
+        const before = await readAdminOverview(tx);
+        const add = (name: string, state: string, more: { status?: string; asked?: string } = {}) =>
+          tx.execute(sql`
+            insert into businesses
+              (name, slug, business_type, city, whatsapp, store_state, status, store_requested_at)
+            select ${name}, 'o-' || left(gen_random_uuid()::text, 23), 'other', 'Kandy',
+              '+94771234567', ${state}, ${more.status ?? "active"}, ${more.asked ?? null}
+            from generate_series(1, ${name === "Open" ? 205 : 1}::int)`);
+        await add("Second", "waiting", { asked: "2001-01-02" });
+        await add("First", "waiting", { asked: "2001-01-01" });
+        await add("Open", "open");
+        await add("Closed", "closed");
+        await add("Suspended", "open", { status: "suspended" });
+        await add("Suspended", "waiting", { status: "suspended", asked: "2000-01-01" });
+        await tx.execute(sql`
+          insert into seller_invitations (email, invited_by, withdrawn_at)
+          select gen_random_uuid() || '@example.test', ${staff.id},
+            case when n > 205 then now() end
+          from generate_series(1, 207) n`);
+
+        const after = await readAdminOverview(tx);
+        expect(after.waiting.rows.slice(0, 2).map((row) => row.name)).toEqual(["First", "Second"]);
+        expect(after.waiting.total).toBe(before.waiting.total + 2);
+        expect(after.open.rows.map((row) => row.name)).toEqual(Array(overviewRows).fill("Open"));
+        expect(after.open.total).toBe(before.open.total + 205);
+        expect(after.unusedInvitations).toBe(before.unusedInvitations + 205);
+        throw undo;
+      },
+      { isolationLevel: "repeatable read" },
+    );
+    await expect(reading).rejects.toBe(undo);
   });
 
   it("treats an unknown or malformed id as not found", async () => {

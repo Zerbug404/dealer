@@ -15,6 +15,8 @@ import { createBusiness, uniqueSlug } from "./support/workspace";
 
 const pages = [
   "/admin",
+  "/admin/businesses",
+  "/admin/invitations",
   "/admin/audit",
   "/admin/access",
   "/admin/businesses/00000000-0000-4000-8000-000000000000",
@@ -62,9 +64,31 @@ for (const width of [360, 1440]) {
     await approveAuthenticator(admin.id);
     await page.goto("/admin");
 
+    // The menu leads to every page, and says where you are.
+    const menu = page.getByRole("navigation", { name: "Super Admin" });
+    const openMenu = async () => {
+      if (width < 1024) await page.getByRole("button", { name: "More" }).click();
+    };
+    for (const item of ["Businesses", "Invitations", "Audit log", "Admin access", "Overview"]) {
+      await openMenu();
+      await menu.getByRole("link", { name: item }).click();
+      await expect(main.getByRole("heading", { level: 1, name: item })).toBeVisible();
+      if (width < 1024) await expect(menu).toHaveCount(0);
+      else await expect(menu.locator('[aria-current="page"]')).toContainText(item);
+    }
+    await openMenu();
+    await expectAccessible(page);
+    if (width < 1024) await page.keyboard.press("Escape");
+
     // Find the business by its store address and suspend it, with a reason.
-    await page.getByRole("searchbox", { name: "Search" }).fill(slug);
-    await page.getByRole("button", { name: "Search" }).click();
+    if (width < 1024) {
+      await page.goto("/admin/businesses");
+      await main.getByRole("searchbox", { name: "Search" }).fill(slug);
+      await main.getByRole("button", { name: "Search" }).click();
+    } else {
+      await page.getByRole("searchbox", { name: "Name, store address or owner email" }).fill(slug);
+      await page.keyboard.press("Enter");
+    }
     await expect(main.getByText("Showing 1–1 of 1 business")).toBeVisible();
     await expectAccessible(page);
     await main.getByRole("link", { name }).filter({ visible: true }).click();
@@ -126,7 +150,8 @@ for (const width of [360, 1440]) {
     await expect(ownerPage.getByText("Phone case").first()).toBeVisible();
 
     // The access log lists the admin, for super admins only.
-    await page.getByRole("link", { name: "Admin access" }).click();
+    await openMenu();
+    await menu.getByRole("link", { name: "Admin access" }).click();
     await expect(main.getByRole("heading", { level: 1, name: "Admin access" })).toBeVisible();
     await expect(main.getByText(admin.email).first()).toBeVisible();
     await expect(main.getByText("By hand in the database").first()).toBeVisible();
@@ -135,8 +160,10 @@ for (const width of [360, 1440]) {
     await page.goto("/admin/access");
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await page.goto("/admin");
-    await expect(main.getByRole("heading", { name: "Businesses" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Admin access" })).toHaveCount(0);
+    await expect(main.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+    await openMenu();
+    await expect(menu.getByRole("link", { name: "Audit log" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Admin access" })).toHaveCount(0);
     await context.close();
     await ownerContext.close();
   });
