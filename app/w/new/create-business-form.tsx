@@ -8,6 +8,7 @@ import { Field } from "@/ui/field";
 
 import { Input } from "@/ui/input";
 import { BusinessTypeField } from "../business-type-field";
+import { CityField } from "../city-field";
 import { StoreLinkField } from "../store-link-field";
 import { FormError } from "../form-error";
 import { useBusinessForm } from "../use-business-form";
@@ -64,15 +65,7 @@ export function CreateBusinessForm({ next }: { next?: string | null }) {
 
       <div className="grid gap-5 sm:grid-cols-2">
         <BusinessTypeField submitted={state.values?.businessType} error={errors.businessType} />
-        <Field id="city" label="City" error={errors.city}>
-          <Input
-            name="city"
-            autoComplete="address-level2"
-            maxLength={80}
-            required
-            defaultValue={state.values?.city}
-          />
-        </Field>
+        <CityField defaultValue={state.values?.city} error={errors.city} required />
       </div>
 
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>

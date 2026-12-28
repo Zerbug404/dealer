@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
 import { inviteSeller, withdrawInvitations } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
-import { uniqueSlug } from "./support/workspace";
+import { chooseCity, uniqueSlug } from "./support/workspace";
 
 // A business that only buys (decision 0032), and one that starts to sell later.
 
@@ -24,7 +24,7 @@ for (const width of [360, 1440]) {
     await expectAccessible(page);
     await page.getByLabel("Business name").fill("Kasun Stores");
     await page.getByLabel("WhatsApp number").fill("077 765 4321");
-    await page.getByLabel("City").fill("Kandy");
+    await chooseCity(page, "Kandy");
     await page.getByRole("button", { name: "Add business" }).click();
     await expect(page).toHaveURL(/\/w\/buyer-[0-9a-f]{16}\/purchases$/);
     const base = new URL(page.url()).pathname.replace("/purchases", "");
@@ -72,7 +72,7 @@ for (const width of [360, 1440]) {
     for (const text of ["Logo", "Billing", "Add your store", /buyer-/]) {
       await expect(page.getByRole("main").getByText(text, { exact: true })).toHaveCount(0);
     }
-    await page.getByLabel("City").fill("Matale");
+    await chooseCity(page, "Matale");
     await page.getByRole("button", { name: "Save details" }).click();
     await expect(page.getByText("Details saved.")).toBeVisible();
     await expectAccessible(page);
@@ -116,7 +116,7 @@ test("text typed before the page's scripts are ready stays in the store form", a
   await expect(page.getByLabel("Store link")).toHaveValue("early-traders");
   const slug = uniqueSlug("early");
   await page.getByLabel("Store link").fill(slug);
-  await page.getByLabel("City").fill("Colombo");
+  await chooseCity(page, "Colombo");
 
   // A refused form keeps every answer too.
   await page.getByRole("button", { name: "Create business" }).click();

@@ -23,6 +23,7 @@ import { Skeleton } from "@/ui/skeleton";
 import { TabNav } from "@/ui/tab-nav";
 import { StatCard } from "@/ui/stat-card";
 import { UserMenu } from "@/ui/user-menu";
+import { CityField } from "../../w/city-field";
 import { OverlayDemo } from "./overlay-demo";
 import { SwitchDemo } from "./switch-demo";
 
@@ -173,6 +174,7 @@ export default function ComponentCatalogue() {
                 <option value="distributor">Distributor</option>
               </Select>
             </Field>
+            <CityField />
             <Field id="description" label="Description">
               <Textarea />
             </Field>

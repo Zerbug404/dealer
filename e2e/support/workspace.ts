@@ -7,6 +7,16 @@ export function uniqueSlug(prefix: string): string {
   return `${prefix}-${randomBytes(4).toString("hex")}`;
 }
 
+/** Types a town and picks it from the list, which would otherwise cover what is below it. */
+export async function chooseCity(page: Page, town: string) {
+  await page.getByLabel("City", { exact: true }).fill(town);
+  await page
+    .getByRole("listbox", { name: "Cities" })
+    .getByRole("option", { name: `${town} ` })
+    .first()
+    .click();
+}
+
 /** Fills in and sends the create business form. */
 export async function fillBusinessForm(page: Page, name: string, slug: string) {
   await page.goto("/w");
@@ -18,7 +28,7 @@ export async function fillBusinessForm(page: Page, name: string, slug: string) {
   await page.getByLabel("Store link").fill(slug);
   await page.getByLabel("WhatsApp number").fill("077 123 4567");
   await page.getByLabel("Business type").selectOption("wholesaler");
-  await page.getByLabel("City").fill("Colombo");
+  await chooseCity(page, "Colombo");
   await page.getByRole("button", { name: "Create business" }).click();
 }
 
