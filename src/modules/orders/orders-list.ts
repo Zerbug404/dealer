@@ -139,6 +139,23 @@ export async function countPendingOrders(businessId: string, userId: string): Pr
   });
 }
 
+/** The newest pending orders, for the Overview. */
+export async function newestPendingOrders(
+  businessId: string,
+  userId: string,
+  limit = 5,
+): Promise<OrderListRow[]> {
+  return withBusiness(businessId, userId, async ({ tx }) => {
+    const rows = await tx
+      .select(columns)
+      .from(orders)
+      .where(and(eq(orders.businessId, businessId), eq(orders.status, "pending")))
+      .orderBy(desc(orders.submittedAt), desc(orders.number))
+      .limit(limit);
+    return (rows as Selected[]).map(toRow);
+  });
+}
+
 /** The newest orders matching a search by number, customer, shop or phone. */
 export async function searchOrders(
   businessId: string,
