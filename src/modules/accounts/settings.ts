@@ -103,9 +103,14 @@ const bannerLabel = z
       .refine((text) => !/[\p{Cc}\p{Cf}]/u.test(text), "Remove special characters."),
   );
 
+/** The part of a wide picture that phones show, when it has no phone picture. */
+export const phoneSides = ["left", "middle", "right"] as const;
+export type PhoneSide = (typeof phoneSides)[number];
+
 /**
  * One slide. `phonePath` is an optional separate picture for phones (empty when
- * phones show the middle of the wide one). `link` and `label` are empty when the
+ * phones show one side of the wide one, `phoneSide`). A new slide is `waiting` until the
+ * owner saves the Storefront page; buyers don't see it before. `link` and `label` are empty when the
  * banner links nowhere. A link always has button text, shown on the banner.
  */
 export type StoreBanner = {
@@ -114,6 +119,8 @@ export type StoreBanner = {
   alt: string;
   link: string;
   label: string;
+  phoneSide: PhoneSide;
+  waiting: boolean;
 };
 /** Banners are off until the owner turns them on; turning them off keeps the slides. */
 export type StoreBanners = { enabled: boolean; slides: StoreBanner[] };
@@ -134,6 +141,9 @@ function normaliseBanners(value: unknown): StoreBanners {
         alt: bannerAlt.catch(""),
         link: bannerLink.catch(""),
         label: bannerLabel.catch(""),
+        phoneSide: z.enum(phoneSides).catch("middle"),
+        // Slides from before this field were on the store already.
+        waiting: z.boolean().catch(false),
       })
       .safeParse(entry);
     if (!slide.success || seen.has(slide.data.path) || slides.length >= maxStoreBanners) continue;
@@ -208,6 +218,9 @@ export const storefrontSettingsInput = z.object({
               alt: bannerAlt,
               link: bannerLink.default(""),
               label: bannerLabel.default(""),
+              phoneSide: z
+                .enum(phoneSides, { error: "Choose what phones show." })
+                .default("middle"),
             })
             .superRefine((slide, context) => {
               if (slide.link && !slide.label) {
@@ -250,7 +263,8 @@ export const homeSectionLabels: Record<HomeSectionKind, { title: string; descrip
 /**
  * The banners to store when an owner saves the Storefront page: their order,
  * descriptions and on/off, but only for slides already stored. A slide uploaded or
- * removed in another tab since the page loaded is kept or stays removed.
+ * removed in another tab since the page loaded is kept or stays removed. The slides the
+ * form had stop waiting.
  */
 export function mergeBanners(
   stored: StoreBanners,
@@ -262,7 +276,7 @@ export function mergeBanners(
     const kept = stored.slides.find((item) => item.path === slide.path);
     if (kept && !slides.some((item) => item.path === slide.path)) {
       // Phone pictures change only through their own actions, never from the form.
-      slides.push({ ...slide, phonePath: kept.phonePath });
+      slides.push({ ...slide, phonePath: kept.phonePath, waiting: false });
     }
   }
   for (const slide of stored.slides) {
@@ -271,11 +285,11 @@ export function mergeBanners(
   return { enabled: input.enabled, slides };
 }
 
-/** The banners a store shows: none while they are off, and only this business's files. */
+/** The banners a store shows: none while they are off, saved ones, and only this business's files. */
 export function visibleBanners(businessId: string, banners: StoreBanners): StoreBanner[] {
   if (!banners.enabled) return [];
   return banners.slides
-    .filter((slide) => isBannerPath(businessId, slide.path))
+    .filter((slide) => !slide.waiting && isBannerPath(businessId, slide.path))
     .map((slide) =>
       slide.phonePath && !isBannerPath(businessId, slide.phonePath)
         ? { ...slide, phonePath: "" }

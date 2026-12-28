@@ -6,10 +6,17 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { bannerUrl } from "@/lib/storage";
 import { buttonClasses } from "@/ui/button";
-import type { StoreBanner } from "@/modules/accounts/settings";
+import type { PhoneSide, StoreBanner } from "@/modules/accounts/settings";
 
 const arrow =
   "absolute top-1/2 hidden size-touch -translate-y-1/2 items-center justify-center rounded-full bg-surface text-text shadow-overlay transition-opacity hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-0 sm:flex";
+
+/** The side of a wide picture that stays in the narrower phone frame. */
+export const phoneSideClass: Record<PhoneSide, string> = {
+  left: "max-sm:object-left",
+  middle: "",
+  right: "max-sm:object-right",
+};
 
 /**
  * Banner slides at the top of the store home, in the owner's order. On phones the
@@ -57,7 +64,7 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
         className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {shown.map((slide, index) => {
-          // A phone shows the middle of a wide picture (3:1) in a 2:1 frame, so the picture has
+          // A phone shows part of a wide picture (3:1) in a 2:1 frame, so the picture has
           // to be half as wide again as the frame to stay sharp.
           const sizes = several
             ? "(min-width: 1440px) 1392px, (min-width: 640px) calc(100vw - 3rem), 138vw"
@@ -74,10 +81,10 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
                 : { priority: true }
               : {}),
             sizes,
-            className: "object-cover",
+            className: cn("object-cover", slide.phoneUrl ? null : phoneSideClass[slide.phoneSide]),
           });
           // A separate phone picture, when the owner added one, replaces the wide
-          // one below 640 px; otherwise phones show the middle of the wide one.
+          // one below 640 px; otherwise phones show the side the owner chose.
           const phone = slide.phoneUrl
             ? getImageProps({
                 src: slide.phoneUrl,

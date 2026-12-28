@@ -13,17 +13,23 @@ import {
   type StoreBanners,
   type StorefrontSettings,
 } from "@/modules/accounts/settings";
+import { discardWaitingBannersAction } from "@/modules/accounts/banner-actions";
 import { saveStorefrontSettingsAction } from "@/modules/accounts/storefront-actions";
 import { Button } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
-import { Dialog, DialogTrigger, SidePanelContent } from "@/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogTrigger, SidePanelContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { SaveForm } from "@/ui/save-form";
 import { useToast } from "@/ui/toast";
-import { bannerLinkErrors, BannersCard } from "./banners-card";
+import { bannerLinkErrors, BannersCard, shownAfterSave } from "./banners-card";
 import { StorePreview, type PreviewStore } from "./store-preview";
+
+/** The banners as they are once the page is saved. */
+function afterSave(banners: StoreBanners): StoreBanners {
+  return { ...banners, slides: banners.slides.map(shownAfterSave) };
+}
 
 /** Whether nothing differs that a save would change. */
 function sameSettings(a: StorefrontSettings, b: StorefrontSettings): boolean {
@@ -38,7 +44,14 @@ function settingsKey({ accent, announcement, sections, banners }: StorefrontSett
     sections.map(({ kind, enabled }) => [kind, enabled]),
     banners.enabled,
     // Phone pictures are left out: they save on their own.
-    banners.slides.map(({ path, alt, link, label }) => [path, alt, link, label]),
+    banners.slides.map(({ path, alt, link, label, phoneSide, waiting }) => [
+      path,
+      alt,
+      link,
+      label,
+      phoneSide,
+      waiting,
+    ]),
   ];
 }
 
@@ -61,10 +74,14 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
   const [accent, setAccent] = useState<StoreAccent>(initial.accent);
   const [announcement, setAnnouncement] = useState(initial.announcement);
   const [sections, setSections] = useState<HomeSection[]>(initial.sections);
-  const [banners, setBanners] = useState<StoreBanners>(initial.banners);
+  const [banners, setBanners] = useState<StoreBanners>(() => afterSave(initial.banners));
   const [error, setError] = useState<string | null>(null);
   const [checkBanners, setCheckBanners] = useState(false);
   const [pending, startTransition] = useTransition();
+  // A banner picture is being stored or removed.
+  const [bannersBusy, startBanners] = useTransition();
+  const [undoing, setUndoing] = useState(false);
+  const keepChanges = useRef<HTMLButtonElement>(null);
   const [moved, setMoved] = useState("");
   const toast = useToast();
   const values: StorefrontSettings = { accent, announcement, sections, banners };
@@ -88,13 +105,33 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
     }
   }
 
-  function undo() {
+  // New banners that buyers have never seen. Undoing deletes them, so it asks first.
+  const waiting = saved.banners.slides.filter((slide) => slide.waiting);
+  const newBanners = waiting.length === 1 ? "the new banner" : `${waiting.length} new banners`;
+
+  /** Puts every field back to `to`. */
+  function reset(to: StoreBanners) {
     setAccent(saved.accent);
     setAnnouncement(saved.announcement);
     setSections(saved.sections);
-    setBanners(saved.banners);
+    setBanners(to);
     setError(null);
     setCheckBanners(false);
+  }
+
+  function undoAndDelete() {
+    setUndoing(false);
+    setError(null);
+    startTransition(async () => {
+      const paths = waiting.map((slide) => slide.path);
+      const result = await discardWaitingBannersAction(slug, paths).catch(() => null);
+      if (!result?.ok) {
+        setError(result?.error ?? "Your changes were not undone. Try again.");
+        return;
+      }
+      setSaved((current) => ({ ...current, banners: result.banners }));
+      reset(afterSave(result.banners));
+    });
   }
 
   function save() {
@@ -134,7 +171,10 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
         pending={pending}
         error={error}
         onSave={save}
-        onUndo={undo}
+        busy={bannersBusy}
+        onUndo={() => (waiting.length > 0 ? setUndoing(true) : reset(saved.banners))}
+        // New banners stay stored, still hidden from buyers, for the next visit.
+        onDiscard={() => reset(saved.banners)}
         action={
           drawn ? (
             <Dialog>
@@ -225,8 +265,12 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
           slug={slug}
           banners={banners}
           onChange={setBanners}
+          stored={saved.banners}
           onStored={(stored) => setSaved((current) => ({ ...current, banners: stored }))}
           showErrors={checkBanners}
+          pending={pending || bannersBusy}
+          busy={bannersBusy}
+          start={startBanners}
         />
 
         <Card>
@@ -293,6 +337,29 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
           </CardBody>
         </Card>
       </SaveForm>
+      <Dialog open={undoing} onOpenChange={setUndoing}>
+        <DialogContent
+          title={`Undo changes and delete ${newBanners}?`}
+          description="Buyers have not seen them yet. Deleted pictures can't be brought back."
+          onOpenAutoFocus={(event) => {
+            // Start on the safe choice.
+            event.preventDefault();
+            keepChanges.current?.focus();
+          }}
+          footer={
+            <>
+              <DialogClose asChild>
+                <Button variant="secondary" ref={keepChanges}>
+                  Keep editing
+                </Button>
+              </DialogClose>
+              <Button variant="danger" onClick={undoAndDelete}>
+                Undo and delete
+              </Button>
+            </>
+          }
+        />
+      </Dialog>
       {drawn ? (
         <aside
           aria-labelledby="store-preview"

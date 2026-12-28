@@ -64,6 +64,8 @@ const slideAt = (path: string, alt = "", link = "", label = "", phonePath = "") 
   alt,
   link,
   label,
+  phoneSide: "middle" as const,
+  waiting: false,
 });
 
 describe("banners", () => {
@@ -213,6 +215,40 @@ describe("banners", () => {
     });
   });
 
+  it("wait for a save before buyers see them, and keep the side phones show", () => {
+    const stored = {
+      enabled: true,
+      slides: [
+        slideAt(file(1)),
+        { ...slideAt(file(2)), waiting: true },
+        { ...slideAt(file(3)), waiting: true },
+      ],
+    };
+    // Slides stored before this field existed were already on the store.
+    expect(
+      readStorefrontSettings({
+        banners: {
+          enabled: true,
+          slides: [{ path: file(1) }, { path: file(2), waiting: true, phoneSide: "top" }],
+        },
+      }).banners.slides,
+    ).toEqual([slideAt(file(1)), { ...slideAt(file(2)), waiting: true }]);
+    expect(visibleBanners(business, stored).map((slide) => slide.path)).toEqual([file(1)]);
+    // Saving shows what the form knew of; one added in another tab goes on waiting.
+    const merged = mergeBanners(stored, {
+      enabled: true,
+      slides: [
+        { path: file(2), alt: "", link: "", label: "", phoneSide: "left" },
+        { path: file(1), alt: "", link: "", label: "", phoneSide: "middle" },
+      ],
+    });
+    expect(merged.slides).toEqual([
+      { ...slideAt(file(2)), phoneSide: "left" },
+      slideAt(file(1)),
+      { ...slideAt(file(3)), waiting: true },
+    ]);
+  });
+
   it("refuse a saved link without button text, button text without a link, and unsafe links", () => {
     const save = (link: string, label: string) =>
       storefrontSettingsInput.safeParse({
@@ -231,6 +267,7 @@ describe("banners", () => {
       alt: "",
       link: "https://dealer.lk/acme",
       label: "Shop now",
+      phoneSide: "middle",
     });
     expect(save("", "").success).toBe(true);
     expect(save("https://dealer.lk", "").error?.issues[0]?.message).toBe(

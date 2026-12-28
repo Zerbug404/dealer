@@ -302,7 +302,7 @@ function changeStorefront(
   );
 }
 
-/** Adds an uploaded banner file as the last slide. */
+/** Adds an uploaded banner file as the last slide. It waits for the page to be saved. */
 export async function addStoreBanner(
   businessId: string,
   userId: string,
@@ -314,7 +314,18 @@ export async function addStoreBanner(
     if (current.banners.slides.length >= maxStoreBanners) throw new TooManyBannersError();
     banners = {
       ...current.banners,
-      slides: [...current.banners.slides, { path, phonePath: "", alt: "", link: "", label: "" }],
+      slides: [
+        ...current.banners.slides,
+        {
+          path,
+          phonePath: "",
+          alt: "",
+          link: "",
+          label: "",
+          phoneSide: "middle",
+          waiting: true,
+        },
+      ],
     };
     return { ...current, banners };
   });
@@ -340,6 +351,29 @@ export async function removeStoreBanner(
     return { ...current, banners };
   });
   return { banners, removed: removed! };
+}
+
+/**
+ * Deletes those of the banners at `paths` that still wait for a save, for "Undo
+ * changes". One that was saved meanwhile, in another tab, is what buyers see: it stays.
+ * Returns the banners left and the removed slides; the caller deletes their files.
+ */
+export async function discardWaitingBanners(
+  businessId: string,
+  userId: string,
+  paths: string[],
+): Promise<{ banners: StoreBanners; removed: StoreBanner[] }> {
+  let banners: StoreBanners = { enabled: false, slides: [] };
+  let removed: StoreBanner[] = [];
+  await changeStorefront(businessId, userId, (current) => {
+    removed = current.banners.slides.filter((slide) => slide.waiting && paths.includes(slide.path));
+    banners = {
+      ...current.banners,
+      slides: current.banners.slides.filter((slide) => !removed.includes(slide)),
+    };
+    return { ...current, banners };
+  });
+  return { banners, removed };
 }
 
 /**

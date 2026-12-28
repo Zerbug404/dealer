@@ -5,6 +5,7 @@ import { ForbiddenError, NotFoundError, withStore } from "@/lib/tenancy";
 import {
   addStoreBanner,
   getStorefrontSettings,
+  discardWaitingBanners,
   removeStoreBanner,
   TooManyBannersError,
 } from "./businesses";
@@ -116,7 +117,17 @@ describe("saveStorefrontSettingsAction", () => {
     expect(await saveStorefrontSettingsAction(a.slug, valid)).toEqual({ ok: true });
     expect((await getStorefrontSettings(a.businessId, a.userId)).settings.banners).toEqual({
       enabled: false,
-      slides: [{ path: mine, phonePath: "", alt: "", link: "", label: "" }],
+      slides: [
+        {
+          path: mine,
+          phonePath: "",
+          alt: "",
+          link: "",
+          label: "",
+          phoneSide: "middle",
+          waiting: true,
+        },
+      ],
     });
     expect(
       await saveStorefrontSettingsAction(a.slug, {
@@ -125,7 +136,13 @@ describe("saveStorefrontSettingsAction", () => {
           enabled: true,
           slides: [
             { path: injected, alt: "Injected", link: "", label: "" },
-            { path: mine, alt: "  Summer sale ", link: "/s/x/products", label: "Shop now" },
+            {
+              path: mine,
+              alt: "  Summer sale ",
+              link: "/s/x/products",
+              label: "Shop now",
+              phoneSide: "right",
+            },
           ],
         },
       }),
@@ -134,7 +151,15 @@ describe("saveStorefrontSettingsAction", () => {
     expect(banners).toEqual({
       enabled: true,
       slides: [
-        { path: mine, phonePath: "", alt: "Summer sale", link: "/s/x/products", label: "Shop now" },
+        {
+          path: mine,
+          phonePath: "",
+          alt: "Summer sale",
+          link: "/s/x/products",
+          label: "Shop now",
+          phoneSide: "right",
+          waiting: false,
+        },
       ],
     });
     // Turning banners off keeps them.
@@ -169,6 +194,29 @@ describe("saveStorefrontSettingsAction", () => {
     expect(left.banners.slides).toHaveLength(5);
     expect(left.removed.path).toBe(first);
     await expect(removeStoreBanner(a.businessId, a.userId, first)).rejects.toThrow(NotFoundError);
+  });
+
+  it("discards only banners that still wait for a save, and only the business's own", async () => {
+    const a = await createBusiness({ name: "A" });
+    const b = await createBusiness({ name: "B" });
+    const staff = await addMember(a.businessId, "staff");
+    const live = `${a.businessId}/${crypto.randomUUID()}.webp`;
+    const fresh = `${a.businessId}/${crypto.randomUUID()}.webp`;
+    const banners = await addStoreBanner(a.businessId, a.userId, live);
+    session.userId = a.userId;
+    await saveStorefrontSettingsAction(a.slug, { ...valid, banners });
+    await addStoreBanner(a.businessId, a.userId, fresh);
+
+    await expect(discardWaitingBanners(a.businessId, staff, [fresh])).rejects.toThrow(
+      ForbiddenError,
+    );
+    const other = await discardWaitingBanners(b.businessId, b.userId, [live, fresh]);
+    expect(other.removed).toEqual([]);
+
+    // An old tab still thinks the first one waits; buyers see it, so it stays.
+    const left = await discardWaitingBanners(a.businessId, a.userId, [live, fresh]);
+    expect(left.removed.map((slide) => slide.path)).toEqual([fresh]);
+    expect(left.banners.slides.map((slide) => slide.path)).toEqual([live]);
   });
 
   it("reads settings only for members of the business", async () => {
