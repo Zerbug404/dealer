@@ -5,6 +5,7 @@ const input: WorkspaceMenuInput = {
   slug: "acme",
   role: "owner",
   sells: true,
+  storeOpen: true,
   pathname: "/w/acme",
   pendingOrders: 3,
   openTradeRequests: 1,
@@ -59,6 +60,11 @@ describe("workspaceMenu", () => {
       ["", "Purchases", "Team"],
       ["Help and feedback"],
     ]);
+  });
+
+  it("offers a preview until the store is open", () => {
+    expect(shown({ storeOpen: false })[3]).toContain("Preview store");
+    expect(shown({ storeOpen: false })[3]).not.toContain("View store");
   });
 
   it("has no help item without an address to write to", () => {

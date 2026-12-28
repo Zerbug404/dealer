@@ -25,6 +25,8 @@ export type WorkspaceMenuInput = {
   role: Role;
   /** False for a business that only buys. */
   sells: boolean;
+  /** Buyers can use the store. Until then the team sees a preview. */
+  storeOpen: boolean;
   pathname: string;
   pendingOrders: number;
   openTradeRequests: number;
@@ -49,7 +51,8 @@ export function workspaceMenu(input: WorkspaceMenuInput): {
   groups: SidebarGroup[];
   footer: SidebarItem[];
 } {
-  const { slug, role, sells, pathname, pendingOrders, openTradeRequests, helpEmail } = input;
+  const { slug, role, sells, storeOpen, pathname, pendingOrders, openTradeRequests, helpEmail } =
+    input;
   const base = `/w/${slug}`;
   const owner = role === "owner";
   const page = (path: string, icon: LucideIcon, label: string): SidebarItem => ({
@@ -113,7 +116,12 @@ export function workspaceMenu(input: WorkspaceMenuInput): {
             ? [page("storefront", Store, "Storefront"), page("checkout", ShoppingCart, "Checkout")]
             : []),
           page("analytics", ChartColumn, "Analytics"),
-          { href: storePath(slug), icon: ExternalLink, label: "View store", newTab: true },
+          {
+            href: storePath(slug),
+            icon: ExternalLink,
+            label: storeOpen ? "View store" : "Preview store",
+            newTab: true,
+          },
         ],
       },
       { label: "Buying", items: [purchases] },

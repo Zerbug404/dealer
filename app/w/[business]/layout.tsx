@@ -28,6 +28,7 @@ async function Frame({
         name: business.name,
         subtitle: typeAndCity(business.businessType, business.city),
         sells: business.storeState !== "none",
+        storeOpen: business.storeState === "open",
         logoUrl: logoUrl(business.logoPath),
       }}
       businesses={businesses}

@@ -46,6 +46,8 @@ export type ShellProps = {
     logoUrl: string | null;
     /** False for a business that only buys: it has purchases, a team and settings, no store. */
     sells: boolean;
+    /** Buyers can use the store. */
+    storeOpen: boolean;
   };
   businesses: { slug: string; name: string }[];
   /** Open trade requests, for owners (shown as a count in the sidebar). */
@@ -120,6 +122,7 @@ function SidebarContents({
     slug: business.slug,
     role,
     sells: business.sells,
+    storeOpen: business.storeOpen,
     pathname,
     pendingOrders,
     openTradeRequests,
