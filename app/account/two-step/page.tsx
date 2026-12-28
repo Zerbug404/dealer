@@ -69,8 +69,8 @@ async function TwoStep({
 function TwoStepSkeleton() {
   return (
     <div className="flex flex-col gap-5" role="status" aria-busy="true" aria-label="Loading">
-      <Skeleton className="h-14 w-64 max-w-full" />
-      <Skeleton className="mb-3 h-5 w-full" />
+      <Skeleton className="h-10 w-64 max-w-full lg:h-28" />
+      <Skeleton className="mb-3 h-12 w-full" />
       <Skeleton className="h-14 w-full" />
       <Skeleton className="h-touch w-full" />
     </div>

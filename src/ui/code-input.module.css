@@ -58,6 +58,9 @@
   outline: 2px solid var(--color-brand-600);
   outline-offset: 1px;
 }
+.input[aria-invalid="true"]:focus ~ .boxes .box[data-current] {
+  border-color: var(--color-danger);
+}
 .caret {
   display: none;
   width: 2px;

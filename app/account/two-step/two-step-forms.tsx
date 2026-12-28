@@ -30,7 +30,7 @@ function CodeEntry({
   const [pending, startTransition] = useTransition();
   const busy = pending || leaving;
 
-  // Focus on the code reads the error out and lets the person type over it.
+  // The field announces the error; selecting the code lets the person type over it.
   function fail(message: string) {
     setError(message);
     requestAnimationFrame(() => {
@@ -61,7 +61,7 @@ function CodeEntry({
         });
       }}
     >
-      <Field id="code" label="6-digit code" error={error}>
+      <Field id="code" label="6-digit code" error={error} live>
         <CodeInput name="code" required autoFocus={autoFocus} />
       </Field>
       <Button type="submit" size="lg" disabled={busy}>
