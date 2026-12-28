@@ -96,7 +96,7 @@ describe("combinations", () => {
     expect(names(add(some, 0, "L"))).toEqual(["S/Red", "M/Black", "L/Red", "L/Black"]);
   });
 
-  it("reads a pasted list, keeping a comma inside a number", () => {
-    expect(splitValues("S, M,L\n1,5 m; ")).toEqual(["S", "M", "L", "1,5 m"]);
+  it("reads a typed or pasted list, also of numbers", () => {
+    expect(splitValues("S, M,2XL\n36,38; ")).toEqual(["S", "M", "2XL", "36", "38"]);
   });
 });

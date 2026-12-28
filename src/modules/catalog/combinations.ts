@@ -18,10 +18,13 @@ export function optionValues(variants: VariantDraft[], index: number): string[] 
   return [...found.values()];
 }
 
-/** The values in a typed or pasted list. A comma inside a number stays: "1,5 m". */
+/**
+ * The values in a typed or pasted list. Every comma splits, since "36,38,40" is a common
+ * list; a value that needs one, such as "1,000 ml", gets it by correcting the value.
+ */
 export function splitValues(text: string): string[] {
   return text
-    .split(/,(?!\d)|[\n\t;]/)
+    .split(/[,;\n\t]/)
     .map((value) => value.trim())
     .filter(Boolean);
 }
