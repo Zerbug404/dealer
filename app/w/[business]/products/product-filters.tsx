@@ -133,13 +133,13 @@ export function ProductFilters({ query, categories, priceLists }: FilterProps) {
   return (
     <div
       className={cn(
-        "grid gap-3 sm:grid-cols-2",
+        "grid grid-cols-2 gap-3",
         priceLists.length > 0 ? "lg:grid-cols-6" : "lg:grid-cols-5",
       )}
     >
       <form
         role="search"
-        className="sm:col-span-2"
+        className="col-span-2"
         onSubmit={(event) => {
           event.preventDefault();
           latest.current = search.trim();
