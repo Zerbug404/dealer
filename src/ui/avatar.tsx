@@ -4,7 +4,8 @@ import { cn } from "@/lib/cn";
 type AvatarProps = {
   name: string;
   src?: string | null;
-  size?: "sm" | "md" | "lg" | "xl";
+  /** `store` is a store's logo beside its name on its own pages. */
+  size?: "sm" | "md" | "lg" | "store" | "xl";
   /** Round for people, square for business logos. */
   shape?: "round" | "square";
   className?: string;
@@ -14,9 +15,10 @@ const sizes = {
   sm: "size-8 text-caption",
   md: "size-10 text-body",
   lg: "size-12 text-title-sm",
+  store: "size-14 text-title-sm",
   xl: "size-16 text-value",
 };
-const pixels = { sm: 32, md: 40, lg: 48, xl: 64 };
+const pixels = { sm: 32, md: 40, lg: 48, store: 56, xl: 64 };
 
 /** First letters of the first two words, for names without a picture. */
 export function initials(name: string): string {

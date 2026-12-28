@@ -7,7 +7,6 @@ import { exportProductRows } from "./queries";
 import {
   countStoreProducts,
   listStoreBrands,
-  listStoreCategories,
   listStoreCategoryTiles,
   listStoreProducts,
 } from "./store";
@@ -46,7 +45,6 @@ it(
     const started = performance.now();
     await withStore(a.slug, async (store) => {
       expect(await countStoreProducts(store)).toBe(3_000);
-      expect(await listStoreCategories(store)).toHaveLength(5);
       const tiles = await listStoreCategoryTiles(store);
       expect(tiles.map((tile) => tile.productCount)).toEqual([600, 600, 600, 600, 600]);
       expect(await listStoreBrands(store)).toHaveLength(6);

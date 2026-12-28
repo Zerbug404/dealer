@@ -97,7 +97,8 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
             <li
               key={slide.path}
               className={cn(
-                "relative aspect-banner-phone shrink-0 snap-start overflow-hidden rounded-xl bg-muted sm:aspect-banner",
+                // Clipped, not hidden: the frame can then grow when large text needs more height.
+                "relative grid aspect-banner-phone shrink-0 snap-start overflow-clip rounded-xl bg-muted sm:aspect-banner",
                 // On phones the next slide peeks in, so it is clear there are more.
                 several ? "w-11/12 sm:w-full" : "w-full",
               )}
@@ -107,19 +108,19 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
                   href={slide.link}
                   // Links to other sites are the owner's, not DEALER's endorsement.
                   rel={slide.link.startsWith("/") ? undefined : "nofollow noopener noreferrer"}
-                  className="group absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent"
+                  className="group flex min-w-0 items-end rounded-xl p-3 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent sm:p-6"
                 >
                   {image}
-                  <span className="absolute inset-x-3 bottom-3 flex sm:inset-x-6 sm:bottom-6">
+                  <span className="relative flex max-w-full min-w-0">
                     <span
                       className={buttonClasses({
                         variant: "secondary",
                         // The ring keeps focus visible on any picture, light or dark.
                         className:
-                          "min-h-touch max-w-full shadow-overlay group-hover:bg-muted group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2",
+                          "h-auto! min-h-touch max-w-full whitespace-normal! shadow-overlay group-hover:bg-muted group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2",
                       })}
                     >
-                      <span className="min-w-0 truncate">{slide.label}</span>
+                      <span className="min-w-0 py-2 wrap-anywhere">{slide.label}</span>
                     </span>
                   </span>
                 </a>

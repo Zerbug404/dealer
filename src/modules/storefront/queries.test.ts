@@ -58,6 +58,8 @@ describe("loadStore", () => {
       logoPath: null,
       storefront: readStorefrontSettings({ accent: "teal" }),
       productCount: 3,
+      categories: [],
+      checkout: { pickup: true, delivery: false, deliveryFee: 0, freeDeliveryOver: null },
       offersTrade: false,
       preview: false,
     });

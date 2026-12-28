@@ -1,4 +1,5 @@
 // Pure storefront rules (client-safe).
+import { formatMoney } from "@/lib/money";
 
 /** A WhatsApp click-to-chat link: https://wa.me/94771234567?text=... */
 export function whatsappChatLink(number: string, message: string): string | null {
@@ -15,6 +16,32 @@ export function storeGreeting(storeName: string): string {
 /** "1 product", "1,580 products". */
 export function productCountLabel(total: number): string {
   return `${total.toLocaleString("en-US")} ${total === 1 ? "product" : "products"}`;
+}
+
+type DeliveryOffer = {
+  delivery: boolean;
+  /** Cents. */
+  deliveryFee: number;
+  freeDeliveryOver: number | null;
+};
+
+/** "Delivery Rs 350, free over Rs 25,000", or null when the store does not deliver. */
+export function deliveryLabel({
+  delivery,
+  deliveryFee,
+  freeDeliveryOver,
+}: DeliveryOffer): string | null {
+  if (!delivery) return null;
+  if (deliveryFee === 0 || freeDeliveryOver === 0) return "Free delivery";
+  // "Rs" never splits from its number at the end of a line.
+  const money = (cents: number) => formatMoney(cents).replace(" ", "\u00a0");
+  const fee = `Delivery ${money(deliveryFee)}`;
+  return freeDeliveryOver === null ? fee : `${fee}, free over ${money(freeDeliveryOver)}`;
+}
+
+/** Computers list the categories beside the products once a store has this many. */
+export function hasCategoryColumn(categoryCount: number): boolean {
+  return categoryCount >= 4;
 }
 
 export const storeSorts = ["featured", "newest", "price_asc", "price_desc"] as const;

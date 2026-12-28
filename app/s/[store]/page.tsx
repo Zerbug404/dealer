@@ -5,13 +5,14 @@ import { storePath } from "@/lib/store-path";
 import { visibleBanners, type HomeSectionKind } from "@/modules/accounts/settings";
 import type { StoreCategoryTile } from "@/modules/catalog/store";
 import { loadStoreBuyer } from "@/modules/storefront/buyer";
-import { storeProductSearch } from "@/modules/storefront/rules";
+import { hasCategoryColumn, storeProductSearch } from "@/modules/storefront/rules";
 import { loadStore, loadStoreHome, type StoreCard } from "@/modules/storefront/queries";
+import { cn } from "@/lib/cn";
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
+import { CategoryColumn } from "./category-nav";
 import { CategoryTiles, CategoryTilesSkeleton } from "./category-tiles";
 import { eagerCards, ProductCard } from "./product-card";
-import { TradePricesLink } from "./trade-prices-link";
 import { StoreBanners } from "./store-banners";
 
 function Section({
@@ -26,7 +27,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-4" aria-labelledby={id}>
+    <section className="flex flex-col gap-3" aria-labelledby={id}>
       <div className="flex items-center justify-between gap-3">
         <h2 id={id} className="text-title-sm font-semibold text-text">
           {title}
@@ -45,19 +46,37 @@ function Section({
   );
 }
 
+/**
+ * Full rows at every width: six products in two or three columns, eight in four, and ten
+ * in the five columns of a wide screen without a category column.
+ */
+function gridItem(index: number, column: boolean): string {
+  if (index < 6) return "flex";
+  if (index < 8) return column ? "hidden md:flex lg:hidden xl:flex" : "hidden md:flex";
+  return column ? "hidden" : "hidden xl:flex";
+}
+
 function ProductGrid({
   slug,
   products,
   first,
+  column,
 }: {
   slug: string;
   products: StoreCard[];
   first: boolean;
+  /** The category column takes part of the width on computers. */
+  column: boolean;
 }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
+    <ul
+      className={cn(
+        "grid gap-3 xs:grid-cols-2 sm:grid-cols-3 sm:gap-4 md:grid-cols-4",
+        column ? "lg:grid-cols-3 xl:grid-cols-4" : "xl:grid-cols-5",
+      )}
+    >
       {products.map((product, index) => (
-        <li key={product.id} className="flex">
+        <li key={product.id} className={gridItem(index, column)}>
           <ProductCard
             product={product}
             href={storePath(slug, `/products/${product.id}`)}
@@ -69,9 +88,6 @@ function ProductGrid({
   );
 }
 
-/** Home tiles: up to 12, with a link to all when there are more. */
-const homeTileLimit = 12;
-
 function HomeSection({
   kind,
   slug,
@@ -79,6 +95,7 @@ function HomeSection({
   featured,
   newArrivals,
   first,
+  column,
 }: {
   kind: HomeSectionKind;
   slug: string;
@@ -87,26 +104,20 @@ function HomeSection({
   newArrivals: StoreCard[];
   /** The first products on a page without banners, so their photos are the first thing seen. */
   first: boolean;
+  column: boolean;
 }) {
   switch (kind) {
     case "categories":
       return categories.length > 0 ? (
-        <Section
-          id="home-categories"
-          title="Categories"
-          more={
-            categories.length > homeTileLimit
-              ? { href: storePath(slug, "/categories"), label: "All categories" }
-              : undefined
-          }
-        >
-          <CategoryTiles slug={slug} tiles={categories.slice(0, homeTileLimit)} />
-        </Section>
+        // Computers list them in the column instead.
+        <section aria-label="Categories" className={column ? "lg:hidden" : undefined}>
+          <CategoryTiles slug={slug} tiles={categories} />
+        </section>
       ) : null;
     case "featured":
       return featured.length > 0 ? (
         <Section id="home-featured" title="Featured">
-          <ProductGrid slug={slug} products={featured} first={first} />
+          <ProductGrid slug={slug} products={featured} first={first} column={column} />
         </Section>
       ) : null;
     case "new_arrivals":
@@ -119,7 +130,7 @@ function HomeSection({
             label: "See all",
           }}
         >
-          <ProductGrid slug={slug} products={newArrivals} first={first} />
+          <ProductGrid slug={slug} products={newArrivals} first={first} column={column} />
         </Section>
       ) : null;
   }
@@ -140,35 +151,47 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
   if (!home) return null;
   const shown = sections.filter((section) =>
     section.kind === "categories"
-      ? home.categories.length > 0
+      ? store.categories.length > 0
       : section.kind === "featured"
         ? home.featured.length > 0
         : home.newArrivals.length > 0,
   );
 
+  // A store that turned Categories off on its home page gets no column there either.
+  const column =
+    hasCategoryColumn(store.categories.length) && shown.some(({ kind }) => kind === "categories");
+  // On phones a store with many categories starts with them, above its banners, unless the
+  // owner moved them down.
+  const categoriesFirst = column && shown[0]?.kind === "categories";
   const banners = visibleBanners(store.id, store.storefront.banners);
   const firstProducts =
     banners.length === 0 ? shown.find((section) => section.kind !== "categories")?.kind : undefined;
 
-  return (
-    <div className="flex flex-col gap-8 lg:gap-10">
+  const section = (kind: HomeSectionKind) => (
+    <HomeSection
+      key={kind}
+      kind={kind}
+      slug={slug}
+      first={kind === firstProducts}
+      categories={store.categories}
+      column={column}
+      {...home}
+    />
+  );
+
+  const content = (
+    <div className="flex min-w-0 flex-1 flex-col gap-5 lg:gap-6">
       {store.storefront.announcement ? (
-        <p className="rounded-lg bg-accent-tint px-4 py-3 text-body-lg font-medium text-accent-strong sm:text-body">
+        <p className="rounded-lg bg-accent-tint px-3 py-2 text-small font-medium text-accent-strong sm:px-4 sm:py-2.5 sm:text-body">
           {store.storefront.announcement}
         </p>
       ) : null}
-      {store.offersTrade && !buyer ? <TradePricesLink slug={slug} /> : null}
+      {categoriesFirst ? section("categories") : null}
       {banners.length > 0 ? <StoreBanners slides={banners} /> : null}
       {shown.length > 0 ? (
-        shown.map((section) => (
-          <HomeSection
-            key={section.kind}
-            kind={section.kind}
-            slug={slug}
-            first={section.kind === firstProducts}
-            {...home}
-          />
-        ))
+        shown
+          .filter(({ kind }) => !(categoriesFirst && kind === "categories"))
+          .map(({ kind }) => section(kind))
       ) : store.productCount > 0 ? (
         <Section
           id="home-products"
@@ -190,19 +213,29 @@ async function StoreHome({ params }: { params: PageProps<"/s/[store]">["params"]
       )}
     </div>
   );
+  if (!column) return content;
+  return (
+    <div className="flex items-start gap-6">
+      <div className="hidden w-sidebar shrink-0 lg:sticky lg:top-22 lg:block lg:max-h-store-column lg:overflow-y-auto">
+        <CategoryColumn
+          slug={slug}
+          categories={store.categories}
+          productCount={store.productCount}
+        />
+      </div>
+      {content}
+    </div>
+  );
 }
 
 function HomeSkeleton() {
   return (
-    <div className="flex flex-col gap-8" role="status" aria-busy="true" aria-label="Loading store">
+    <div className="flex flex-col gap-5" role="status" aria-busy="true" aria-label="Loading store">
+      <CategoryTilesSkeleton />
       <div className="flex flex-col gap-4">
         <Skeleton className="h-7 w-40" />
-        <CategoryTilesSkeleton />
-      </div>
-      <div className="flex flex-col gap-4">
-        <Skeleton className="h-7 w-40" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
-          {Array.from({ length: 6 }, (_, index) => (
+        <div className="grid gap-3 xs:grid-cols-2 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 4 }, (_, index) => (
             <Skeleton key={index} className="aspect-square w-full rounded-lg" />
           ))}
         </div>

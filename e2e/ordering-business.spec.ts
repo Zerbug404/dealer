@@ -9,7 +9,7 @@ import {
   storeOrders,
 } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
-import { createBusiness, uniqueSlug } from "./support/workspace";
+import { cartLink, createBusiness, uniqueSlug } from "./support/workspace";
 
 // Which business an order is for (decision 0033). One person has two businesses: Galle
 // Hardware pays Retail (Rs 1,000) and Kandy Traders is approved at 20 % off (Rs 800).
@@ -62,7 +62,7 @@ const change = (page: Page) =>
 async function addLamp(page: Page, store: string) {
   await page.goto(`/${store}/products`);
   await page.getByRole("button", { name: "Add Desk lamp to cart" }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: /^Cart, [1-9]/ })).toBeVisible();
+  await expect(cartLink(page, /^Cart, [1-9]/)).toBeVisible();
 }
 
 async function choose(page: Page, name: string) {
@@ -285,27 +285,29 @@ test("a lost answer and then another business is told about the first order", as
   await context.close();
 });
 
-test("the store header leads to the account on computers, for everyone alike", async ({
+test("the store header leads to signing in or the account on computers", async ({
   browser,
   baseURL,
 }) => {
   const store = await openStore(browser, baseURL!);
   const context = await browser.newContext({ baseURL, viewport: viewports.desktop });
   const page = await context.newPage();
-  const account = page.getByRole("banner").getByRole("link", { name: "Account", exact: true });
-  for (const path of ["", "/products", "/cart", "/checkout"]) {
+  const banner = page.getByRole("banner");
+  const signInLink = banner.getByRole("link", { name: "Sign in", exact: true });
+  for (const path of ["", "/products", "/cart"]) {
     await page.goto(`/${store}${path}`);
-    await expect(account).toBeVisible();
+    await expect(signInLink).toBeVisible();
   }
   await expectAccessible(page);
-  // A guest signs in first.
-  await account.click();
-  await expect(page).toHaveURL(/\/sign-in\?next=%2Fw$/);
+  // A guest signs in and comes back to the page they were on.
+  await signInLink.click();
+  await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=%2F${store}%2Fcart$`));
 
-  // With a business: the workspace, whose account menu has the person's own purchases.
+  // With a business: its name, and the workspace, whose account menu has their own purchases.
   await signIn(context, await createUser("Account Buyer"), baseURL!);
   await createBusiness(page, "Matara Stores", uniqueSlug("matara"));
   await page.goto(`/${store}`);
+  const account = banner.getByRole("link", { name: "Buying as Matara Stores" });
   await account.click();
   await expect(page).toHaveURL(/\/w\/matara-/);
 

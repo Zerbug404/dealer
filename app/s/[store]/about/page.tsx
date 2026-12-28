@@ -5,7 +5,7 @@ import { formatWhatsapp } from "@/modules/accounts/rules";
 import { loadStore } from "@/modules/storefront/queries";
 import { Card, CardBody } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
-import { ContactOnWhatsApp } from "../store-header";
+import { ContactOnWhatsApp } from "../contact-whatsapp";
 
 export const metadata: Metadata = { title: "About" };
 

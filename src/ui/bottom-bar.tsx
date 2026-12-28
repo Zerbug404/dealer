@@ -50,7 +50,7 @@ export function BottomBarLink({
   iconSize = "md",
 }: BottomBarLinkProps) {
   return (
-    <li className="min-w-0 flex-1">
+    <li className="flex-1">
       <Link
         href={href}
         prefetch={prefetch}
@@ -92,7 +92,7 @@ export function BottomBarButton({
   ...props
 }: ItemProps & { active?: boolean } & Omit<ComponentProps<"button">, "className" | "children">) {
   return (
-    <li className="min-w-0 flex-1">
+    <li className="flex-1">
       <button type="button" {...props} className={itemClasses(active)}>
         <Icon aria-hidden className="size-5" strokeWidth={1.5} />
         <span>{label}</span>

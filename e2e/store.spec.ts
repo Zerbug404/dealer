@@ -27,7 +27,8 @@ for (const [label, viewport] of [
     const guest = await guestContext.newPage();
     await guest.goto(`/s/${slug.toUpperCase()}`);
     await expect(guest.getByRole("heading", { level: 1, name: "Harbour Traders" })).toBeVisible();
-    await expect(guest.getByText("1 product", { exact: true })).toBeVisible();
+    // Phones leave the product count out, to bring the first product up.
+    if (label === "desktop") await expect(guest.getByText(/· 1 product$/)).toBeVisible();
     const contact = guest.getByRole("link", { name: "Contact on WhatsApp" });
     await expect(contact).toHaveAttribute(
       "href",
@@ -40,17 +41,17 @@ for (const [label, viewport] of [
     await expect(guest.getByText("Hidden cable")).toHaveCount(0);
     await expectAccessible(guest);
 
-    await guest.getByRole("link", { name: "About" }).click();
+    // On phones the store's name opens the About page; computers have tabs.
+    const tabs = guest.getByRole("navigation", { name: "Store", exact: true });
+    const about = tabs.getByRole("link", { name: "About" });
+    if (label === "desktop") await about.click();
+    else await guest.getByRole("link", { name: "Harbour Traders", exact: true }).click();
     await expect(guest.getByRole("heading", { name: "About Harbour Traders" })).toBeVisible();
-    await expect(guest.getByRole("link", { name: "About" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    if (label === "desktop") await expect(about).toHaveAttribute("aria-current", "page");
     // The title streams in after the page content on client navigation.
     await expect(guest).toHaveTitle(/^About · /);
     await expectAccessible(guest);
-    await guest
-      .getByRole("navigation", { name: "Store", exact: true })
+    await (label === "desktop" ? tabs : guest.getByRole("navigation", { name: "Store shortcuts" }))
       .getByRole("link", { name: "Categories" })
       .click();
     await expect(guest.getByRole("heading", { name: "No categories yet" })).toBeVisible();
@@ -108,21 +109,26 @@ test("a guest searches, filters and sorts the store's products", async ({
 
   await guest.goto(`/${slug}/products?q=nothing-like-this`);
   await expect(guest.getByRole("heading", { name: "No products match" })).toBeVisible();
-  await guest.getByRole("link", { name: "Clear filters" }).first().click();
+  await guest.getByRole("link", { name: "See all products" }).click();
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
 
-  // Clearing empties every field, so the next choice does not send the old ones again.
+  // Clearing empties the filters, so the next choice does not send the old ones again.
   const search = guest.getByLabel("Search products");
   const inStock = guest.getByLabel("In stock only");
   await expect(search).toHaveValue("");
   await search.fill("earbuds");
+  await search.press("Enter");
+  await expect(guest.getByRole("heading", { name: "Results for “earbuds”" })).toBeVisible();
   await inStock.check();
   await guest.getByRole("button", { name: "Apply filters" }).click();
   await expect(guest).toHaveURL(/\?q=earbuds&stock=in$/);
   await guest.getByRole("link", { name: "Clear filters" }).click();
-  await expect(guest).toHaveURL(new RegExp(`/${slug}/products$`));
-  await expect(search).toHaveValue("");
+  // The search stays: it has its own way out.
+  await expect(guest).toHaveURL(/\/products\?q=earbuds$/);
   await expect(inStock).not.toBeChecked();
+  await guest.getByRole("button", { name: "Clear search" }).click();
+  await search.press("Enter");
+  await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
   await guest.getByLabel("Sort").selectOption("price_asc");
   await expect(guest).toHaveURL(new RegExp(`/${slug}/products\\?sort=price_asc$`));
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();

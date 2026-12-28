@@ -32,7 +32,8 @@ export function StoreBottomBar() {
         href={`${base}/categories`}
         icon={LayoutGrid}
         label="Categories"
-        active={pathname.startsWith(`${base}/categories`)}
+        // The product list belongs to browsing: its categories are one tap apart.
+        active={pathname.startsWith(`${base}/categories`) || pathname === `${base}/products`}
       />
       <BottomBarLink
         iconSize="lg"
