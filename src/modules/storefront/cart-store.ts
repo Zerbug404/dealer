@@ -98,6 +98,15 @@ export function quantityChanges(
   });
 }
 
+/** Whether any item in both carts has another price, for example after the buyer changed. */
+export function pricesDiffer(
+  before: readonly { variantId: string; unitPrice: number }[],
+  after: readonly { variantId: string; unitPrice: number }[],
+): boolean {
+  const old = new Map(before.map((line) => [line.variantId, line.unitPrice]));
+  return after.some((line) => (old.get(line.variantId) ?? line.unitPrice) !== line.unitPrice);
+}
+
 /** The cart with one line's quantity replaced, or the line removed when it is 0. */
 export function setLine(
   lines: readonly CartLine[],
