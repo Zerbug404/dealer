@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./support/axe";
 
 // The public website. The opening has its own tests.
 
@@ -61,6 +62,64 @@ test.describe("home page", () => {
     await page.getByRole("dialog").getByRole("link", { name: "Grow" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     await expect(page.getByRole("heading", { name: "Grow" })).toBeInViewport();
+  });
+
+  for (const width of [360, 1440]) {
+    test(`asking for access by WhatsApp gathers the details first at ${width} px`, async ({
+      page,
+      context,
+    }) => {
+      await context.route("https://wa.me/**", (route) => route.fulfill({ body: "WhatsApp" }));
+      await page.setViewportSize({ width, height: 780 });
+      await page.goto("/");
+      const open = page.getByRole("main").getByRole("button", { name: "Chat on WhatsApp" }).first();
+      await open.click();
+      const panel = page.getByRole("dialog", { name: "Request access" });
+      const send = panel.getByRole("button", { name: "Continue in WhatsApp" });
+      await send.click();
+      await expect(panel.getByText("Enter your name.")).toBeVisible();
+      await expect(panel.getByText("Enter a phone number")).toBeVisible();
+      await expect(panel.getByLabel("Your name")).toBeFocused();
+      expect(context.pages()).toHaveLength(1);
+
+      await panel.getByLabel("Your name").fill("Nimal");
+      await expect(panel.getByText("Enter your name.")).toHaveCount(0);
+      await panel.getByLabel("Business name").fill("Example Traders");
+      await panel.getByLabel("City", { exact: true }).fill("kandi");
+      await panel.getByRole("option", { name: /^Kandy / }).click();
+      await panel.getByLabel("Phone number").fill("077 123 4567");
+      await expectAccessible(page);
+
+      const [chat] = await Promise.all([context.waitForEvent("page"), send.click()]);
+      const message = new URL(chat.url()).searchParams.get("text");
+      expect(message).toContain(
+        "*Name:* Nimal\n*Business name:* Example Traders\n*City:* Kandy\n*Phone number:* +94 77 123 4567",
+      );
+      await chat.close();
+
+      const ready = page.getByRole("dialog", { name: "Press send in WhatsApp" });
+      await expect(ready.getByRole("link", { name: "Open WhatsApp again" })).toHaveAttribute(
+        "href",
+        /^https:\/\/wa\.me\/\d+\?text=Hello/,
+      );
+      await expectAccessible(page);
+      await ready.getByRole("button", { name: "Close" }).last().click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(open).toBeFocused();
+    });
+  }
+
+  test("the WhatsApp form opens from the phone menu", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto("/");
+    const menu = page.getByRole("button", { name: "Menu", exact: true });
+    await menu.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Chat on WhatsApp" }).click();
+    const panel = page.getByRole("dialog", { name: "Request access" });
+    await panel.getByLabel("Your name").fill("Nimal");
+    await panel.getByRole("button", { name: "Close" }).click();
+    await expect(panel).toBeHidden();
+    await expect(menu).toBeFocused();
   });
 
   test("going back returns to where the visitor was", async ({ page }) => {

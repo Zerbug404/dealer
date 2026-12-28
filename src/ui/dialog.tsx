@@ -20,11 +20,11 @@ type ContentProps = {
   titleAction?: ReactNode;
   /** Called as the dialog opens; prevent the default to focus something else. */
   onOpenAutoFocus?: (event: Event) => void;
+  /** Called as the dialog closes. One without a trigger must say where focus goes. */
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 type DialogContentProps = ContentProps & {
-  /** Called as the dialog closes. One without a trigger must say where focus goes. */
-  onCloseAutoFocus?: (event: Event) => void;
   /** Where it sits on phones. "top" keeps results above the on-screen keyboard. */
   phoneEdge?: "top" | "bottom";
 };
@@ -128,12 +128,14 @@ export function SidePanelContent({
   className,
   titleAction,
   onOpenAutoFocus,
+  onCloseAutoFocus,
 }: ContentProps) {
   return (
     <DialogPrimitive.Portal>
       <Overlay />
       <DialogPrimitive.Content
         onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
           "fixed inset-y-0 right-0 z-50 flex w-full animate-slide-in-right flex-col bg-surface pb-safe-bottom shadow-overlay sm:max-w-xl sm:border-l sm:border-border",

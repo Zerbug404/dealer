@@ -4,8 +4,9 @@ import { hactionPath } from "@/ui/brand-paths";
 import { Logo } from "@/ui/logo";
 import { footer, site } from "./content";
 import { CopyrightYear } from "./copyright-year";
-import { JoinLink, WhatsAppLink } from "./join-link";
+import { JoinLink } from "./join-link";
 import styles from "./site-footer.module.css";
+import { WhatsAppButton } from "./whatsapp-button";
 
 export function SiteFooter() {
   const email = contactEmail();
@@ -51,7 +52,7 @@ export function SiteFooter() {
                 ) : null}
                 {hasWhatsApp ? (
                   <li>
-                    <WhatsAppLink short />
+                    <WhatsAppButton short />
                   </li>
                 ) : null}
               </ul>

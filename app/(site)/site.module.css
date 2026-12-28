@@ -60,6 +60,7 @@
   font-size: 1.0625rem;
   font-weight: 550;
   white-space: nowrap;
+  cursor: pointer;
   transition:
     background-color 0.2s,
     transform 0.2s var(--ease);

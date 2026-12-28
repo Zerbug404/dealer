@@ -40,19 +40,20 @@
   font-size: 0.875rem;
   font-weight: 400;
 }
-.groups a {
+.groups :is(a, button) {
   display: inline-flex;
   align-items: center;
   min-height: 1.875rem;
   font-weight: 550;
+  cursor: pointer;
 }
 /* A finger needs more room than a pointer. */
 @media (pointer: coarse) {
-  .groups a {
+  .groups :is(a, button) {
     min-height: 2.5rem;
   }
 }
-.groups a:hover {
+.groups :is(a, button):hover {
   text-decoration: underline;
   text-underline-offset: 0.3em;
   text-decoration-thickness: 1px;
