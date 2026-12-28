@@ -1,6 +1,6 @@
 // What every store page needs: the store's public profile and its product count.
 import { cache } from "react";
-import { NotFoundError, withStore } from "@/lib/tenancy";
+import { NotFoundError } from "@/lib/tenancy";
 import type { HomeSectionKind } from "@/modules/accounts/settings";
 import { getStoreProfile, type StoreProfile } from "@/modules/accounts/store";
 import {
@@ -26,25 +26,29 @@ import {
 } from "@/modules/pricing/trade-prices";
 import type { StoreBuyer } from "./buyer";
 import { stockStatus, storePageSize, type StockStatus, type StoreProductQuery } from "./rules";
+import { viewStore } from "./viewing";
 
 export type StoreSummary = StoreProfile & {
   productCount: number;
   /** The store has a price list besides Retail, so buyers can ask for trade prices. */
   offersTrade: boolean;
+  /** The store is not open: only its team, or an admin asked to open it, sees this. */
+  preview: boolean;
 };
 
 /**
- * The store at `slug`, or null when there is no active store there (unknown,
- * suspended or malformed slug alike, so a page reveals nothing about which).
+ * The store at `slug`, or null when there is none this person may see (unknown,
+ * closed, suspended or malformed slug alike, so a page reveals nothing about which).
  * Cached per request so the layout and the page share one read.
  */
 export const loadStore = cache(async (slug: string): Promise<StoreSummary | null> => {
   try {
-    return await withStore(slug, async (context) => {
+    return await viewStore(slug, async (context, preview) => {
       const profile = await getStoreProfile(context);
       if (!profile) return null;
       return {
         ...profile,
+        preview,
         productCount: await countStoreProducts(context),
         offersTrade: await storeOffersTrade(context),
       };
@@ -91,7 +95,7 @@ async function tradeCards(
     return { rows: [], total: first.total };
   }
   const page = await tradeCatalogPage(buyer.userId, slug, buyer.buyerId, filter);
-  const cards = await withStore(slug, (context) =>
+  const cards = await viewStore(slug, (context) =>
     listStoreProductCards(
       context,
       page.rows.map((row) => row.productId),
@@ -195,14 +199,14 @@ export async function loadStoreProducts(
           limit: storePageSize,
           offset: (query.page - 1) * storePageSize,
         }),
-        withStore(slug, async (context) => ({
+        viewStore(slug, async (context) => ({
           categories: await listStoreCategories(context),
           brands: await listStoreBrands(context),
         })),
       ]);
       return { ...list, ...choices };
     }
-    return await withStore(slug, async (context) => {
+    return await viewStore(slug, async (context) => {
       const [list, categories, brands] = [
         await listStoreProducts(context, {
           search: query.search,
@@ -250,7 +254,7 @@ export type StorefrontProduct = Omit<StoreProductDetail, "variants"> & {
 export const loadStoreProduct = cache(
   async (slug: string, productId: string): Promise<StorefrontProduct | null> => {
     try {
-      const product = await withStore(slug, (context) => getStoreProduct(context, productId));
+      const product = await viewStore(slug, (context) => getStoreProduct(context, productId));
       if (!product) return null;
       return {
         ...product,
@@ -332,13 +336,13 @@ export async function loadStoreHome(
           })
         ).rows;
       const [categories, featured, newArrivals] = await Promise.all([
-        wants.has("categories") ? withStore(slug, listStoreCategoryTiles) : [],
+        wants.has("categories") ? viewStore(slug, listStoreCategoryTiles) : [],
         wants.has("featured") ? section(true) : [],
         wants.has("new_arrivals") ? section(false) : [],
       ]);
       return { categories, featured, newArrivals };
     }
-    return await withStore(slug, async (context) => ({
+    return await viewStore(slug, async (context) => ({
       categories: wants.has("categories") ? await listStoreCategoryTiles(context) : [],
       featured: wants.has("featured")
         ? (
@@ -358,7 +362,7 @@ export async function loadStoreHome(
 /** All category tiles of the store. Null when the store is not available. */
 export async function loadStoreCategories(slug: string): Promise<StoreCategoryTile[] | null> {
   try {
-    return await withStore(slug, listStoreCategoryTiles);
+    return await viewStore(slug, listStoreCategoryTiles);
   } catch (error) {
     if (error instanceof NotFoundError) return null;
     throw error;

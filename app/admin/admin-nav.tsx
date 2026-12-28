@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 
 const items = [
   { href: "/admin", label: "Businesses" },
+  { href: "/admin/invitations", label: "Invitations" },
   { href: "/admin/audit", label: "Audit log" },
 ];
 const accessItem = { href: "/admin/access", label: "Admin access" };
@@ -18,11 +19,11 @@ export function AdminNav({ showAccess }: { showAccess: boolean }) {
   const current = links.slice(1).find(({ href }) => pathname.startsWith(href)) ?? links[0];
   return (
     <nav aria-label="Admin">
-      <ul className="flex gap-6">
+      <ul className="-mx-4 flex gap-6 overflow-x-auto px-4 lg:mx-0 lg:px-0">
         {links.map(({ href, label }) => {
           const active = href === current?.href;
           return (
-            <li key={href}>
+            <li key={href} className="shrink-0">
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}

@@ -1,9 +1,12 @@
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { products, productVariants } from "@/modules/catalog/schema";
 import { admin, createBusiness } from "@/test/tenancy";
 import { readStorefrontSettings } from "@/modules/accounts/settings";
 import { loadStore, loadStoreProduct } from "./queries";
+
+// A guest; previews of a store that is not open are in viewing.test.ts.
+vi.mock("@/lib/auth", () => ({ getAdminSession: async () => null }));
 
 async function addProducts(businessId: string, active: number, hidden: number) {
   const rows = [
@@ -56,6 +59,7 @@ describe("loadStore", () => {
       storefront: readStorefrontSettings({ accent: "teal" }),
       productCount: 3,
       offersTrade: false,
+      preview: false,
     });
     // Private fields never reach a store page.
     expect(JSON.stringify(store)).not.toContain("Pvt");

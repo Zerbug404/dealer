@@ -22,6 +22,9 @@ const cookiesSet = vi.hoisted(() => [] as [string, string, Record<string, unknow
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: async () =>
     session.userId ? { id: session.userId, email: "person@example.test" } : null,
+  // Previews of stores that are not open read the whole session.
+  getAdminSession: async () =>
+    session.userId ? { id: session.userId, email: "", sessionId: "", twoStep: false } : null,
 }));
 // Work after the response runs at once here.
 const sent = vi.hoisted(() => [] as [string, string][]);

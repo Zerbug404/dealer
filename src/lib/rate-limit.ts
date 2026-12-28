@@ -42,6 +42,8 @@ export const rateLimits = {
   tradeEmailsPerStore: { max: 15, seconds: 86_400 },
   // Per request, which is emailed once however often its form is sent.
   tradeRequestEmail: { max: 1, seconds: 86_400 },
+  // Per store that DEALER approved or is checking: each new name sends DEALER an email.
+  storeRename: { max: 3, seconds: 86_400 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */

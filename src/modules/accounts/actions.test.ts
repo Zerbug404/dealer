@@ -21,6 +21,14 @@ import { businesses } from "./schema";
 const session = vi.hoisted(() => ({ userId: null as string | null }));
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+// Work after the response runs at once here.
+vi.mock("next/server", () => ({ after: (work: () => unknown) => work() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+const renamed = vi.hoisted(() => [] as [string, string][]);
+vi.mock("./store-opening", () => ({
+  sendStoreRenamedEmail: async (store: { name: string }, before: string) =>
+    renamed.push([before, store.name]),
+}));
 
 // Supabase Storage stand-in: records files and can be told to fail.
 const storage = vi.hoisted(() => ({
@@ -204,6 +212,28 @@ describe("updateBusinessDetailsAction", () => {
     expect(await updateBusinessDetailsAction(a.slug, {}, details())).toMatchObject({ saved: true });
     const [row] = await admin().select().from(businesses).where(eq(businesses.id, a.businessId));
     expect(row).toMatchObject({ name: "Renamed", city: "Jaffna" });
+  });
+
+  it("tells DEALER when a store that is open gets another name", async () => {
+    const open = await createTestBusiness({ name: "Before" });
+    renamed.length = 0;
+    session.userId = open.userId;
+    await updateBusinessDetailsAction(open.slug, {}, details());
+    await updateBusinessDetailsAction(open.slug, {}, details());
+    for (const name of ["Second", "Third"]) {
+      await updateBusinessDetailsAction(open.slug, {}, details(name));
+    }
+    const fourth = await updateBusinessDetailsAction(open.slug, {}, details("Fourth"));
+    expect(fourth.errors?.name).toMatch(/three times today/);
+    expect((await updateBusinessDetailsAction(open.slug, {}, details("Third"))).saved).toBe(true);
+    const closed = await createTestBusiness({ name: "Before", storeState: "closed" });
+    session.userId = closed.userId;
+    await updateBusinessDetailsAction(closed.slug, {}, details());
+    expect(renamed).toEqual([
+      ["Before", "Renamed"],
+      ["Renamed", "Second"],
+      ["Second", "Third"],
+    ]);
   });
 
   it("refuses staff and other businesses, and changes nothing", async () => {

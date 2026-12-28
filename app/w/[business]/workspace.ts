@@ -50,7 +50,7 @@ export const loadWorkspace = cache(async (slug: string) => {
       avatarUrl: profile?.avatarUrl ?? null,
     },
     role: membership.role,
-    business: { id: membership.id, ...business },
+    business: { id: membership.id, storeState: membership.storeState, ...business },
     businesses: businesses.map(({ slug, name }) => ({ slug, name })),
   };
 });

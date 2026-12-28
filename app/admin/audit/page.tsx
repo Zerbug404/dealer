@@ -17,13 +17,17 @@ export const generateMetadata = () => adminTitle("Audit log");
 const actionLabels: Record<AuditAction, string> = {
   business_suspended: "Suspended",
   business_restored: "Restored",
+  store_opened: "Store opened",
+  store_declined: "Store declined",
+  store_closed: "Store closed",
 };
+const badActions: AuditAction[] = ["business_suspended", "store_declined", "store_closed"];
 
 function Entry({ row }: { row: AuditRow }) {
   return (
     <li className="flex flex-col gap-2 px-4 py-4 sm:px-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Badge tone={row.action === "business_suspended" ? "danger" : "brand"}>
+        <Badge tone={badActions.includes(row.action) ? "danger" : "brand"}>
           {actionLabels[row.action]}
         </Badge>
         <Link
@@ -108,7 +112,7 @@ async function AuditLog({ searchParams }: Pick<PageProps<"/admin/audit">, "searc
           <EmptyState
             icon={ScrollText}
             title="No actions yet"
-            description="Suspending or restoring a business is recorded here, with who did it and why."
+            description="Suspending a business or opening a store is recorded here, with who did it and why."
           />
         )}
       </Card>
