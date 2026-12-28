@@ -116,7 +116,17 @@ describe("saveStorefrontSettingsAction", () => {
     expect(await saveStorefrontSettingsAction(a.slug, valid)).toEqual({ ok: true });
     expect((await getStorefrontSettings(a.businessId, a.userId)).settings.banners).toEqual({
       enabled: false,
-      slides: [{ path: mine, phonePath: "", alt: "", link: "", label: "" }],
+      slides: [
+        {
+          path: mine,
+          phonePath: "",
+          alt: "",
+          link: "",
+          label: "",
+          phoneSide: "middle",
+          waiting: true,
+        },
+      ],
     });
     expect(
       await saveStorefrontSettingsAction(a.slug, {
@@ -125,7 +135,13 @@ describe("saveStorefrontSettingsAction", () => {
           enabled: true,
           slides: [
             { path: injected, alt: "Injected", link: "", label: "" },
-            { path: mine, alt: "  Summer sale ", link: "/s/x/products", label: "Shop now" },
+            {
+              path: mine,
+              alt: "  Summer sale ",
+              link: "/s/x/products",
+              label: "Shop now",
+              phoneSide: "right",
+            },
           ],
         },
       }),
@@ -134,7 +150,15 @@ describe("saveStorefrontSettingsAction", () => {
     expect(banners).toEqual({
       enabled: true,
       slides: [
-        { path: mine, phonePath: "", alt: "Summer sale", link: "/s/x/products", label: "Shop now" },
+        {
+          path: mine,
+          phonePath: "",
+          alt: "Summer sale",
+          link: "/s/x/products",
+          label: "Shop now",
+          phoneSide: "right",
+          waiting: false,
+        },
       ],
     });
     // Turning banners off keeps them.

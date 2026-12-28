@@ -18,9 +18,12 @@ import {
   maxBannerLabelLength,
   maxBannerLinkLength,
   maxStoreBanners,
+  phoneSides,
+  type PhoneSide,
   type StoreBanner,
   type StoreBanners,
 } from "@/modules/accounts/settings";
+import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
@@ -31,8 +34,19 @@ const acceptedTypes = ["image/png", "image/jpeg", "image/webp"];
 const maxChosenBytes = 5 * 1024 * 1024;
 const bannerMaxSide = 2400;
 const phoneMaxSide = 1600;
+const sideLabels: Record<PhoneSide, string> = { left: "Left", middle: "Middle", right: "Right" };
+const side: Record<PhoneSide, string> = {
+  left: "object-left",
+  middle: "object-center",
+  right: "object-right",
+};
 const linkButton =
   "min-h-touch text-small font-medium hover:underline disabled:opacity-50 sm:min-h-6";
+
+/** The form's copy of a slide: saving shows it to buyers, so here it no longer waits. */
+export function shownAfterSave(slide: StoreBanner): StoreBanner {
+  return { ...slide, waiting: false };
+}
 
 /** The problem with a slide's link and button text, shown under the field, or null. */
 export function bannerLinkErrors(slide: StoreBanner): { link?: string; label?: string } {
@@ -52,16 +66,25 @@ type Props = {
   onChange: (banners: StoreBanners) => void;
   /** What the store has after a picture was added or removed, which saves at once. */
   onStored: (banners: StoreBanners) => void;
+  /** What is stored now, to mark the banners that wait for a save. */
+  stored: StoreBanners;
   /** Show every link problem, after a save was refused for one. */
   showErrors?: boolean;
 };
 
 /**
  * Banner slides above the store home. Off until the owner turns them on; turning
- * them off keeps the slides. Adding and removing a picture saves at once; order,
- * descriptions and on/off save with the rest of the page.
+ * them off keeps the slides. A new picture is stored at once but waits for the page to be
+ * saved. Removing one, and phone pictures, save at once.
  */
-export function BannersCard({ slug, banners, onChange, onStored, showErrors = false }: Props) {
+export function BannersCard({
+  slug,
+  banners,
+  onChange,
+  onStored,
+  stored,
+  showErrors = false,
+}: Props) {
   const [message, setMessage] = useState<{ kind: "error" | "status"; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [moved, setMoved] = useState("");
@@ -126,11 +149,11 @@ export function BannersCard({ slug, banners, onChange, onStored, showErrors = fa
       const added = result.banners.slides.filter(
         (slide) => !slides.some((kept) => kept.path === slide.path),
       );
-      onChange({ ...banners, slides: [...slides, ...added] });
+      onChange({ ...banners, slides: [...slides, ...added.map(shownAfterSave)] });
       onStored(result.banners);
       setMessage({
         kind: "status",
-        text: "Banner added. Describe it, then save the storefront.",
+        text: "Banner added. Buyers see it after you save.",
       });
       const fresh = added[0]?.path;
       if (fresh) focusLater(() => altInputs.current.get(fresh));
@@ -275,159 +298,14 @@ export function BannersCard({ slug, banners, onChange, onStored, showErrors = fa
                 const number = index + 1;
                 const errors = showErrors || checked.has(slide.path) ? bannerLinkErrors(slide) : {};
                 return (
-                  <li key={slide.path} className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row">
-                    <div className="relative aspect-banner w-full shrink-0 self-start overflow-hidden rounded-md border border-border bg-muted sm:w-48">
-                      {url ? (
-                        <Image
-                          src={url}
-                          alt={slide.alt || `Banner ${number}`}
-                          fill
-                          sizes="(min-width: 640px) 192px, 100vw"
-                          className="object-cover"
-                        />
-                      ) : null}
-                    </div>
-                    <div className="flex min-w-0 flex-1 flex-col gap-2">
-                      <Field
-                        id={`banner-alt-${index}`}
-                        label={`Banner ${number} description`}
-                        hint="Read aloud by screen readers. Describe what the picture shows."
-                      >
-                        <Input
-                          ref={(node) => {
-                            altInputs.current.set(slide.path, node);
-                          }}
-                          value={slide.alt}
-                          maxLength={maxBannerAltLength}
-                          onChange={(event) => update(slide.path, { alt: event.target.value })}
-                        />
-                      </Field>
-                      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-3">
-                        <Field
-                          id={`banner-link-${index}`}
-                          label={`Banner ${number} link`}
-                          hint={`Optional. A page of your store, such as /${slug}/products, or an https:// address.`}
-                          error={errors.link}
-                          className="sm:col-span-2"
-                        >
-                          <Input
-                            // Text, not type="url": a store path like /acme/products is allowed.
-                            inputMode="url"
-                            autoComplete="off"
-                            value={slide.link}
-                            maxLength={maxBannerLinkLength}
-                            onChange={(event) => update(slide.path, { link: event.target.value })}
-                            onBlur={() => check(slide.path)}
-                          />
-                        </Field>
-                        <Field
-                          id={`banner-label-${index}`}
-                          label={`Banner ${number} button text`}
-                          hint="Shown on the banner, such as Shop now."
-                          error={errors.label}
-                        >
-                          <Input
-                            value={slide.label}
-                            maxLength={maxBannerLabelLength}
-                            onChange={(event) => update(slide.path, { label: event.target.value })}
-                            onBlur={() => check(slide.path)}
-                          />
-                        </Field>
-                      </div>
-                      <div
-                        role="group"
-                        aria-labelledby={`banner-phone-${index}`}
-                        className="flex flex-col gap-2"
-                      >
-                        <span
-                          id={`banner-phone-${index}`}
-                          className="text-body font-medium text-text"
-                        >
-                          Banner {number} phone image
-                        </span>
-                        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
-                          {phoneUrl ? (
-                            <div className="relative aspect-banner-phone w-24 shrink-0 overflow-hidden rounded-md border border-border bg-muted">
-                              <Image
-                                src={phoneUrl}
-                                alt={`Phone image for banner ${number}`}
-                                fill
-                                sizes="96px"
-                                className="object-cover"
-                              />
-                            </div>
-                          ) : null}
-                          <div className="flex flex-wrap items-center gap-3">
-                            <label
-                              className={cn(
-                                buttonClasses({ variant: "secondary" }),
-                                pending ? "pointer-events-none opacity-50" : "cursor-pointer",
-                                "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600",
-                              )}
-                            >
-                              {phoneSaving === slide.path ? (
-                                <LoaderCircle
-                                  aria-hidden
-                                  className="animate-spin"
-                                  strokeWidth={1.5}
-                                />
-                              ) : (
-                                <ImagePlus aria-hidden strokeWidth={1.5} />
-                              )}
-                              {phoneSaving === slide.path
-                                ? "Saving phone image"
-                                : phoneUrl
-                                  ? "Replace"
-                                  : "Add phone image"}
-                              <input
-                                ref={(node) => {
-                                  phoneInputs.current.set(slide.path, node);
-                                }}
-                                type="file"
-                                accept={acceptedTypes.join(",")}
-                                disabled={pending}
-                                aria-label={
-                                  phoneUrl
-                                    ? `Replace phone image for banner ${number}`
-                                    : `Add phone image for banner ${number}`
-                                }
-                                className="sr-only"
-                                onChange={(event) => {
-                                  const picked = event.target.files?.[0];
-                                  event.target.value = "";
-                                  onPhoneFile(slide.path, picked);
-                                }}
-                              />
-                            </label>
-                            {phoneUrl ? (
-                              <button
-                                type="button"
-                                disabled={pending}
-                                aria-label={`Remove phone image for banner ${number}`}
-                                onClick={() => removePhone(slide.path)}
-                                className={cn(linkButton, "text-danger")}
-                              >
-                                Remove phone image
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                        <p className="text-small text-text-secondary">
-                          Optional. Shown on phones instead of the wide picture. Best at 2:1, such
-                          as 1600 × 800 px.
-                        </p>
-                        {phoneMessage?.path === slide.path ? (
-                          <p
-                            role={phoneMessage.kind === "error" ? "alert" : "status"}
-                            className={cn(
-                              "text-small",
-                              phoneMessage.kind === "error" ? "text-danger" : "text-text-secondary",
-                            )}
-                          >
-                            {phoneMessage.text}
-                          </p>
+                  <li key={slide.path} className="flex flex-col gap-4 py-5 first:pt-0">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <h3 className="flex items-center gap-2 text-body font-semibold text-text">
+                        Banner {number} of {slides.length}
+                        {stored.slides.some((item) => item.path === slide.path && item.waiting) ? (
+                          <Badge tone="warning">Shown after you save</Badge>
                         ) : null}
-                      </div>
+                      </h3>
                       {confirming === slide.path ? (
                         <div className="flex flex-wrap items-center gap-x-3">
                           <span className="text-small text-text">Remove this banner?</span>
@@ -500,6 +378,198 @@ export function BannersCard({ slug, banners, onChange, onStored, showErrors = fa
                         </div>
                       )}
                     </div>
+                    {/* What buyers see, in the shapes the store uses. */}
+                    <div className="grid grid-cols-5 gap-3">
+                      <figure className="col-span-3 flex flex-col gap-1">
+                        <div className="relative aspect-banner overflow-hidden rounded-md border border-border bg-muted">
+                          {url ? (
+                            <Image
+                              src={url}
+                              alt={slide.alt || `Banner ${number}`}
+                              fill
+                              sizes="(min-width: 640px) 440px, 60vw"
+                              className="object-cover"
+                            />
+                          ) : null}
+                        </div>
+                        <figcaption className="text-small text-text-secondary">
+                          On computers
+                        </figcaption>
+                      </figure>
+                      <figure className="col-span-2 flex flex-col gap-1">
+                        <div className="relative aspect-banner-phone overflow-hidden rounded-md border border-border bg-muted">
+                          {phoneUrl || url ? (
+                            <Image
+                              src={(phoneUrl || url)!}
+                              alt={
+                                phoneUrl
+                                  ? `Phone image for banner ${number}`
+                                  : `Banner ${number} on phones`
+                              }
+                              fill
+                              sizes="(min-width: 640px) 440px, 60vw"
+                              className={cn(
+                                "object-cover",
+                                phoneUrl ? null : side[slide.phoneSide],
+                              )}
+                            />
+                          ) : null}
+                        </div>
+                        <figcaption className="text-small text-text-secondary">
+                          On phones
+                        </figcaption>
+                      </figure>
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-3">
+                      {phoneUrl ? null : (
+                        <fieldset className="flex flex-col gap-1.5">
+                          <legend className="mb-1.5 text-body font-medium text-text">
+                            Phones show
+                          </legend>
+                          <div className="flex gap-2">
+                            {phoneSides.map((option) => (
+                              <label
+                                key={option}
+                                className={cn(
+                                  "inline-flex h-touch flex-1 cursor-pointer items-center justify-center rounded-md border px-4 text-body font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 sm:h-10 sm:flex-none",
+                                  option === slide.phoneSide
+                                    ? "border-brand-600 bg-brand-50 text-brand-700"
+                                    : "border-border bg-surface text-text hover:bg-bg",
+                                )}
+                              >
+                                <input
+                                  type="radio"
+                                  name={`banner-side-${slide.path}`}
+                                  value={option}
+                                  checked={option === slide.phoneSide}
+                                  onChange={() => update(slide.path, { phoneSide: option })}
+                                  className="sr-only"
+                                />
+                                {sideLabels[option]}
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      )}
+                      <Field
+                        id={`banner-alt-${index}`}
+                        label="Describe the picture"
+                        hint="Read aloud to people who can't see it. For example Red pot on a table."
+                      >
+                        <Input
+                          ref={(node) => {
+                            altInputs.current.set(slide.path, node);
+                          }}
+                          value={slide.alt}
+                          maxLength={maxBannerAltLength}
+                          onChange={(event) => update(slide.path, { alt: event.target.value })}
+                        />
+                      </Field>
+                      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-3">
+                        <Field
+                          id={`banner-link-${index}`}
+                          label="Button link"
+                          hint={`Optional. A page of your store, such as /${slug}/products, or an https:// address.`}
+                          error={errors.link}
+                          className="sm:col-span-2"
+                        >
+                          <Input
+                            // Text, not type="url": a store path like /acme/products is allowed.
+                            inputMode="url"
+                            autoComplete="off"
+                            value={slide.link}
+                            maxLength={maxBannerLinkLength}
+                            onChange={(event) => update(slide.path, { link: event.target.value })}
+                            onBlur={() => check(slide.path)}
+                          />
+                        </Field>
+                        <Field
+                          id={`banner-label-${index}`}
+                          label="Button text"
+                          hint="Shown on the banner, such as Shop now."
+                          error={errors.label}
+                        >
+                          <Input
+                            value={slide.label}
+                            maxLength={maxBannerLabelLength}
+                            onChange={(event) => update(slide.path, { label: event.target.value })}
+                            onBlur={() => check(slide.path)}
+                          />
+                        </Field>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label
+                            className={cn(
+                              buttonClasses({ variant: "secondary" }),
+                              pending ? "pointer-events-none opacity-50" : "cursor-pointer",
+                              "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600",
+                            )}
+                          >
+                            {phoneSaving === slide.path ? (
+                              <LoaderCircle
+                                aria-hidden
+                                className="animate-spin"
+                                strokeWidth={1.5}
+                              />
+                            ) : (
+                              <ImagePlus aria-hidden strokeWidth={1.5} />
+                            )}
+                            {phoneSaving === slide.path
+                              ? "Saving phone image"
+                              : phoneUrl
+                                ? "Replace"
+                                : "Add a phone picture"}
+                            <input
+                              ref={(node) => {
+                                phoneInputs.current.set(slide.path, node);
+                              }}
+                              type="file"
+                              accept={acceptedTypes.join(",")}
+                              disabled={pending}
+                              aria-label={
+                                phoneUrl
+                                  ? `Replace the phone picture of banner ${number}`
+                                  : `Add a phone picture for banner ${number}`
+                              }
+                              className="sr-only"
+                              onChange={(event) => {
+                                const picked = event.target.files?.[0];
+                                event.target.value = "";
+                                onPhoneFile(slide.path, picked);
+                              }}
+                            />
+                          </label>
+                          {phoneUrl ? (
+                            <button
+                              type="button"
+                              disabled={pending}
+                              aria-label={`Remove phone image for banner ${number}`}
+                              onClick={() => removePhone(slide.path)}
+                              className={cn(linkButton, "text-danger")}
+                            >
+                              Remove phone image
+                            </button>
+                          ) : null}
+                        </div>
+                        <p className="text-small text-text-secondary">
+                          {phoneUrl
+                            ? "Phones show this picture instead of the wide one. Changing it saves at once."
+                            : "Optional, instead of a part of the wide one. Best at 1600 × 800 px. It saves at once."}
+                        </p>
+                        {phoneMessage?.path === slide.path ? (
+                          <p
+                            role={phoneMessage.kind === "error" ? "alert" : "status"}
+                            className={cn(
+                              "text-small",
+                              phoneMessage.kind === "error" ? "text-danger" : "text-text-secondary",
+                            )}
+                          >
+                            {phoneMessage.text}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
                   </li>
                 );
               })}
@@ -534,10 +604,8 @@ export function BannersCard({ slug, banners, onChange, onStored, showErrors = fa
             </p>
           )}
           <p className="text-small text-text-secondary">
-            PNG, JPG or WebP up to 5 MB, optimised for you. Wide pictures work best, about 3 times
-            as wide as tall. Phones show the middle part, so keep text and products near the centre.
-            Adding or removing a banner saves at once; order, descriptions, links and showing them
-            save with Save storefront.
+            PNG, JPG or WebP up to 5 MB, optimised for you. Best at 2400 × 800 px, three times as
+            wide as tall. Removing a banner saves at once.
           </p>
           {message ? (
             <p

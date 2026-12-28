@@ -13,6 +13,7 @@ import {
   type StoreBanners,
   type StorefrontSettings,
 } from "@/modules/accounts/settings";
+import { removeStoreBannerAction } from "@/modules/accounts/banner-actions";
 import { saveStorefrontSettingsAction } from "@/modules/accounts/storefront-actions";
 import { Button } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
@@ -22,8 +23,13 @@ import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { SaveForm } from "@/ui/save-form";
 import { useToast } from "@/ui/toast";
-import { bannerLinkErrors, BannersCard } from "./banners-card";
+import { bannerLinkErrors, BannersCard, shownAfterSave } from "./banners-card";
 import { StorePreview, type PreviewStore } from "./store-preview";
+
+/** The banners as they are once the page is saved. */
+function afterSave(banners: StoreBanners): StoreBanners {
+  return { ...banners, slides: banners.slides.map(shownAfterSave) };
+}
 
 /** Whether nothing differs that a save would change. */
 function sameSettings(a: StorefrontSettings, b: StorefrontSettings): boolean {
@@ -38,7 +44,14 @@ function settingsKey({ accent, announcement, sections, banners }: StorefrontSett
     sections.map(({ kind, enabled }) => [kind, enabled]),
     banners.enabled,
     // Phone pictures are left out: they save on their own.
-    banners.slides.map(({ path, alt, link, label }) => [path, alt, link, label]),
+    banners.slides.map(({ path, alt, link, label, phoneSide, waiting }) => [
+      path,
+      alt,
+      link,
+      label,
+      phoneSide,
+      waiting,
+    ]),
   ];
 }
 
@@ -61,7 +74,7 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
   const [accent, setAccent] = useState<StoreAccent>(initial.accent);
   const [announcement, setAnnouncement] = useState(initial.announcement);
   const [sections, setSections] = useState<HomeSection[]>(initial.sections);
-  const [banners, setBanners] = useState<StoreBanners>(initial.banners);
+  const [banners, setBanners] = useState<StoreBanners>(() => afterSave(initial.banners));
   const [error, setError] = useState<string | null>(null);
   const [checkBanners, setCheckBanners] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -92,7 +105,18 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
     setAccent(saved.accent);
     setAnnouncement(saved.announcement);
     setSections(saved.sections);
-    setBanners(saved.banners);
+    // A banner that was never shown is a change too: undoing it deletes the picture.
+    const waiting = saved.banners.slides.filter((slide) => slide.waiting);
+    const kept = {
+      ...saved.banners,
+      slides: saved.banners.slides.filter((slide) => !slide.waiting),
+    };
+    setBanners(kept);
+    setSaved({ ...saved, banners: kept });
+    for (const { path } of waiting) {
+      // If this fails it is offered again on the next visit.
+      void removeStoreBannerAction(slug, path).catch(() => null);
+    }
     setError(null);
     setCheckBanners(false);
   }
@@ -225,6 +249,7 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
           slug={slug}
           banners={banners}
           onChange={setBanners}
+          stored={saved.banners}
           onStored={(stored) => setSaved((current) => ({ ...current, banners: stored }))}
           showErrors={checkBanners}
         />

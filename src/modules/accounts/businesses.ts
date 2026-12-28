@@ -302,7 +302,7 @@ function changeStorefront(
   );
 }
 
-/** Adds an uploaded banner file as the last slide. */
+/** Adds an uploaded banner file as the last slide. It waits for the page to be saved. */
 export async function addStoreBanner(
   businessId: string,
   userId: string,
@@ -314,7 +314,18 @@ export async function addStoreBanner(
     if (current.banners.slides.length >= maxStoreBanners) throw new TooManyBannersError();
     banners = {
       ...current.banners,
-      slides: [...current.banners.slides, { path, phonePath: "", alt: "", link: "", label: "" }],
+      slides: [
+        ...current.banners.slides,
+        {
+          path,
+          phonePath: "",
+          alt: "",
+          link: "",
+          label: "",
+          phoneSide: "middle",
+          waiting: true,
+        },
+      ],
     };
     return { ...current, banners };
   });

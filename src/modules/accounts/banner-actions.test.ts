@@ -90,6 +90,8 @@ describe("store banner actions", () => {
     const [slide] = result.banners.slides;
     expect(slide!.path).toMatch(new RegExp(`^${a.businessId}/[0-9a-f-]{36}\\.webp$`));
     expect(result.banners.enabled).toBe(false);
+    // Buyers see it once the owner saves the page.
+    expect(slide!.waiting).toBe(true);
     expect(storage.files).toEqual(new Set([slide!.path]));
     const meta = await sharp(storage.lastBody!).metadata();
     expect([meta.format, meta.width, meta.height]).toEqual(["webp", 2400, 800]);

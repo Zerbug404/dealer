@@ -66,27 +66,57 @@ test("an owner adds a banner with a link and can hide it again", async ({
   })
     .png()
     .toBuffer();
+  // With banners on, a new one still waits for a save.
+  await page.getByLabel("Show banners on the store home").check();
+  await page.getByRole("button", { name: "Save storefront" }).click();
+  await expect(page.getByText("Storefront saved").first()).toBeVisible();
+  const add = page.getByLabel("Add banner");
+  await add.setInputFiles({ name: "sale.png", mimeType: "image/png", buffer: wide });
+  await expect(page.getByRole("heading", { name: /Banner 1 of 1/ })).toBeVisible();
+  await expect(page.getByText("Shown after you save")).toBeVisible();
+  const guestContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  const banners = guest.getByRole("region", { name: "Store banners" });
+  await guest.goto(`/${slug}`);
+  await expect(guest.getByRole("link", { name: "Banner Traders" }).first()).toBeVisible();
+  await expect(banners).toHaveCount(0);
+
+  // It is still there, and still waiting, after a reload. Undo deletes it.
+  await page.reload();
+  await expect(page.getByText("Shown after you save")).toBeVisible();
+  await page.getByRole("button", { name: "Undo changes" }).click();
+  await expect(page.getByRole("heading", { name: /Banner 1/ })).toHaveCount(0);
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByLabel("Show banners on the store home")).toBeChecked();
+    await expect(page.getByRole("heading", { name: /Banner 1/ })).toHaveCount(0);
+  }).toPass({ timeout: 15_000 });
   // A file picked right after load can be lost before hydration; retry until it lands.
   await expect(async () => {
-    await page
-      .locator('input[type="file"]')
-      .setInputFiles({ name: "sale.png", mimeType: "image/png", buffer: wide });
-    await expect(page.getByLabel("Banner 1 description")).toBeVisible({ timeout: 5_000 });
-  }).toPass({ timeout: 30_000 });
+    await add.setInputFiles({ name: "sale.png", mimeType: "image/png", buffer: wide });
+    await expect(page.getByLabel("Describe the picture")).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 20_000 });
 
-  await page.getByLabel("Banner 1 description").fill("Summer sale on lamps");
+  await page.getByLabel("Describe the picture").fill("Summer sale on lamps");
+  await page.getByText("Right", { exact: true }).click();
   // A link needs button text before the page saves.
-  await page.getByLabel("Banner 1 link").fill(`/${slug}/products`);
-  await page.getByLabel("Show banners on the store home").check();
+  await page.getByLabel("Button link").fill(`/${slug}/products`);
   await page.getByRole("button", { name: "Save storefront" }).click();
   await expect(page.getByText("Check the link and button text for banner 1.")).toBeVisible();
   await expect(page.getByText("Add button text for the link.")).toBeVisible();
-  await page.getByLabel("Banner 1 button text").fill("Shop lamps");
+  await page.getByLabel("Button text").fill("Shop lamps");
+  await expectAccessible(page);
   await page.getByRole("button", { name: "Save storefront" }).click();
-  await expect(page.getByText("Storefront saved").first()).toBeVisible();
+  await expect(page.getByText("Not saved yet.", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Shown after you save")).toHaveCount(0);
+
+  // Phones show the side the owner chose.
+  await guest.setViewportSize({ width: 360, height: 740 });
+  await guest.reload();
+  await expect(banners.locator("img")).toHaveCSS("object-position", /^(right|100% 50%)/);
 
   // An optional separate picture for phones.
-  await page.getByLabel("Add phone image for banner 1").setInputFiles({
+  await page.getByLabel("Add a phone picture for banner 1").setInputFiles({
     name: "sale-phone.png",
     mimeType: "image/png",
     buffer: wide,
@@ -94,10 +124,7 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await expect(page.getByText("Phone image added.")).toBeVisible();
   await expect(page.getByRole("img", { name: "Phone image for banner 1" })).toBeVisible();
 
-  const guestContext = await browser.newContext();
-  const guest = await guestContext.newPage();
-  await guest.goto(`/${slug}`);
-  const banners = guest.getByRole("region", { name: "Store banners" });
+  await guest.reload();
   const link = banners.getByRole("link", { name: /Shop lamps/ });
   await expect(link).toHaveAttribute("href", `/${slug}/products`);
   await expect(banners.locator('source[media="(max-width: 639px)"]')).toHaveCount(1);
@@ -115,7 +142,7 @@ test("an owner adds a banner with a link and can hide it again", async ({
   }).toPass({ timeout: 20_000 });
   await page.reload();
   await expect(page.getByLabel("Show banners on the store home")).not.toBeChecked();
-  await expect(page.getByLabel("Banner 1 button text")).toHaveValue("Shop lamps");
+  await expect(page.getByLabel("Button text")).toHaveValue("Shop lamps");
   await guestContext.close();
 });
 
