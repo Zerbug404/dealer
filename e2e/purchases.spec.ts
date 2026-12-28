@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
 import { seedProducts } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
-import { createBusiness, uniqueSlug } from "./support/workspace";
+import { cartLink, createBusiness, uniqueSlug } from "./support/workspace";
 
 // Purchases (docs/specs/M4-orders.md, ticket 6): reached from the sidebar; empty until
 // the business orders from another store. Listing is covered by the database tests.
@@ -44,9 +44,7 @@ test("a person without a business finds their order in Your purchases", async ({
 
   await buyer.goto(`/${slug}/products`);
   await buyer.getByRole("button", { name: "Add Desk lamp to cart" }).click();
-  await expect(
-    buyer.getByRole("banner").getByRole("link", { name: /^Cart, 1 product/ }),
-  ).toBeVisible();
+  await expect(cartLink(buyer, /^Cart, 1 product/)).toBeVisible();
   await buyer.goto(`/${slug}/checkout`);
   await expect(buyer.getByText(/^Ordering for yourself\./)).toBeVisible();
   await buyer.getByLabel("WhatsApp number").fill("077 123 4567");

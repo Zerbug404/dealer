@@ -30,10 +30,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();
   await guestPage.goto(`/${store}`);
-  await guestPage
-    .getByRole("navigation", { name: "Store" })
-    .getByRole("link", { name: "Trade prices" })
-    .click();
+  await guestPage.getByRole("link", { name: "Trade prices", exact: true }).click();
   await expect(guestPage).toHaveURL(new RegExp(`/${store}/trade$`));
   await expect(guestPage.getByRole("heading", { name: "Trade prices" })).toBeVisible();
   const signInLink = guestPage.getByRole("link", { name: "Sign in to ask for trade prices" });
@@ -63,7 +60,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   await expect(page).toHaveURL(new RegExp(`/${store}/trade$`));
 
   // The request.
-  await expect(page.getByText("Buying as Kandy Resellers")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Buying as Kandy Resellers")).toBeVisible();
   await expect(page.getByText(/sees your business name, city and WhatsApp number/)).toBeVisible();
   await page.getByLabel("Message (optional)").fill("We sell hardware in Kandy.");
   await expectAccessible(page);

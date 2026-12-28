@@ -1,0 +1,27 @@
+/* Computers: categories and filters on the left; title, sort and products on the right. The
+   order in the page is the phone's, where the filters open between the tools and the list. */
+@media (width >= 64rem) {
+  .layout {
+    display: grid;
+    grid-template-columns: var(--spacing-sidebar) minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
+    align-items: center;
+  }
+
+  .title {
+    grid-area: 1 / 2;
+  }
+
+  .tools {
+    grid-area: 1 / 3;
+  }
+
+  .side {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .list {
+    grid-area: 2 / 2 / 3 / -1;
+    align-self: start;
+  }
+}

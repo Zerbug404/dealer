@@ -4,10 +4,13 @@ import { cn } from "@/lib/cn";
 export function Logo({
   className,
   compact = false,
+  height = compact ? "h-5 sm:h-6" : "h-6",
 }: {
   className?: string;
   /** Slightly smaller on phones, for a header that also holds actions. */
   compact?: boolean;
+  /** Height classes, where neither usual size fits. */
+  height?: string;
 }) {
   return (
     <svg
@@ -15,7 +18,7 @@ export function Logo({
       aria-label="DEALER"
       viewBox="0 0 1746 378"
       fill="currentColor"
-      className={cn("w-auto shrink-0", compact ? "h-5 sm:h-6" : "h-6", className)}
+      className={cn("w-auto shrink-0", height, className)}
     >
       <path
         fillRule="evenodd"

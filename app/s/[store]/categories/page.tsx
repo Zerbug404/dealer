@@ -3,11 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { storePath } from "@/lib/store-path";
-import { loadStoreCategories } from "@/modules/storefront/queries";
+import { loadStore } from "@/modules/storefront/queries";
 import { buttonClasses } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
-import { CategoryTiles, CategoryTilesSkeleton } from "../category-tiles";
+import { CategoryList } from "../category-tiles";
 
 export const metadata: Metadata = { title: "Categories" };
 
@@ -16,17 +16,17 @@ async function StoreCategories({
 }: {
   params: PageProps<"/s/[store]/categories">["params"];
 }) {
-  const { store } = await params;
-  const slug = store.toLowerCase();
-  const tiles = await loadStoreCategories(slug);
-  if (!tiles) return null;
+  const store = await loadStore((await params).store);
+  // The layout shows the unavailable page.
+  if (!store) return null;
+  const { slug, categories, productCount } = store;
   return (
     <section className="flex flex-col gap-4" aria-labelledby="store-categories-title">
       <h2 id="store-categories-title" className="text-title-sm font-semibold text-text">
         Categories
       </h2>
-      {tiles.length > 0 ? (
-        <CategoryTiles slug={slug} tiles={tiles} />
+      {categories.length > 0 ? (
+        <CategoryList slug={slug} categories={categories} productCount={productCount} />
       ) : (
         <div className="rounded-lg border border-border bg-surface">
           <EmptyState
@@ -59,7 +59,7 @@ export default function StoreCategoriesPage({ params }: PageProps<"/s/[store]/ca
           aria-label="Loading categories"
         >
           <Skeleton className="h-7 w-40" />
-          <CategoryTilesSkeleton />
+          <Skeleton className="h-96 rounded-lg" />
         </div>
       }
     >

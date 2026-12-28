@@ -7,7 +7,6 @@ import {
   countStoreProducts,
   getStoreProduct,
   listStoreBrands,
-  listStoreCategories,
   listStoreCategoryTiles,
   listStoreProducts,
   type StoreProductFilter,
@@ -87,6 +86,43 @@ async function names(slug: string, filter: Partial<StoreProductFilter> = {}) {
 }
 
 describe("store catalog reads", () => {
+  it("shows a category without a picture with a photo buyers may see", async () => {
+    const a = await createBusiness({ name: "Pictures" });
+    const variants = [{ sku: "P1", price: 100 }];
+    await seed(a.businessId, [
+      { name: "Featured", featured: true, category: "Bags", variants },
+      { name: "Newer", category: "Bags", variants: [{ sku: "P2", price: 100 }] },
+      { name: "Hidden", hidden: true, category: "Bags", variants: [{ sku: "P3", price: 100 }] },
+      { name: "Plain", category: "Boxes", variants: [{ sku: "P4", price: 100 }] },
+    ]);
+    const file = "00000000-0000-4000-8000-000000000001.webp";
+    const photo = (name: string) =>
+      admin().execute(sql`update products
+        set images = array[business_id || '/' || id || '/' || ${file}::text]
+        where business_id = ${a.businessId} and name = ${name}`);
+    const id = async (name: string) =>
+      (
+        await admin().execute<{ id: string }>(
+          sql`select id from products where business_id = ${a.businessId} and name = ${name}`,
+        )
+      )[0]!.id;
+    const pictures = () =>
+      withStore(a.slug, async (context) =>
+        (await listStoreCategoryTiles(context)).map((tile) => tile.imagePath),
+      );
+    await photo("Hidden");
+    expect(await pictures()).toEqual([null, null]);
+    await photo("Newer");
+    expect(await pictures()).toEqual([`${a.businessId}/${await id("Newer")}/${file}`, null]);
+    await photo("Featured");
+    expect(await pictures()).toEqual([`${a.businessId}/${await id("Featured")}/${file}`, null]);
+    const own = `${a.businessId}/categories/${file}`;
+    await admin().execute(
+      sql`update categories set image_path = ${own} where business_id = ${a.businessId}`,
+    );
+    expect(await pictures()).toEqual([own, own]);
+  });
+
   it("lists only the store's own active products with variants", async () => {
     const a = await createBusiness({ name: "A" });
     const b = await createBusiness({ name: "B" });
@@ -112,7 +148,6 @@ describe("store catalog reads", () => {
     ]);
     expect(await names(a.slug)).toEqual({ names: ["Cable"], total: 1 });
     await withStore(a.slug, async (context) => {
-      expect(await listStoreCategories(context)).toEqual([{ name: "Cables", slug: "cables" }]);
       expect(await listStoreCategoryTiles(context)).toEqual([
         { name: "Cables", slug: "cables", imagePath: null, productCount: 1 },
       ]);

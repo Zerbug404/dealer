@@ -11,6 +11,8 @@ import {
   stockStatus,
   whatsappShareLink,
   parseStoreProductQuery,
+  deliveryLabel,
+  hasCategoryColumn,
   productCountLabel,
   storeGreeting,
   storeProductSearch,
@@ -34,6 +36,32 @@ describe("whatsappChatLink", () => {
 describe("storeGreeting", () => {
   it("names the store", () => {
     expect(storeGreeting("Unitech")).toBe("Hello Unitech, I found your store on DEALER.");
+  });
+});
+
+describe("deliveryLabel", () => {
+  const offer = { pickup: true, delivery: true, deliveryFee: 35_000, freeDeliveryOver: null };
+  it("gives the fee, and from which total delivery is free", () => {
+    expect(deliveryLabel(offer)).toBe("Delivery Rs\u00a0350");
+    expect(deliveryLabel({ ...offer, freeDeliveryOver: 2_500_000 })).toBe(
+      "Delivery Rs\u00a0350, free over Rs\u00a025,000",
+    );
+  });
+  it("says free delivery when no order pays a fee", () => {
+    expect(deliveryLabel({ ...offer, deliveryFee: 0, freeDeliveryOver: 100 })).toBe(
+      "Free delivery",
+    );
+    expect(deliveryLabel({ ...offer, freeDeliveryOver: 0 })).toBe("Free delivery");
+  });
+  it("says nothing for a store that does not deliver", () => {
+    expect(deliveryLabel({ ...offer, delivery: false })).toBeNull();
+  });
+});
+
+describe("hasCategoryColumn", () => {
+  it("needs four categories", () => {
+    expect(hasCategoryColumn(3)).toBe(false);
+    expect(hasCategoryColumn(4)).toBe(true);
   });
 });
 

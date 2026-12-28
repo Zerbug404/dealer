@@ -213,25 +213,13 @@ export async function listStoreVariantIds(
 
 export type StoreCategory = { name: string; slug: string };
 
-/** The store's categories that have an active product, in the business's order. */
-export async function listStoreCategories({ tx, storeId }: StoreContext): Promise<StoreCategory[]> {
-  return tx
-    .select({ name: categories.name, slug: categories.slug })
-    .from(categories)
-    .where(
-      and(
-        eq(categories.businessId, storeId),
-        sql`exists (select 1 from products p where p.business_id = ${categories.businessId}
-          and p.category_id = ${categories.id} and p.status = 'active'
-          and ${hasVariant(sql`p.business_id`, sql`p.id`)})`,
-      ),
-    )
-    .orderBy(asc(categories.position), asc(categories.name));
-}
-
 export type StoreCategoryTile = StoreCategory & { imagePath: string | null; productCount: number };
 
-/** Category tiles for the store home: categories with active products, with their counts. */
+/**
+ * The store's categories that have an active product, in the business's order, with their
+ * counts. One without its own picture shows the photo of a product in it: featured first,
+ * then the newest.
+ */
 export async function listStoreCategoryTiles({
   tx,
   storeId,
@@ -242,7 +230,9 @@ export async function listStoreCategoryTiles({
     image_path: string | null;
     product_count: string | number;
   }>(sql`
-    select c.name, c.slug, c.image_path, count(p.id) as product_count
+    select c.name, c.slug, count(p.id) as product_count,
+      coalesce(c.image_path, (array_agg(p.images[1] order by p.featured desc, p.created_at desc)
+        filter (where p.images[1] is not null))[1]) as image_path
     from categories c
     join products p on p.business_id = c.business_id and p.category_id = c.id
       and p.status = 'active'

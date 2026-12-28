@@ -7,9 +7,8 @@ import { publicStorePath, storePath } from "@/lib/store-path";
 import { cartItemCount } from "@/modules/storefront/cart-store";
 import { productCountLabel } from "@/modules/storefront/rules";
 import { useStoreCart } from "./store-cart";
-import { buttonClasses } from "@/ui/button";
 
-/** The header's cart link with the number of products in this browser's cart. */
+/** The bar's cart link with the number of products in this browser's cart. */
 export function CartButton() {
   const { lines, ready, slug } = useStoreCart();
   const count = ready ? cartItemCount(lines) : 0;
@@ -19,9 +18,10 @@ export function CartButton() {
     <Link
       href={href}
       aria-current={current ? "page" : undefined}
-      className={buttonClasses({ variant: "secondary", size: "lg", className: "shrink-0 px-3" })}
+      className="flex min-h-touch items-center gap-2 rounded-md px-3 text-body font-medium text-text transition-colors hover:bg-muted"
     >
-      <ShoppingCart aria-hidden strokeWidth={1.5} />
+      <ShoppingCart aria-hidden className="size-5.5 shrink-0" strokeWidth={1.5} />
+      <span aria-hidden>Cart</span>
       {/* One text node: separate hidden spans can read as "Cart , 1 product". */}
       <span className="sr-only">{`Cart, ${productCountLabel(count)}`}</span>
       {count > 0 ? (

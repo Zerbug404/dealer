@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { createUser, signIn } from "./support/supabase";
 import { plainText } from "./support/text";
-import { createBusiness, uniqueSlug } from "./support/workspace";
+import { cartLink, createBusiness, uniqueSlug } from "./support/workspace";
 import { seedProducts, seedTradeAccess, setUnit } from "./support/catalog";
 import { expectAccessible } from "./support/axe";
 
@@ -129,7 +129,7 @@ test("an order and its bill keep the unit the buyer reviewed", async ({ browser,
   await createBusiness(buyer, "Unit Buyers", uniqueSlug("unitbuyer"));
   await buyer.goto(`/${store}/products`);
   await buyer.getByRole("button", { name: "Add Soap to cart" }).click();
-  await expect(buyer.getByRole("banner").getByRole("link", { name: /^Cart, 1/ })).toBeVisible();
+  await expect(cartLink(buyer, /^Cart, 1/)).toBeVisible();
   await buyer.goto(`/${store}/checkout`);
   await buyer.getByLabel("Full name").fill("Nimal Perera");
   await buyer.getByLabel("WhatsApp number").fill("077 123 4567");

@@ -39,3 +39,8 @@ export async function createBusiness(page: Page, name: string, slug: string) {
   await expect(page.getByText(`This is the workspace for ${name}.`)).toBeVisible();
   await openStore(slug);
 }
+
+/** The store's cart link with its count: in the bar on computers, at the bottom on phones. */
+export function cartLink(page: Page, name: RegExp) {
+  return page.getByRole("link", { name }).filter({ visible: true });
+}

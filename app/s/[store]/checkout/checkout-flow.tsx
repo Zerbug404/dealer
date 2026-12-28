@@ -940,7 +940,7 @@ function Totals({
   return (
     <section
       aria-labelledby="checkout-summary"
-      className="flex flex-col gap-4 rounded-lg border border-border bg-accent-tint p-4 sm:p-5 lg:sticky lg:top-6"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-accent-tint p-4 sm:p-5 lg:sticky lg:top-22"
     >
       <h3 id="checkout-summary" className="text-title-sm font-semibold text-text">
         Order summary

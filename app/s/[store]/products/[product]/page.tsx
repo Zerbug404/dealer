@@ -112,7 +112,7 @@ async function StoreProduct({ params }: { params: Params }) {
         <div className="lg:col-span-2">
           <ProductGallery name={product.name} paths={product.images} />
         </div>
-        <div className="flex flex-col gap-6 lg:sticky lg:top-6 lg:col-span-3 lg:self-start">
+        <div className="flex flex-col gap-6 lg:sticky lg:top-22 lg:col-span-3 lg:self-start">
           <div className="flex flex-col gap-2">
             {product.tag ? (
               <Badge tone="neutral" className="self-start">
