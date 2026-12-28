@@ -5,7 +5,7 @@ import { maySetUpStore } from "@/modules/accounts/businesses";
 import { listPurchases } from "@/modules/orders/order-link";
 import { buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
-import { Skeleton } from "@/ui/skeleton";
+import { Page, PageColumn, PageHeader, PageSkeleton } from "@/ui/page";
 import { PurchaseList, purchasesPageParam } from "../../../purchase-list";
 import { loadWorkspace } from "../workspace";
 
@@ -30,28 +30,28 @@ async function Purchases({
     role === "owner" && business.storeState === "none" ? maySetUpStore(user.id) : false,
   ]);
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-title font-semibold text-text">Purchases</h1>
-        <p className="max-w-prose text-body text-text-secondary">
-          Orders {business.name} placed with other stores on DEALER.
-        </p>
-      </div>
+    <Page>
+      <PageHeader
+        title="Purchases"
+        description={`Orders ${business.name} placed with other stores on DEALER.`}
+      />
       {invited ? (
-        <Card className="max-w-2xl">
-          <CardHeader
-            title="DEALER invited you to sell"
-            description="Add a store to this business. Your purchases and team stay."
-          />
-          <CardBody>
-            <Link
-              href={`/w/${business.slug}/settings`}
-              className={buttonClasses({ variant: "secondary" })}
-            >
-              Add your store
-            </Link>
-          </CardBody>
-        </Card>
+        <PageColumn>
+          <Card>
+            <CardHeader
+              title="DEALER invited you to sell"
+              description="Add a store to this business. Your purchases and team stay."
+            />
+            <CardBody>
+              <Link
+                href={`/w/${business.slug}/settings`}
+                className={buttonClasses({ variant: "secondary" })}
+              >
+                Add your store
+              </Link>
+            </CardBody>
+          </Card>
+        </PageColumn>
       ) : null}
       <PurchaseList
         purchases={purchases}
@@ -61,25 +61,12 @@ async function Purchases({
         timeZone={business.timeZone}
         emptyDescription="Orders you place at other stores while signed in for this business appear here."
       />
-    </div>
+    </Page>
   );
 }
 
 function PurchasesSkeleton() {
-  return (
-    <div
-      className="flex flex-col gap-6"
-      role="status"
-      aria-busy="true"
-      aria-label="Loading purchases"
-    >
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-5 w-96 max-w-full" />
-      </div>
-      <Skeleton className="h-72 w-full max-w-5xl rounded-lg" />
-    </div>
-  );
+  return <PageSkeleton label="Loading purchases" />;
 }
 
 export default function PurchasesPage(props: PageProps<"/w/[business]/purchases">) {

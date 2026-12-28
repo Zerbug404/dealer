@@ -5,6 +5,7 @@ import { emailConfigured } from "@/lib/email";
 import { getOrderEmailSetting } from "@/modules/orders/notifications";
 import { getTradeEmailSetting } from "@/modules/pricing/trade-request-email";
 import { Card, CardBody, CardHeader } from "@/ui/card";
+import { Page, PageColumn } from "@/ui/page";
 import { loadSellerWorkspace } from "../../workspace";
 import { NotificationsForm } from "../notifications-form";
 import { SettingsHeader } from "../settings-header";
@@ -25,15 +26,21 @@ async function Notifications({ params }: Pick<Props, "params">) {
     getTradeEmailSetting(business.id, user.id),
   ]);
   return (
-    <div className="flex flex-col gap-6">
+    <Page>
       <SettingsHeader slug={business.slug} tab="notifications" />
-      <Card className="max-w-3xl">
-        <CardHeader title="Notifications" description="Changes are saved at once." />
-        <CardBody>
-          <NotificationsForm slug={business.slug} orderEmail={orderEmail} tradeEmail={tradeEmail} />
-        </CardBody>
-      </Card>
-    </div>
+      <PageColumn>
+        <Card>
+          <CardHeader title="Notifications" description="Changes are saved at once." />
+          <CardBody>
+            <NotificationsForm
+              slug={business.slug}
+              orderEmail={orderEmail}
+              tradeEmail={tradeEmail}
+            />
+          </CardBody>
+        </Card>
+      </PageColumn>
+    </Page>
   );
 }
 

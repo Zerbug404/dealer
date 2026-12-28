@@ -31,6 +31,7 @@ import {
 import { EmptyState } from "@/ui/empty-state";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
+import { Page, PageHeader } from "@/ui/page";
 import { useToast } from "@/ui/toast";
 
 /** A list with how many approved buyers use it. */
@@ -372,23 +373,20 @@ export function PriceListManager({ slug, lists }: { slug: string; lists: PriceLi
   const others = lists.filter((list) => !list.isRetail);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex max-w-3xl flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-title font-semibold text-text">Price lists</h1>
-          <p className="text-body text-text-secondary">
-            Offer your products at different prices to different kinds of buyer. Guests always see
-            Retail. Every list price is for the same unit as the product’s Retail price.
-          </p>
-        </div>
-        <Button onClick={() => setCreating(true)}>
-          <Plus aria-hidden strokeWidth={1.5} />
-          New price list
-        </Button>
-      </div>
+    <Page>
+      <PageHeader
+        title="Price lists"
+        description="Offer your products at different prices to different kinds of buyer. Guests always see Retail. Every list price is for the same unit as the product’s Retail price."
+        actions={
+          <Button onClick={() => setCreating(true)}>
+            <Plus aria-hidden strokeWidth={1.5} />
+            New price list
+          </Button>
+        }
+      />
       <PriceListDialog slug={slug} list={null} open={creating} onOpenChange={setCreating} />
 
-      <Card className="max-w-3xl">
+      <Card>
         <CardHeader
           title="Your price lists"
           description={
@@ -424,6 +422,6 @@ export function PriceListManager({ slug, lists }: { slug: string; lists: PriceLi
           ) : null}
         </CardBody>
       </Card>
-    </div>
+    </Page>
   );
 }

@@ -25,8 +25,10 @@ import { Badge, type BadgeTone } from "@/ui/badge";
 import { buttonClasses } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
+import { Page, PageHeader, PageSkeleton } from "@/ui/page";
 import { Skeleton } from "@/ui/skeleton";
 import { StatCard } from "@/ui/stat-card";
+import { Table, TableBody, TableHead, TableRow, Td, Th } from "@/ui/table";
 import { loadSellerWorkspace } from "../workspace";
 import {
   PageLink,
@@ -125,46 +127,29 @@ function ProductTable({
 }) {
   return (
     <>
-      <table className="hidden w-full text-left lg:table">
-        <thead className="border-y border-border bg-bg text-small font-medium text-text-secondary">
-          <tr>
-            <th scope="col" className="w-16 py-1 pl-3">
-              <SelectPage label="Select all products on this page" />
-            </th>
-            <th scope="col" className="py-3 pr-5 pl-1 font-medium">
-              Product
-            </th>
-            <th scope="col" className="px-3 py-3 font-medium">
-              SKU
-            </th>
-            <th
-              scope="col"
-              className="hidden px-3 py-3 font-medium xl:group-data-no-price-columns/prices:table-cell"
-            >
-              Category
-            </th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">
-              Stock
-            </th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">
-              Retail
-            </th>
-            <PriceColumnHeaders />
-            <th scope="col" className="px-3 py-3 font-medium">
-              Status
-            </th>
-            <th scope="col" className="w-16 py-3 pr-3">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
+      <Table caption="Products">
+        <TableHead>
+          <th scope="col" className="w-16 py-1 pl-3">
+            <SelectPage label="Select all products on this page" />
+          </th>
+          <Th>Product</Th>
+          <Th>SKU</Th>
+          <Th className="hidden xl:group-data-no-price-columns/prices:table-cell">Category</Th>
+          <Th numeric>Stock</Th>
+          <Th numeric>Retail</Th>
+          <PriceColumnHeaders />
+          <Th>Status</Th>
+          <th scope="col" className="w-16 py-3 pr-3">
+            <span className="sr-only">Actions</span>
+          </th>
+        </TableHead>
+        <TableBody>
           {rows.map((row) => (
-            <tr key={row.id} className="h-16 has-checked:bg-brand-50">
+            <TableRow key={row.id} className="has-checked:bg-brand-50">
               <td className="py-2 pl-3">
                 <SelectProduct id={row.id} name={row.name} />
               </td>
-              <td className="py-2 pr-5 pl-1">
+              <Td>
                 <div className="flex items-center gap-3">
                   <Thumb />
                   <div className="flex min-w-0 flex-col">
@@ -180,8 +165,8 @@ function ProductTable({
                     ) : null}
                   </div>
                 </div>
-              </td>
-              <td className="px-3 py-2">
+              </Td>
+              <Td>
                 <div className="flex flex-col">
                   <span className="font-mono text-small whitespace-nowrap text-text">
                     {row.firstSku ?? "No SKU"}
@@ -190,20 +175,18 @@ function ProductTable({
                     <span className="text-small text-text-secondary">{variantsLine(row)}</span>
                   ) : null}
                 </div>
-              </td>
-              <td className="hidden px-3 py-2 text-body text-text-secondary xl:group-data-no-price-columns/prices:table-cell">
+              </Td>
+              <Td className="hidden text-text-secondary xl:group-data-no-price-columns/prices:table-cell">
                 {row.categoryName ?? "No category"}
-              </td>
-              <td className="px-3 py-2 text-right">
+              </Td>
+              <Td numeric>
                 <StockBadge row={row} />
-              </td>
-              <td className="px-3 py-2 text-right text-body text-text tabular-nums">
-                {price(row)}
-              </td>
+              </Td>
+              <Td numeric>{price(row)}</Td>
               <PriceColumnCells ranges={ranges[row.id] ?? {}} />
-              <td className="px-3 py-2">
+              <Td>
                 <StatusBadge status={row.status} />
-              </td>
+              </Td>
               <td className="py-2 pr-3 text-right">
                 <RowActions
                   slug={links.slug}
@@ -212,10 +195,10 @@ function ProductTable({
                   editHref={links.editHref(row.id)}
                 />
               </td>
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
 
       <ul className="divide-y divide-border border-t border-border lg:hidden">
         {rows.map((row) => (
@@ -330,36 +313,34 @@ async function Products({
   const last = first + list.rows.length - 1;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-title font-semibold text-text">Products</h1>
-          <p className="text-body text-text-secondary">
-            Your catalogue with SKUs, stock and Retail prices.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
-          <Link href={`${base}/categories`} className={buttonClasses({ variant: "secondary" })}>
-            <Tags aria-hidden strokeWidth={1.5} />
-            Categories
-          </Link>
-          {totals.products > 0 ? (
-            <Link href={`${base}/import`} className={buttonClasses({ variant: "secondary" })}>
-              <Upload aria-hidden strokeWidth={1.5} />
-              Import
+    <Page>
+      <PageHeader
+        title="Products"
+        description="Your catalogue with SKUs, stock and Retail prices."
+        actions={
+          <>
+            <Link href={`${base}/categories`} className={buttonClasses({ variant: "secondary" })}>
+              <Tags aria-hidden strokeWidth={1.5} />
+              Categories
             </Link>
-          ) : null}
-          {totals.products > 0 ? (
-            <ExportMenu
-              slug={business.slug}
-              filters={exportFilters}
-              filtered={filtered}
-              timeZone={business.timeZone}
-            />
-          ) : null}
-          {totals.products > 0 ? addProduct : null}
-        </div>
-      </div>
+            {totals.products > 0 ? (
+              <Link href={`${base}/import`} className={buttonClasses({ variant: "secondary" })}>
+                <Upload aria-hidden strokeWidth={1.5} />
+                Import
+              </Link>
+            ) : null}
+            {totals.products > 0 ? (
+              <ExportMenu
+                slug={business.slug}
+                filters={exportFilters}
+                filtered={filtered}
+                timeZone={business.timeZone}
+              />
+            ) : null}
+            {totals.products > 0 ? addProduct : null}
+          </>
+        }
+      />
 
       {panel.edit ? (
         <Suspense key={panel.edit} fallback={<ProductPanelLoading closeHref={listHref} />}>
@@ -496,7 +477,7 @@ async function Products({
           </PriceColumns>
         </ProductListState>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -558,16 +539,7 @@ async function EditPanel({
 
 function ProductsSkeleton() {
   return (
-    <div
-      className="flex flex-col gap-6"
-      role="status"
-      aria-busy="true"
-      aria-label="Loading products"
-    >
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-5 w-80 max-w-full" />
-      </div>
+    <PageSkeleton label="Loading products" action>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 5 }, (_, index) => (
           <Skeleton
@@ -586,7 +558,7 @@ function ProductsSkeleton() {
           </div>
         ))}
       </div>
-    </div>
+    </PageSkeleton>
   );
 }
 

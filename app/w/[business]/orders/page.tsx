@@ -4,11 +4,10 @@ import {
   formatBillNumber,
   paymentStatusLabels,
 } from "@/modules/billing/rules";
-import { Building2, ChevronLeft, ChevronRight, ClipboardList, Search, User } from "lucide-react";
+import { Building2, ClipboardList, User } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import {
@@ -30,7 +29,11 @@ import { buttonClasses } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { Input } from "@/ui/input";
-import { Skeleton } from "@/ui/skeleton";
+import { Page, PageHeader, PageSkeleton } from "@/ui/page";
+import { Pager } from "@/ui/pager";
+import { ListSearch } from "@/ui/list-search";
+import { TabNav } from "@/ui/tab-nav";
+import { RowList, rowLinkClasses, Table, TableBody, TableHead, TableRow, Td, Th } from "@/ui/table";
 import { OrderStatusBadge } from "../../../order-status-badge";
 import { loadSellerWorkspace } from "../workspace";
 import { ExportOrdersButton } from "./export-button";
@@ -56,8 +59,6 @@ const tabs: { key: OrderTab; label: string }[] = [
   { key: "cancelled", label: orderStatusLabels.cancelled },
   { key: "all", label: "All" },
 ];
-
-const count = new Intl.NumberFormat("en-US");
 
 const emptyText: Record<OrderTab, string> = {
   pending: "New orders from your store appear here first.",
@@ -269,34 +270,19 @@ function OrderTable({
   };
   return (
     <>
-      <table className="hidden w-full text-left lg:table">
-        <caption className="sr-only">Orders</caption>
-        <thead className="border-b border-border bg-surface text-small font-medium text-text-secondary">
-          <tr>
-            <th scope="col" className="py-3 pr-3 pl-5 font-medium">
-              Order
-            </th>
-            <th scope="col" className="px-3 py-3 font-medium">
-              Customer
-            </th>
-            <th scope="col" className="px-3 py-3 font-medium">
-              Placed
-            </th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">
-              Products
-            </th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">
-              Total
-            </th>
-            <th scope="col" className="py-3 pr-5 pl-3 font-medium">
-              Status
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border text-body">
+      <Table caption="Orders">
+        <TableHead>
+          <Th>Order</Th>
+          <Th>Customer</Th>
+          <Th>Placed</Th>
+          <Th numeric>Products</Th>
+          <Th numeric>Total</Th>
+          <Th>Status</Th>
+        </TableHead>
+        <TableBody>
           {rows.map((row) => (
-            <tr key={row.id} className="h-16">
-              <td className="py-2 pr-3 pl-5">
+            <TableRow key={row.id}>
+              <Td>
                 <Link
                   href={open(row.id)}
                   scroll={false}
@@ -305,32 +291,28 @@ function OrderTable({
                 >
                   {row.number}
                 </Link>
-              </td>
-              <td className="max-w-xs px-3 py-2">
+              </Td>
+              <Td className="max-w-xs">
                 <Customer row={row} />
-              </td>
-              <td className="px-3 py-2 whitespace-nowrap text-text-secondary">
+              </Td>
+              <Td className="whitespace-nowrap text-text-secondary">
                 {formatDateTime(row.submittedAt, timeZone)}
-              </td>
-              <td className="px-3 py-2 text-right text-text tabular-nums">{row.itemCount}</td>
-              <td className="px-3 py-2 text-right font-medium text-text tabular-nums">
+              </Td>
+              <Td numeric>{row.itemCount}</Td>
+              <Td numeric className="font-medium">
                 {formatMoney(row.total)}
-              </td>
-              <td className="py-2 pr-5 pl-3">
+              </Td>
+              <Td>
                 <OrderStatusBadge status={row.status} />
-              </td>
-            </tr>
+              </Td>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-      <ul className="divide-y divide-border lg:hidden">
+        </TableBody>
+      </Table>
+      <RowList>
         {rows.map((row) => (
           <li key={row.id}>
-            <Link
-              href={open(row.id)}
-              scroll={false}
-              className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-bg"
-            >
+            <Link href={open(row.id)} scroll={false} className={rowLinkClasses}>
               <span className="flex min-w-0 flex-col gap-1">
                 <Customer row={row} />
                 <span className="flex flex-wrap gap-x-1 text-small text-text-secondary">
@@ -349,94 +331,30 @@ function OrderTable({
             </Link>
           </li>
         ))}
-      </ul>
+      </RowList>
     </>
   );
 }
 
-function Filters({
-  query,
-  base,
-  showClear,
+/** Its label stays visible: an empty date box does not say which end it is. */
+function DateFilter({
+  id,
+  name,
+  label,
+  value,
 }: {
-  query: OrderListQuery;
-  base: string;
-  showClear: boolean;
+  id: string;
+  name: string;
+  label: string;
+  value: string | null;
 }) {
-  const filtered = showClear && Boolean(query.search || query.from || query.to);
   return (
-    <form
-      action={base}
-      method="get"
-      role="search"
-      aria-label="Search orders"
-      className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
-    >
-      {query.tab !== "pending" ? <input type="hidden" name="status" value={query.tab} /> : null}
-      <div className="flex flex-col gap-2 sm:w-72">
-        <label htmlFor="orders-q" className="text-body font-medium text-text">
-          Search
-        </label>
-        <Input
-          id="orders-q"
-          name="q"
-          type="search"
-          defaultValue={query.search}
-          maxLength={100}
-          placeholder="Number, name or phone"
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:flex">
-        <div className="flex flex-col gap-2">
-          <label htmlFor="orders-from" className="text-body font-medium text-text">
-            From
-          </label>
-          <Input id="orders-from" name="from" type="date" defaultValue={query.from ?? ""} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="orders-to" className="text-body font-medium text-text">
-            To
-          </label>
-          <Input id="orders-to" name="to" type="date" defaultValue={query.to ?? ""} />
-        </div>
-      </div>
-      <div className="flex gap-2">
-        <button type="submit" className={buttonClasses({ variant: "secondary" })}>
-          <Search aria-hidden strokeWidth={1.5} />
-          Search
-        </button>
-        {filtered ? (
-          <Link
-            href={`${base}${orderListHref({ ...query, search: "", from: null, to: null, page: 1 })}`}
-            className={buttonClasses({ variant: "ghost" })}
-          >
-            Clear
-          </Link>
-        ) : null}
-      </div>
-    </form>
-  );
-}
-
-function PageLink({
-  base,
-  query,
-  direction,
-}: {
-  base: string;
-  query: OrderListQuery;
-  direction: "previous" | "next";
-}) {
-  const Icon = direction === "next" ? ChevronRight : ChevronLeft;
-  const page = query.page + (direction === "next" ? 1 : -1);
-  return (
-    <Link
-      href={`${base}${orderListHref({ ...query, page })}`}
-      aria-label={direction === "next" ? "Next page" : "Previous page"}
-      className={buttonClasses({ variant: "secondary", className: "w-touch px-0 sm:w-10" })}
-    >
-      <Icon aria-hidden strokeWidth={1.5} />
-    </Link>
+    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+      <label htmlFor={id} className="text-body font-medium text-text">
+        {label}
+      </label>
+      <Input id={id} name={name} type="date" defaultValue={value ?? ""} />
+    </div>
   );
 }
 
@@ -453,63 +371,54 @@ async function Orders({
   const { rows, total, counts } = await listOrders(business.id, user.id, query, business.timeZone);
   const base = `/w/${business.slug}/orders`;
   const filtered = Boolean(query.search || query.from || query.to);
-  const pages = Math.max(1, Math.ceil(total / ordersPerPage));
-  const first = (query.page - 1) * ordersPerPage + 1;
   const tabLabel = tabs.find((tab) => tab.key === query.tab)!.label.toLowerCase();
   const orderId = typeof raw.order === "string" ? raw.order : null;
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-title font-semibold text-text">Orders</h1>
-          <p className="max-w-prose text-body text-text-secondary">
-            Orders from your store, newest first.
-          </p>
+    <Page>
+      <PageHeader
+        title="Orders"
+        description="Orders from your store, newest first."
+        actions={
+          counts[query.tab] > 0 ? (
+            <ExportOrdersButton
+              slug={business.slug}
+              filters={{
+                status: query.tab,
+                ...(query.search ? { q: query.search } : {}),
+                ...(query.from ? { from: query.from } : {}),
+                ...(query.to ? { to: query.to } : {}),
+              }}
+            />
+          ) : null
+        }
+      />
+      <TabNav
+        label="Order status"
+        tabs={tabs.map((tab) => ({
+          label: tab.label,
+          href: `${base}${orderListHref({ ...query, tab: tab.key, page: 1 })}`,
+          active: tab.key === query.tab,
+          count: counts[tab.key],
+        }))}
+      />
+      <ListSearch
+        label="Search orders"
+        action={base}
+        hidden={query.tab !== "pending" ? { status: query.tab } : undefined}
+        defaultValue={query.search}
+        maxLength={100}
+        placeholder="Number, name or phone"
+        clearHref={
+          filtered && rows.length > 0
+            ? `${base}${orderListHref({ ...query, search: "", from: null, to: null, page: 1 })}`
+            : null
+        }
+      >
+        <div className="grid grid-cols-2 gap-3 sm:flex">
+          <DateFilter id="orders-from" name="from" label="From" value={query.from} />
+          <DateFilter id="orders-to" name="to" label="To" value={query.to} />
         </div>
-        {counts[query.tab] > 0 ? (
-          <ExportOrdersButton
-            slug={business.slug}
-            filters={{
-              status: query.tab,
-              ...(query.search ? { q: query.search } : {}),
-              ...(query.from ? { from: query.from } : {}),
-              ...(query.to ? { to: query.to } : {}),
-            }}
-          />
-        ) : null}
-      </div>
-      <nav aria-label="Order status">
-        <ul className="-m-1 flex gap-2 overflow-x-auto p-1">
-          {tabs.map((tab) => {
-            const active = tab.key === query.tab;
-            return (
-              <li key={tab.key} className="shrink-0">
-                <Link
-                  href={`${base}${orderListHref({ ...query, tab: tab.key, page: 1 })}`}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-touch items-center gap-2 rounded-md border px-4 text-body font-medium",
-                    active
-                      ? "border-brand-600 bg-brand-50 text-brand-700"
-                      : "border-border bg-surface text-text hover:bg-bg",
-                  )}
-                >
-                  {tab.label}
-                  <span
-                    className={cn(
-                      "tabular-nums",
-                      active ? "text-brand-700" : "text-text-secondary",
-                    )}
-                  >
-                    {count.format(counts[tab.key])}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      <Filters query={query} base={base} showClear={rows.length > 0} />
+      </ListSearch>
       {orderId ? (
         <OrderPanelBoundary key={orderId} closeHref={`${base}${orderListHref(query)}`}>
           <Suspense fallback={<OrderPanelSkeleton closeHref={`${base}${orderListHref(query)}`} />}>
@@ -565,42 +474,24 @@ async function Orders({
         ) : (
           <>
             <OrderTable rows={rows} timeZone={business.timeZone} base={base} query={query} />
-            <div className="flex min-h-touch items-center justify-end gap-2 border-t border-border px-4 py-3 sm:px-5">
-              <span className="mr-auto text-body text-text-secondary tabular-nums">
-                Showing {count.format(first)}–{count.format(first + rows.length - 1)} of{" "}
-                {count.format(total)} {total === 1 ? "order" : "orders"}
-              </span>
-              {query.page > 1 ? <PageLink base={base} query={query} direction="previous" /> : null}
-              {query.page < pages ? <PageLink base={base} query={query} direction="next" /> : null}
-            </div>
+            <Pager
+              page={query.page}
+              pageSize={ordersPerPage}
+              shown={rows.length}
+              total={total}
+              one="order"
+              many="orders"
+              hrefFor={(page) => `${base}${orderListHref({ ...query, page })}`}
+            />
           </>
         )}
       </Card>
-    </div>
+    </Page>
   );
 }
 
 function OrdersSkeleton() {
-  return (
-    <div className="flex flex-col gap-6" role="status" aria-busy="true" aria-label="Loading orders">
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-5 w-96 max-w-full" />
-      </div>
-      <div className="-m-1 flex gap-2 overflow-hidden p-1">
-        {tabs.map((tab) => (
-          <Skeleton key={tab.key} className="h-touch w-24 rounded-md" />
-        ))}
-      </div>
-      <Skeleton className="h-touch w-full max-w-xl rounded-md" />
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-12 w-full rounded-lg" />
-        <Skeleton className="h-16 w-full rounded-lg" />
-        <Skeleton className="h-16 w-full rounded-lg" />
-        <Skeleton className="h-16 w-full rounded-lg" />
-      </div>
-    </div>
-  );
+  return <PageSkeleton label="Loading orders" action tabs filters />;
 }
 
 export default function OrdersPage(props: PageProps<"/w/[business]/orders">) {

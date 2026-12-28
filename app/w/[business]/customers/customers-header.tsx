@@ -1,6 +1,7 @@
 "use client";
 
 import { exportCustomersAction } from "@/modules/orders/customer-export-actions";
+import { PageHeader } from "@/ui/page";
 import { TabNav } from "@/ui/tab-nav";
 import { ExportButton } from "../export-button";
 
@@ -29,30 +30,25 @@ export function CustomersHeader({
   ].map(({ key, label, href }) => ({ label, href, active: key === tab, count: counts[key] }));
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1
-            id="customers-title"
-            tabIndex={-1}
-            className="text-title font-semibold text-text outline-none"
-          >
-            Customers
-          </h1>
-          <p className="max-w-prose text-body text-text-secondary">
-            {tab === "requests"
-              ? "Businesses that ask your store for trade prices. Approve them with a price list, or decline."
-              : "Businesses that buy at your trade prices, and guests who ordered from your store."}
-          </p>
-        </div>
-        {canExport ? (
-          <ExportButton
-            label="Export customers"
-            fileName={`${slug}-customers.csv`}
-            noun="customer"
-            load={() => exportCustomersAction(slug)}
-          />
-        ) : null}
-      </div>
+      <PageHeader
+        title="Customers"
+        titleId="customers-title"
+        description={
+          tab === "requests"
+            ? "Businesses that ask your store for trade prices. Approve them with a price list, or decline."
+            : "Businesses that buy at your trade prices, and guests who ordered from your store."
+        }
+        actions={
+          canExport ? (
+            <ExportButton
+              label="Export customers"
+              fileName={`${slug}-customers.csv`}
+              noun="customer"
+              load={() => exportCustomersAction(slug)}
+            />
+          ) : null
+        }
+      />
       <TabNav label="Customers to show" tabs={tabs} />
     </>
   );
