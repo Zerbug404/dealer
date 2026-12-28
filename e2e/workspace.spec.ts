@@ -41,8 +41,8 @@ test("another business's workspace shows not found", async ({ browser, baseURL }
   await signIn(context, user, baseURL!);
   await createBusiness(page, "Kamal Stores", uniqueSlug("kamal"));
 
-  for (const path of [`/w/${otherSlug}`, `/w/${otherSlug}/team`, `/w/${otherSlug}/settings`]) {
-    await page.goto(path);
+  for (const path of ["", "/team", "/settings", "/settings/bills", "/settings/notifications"]) {
+    await page.goto(`/w/${otherSlug}${path}`);
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expect(page.getByText("Other Imports")).toHaveCount(0);
   }

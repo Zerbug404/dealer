@@ -80,9 +80,9 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
 
   // The seller sees the open request in the sidebar count and approves it with a list.
   await seller.goto(`/w/${store}/trade-requests`);
-  await expect(seller.getByRole("heading", { name: "Trade requests" })).toBeVisible();
+  await expect(seller.getByRole("heading", { name: "Customers", level: 1 })).toBeVisible();
   await expect(
-    seller.getByRole("link", { name: /^Trade requests\W*1 open request$/ }).first(),
+    seller.getByRole("link", { name: /^Customers\W*1 open request$/ }).first(),
   ).toBeAttached();
   const requests = seller.getByRole("list", { name: "Open requests" });
   await expect(requests.getByRole("heading", { name: "Kandy Resellers" })).toBeVisible();

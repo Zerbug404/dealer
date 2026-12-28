@@ -68,12 +68,23 @@ for (const { name, viewport } of widths) {
         staff.getByText("People who work in this business.").filter({ visible: true }),
       ).toBeVisible();
       await expectAccessible(staff);
-      // Price lists are owner work: staff have no link and the page does not exist.
+      // Owner work: staff have no link and the pages do not exist.
       await expect(staff.getByRole("link", { name: "Price lists" })).toHaveCount(0);
-      await staff.goto(`/w/${slug}/price-lists`);
-      await expect(
-        staff.getByRole("heading", { name: "Page not found" }).filter({ visible: true }),
-      ).toBeVisible();
+      for (const path of [
+        "price-lists",
+        "customers",
+        "trade-requests",
+        "storefront",
+        "checkout",
+        "settings",
+        "settings/bills",
+        "settings/notifications",
+      ]) {
+        await staff.goto(`/w/${slug}/${path}`);
+        await expect(
+          staff.getByRole("heading", { name: "Page not found" }).filter({ visible: true }),
+        ).toBeVisible();
+      }
       await staffContext.close();
 
       // The owner's team page with a member listed.
