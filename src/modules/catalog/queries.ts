@@ -275,19 +275,31 @@ export function countFeaturedProducts(businessId: string, userId: string): Promi
 }
 
 /** Product names by id, for reports that hold only product ids (Analytics). */
-export function productNames(
+export async function productNames(
   businessId: string,
   userId: string,
   productIds: readonly string[],
 ): Promise<Map<string, string>> {
+  const found = await linkedProducts(businessId, userId, productIds);
+  return new Map([...found].map(([id, { name }]) => [id, name]));
+}
+
+/** Products by id for links to them: the name, and whether buyers can't open it. */
+export function linkedProducts(
+  businessId: string,
+  userId: string,
+  productIds: readonly string[],
+): Promise<Map<string, { name: string; hidden: boolean }>> {
   const ids = [...new Set(productIds)].slice(0, 200);
   if (ids.length === 0) return Promise.resolve(new Map());
   return withBusiness(businessId, userId, async ({ tx }) => {
     const rows = await tx
-      .select({ id: products.id, name: products.name })
+      .select({ id: products.id, name: products.name, status: products.status })
       .from(products)
       .where(and(eq(products.businessId, businessId), inArray(products.id, ids)));
-    return new Map(rows.map((row) => [row.id, row.name]));
+    return new Map(
+      rows.map((row) => [row.id, { name: row.name, hidden: row.status !== "active" }]),
+    );
   });
 }
 

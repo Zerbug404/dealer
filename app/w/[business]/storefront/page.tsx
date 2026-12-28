@@ -4,8 +4,13 @@ import { Suspense } from "react";
 import { getStorefrontSettings } from "@/modules/accounts/businesses";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import { homeSectionKinds } from "@/modules/accounts/settings";
-import { countFeaturedProducts, listCategoryOptions } from "@/modules/catalog/queries";
+import {
+  countFeaturedProducts,
+  listCategoryOptions,
+  linkedProducts,
+} from "@/modules/catalog/queries";
 import { listPriceLists } from "@/modules/pricing/price-lists";
+import { readBannerTarget } from "@/modules/storefront/banner-target";
 import { loadStore, loadStoreHome } from "@/modules/storefront/queries";
 import { deliveryLabel } from "@/modules/storefront/rules";
 import { Page, PageSkeleton } from "@/ui/page";
@@ -55,6 +60,14 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
     countFeaturedProducts(business.id, user.id),
     listPriceLists(business.id, user.id),
   ]);
+  const linked = settings.banners.slides.flatMap(({ link }) => {
+    const target = readBannerTarget(business.slug, link);
+    return target.kind === "product" ? [target.id] : [];
+  });
+  const targets = {
+    categories: (preview?.store.categories ?? []).map(({ slug, name }) => ({ slug, name })),
+    products: Object.fromEntries(await linkedProducts(business.id, user.id, linked)),
+  };
   const base = `/w/${business.slug}`;
   const missing = [
     business.logoPath ? null : "logo",
@@ -107,7 +120,13 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
       <StorefrontHeader slug={business.slug} tab="design">
         How your store looks to buyers.
       </StorefrontHeader>
-      <StorefrontForm slug={business.slug} initial={settings} everSaved={saved} preview={preview}>
+      <StorefrontForm
+        slug={business.slug}
+        initial={settings}
+        everSaved={saved}
+        preview={preview}
+        targets={targets}
+      >
         <StoreParts parts={parts} />
       </StorefrontForm>
     </Page>

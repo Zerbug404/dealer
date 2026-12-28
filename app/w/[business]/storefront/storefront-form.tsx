@@ -23,7 +23,8 @@ import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { SaveForm } from "@/ui/save-form";
 import { useToast } from "@/ui/toast";
-import { bannerLinkErrors, BannersCard, shownAfterSave } from "./banners-card";
+import { bannerLinkErrors, BannersCard, shownAfterSave, type PickedKinds } from "./banners-card";
+import type { BannerTargets } from "./banner-link-field";
 import { StorePreview, type PreviewStore } from "./store-preview";
 
 /** The banners as they are once the page is saved. */
@@ -62,12 +63,14 @@ type Props = {
   everSaved: boolean;
   /** Null when the store can't be shown. */
   preview: PreviewStore | null;
+  /** What banners can lead to. */
+  targets: BannerTargets;
   /** What stands above the settings. */
   children: ReactNode;
 };
 
 /** Accent colour, announcement, banners and home sections, saved together. */
-export function StorefrontForm({ slug, initial, everSaved, preview, children }: Props) {
+export function StorefrontForm({ slug, initial, everSaved, preview, targets, children }: Props) {
   const [first, setFirst] = useState(!everSaved);
   // What the store has now: the last version the server accepted.
   const [saved, setSaved] = useState(initial);
@@ -76,6 +79,7 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
   const [sections, setSections] = useState<HomeSection[]>(initial.sections);
   const [banners, setBanners] = useState<StoreBanners>(() => afterSave(initial.banners));
   const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<PickedKinds>({});
   const [checkBanners, setCheckBanners] = useState(false);
   const [pending, startTransition] = useTransition();
   // A banner picture is being stored or removed.
@@ -115,6 +119,7 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
     setAnnouncement(saved.announcement);
     setSections(saved.sections);
     setBanners(to);
+    setPicked({});
     setError(null);
     setCheckBanners(false);
   }
@@ -137,12 +142,13 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
   function save() {
     setError(null);
     const broken = banners.slides.findIndex(
-      (slide) => Object.keys(bannerLinkErrors(slide)).length > 0,
+      (slide) => Object.keys(bannerLinkErrors(slide, picked[slide.path])).length > 0,
     );
     if (broken >= 0) {
       setCheckBanners(true);
-      setError(`Check the link and button text for banner ${broken + 1}.`);
-      const field = bannerLinkErrors(banners.slides[broken]!).link ? "link" : "label";
+      setError(`Check what the button opens and its text for banner ${broken + 1}.`);
+      const slide = banners.slides[broken]!;
+      const field = bannerLinkErrors(slide, picked[slide.path]).link ? "link" : "label";
       requestAnimationFrame(() => document.getElementById(`banner-${field}-${broken}`)?.focus());
       return;
     }
@@ -262,6 +268,9 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
         </Card>
 
         <BannersCard
+          targets={targets}
+          picked={picked}
+          onPicked={(path, kind) => setPicked((current) => ({ ...current, [path]: kind }))}
           slug={slug}
           banners={banners}
           onChange={setBanners}

@@ -1,9 +1,11 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { admin, createBusiness } from "@/test/tenancy";
 import {
   countFeaturedProducts,
   listCategoryOptions,
   listProducts,
+  linkedProducts,
   productNames,
   productTotals,
 } from "./queries";
@@ -228,5 +230,10 @@ describe("productNames", () => {
     expect(Object.fromEntries(names)).toEqual({ [lamp.id]: "Desk lamp" });
     expect((await productNames(a.businessId, a.userId, [])).size).toBe(0);
     await expect(productNames(b.businessId, a.userId, [theirs.id])).rejects.toThrow();
+    // Links also need to know what buyers can't open.
+    await admin().update(products).set({ status: "hidden" }).where(eq(products.id, lamp.id));
+    const linked = await linkedProducts(a.businessId, a.userId, [lamp.id, theirs.id]);
+    expect(Object.fromEntries(linked)).toEqual({ [lamp.id]: { name: "Desk lamp", hidden: true } });
+    await expect(linkedProducts(b.businessId, a.userId, [theirs.id])).rejects.toThrow();
   });
 });

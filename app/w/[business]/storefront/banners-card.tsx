@@ -15,8 +15,6 @@ import {
 import {
   isBannerLink,
   maxBannerAltLength,
-  maxBannerLabelLength,
-  maxBannerLinkLength,
   maxStoreBanners,
   phoneSides,
   type PhoneSide,
@@ -29,6 +27,7 @@ import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
+import { BannerLinkField, type BannerKind, type BannerTargets } from "./banner-link-field";
 
 const acceptedTypes = ["image/png", "image/jpeg", "image/webp"];
 const maxChosenBytes = 5 * 1024 * 1024;
@@ -43,25 +42,41 @@ const side: Record<PhoneSide, string> = {
 const linkButton =
   "min-h-touch text-small font-medium hover:underline disabled:opacity-50 sm:min-h-6";
 
+export type PickedKinds = Record<string, BannerKind | undefined>;
+
 /** The form's copy of a slide: saving shows it to buyers, so here it no longer waits. */
 export function shownAfterSave(slide: StoreBanner): StoreBanner {
   return { ...slide, waiting: false };
 }
 
+// A kind picked in "Opens" that has nothing to open yet.
+const missingTarget: Partial<Record<BannerKind, string>> = {
+  category: "Choose a category, or set Opens to Nothing.",
+  product: "Choose a product, or set Opens to Nothing.",
+  address: "Enter a web address, or set Opens to Nothing.",
+};
+
 /** The problem with a slide's link and button text, shown under the field, or null. */
-export function bannerLinkErrors(slide: StoreBanner): { link?: string; label?: string } {
+export function bannerLinkErrors(
+  slide: StoreBanner,
+  picked?: BannerKind,
+): { link?: string; label?: string } {
   const link = slide.link.trim();
   const label = slide.label.trim();
   if (link && !isBannerLink(link)) {
     return { link: "Use a web address that starts with https://, or a page of your store." };
   }
   if (link && !label) return { label: "Add button text for the link." };
-  if (label && !link) return { link: "Add a link for the button, or clear the button text." };
+  if (!link && picked) return { link: missingTarget[picked] };
   return {};
 }
 
 type Props = {
   slug: string;
+  targets: BannerTargets;
+  /** What each banner was set to open, by path, where the person picked it here. */
+  picked: PickedKinds;
+  onPicked: (path: string, kind: BannerKind | undefined) => void;
   banners: StoreBanners;
   onChange: (change: (current: StoreBanners) => StoreBanners) => void;
   /** What the store has after a picture was added or removed, which saves at once. */
@@ -84,6 +99,9 @@ type Props = {
  */
 export function BannersCard({
   slug,
+  targets,
+  picked,
+  onPicked,
   banners,
   onChange,
   onStored,
@@ -314,7 +332,10 @@ export function BannersCard({
                 const url = bannerUrl(slide.path);
                 const phoneUrl = bannerUrl(slide.phonePath);
                 const number = index + 1;
-                const errors = showErrors || checked.has(slide.path) ? bannerLinkErrors(slide) : {};
+                const errors =
+                  showErrors || checked.has(slide.path)
+                    ? bannerLinkErrors(slide, picked[slide.path])
+                    : {};
                 return (
                   <li key={slide.path} className="py-5 first:pt-0">
                     <div
@@ -495,40 +516,18 @@ export function BannersCard({
                             onChange={(event) => update(slide.path, { alt: event.target.value })}
                           />
                         </Field>
-                        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-3">
-                          <Field
-                            id={`banner-link-${index}`}
-                            label="Button link"
-                            hint={`Optional. A page of your store, such as /${slug}/products, or an https:// address.`}
-                            error={errors.link}
-                            className="sm:col-span-2"
-                          >
-                            <Input
-                              // Text, not type="url": a store path like /acme/products is allowed.
-                              inputMode="url"
-                              autoComplete="off"
-                              value={slide.link}
-                              maxLength={maxBannerLinkLength}
-                              onChange={(event) => update(slide.path, { link: event.target.value })}
-                              onBlur={() => check(slide.path)}
-                            />
-                          </Field>
-                          <Field
-                            id={`banner-label-${index}`}
-                            label="Button text"
-                            hint="Shown on the banner, such as Shop now."
-                            error={errors.label}
-                          >
-                            <Input
-                              value={slide.label}
-                              maxLength={maxBannerLabelLength}
-                              onChange={(event) =>
-                                update(slide.path, { label: event.target.value })
-                              }
-                              onBlur={() => check(slide.path)}
-                            />
-                          </Field>
-                        </div>
+                        <BannerLinkField
+                          slug={slug}
+                          index={index}
+                          link={slide.link}
+                          label={slide.label}
+                          picked={picked[slide.path]}
+                          onPicked={(kind) => onPicked(slide.path, kind)}
+                          targets={targets}
+                          errors={errors}
+                          onChange={(change) => update(slide.path, change)}
+                          onChecked={() => check(slide.path)}
+                        />
                         <div className="flex flex-col gap-2">
                           <div className="flex flex-wrap items-center gap-3">
                             <label
