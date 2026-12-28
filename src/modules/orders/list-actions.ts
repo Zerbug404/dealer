@@ -37,7 +37,7 @@ const headers = [
   "Type",
   "Price list",
   "Pickup or delivery",
-  "Items",
+  "Products",
   "Total",
 ];
 

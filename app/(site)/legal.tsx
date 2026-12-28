@@ -1,4 +1,4 @@
-import { contactEmail } from "@/lib/site";
+import { contactEmail, operator } from "@/lib/site";
 
 /** Shared layout for the terms and privacy pages. */
 export function LegalPage({
@@ -17,9 +17,16 @@ export function LegalPage({
         <header className="flex flex-col gap-2">
           <h1 className="text-title font-semibold text-text">{title}</h1>
           <p className="text-body text-text-secondary">
-            Draft for the DEALER pilot. Last updated {updated}.
+            Interim version for the free beta. Last updated {updated}.
           </p>
         </header>
+        <LegalSection title="Who runs DEALER">
+          <p>
+            DEALER is run by {operator.name}, an individual trading as {operator.tradingAs},{" "}
+            {operator.place}. &quot;We&quot; and &quot;us&quot; on this page mean {operator.name}.
+            DEALER is not a company yet.
+          </p>
+        </LegalSection>
         {children}
         <LegalSection title="Contact">
           {email ? (

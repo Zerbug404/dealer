@@ -2,6 +2,7 @@
 // numbers and the WhatsApp messages (docs/specs/M4-orders.md). The database keeps the
 // same transitions and totals in db/migrations/0017_orders.sql.
 
+import { countUnits, unitName } from "@/modules/catalog/units";
 import { formatMoney } from "@/lib/money";
 import { normaliseWhatsapp } from "@/modules/accounts/rules";
 
@@ -266,10 +267,27 @@ export function isValidTemplate(template: string): boolean {
 export type CheckoutMessage = {
   store: string;
   number: string;
-  items: number;
+  /** From `orderContents`. */
+  items: string;
   total: number;
   link: string;
 };
+
+/**
+ * What an order holds: "1 product, 10 pieces", or only "3 products" when its lines have
+ * different units or a unit is not known.
+ */
+export function orderContents(
+  products: number,
+  lines: readonly { quantity: number; unit?: string | null }[] = [],
+): string {
+  const count = `${products.toLocaleString("en-US")} ${products === 1 ? "product" : "products"}`;
+  const units = new Set(lines.map((line) => (line.unit ? unitName(line.unit) : null)));
+  const [unit] = units;
+  if (units.size !== 1 || !unit) return count;
+  const total = lines.reduce((sum, line) => sum + line.quantity, 0);
+  return `${count}, ${singleLine(countUnits(total, unit))}`;
+}
 
 /**
  * The buyer's message to the seller. A template missing a required part falls back
@@ -281,8 +299,7 @@ export function checkoutMessage(template: string, values: CheckoutMessage): stri
   const filled: Record<string, string> = {
     "{store}": singleLine(values.store),
     "{number}": values.number,
-    // "1 item", "3 items": the count of lines, with its word.
-    "{items}": values.items === 1 ? "1 item" : `${values.items.toLocaleString("en-US")} items`,
+    "{items}": values.items,
     "{total}": formatMoney(values.total),
     "{link}": values.link,
   };

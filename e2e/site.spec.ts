@@ -11,6 +11,22 @@ test("landing, terms and privacy pages open", async ({ page }) => {
   }
 });
 
+test("terms and privacy name who runs DEALER, and claim no company", async ({ page }) => {
+  for (const path of ["/terms", "/privacy"]) {
+    await page.goto(path);
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { name: "Who runs DEALER" })).toBeVisible();
+    await expect(main).toContainText(
+      "Mohamed Amanullah, an individual trading as HACTION Business Solutions, Kattankudy, Sri Lanka",
+    );
+    await expect(main).toContainText("DEALER is not a company yet");
+    await expect(
+      main.getByRole("heading", { name: "When DEALER becomes a company" }),
+    ).toBeVisible();
+    await expect(main).not.toContainText(/\(Pvt\)|registered/i);
+  }
+});
+
 test("the workspace sends signed-out visitors to sign in", async ({ page }) => {
   await page.goto("/w/some-business/team");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fw%2Fsome-business%2Fteam$/);

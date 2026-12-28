@@ -25,6 +25,15 @@ describe("parseSubmission", () => {
     expect(parse({ at: now + 1 })).toBeNull();
   });
 
+  it("keeps the unit of what was sent, and drops one that is malformed", () => {
+    const sent = [{ ...line("a", 6), unit: "box" }, line("b", 1)];
+    expect(parse({ sent })?.sent).toEqual(sent);
+    for (const unit of ["", "x".repeat(21), 5, null]) {
+      expect(parse({ sent: [{ ...line("a", 6), unit }] })?.sent).toEqual([line("a", 6)]);
+    }
+    expect(parse({ sent: [null, line("a", 6)] })?.sent).toEqual([line("a", 6)]);
+  });
+
   it("drops anything malformed", () => {
     for (const raw of [null, "", "{", "null", "[]", '"x"']) {
       expect(parseSubmission(raw, now)).toBeNull();

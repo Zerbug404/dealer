@@ -34,7 +34,7 @@ export type NewOrder = {
 /** The email's words: the order total is the only price (M6 rules), and no notes. */
 export function newOrderEmail(order: NewOrder): EmailContent {
   const total = formatMoney(order.total);
-  const items = `${order.items} ${order.items === 1 ? "item" : "items"}`;
+  const items = `${order.items} ${order.items === 1 ? "product" : "products"}`;
   return {
     // Not the customer's name: anyone can type anything there.
     subject: `New order ${order.number} for ${order.storeName}`,
@@ -46,7 +46,7 @@ export function newOrderEmail(order: NewOrder): EmailContent {
         rows: [
           { label: "Order", value: order.number, kind: "code" },
           { label: "Customer", detail: "As they typed it", value: unlinked(order.customerName) },
-          { label: "Items", value: String(order.items) },
+          { label: "Products", value: String(order.items) },
         ],
         total: { label: "Total", value: total },
       },

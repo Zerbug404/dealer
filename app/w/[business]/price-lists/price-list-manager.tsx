@@ -378,7 +378,7 @@ export function PriceListManager({ slug, lists }: { slug: string; lists: PriceLi
           <h1 className="text-title font-semibold text-text">Price lists</h1>
           <p className="text-body text-text-secondary">
             Offer your products at different prices to different kinds of buyer. Guests always see
-            Retail.
+            Retail. Every list price is for the same unit as the product’s Retail price.
           </p>
         </div>
         <Button onClick={() => setCreating(true)}>

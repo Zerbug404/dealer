@@ -3,6 +3,7 @@ import { formatDate } from "@/lib/time";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import type { BillDocument } from "@/modules/billing/bill-document";
 import { balanceOf, billLabelWords, paymentStatusLabels } from "@/modules/billing/rules";
+import { savedQuantity } from "@/modules/catalog/units";
 import { formatPercentOff } from "@/modules/pricing/rules";
 import { Card, CardBody } from "@/ui/card";
 
@@ -148,14 +149,15 @@ export function BillSheet({ bill }: { bill: BillDocument }) {
                       {[line.variantLabel, `SKU ${line.sku}`].filter(Boolean).join(" · ")}
                     </p>
                     <p className="text-small text-text-secondary tabular-nums sm:hidden">
-                      {line.quantity} × {formatBillMoney(line.unitPrice, bill.currency)}
+                      {savedQuantity(line.quantity, line.unit)} ×{" "}
+                      {formatBillMoney(line.unitPrice, bill.currency)}
                     </p>
                   </td>
                   <td className="hidden py-3 pr-4 text-right tabular-nums sm:table-cell">
                     {formatBillMoney(line.unitPrice, bill.currency)}
                   </td>
                   <td className="hidden py-3 pr-4 text-right tabular-nums sm:table-cell">
-                    {line.quantity}
+                    {savedQuantity(line.quantity, line.unit)}
                   </td>
                   <td className="py-3 text-right tabular-nums">
                     {formatBillMoney(line.lineTotal, bill.currency)}
