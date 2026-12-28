@@ -65,7 +65,7 @@ describe("sendNewOrderEmail", () => {
     expect(requests[0]!.from).toBe("DEALER Orders <orders@notify.example.test>");
     expect(requests[0]!.subject).toBe("New order TB-00001 for Test business");
     expect(requests[0]!.text).toContain(
-      "Customer (As they typed it): Nimal Perera\nItems: 2\nTotal: Rs 2,039.96",
+      "Customer (As they typed it): Nimal Perera\nProducts: 2\nTotal: Rs 2,039.96",
     );
     expect(requests[0]!.text).toContain(
       `${origin}/w/${a.slug}/orders?status=all&order=${placed.id}`,
@@ -192,7 +192,7 @@ it("keeps the customer's name out of the subject and the preview line", () => {
     link: origin,
   });
   expect(subject).toBe("New order TB-00001 for A");
-  expect(preview).toBe("1 item, Rs 1. Open it to confirm or decline.");
+  expect(preview).toBe("1 product, Rs 1. Open it to confirm or decline.");
 });
 
 it("never lets a customer's name become a link", () => {

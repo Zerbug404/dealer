@@ -234,7 +234,7 @@ async function StoreProducts({
               <SubmitOnChangeSelect name="sort" defaultValue={query.sort} className="w-52">
                 {storeSorts.map((sort) => (
                   <option key={sort} value={sort}>
-                    {storeSortLabels[sort]}
+                    {sort === "featured" && query.search ? "Best match" : storeSortLabels[sort]}
                   </option>
                 ))}
               </SubmitOnChangeSelect>

@@ -38,7 +38,7 @@ Staff can generate bills, record and void payments, and see the Overview and Ana
 
 1. **Migration 0019, bills and payments (needs approval for dealer-dev):**
    - `bills` (business_id, order_id, number bigint, number_prefix, issued_at, issued_by, seller jsonb, buyer jsonb, currency, vat_rate_bp, subtotal, discount, delivery_fee, vat, total (checks that total = subtotal − discount + delivery_fee + vat), voided_at, paid_total bigint kept by trigger, payment_status `unpaid` | `part_paid` | `paid`), unique (business_id, number), unique (business_id, order_id), index (business_id, payment_status, issued_at desc).
-   - `bill_items` (business_id, bill_id, position, product_name, variant_label, sku, unit_price, quantity, line_total): copies, insert only.
+   - `bill_items` (business_id, bill_id, position, product_name, variant_label, sku, unit, unit_price, quantity, line_total): copies, insert only.
    - `payments` (business_id, bill_id, amount > 0, method, paid_on date, reference, recorded_by, created_at, voided_at, voided_by, void_reason); members insert and void only (column grants on the void columns, a trigger refusing any other update); never deleted.
    - RLS on all three; members of the business read; bills and items are written only by `app.issue_bill`.
    - `app.issue_bill(order_id)`, definer, checking that the caller is a member of the order's business: order confirmed or completed, no bill yet, settings read once, number under row lock, snapshots, lines, totals, activity `bill`.

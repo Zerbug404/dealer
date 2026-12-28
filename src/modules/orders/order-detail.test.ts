@@ -319,6 +319,28 @@ describe("edit quantity rules", () => {
   });
 });
 
+describe("the unit on an order", () => {
+  it("is the product's when ordered, and a new unit's pack size is not applied to it", async () => {
+    const s = await store();
+    const orderId = await place(s);
+    const other = await store("Matara Traders", "MT");
+    await admin().execute(sql`update products set unit = 'box', pack_size = 6, min_order_qty = 6
+      where id = (select product_id from product_variants where id = ${s.variants[0]!})`);
+    const { lines } = (await getOrderDetail(s.businessId, s.userId, orderId))!;
+    expect(lines[0]).toMatchObject({ unit: "piece", minOrderQty: 1, packSize: 1 });
+    expect(
+      await editOrder(s.businessId, s.userId, orderId, {
+        quantities: { [lines[0]!.id]: 5 },
+        removed: [],
+        discount: 0,
+      }),
+    ).toEqual({ ok: true });
+    const after = (await getOrderDetail(s.businessId, s.userId, orderId))!;
+    expect(after.lines[0]).toMatchObject({ unit: "piece", quantity: 5 });
+    expect(await getOrderDetail(other.businessId, other.userId, orderId)).toBeNull();
+  });
+});
+
 describe("edit activity size", () => {
   it("stores an edit of 200 short-named lines within the 4 KB limit", async () => {
     const s = await store();

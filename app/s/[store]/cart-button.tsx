@@ -5,10 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { publicStorePath, storePath } from "@/lib/store-path";
 import { cartItemCount } from "@/modules/storefront/cart-store";
+import { productCountLabel } from "@/modules/storefront/rules";
 import { useStoreCart } from "./store-cart";
 import { buttonClasses } from "@/ui/button";
 
-/** The header's cart link with the number of items in this browser's cart. */
+/** The header's cart link with the number of products in this browser's cart. */
 export function CartButton() {
   const { lines, ready, slug } = useStoreCart();
   const count = ready ? cartItemCount(lines) : 0;
@@ -21,8 +22,8 @@ export function CartButton() {
       className={buttonClasses({ variant: "secondary", size: "lg", className: "shrink-0 px-3" })}
     >
       <ShoppingCart aria-hidden strokeWidth={1.5} />
-      {/* One text node: separate hidden spans can read as "Cart , 1 item". */}
-      <span className="sr-only">{count === 1 ? "Cart, 1 item" : `Cart, ${count} items`}</span>
+      {/* One text node: separate hidden spans can read as "Cart , 1 product". */}
+      <span className="sr-only">{`Cart, ${productCountLabel(count)}`}</span>
       {count > 0 ? (
         <span
           aria-hidden

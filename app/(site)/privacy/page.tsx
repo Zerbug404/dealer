@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { operator } from "@/lib/site";
 import { LegalList, LegalPage, LegalSection } from "../legal";
 
 export const metadata: Metadata = {
@@ -9,11 +10,11 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="24 Dec 2026">
+    <LegalPage title="Privacy policy" updated="28 Dec 2026">
       <LegalSection title="Summary">
         <p>
           DEALER keeps the personal data it needs to run accounts, stores and orders, and nothing
-          more. We do not sell personal data or use it for advertising. This policy follows Sri
+          more. We do not sell personal data or use it for advertising. The law that applies is Sri
           Lanka&apos;s Personal Data Protection Act, No. 9 of 2022.
         </p>
       </LegalSection>
@@ -36,11 +37,16 @@ export default function PrivacyPage() {
           <li>
             <strong className="font-medium">When you order from a store:</strong> your name and
             WhatsApp number, and if you give them, your shop name, delivery address and note, with
-            what you ordered. You do not need an account to order.
+            what you ordered. You do not need an account to order. Without your name and number, the
+            store cannot take the order.
           </li>
           <li>
             <strong className="font-medium">When you ask a store for trade prices:</strong> which
             business you ask for, your message and the answer.
+          </li>
+          <li>
+            <strong className="font-medium">When we invite you to sell:</strong> your email address,
+            to match the invitation to your Google account.
           </li>
           <li>
             <strong className="font-medium">When you visit a store:</strong> counts of visits,
@@ -82,20 +88,47 @@ export default function PrivacyPage() {
         </LegalList>
       </LegalSection>
 
+      <LegalSection title="Our legal reasons">
+        <LegalList>
+          <li>
+            <strong className="font-medium">To provide what you asked for:</strong> signing you in,
+            running your business&apos;s workspace and store, passing on orders and trade price
+            requests, matching invitations, and sending emails about them.
+          </li>
+          <li>
+            <strong className="font-medium">Our legitimate interests:</strong> keeping DEALER
+            secure, fixing problems, checking that a guest is a person, and counting store visits
+            without naming anyone.
+          </li>
+          <li>
+            <strong className="font-medium">A legal duty:</strong> keeping or giving records when
+            the law requires it.
+          </li>
+        </LegalList>
+        <p>
+          A store decides how it uses the details its buyers give it. We handle them for the store.
+          We are responsible for account details and for how DEALER itself works.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Who else handles it">
-        <p>We use these providers to run DEALER. They process data only on our instructions:</p>
+        <p>
+          We use these providers to run DEALER. They handle personal data to provide their service
+          to us. Google and Cloudflare also handle some of it under their own privacy policies:
+        </p>
         <LegalList>
           <li>Supabase, for the database, sign-in and file storage, in Singapore;</li>
           <li>Google, for sign-in;</li>
           <li>Vercel, for hosting the website;</li>
+          <li>Hostinger, for emails you send to our support address;</li>
           <li>
             Cloudflare, to check at checkout that a guest is a person. It sees your internet address
-            and details of your browser;
+            and details of your browser, and also uses them to improve that check;
           </li>
           <li>
             Resend, for emails to a store&apos;s team about new orders, which include the
             customer&apos;s name and the order total, and to its owners about trade price requests,
-            which include the business&apos;s name;
+            which include the business&apos;s name. It also sends emails about opening a store;
           </li>
           <li>
             Sentry, for reports when something breaks. We remove personal details from them before
@@ -120,8 +153,8 @@ export default function PrivacyPage() {
           </li>
           <li>Other businesses cannot see your business&apos;s workspace.</li>
           <li>
-            Anyone can see a store: the business&apos;s name, type, logo, city, WhatsApp number,
-            products, and its description and address if entered.
+            Anyone can see an open store: the business&apos;s name, type, logo, city, WhatsApp
+            number, products, and its description and address if entered.
           </li>
           <li>
             The team of the store you order from sees your order and the details you gave. They are
@@ -138,12 +171,14 @@ export default function PrivacyPage() {
             WhatsApp number. An order for a business opens for its members when they sign in.
           </li>
           <li>
-            The owners of a store you ask for trade prices see your business&apos;s name, type and
-            city, and your message.
+            The owners of a store you ask for trade prices see your business&apos;s name, type, city
+            and WhatsApp number, and your message, so that they can check who is asking. They see
+            the number while your request waits and while they give you access.
           </li>
           <li>
-            A few DEALER staff can see business details and team members to help or to suspend a
-            business. Every change they make is recorded.
+            A few DEALER staff can see business details, team members and stores, to help, to invite
+            sellers, and to open, close or suspend a store or business. Every change they make is
+            recorded.
           </li>
         </LegalList>
       </LegalSection>
@@ -155,7 +190,15 @@ export default function PrivacyPage() {
           owner can remove a guest&apos;s details from its orders and bills: they are replaced with
           &quot;Deleted customer&quot; and the totals stay. Ask the store, or ask us at the contact
           address below. For an order placed for a business, or for your account, ask us at the same
-          address.{" "}
+          address. If a store leaves DEALER, your account and your own purchase history stay.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="When DEALER becomes a company">
+        <p>
+          We plan to move DEALER to a private limited company owned by {operator.name}. That company
+          will then be responsible for the personal data described here, for the same uses. We will
+          email account holders its name and the date at least 14 days before, and update this page.
         </p>
       </LegalSection>
 

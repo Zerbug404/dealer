@@ -16,6 +16,8 @@ export type OrderLinkLine = {
   productName: string;
   variantLabel: string | null;
   quantity: number;
+  /** Null for an order from before units were kept. */
+  unit: string | null;
   /** Null when the order's amounts are left out. */
   unitPrice: number | null;
   lineTotal: number | null;
@@ -172,6 +174,7 @@ export async function openOrder(
     lines: lines.map((line) => ({
       ...line,
       quantity: Number(line.quantity),
+      unit: line.unit ?? null,
       unitPrice: toNumber(line.unitPrice),
       lineTotal: toNumber(line.lineTotal),
     })),

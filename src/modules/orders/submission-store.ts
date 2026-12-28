@@ -10,8 +10,11 @@ export type Submission = {
   /** The cart when the buyer last pressed Send. */
   cart: CartLine[];
   /** What was sent: the cart as the store could sell it. */
-  sent: CartLine[];
+  sent: SentLine[];
 };
+
+/** A cart line with the unit the buyer saw. */
+export type SentLine = CartLine & { unit?: string };
 
 /** The database gives an order back for 24 hours (app.find_submission). */
 const lifetime = 24 * 60 * 60 * 1000;
@@ -39,9 +42,22 @@ export function parseSubmission(raw: string | null, now: number): Submission | n
     id: value.id,
     at: value.at,
     cart: parseCart(JSON.stringify(value.cart ?? null)),
-    sent: parseCart(JSON.stringify(value.sent ?? null)),
+    sent: parseSent(value.sent),
   };
   return submission.sent.length > 0 && isFresh(submission, now) ? submission : null;
+}
+
+function parseSent(value: unknown): SentLine[] {
+  const units = new Map<string, string>();
+  for (const item of Array.isArray(value) ? value : []) {
+    const { variantId, unit } = (item ?? {}) as Record<string, unknown>;
+    if (typeof variantId !== "string" || typeof unit !== "string") continue;
+    if (unit.length > 0 && unit.length <= 20) units.set(variantId, unit);
+  }
+  return parseCart(JSON.stringify(value ?? null)).map((line) => {
+    const unit = units.get(line.variantId);
+    return unit === undefined ? line : { ...line, unit };
+  });
 }
 
 export function readSubmission(storeId: string): Submission | null {
@@ -66,7 +82,7 @@ export function writeSubmission(storeId: string, submission: Submission | null):
  * The lines to ask about when checkout opens: what was sent if the cart is as it was then (or is
  * empty), otherwise the cart now, so a change the buyer made since is noticed.
  */
-export function linesToCheck(submission: Submission, cart: readonly CartLine[]): CartLine[] {
+export function linesToCheck(submission: Submission, cart: readonly CartLine[]): SentLine[] {
   const unchanged = cart.length === 0 || JSON.stringify(cart) === JSON.stringify(submission.cart);
   return unchanged ? submission.sent : [...cart];
 }

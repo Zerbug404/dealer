@@ -104,6 +104,8 @@ export const billItems = pgTable(
     unitPrice: bigint("unit_price", { mode: "number" }).notNull(),
     quantity: integer("quantity").notNull(),
     lineTotal: bigint("line_total", { mode: "number" }).notNull(),
+    /** Copied from the order; null for bills from before units were kept. */
+    unit: text("unit"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [unique().on(table.businessId, table.billId, table.position)],
