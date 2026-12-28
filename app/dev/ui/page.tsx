@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { House, Package, PackageOpen, Plus, Settings, TriangleAlert, Upload } from "lucide-react";
+import { signOut } from "@/modules/accounts/auth-actions";
 import { Avatar } from "@/ui/avatar";
 import { SidebarNav } from "@/ui/sidebar-nav";
 import { Badge } from "@/ui/badge";
@@ -17,6 +18,7 @@ import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
 import { TabNav } from "@/ui/tab-nav";
 import { StatCard } from "@/ui/stat-card";
+import { UserMenu } from "@/ui/user-menu";
 import { OverlayDemo } from "./overlay-demo";
 import { SwitchDemo } from "./switch-demo";
 
@@ -197,6 +199,15 @@ export default function ComponentCatalogue() {
             footer={[{ href: "/dev/ui#bottom", icon: Settings, label: "Bottom item" }]}
           />
         </div>
+      </Section>
+
+      <Section title="Account menu">
+        <UserMenu
+          user={{ name: "Asha Silva", email: "asha@example.com", avatarUrl: null }}
+          role="Owner"
+          links={[{ href: "/account/purchases", label: "Your purchases" }]}
+          signOut={signOut}
+        />
       </Section>
 
       <Section title="Tabs">

@@ -6,6 +6,7 @@ import {
   type AdminLevel,
   type AdminSession,
 } from "@/lib/tenancy";
+import type { Transaction } from "@/lib/db";
 import type { StoreState } from "@/modules/accounts/schema";
 import { cleanOrderText } from "@/modules/orders/rules";
 import type { AccessChange, AuditAction, BusinessStatus } from "./rules";
@@ -51,6 +52,22 @@ export type AdminBusinessRow = {
   storeRequestedAt: Date | null;
 };
 
+type RawBusiness = Omit<AdminBusinessRow, "createdAt" | "storeRequestedAt"> & {
+  createdAt: string | Date;
+  storeRequestedAt: string | Date | null;
+};
+
+const businessColumns = sql`id, slug, name, status, created_at as "createdAt",
+  owner_name as "ownerName", owner_email as "ownerEmail", products::int,
+  recent_orders::int as "recentOrders", store_state as "storeState",
+  store_requested_at as "storeRequestedAt"`;
+
+const toBusiness = (row: RawBusiness): AdminBusinessRow => ({
+  ...row,
+  createdAt: new Date(row.createdAt),
+  storeRequestedAt: date(row.storeRequestedAt),
+});
+
 /**
  * One page of businesses with the number in each status for the search. Newest first, except
  * that stores waiting for approval start with the longest wait.
@@ -65,25 +82,14 @@ export function listBusinesses(
 ) {
   const text = cleanOrderText(search).slice(0, 200);
   return withAdmin(session, async ({ tx }) => {
-    const rows = await tx.execute<
-      Omit<AdminBusinessRow, "createdAt" | "storeRequestedAt"> & {
-        createdAt: string | Date;
-        storeRequestedAt: string | Date | null;
-      }
-    >(sql`
-      select id, slug, name, status, created_at as "createdAt", owner_name as "ownerName",
-        owner_email as "ownerEmail", products::int, recent_orders::int as "recentOrders",
-        store_state as "storeState", store_requested_at as "storeRequestedAt"
+    const rows = await tx.execute<RawBusiness>(sql`
+      select ${businessColumns}
       from app.admin_businesses(${text}, ${status}, ${adminPageSize}, ${offset(page)})`);
     const [counts] = await tx.execute<{ active: number; suspended: number; waiting: number }>(
       sql`select active::int, suspended::int, waiting::int from app.admin_business_counts(${text})`,
     );
     return {
-      rows: rows.map((row): AdminBusinessRow => ({
-        ...row,
-        createdAt: new Date(row.createdAt),
-        storeRequestedAt: date(row.storeRequestedAt),
-      })),
+      rows: rows.map(toBusiness),
       counts: {
         active: counts?.active ?? 0,
         suspended: counts?.suspended ?? 0,
@@ -91,6 +97,58 @@ export function listBusinesses(
       },
     };
   });
+}
+
+/** How many stores wait for an answer, for the menu. */
+export function countWaitingStores(session: AdminSession): Promise<number> {
+  return withAdmin(session, async ({ tx }) => {
+    const [row] = await tx.execute<{ waiting: number }>(
+      sql`select waiting::int from app.admin_business_counts('')`,
+    );
+    return row?.waiting ?? 0;
+  });
+}
+
+/** How many waiting stores and open stores the Overview lists before "View all". */
+export const overviewRows = 5;
+
+/**
+ * What the Overview shows: the stores that wait longest, the newest open stores and how
+ * many invitations nobody has used yet.
+ */
+export function getAdminOverview(session: AdminSession) {
+  return withAdmin(session, ({ tx }) => readAdminOverview(tx));
+}
+
+/** The reading itself. Pages call `getAdminOverview`, which checks the person first. */
+export async function readAdminOverview(tx: Pick<Transaction, "execute">) {
+  const waiting = await tx.execute<RawBusiness & { total: number }>(sql`
+      select ${businessColumns}, total::int
+      from app.admin_businesses('', 'waiting', ${overviewRows}, 0)`);
+  // The functions give at most 100 rows a call and know no "open" filter, so this walks
+  // through their pages inside one statement. With thousands of businesses, add a count
+  // and a filter to the database functions instead.
+  const open = await tx.execute<RawBusiness & { total: number }>(sql`
+      select ${businessColumns}, (count(*) over ())::int as total
+      from generate_series(
+        0, (select active::int from app.admin_business_counts('')), 100) as start,
+        lateral app.admin_businesses('', 'active', 100, start)
+      where store_state = 'open'
+      order by created_at desc, id
+      limit ${overviewRows}`);
+  const [invitations] = await tx.execute<{ unused: number }>(sql`
+      select count(*)::int as unused
+      from generate_series(
+        0,
+        (select coalesce(max(total), 0)::int from app.admin_seller_invitations(1, 0)),
+        100) as start,
+        lateral app.admin_seller_invitations(100, start)
+      where used_at is null and withdrawn_at is null`);
+  return {
+    waiting: { rows: waiting.map(toBusiness), total: waiting[0]?.total ?? 0 },
+    open: { rows: open.map(toBusiness), total: open[0]?.total ?? 0 },
+    unusedInvitations: invitations?.unused ?? 0,
+  };
 }
 
 /** One business with its members. Throws NotFoundError when there is none. */

@@ -16,9 +16,9 @@ describe("admin list addresses", () => {
   });
 
   it("writes only what differs from the default", () => {
-    expect(businessListHref({ tab: "active", search: "", page: 1 })).toBe("/admin");
+    expect(businessListHref({ tab: "active", search: "", page: 1 })).toBe("/admin/businesses");
     expect(businessListHref({ tab: "all", search: "a&b", page: 2 })).toBe(
-      "/admin?status=all&q=a%26b&page=2",
+      "/admin/businesses?status=all&q=a%26b&page=2",
     );
     expect(auditHref({ businessId: null, page: 1 })).toBe("/admin/audit");
     expect(auditHref({ businessId: "x", page: 2 })).toBe("/admin/audit?business=x&page=2");
