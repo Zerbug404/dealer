@@ -3,11 +3,13 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { storeReturnPath } from "@/lib/auth-paths";
 import { logFailure } from "@/lib/log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
+import { siteOrigin } from "@/lib/site-origin";
 import { logoUrl } from "@/lib/storage";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
@@ -29,6 +31,8 @@ import {
   maxLogoBytes,
   slugProblem,
 } from "./rules";
+import type { StoreState } from "./schema";
+import { sendStoreRenamedEmail } from "./store-opening";
 
 export type CreateBusinessField = "name" | "slug" | "whatsapp" | "businessType" | "city";
 
@@ -149,7 +153,23 @@ export async function updateBusinessDetailsAction(
   );
   try {
     if (!business) throw new NotFoundError();
-    await updateBusinessDetails(business.id, user.id, parsed.data);
+    // DEALER approved the store, or is checking it, under its old name.
+    const checked = (state: StoreState) => state === "open" || state === "waiting";
+    const { name } = parsed.data;
+    if (checked(business.storeState) && business.role === "owner" && business.name !== name) {
+      const key = rateLimitKey("store-rename", business.id);
+      if (!(await hitRateLimit(key, rateLimits.storeRename))) {
+        return {
+          errors: { name: "You changed the name three times today. Try again tomorrow." },
+          values,
+        };
+      }
+    }
+    const origin = await siteOrigin();
+    const before = await updateBusinessDetails(business.id, user.id, parsed.data);
+    if (checked(before.storeState) && before.name !== name) {
+      after(() => sendStoreRenamedEmail({ ...business, name }, before.name, origin));
+    }
   } catch (error) {
     if (error instanceof ForbiddenError) {
       return { formError: "Only an owner can change business details.", values };

@@ -16,6 +16,13 @@ During the invite-only beta DEALER decides who sells. Until now anyone who could
 6. **Closing a store** stops new visits and orders. Existing order links, purchases and bills keep working.
 7. **A seller sees the WhatsApp number** of a business that asks it for prices, while the request waits or access is approved, so it can check who asks.
 
+## Screens (release 2)
+
+- **Admin:** Invitations page, a Waiting tab with its count, and Open, Decline and Close on the business page. Restricted admins only look. An invitation sends no email: whoever invites tells the seller.
+- **Seller:** a card on the Overview says where the store stands, with DEALER's message, the preview and "Ask to open".
+- **Preview:** store pages read through `viewStore` (`src/modules/storefront/viewing.ts`), which tries the open store first and asks for a preview only when there is none. The person and the session come from the verified sign-in. Checkout, price requests, visits and link preview pictures use the open store only.
+- **Emails** (`src/modules/accounts/store-opening.ts`): to DEALER when a store asks and when an open store changes its name; to the owners with the answer. A store that is open or waiting can change its name three times a day, so DEALER hears of each one.
+
 ## Consequences
 
 - Public seller registration later means changing `app.may_set_up_store` and `app.use_seller_invitation`; nothing else depends on invitations.

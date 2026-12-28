@@ -133,7 +133,10 @@ export function getBusinessDetails(businessId: string, userId: string) {
   });
 }
 
-/** Saves the business details. Owners only: staff get ForbiddenError, others NotFoundError. */
+/**
+ * Saves the business details. Owners only: staff get ForbiddenError, others NotFoundError.
+ * Returns the name before the change, and the store's state.
+ */
 export function updateBusinessDetails(
   businessId: string,
   userId: string,
@@ -144,12 +147,14 @@ export function updateBusinessDetails(
     userId,
     async ({ tx }) => {
       // A suspended business cannot be edited.
-      const updated = await tx
-        .update(businesses)
-        .set(input)
+      const [before] = await tx
+        .select({ name: businesses.name, storeState: businesses.storeState })
+        .from(businesses)
         .where(and(eq(businesses.id, businessId), eq(businesses.status, "active")))
-        .returning({ id: businesses.id });
-      if (updated.length === 0) throw new NotFoundError();
+        .for("update");
+      if (!before) throw new NotFoundError();
+      await tx.update(businesses).set(input).where(eq(businesses.id, businessId));
+      return before;
     },
     { requireRole: "owner" },
   );

@@ -56,9 +56,13 @@ for (const [device, viewport] of [
     const form = panel(page);
     await form.getByLabel("Description").fill("Warm light");
     await form.getByLabel("Retail price (Rs)").fill("1200");
+    // On a slow phone the message is drawn late; focus still has to reach it.
+    const devtools = await context.newCDPSession(page);
+    await devtools.send("Emulation.setCPUThrottlingRate", { rate: 20 });
     await form.getByRole("button", { name: "Save product" }).click();
     const notice = form.getByRole("alert");
-    await expect(notice).toBeFocused();
+    await expect(notice).toBeFocused({ timeout: 15_000 });
+    await devtools.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     await expect(notice).toContainText("Nothing was saved yet.");
     await expect(notice.getByRole("listitem")).toHaveText([
       "Status: Active is now Hidden",
@@ -123,8 +127,13 @@ for (const [device, viewport] of [
     await expect(ask).toBeVisible();
     await ask.getByRole("button", { name: "Keep editing" }).click();
     if (device === "desktop") {
-      await page.mouse.click(100, 400);
-      await expect(ask).toBeVisible();
+      // The panel takes outside clicks again a few milliseconds after the question is gone:
+      // too quick for a person, not for this test.
+      await expect(ask).toBeHidden();
+      await expect(async () => {
+        await page.mouse.click(100, 400);
+        await expect(ask).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 10_000 });
       await ask.getByRole("button", { name: "Keep editing" }).click();
     }
     await expect(form.getByLabel("Brand")).toHaveValue("Acme");

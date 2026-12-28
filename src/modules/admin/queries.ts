@@ -6,6 +6,7 @@ import {
   type AdminLevel,
   type AdminSession,
 } from "@/lib/tenancy";
+import type { StoreState } from "@/modules/accounts/schema";
 import { cleanOrderText } from "@/modules/orders/rules";
 import type { AccessChange, AuditAction, BusinessStatus } from "./rules";
 
@@ -17,6 +18,8 @@ export const adminPageSize = 25;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const offset = (page: number) =>
   (Math.min(Math.max(Math.trunc(page) || 1, 1), 10_000) - 1) * adminPageSize;
+
+const date = (value: string | Date | null) => (value ? new Date(value) : null);
 
 /** Whether the person is a platform admin. The admin pages ask this before the code. */
 export function isPlatformAdmin(userId: string): Promise<boolean> {
@@ -43,31 +46,49 @@ export type AdminBusinessRow = {
   ownerEmail: string | null;
   products: number;
   recentOrders: number;
+  storeState: StoreState;
+  /** When the owner last asked DEALER to open the store. */
+  storeRequestedAt: Date | null;
 };
 
-/** One page of businesses, newest first, with the number in each status for the search. */
+/**
+ * One page of businesses with the number in each status for the search. Newest first, except
+ * that stores waiting for approval start with the longest wait.
+ */
 export function listBusinesses(
   session: AdminSession,
   {
     search = "",
     status = null,
     page = 1,
-  }: { search?: string; status?: BusinessStatus | null; page?: number },
+  }: { search?: string; status?: BusinessStatus | "waiting" | null; page?: number },
 ) {
   const text = cleanOrderText(search).slice(0, 200);
   return withAdmin(session, async ({ tx }) => {
     const rows = await tx.execute<
-      Omit<AdminBusinessRow, "createdAt"> & { createdAt: string | Date }
+      Omit<AdminBusinessRow, "createdAt" | "storeRequestedAt"> & {
+        createdAt: string | Date;
+        storeRequestedAt: string | Date | null;
+      }
     >(sql`
       select id, slug, name, status, created_at as "createdAt", owner_name as "ownerName",
-        owner_email as "ownerEmail", products::int, recent_orders::int as "recentOrders"
+        owner_email as "ownerEmail", products::int, recent_orders::int as "recentOrders",
+        store_state as "storeState", store_requested_at as "storeRequestedAt"
       from app.admin_businesses(${text}, ${status}, ${adminPageSize}, ${offset(page)})`);
-    const [counts] = await tx.execute<{ active: number; suspended: number }>(
-      sql`select active::int, suspended::int from app.admin_business_counts(${text})`,
+    const [counts] = await tx.execute<{ active: number; suspended: number; waiting: number }>(
+      sql`select active::int, suspended::int, waiting::int from app.admin_business_counts(${text})`,
     );
     return {
-      rows: rows.map((row): AdminBusinessRow => ({ ...row, createdAt: new Date(row.createdAt) })),
-      counts: { active: counts?.active ?? 0, suspended: counts?.suspended ?? 0 },
+      rows: rows.map((row): AdminBusinessRow => ({
+        ...row,
+        createdAt: new Date(row.createdAt),
+        storeRequestedAt: date(row.storeRequestedAt),
+      })),
+      counts: {
+        active: counts?.active ?? 0,
+        suspended: counts?.suspended ?? 0,
+        waiting: counts?.waiting ?? 0,
+      },
     };
   });
 }
@@ -88,10 +109,17 @@ export function getBusinessForAdmin(session: AdminSession, businessId: string) {
       orders: number;
       bills: number;
       lastOrderAt: string | Date | null;
+      whatsapp: string;
+      storeState: StoreState;
+      storeRequestedAt: string | Date | null;
+      storeDecidedAt: string | Date | null;
+      storeMessage: string | null;
     }>(sql`
       select id, slug, name, business_type as "businessType", city, status,
         created_at as "createdAt", products::int, orders::int, bills::int,
-        last_order_at as "lastOrderAt"
+        last_order_at as "lastOrderAt", whatsapp, store_state as "storeState",
+        store_requested_at as "storeRequestedAt", store_decided_at as "storeDecidedAt",
+        store_message as "storeMessage"
       from app.admin_business(${businessId})`);
     if (!row) throw new NotFoundError();
     const members = await tx.execute<{
@@ -104,9 +132,11 @@ export function getBusinessForAdmin(session: AdminSession, businessId: string) {
     return {
       ...row,
       createdAt: new Date(row.createdAt),
-      lastOrderAt: row.lastOrderAt ? new Date(row.lastOrderAt) : null,
+      lastOrderAt: date(row.lastOrderAt),
+      storeRequestedAt: date(row.storeRequestedAt),
+      storeDecidedAt: date(row.storeDecidedAt),
       members: [...members],
-      canChangeStatus: level === "super",
+      canDecide: level === "super",
     };
   });
 }
@@ -190,6 +220,49 @@ export function listAccessLog(session: AdminSession, { page = 1 }: { page?: numb
         reason: row.reason,
       })),
       total: rows[0]?.total ?? 0,
+    };
+  });
+}
+
+export type InvitationRow = {
+  id: string;
+  email: string;
+  createdAt: Date;
+  withdrawnAt: Date | null;
+  usedAt: Date | null;
+  businessId: string | null;
+  businessName: string | null;
+};
+
+/** One page of seller invitations: unused ones first, then newest first (decision 0032). */
+export function listInvitations(session: AdminSession, { page = 1 }: { page?: number } = {}) {
+  return withAdmin(session, async ({ tx, level }) => {
+    const rows = await tx.execute<{
+      id: string;
+      email: string;
+      createdAt: string | Date;
+      withdrawnAt: string | Date | null;
+      usedAt: string | Date | null;
+      businessId: string | null;
+      businessName: string | null;
+      total: number;
+    }>(sql`
+      select id, email, created_at as "createdAt", withdrawn_at as "withdrawnAt",
+        used_at as "usedAt", business_id as "businessId", business_name as "businessName",
+        total::int
+      from app.admin_seller_invitations(${adminPageSize}, ${offset(page)})`);
+    return {
+      rows: rows.map(({ total, ...row }): InvitationRow => {
+        void total;
+        return {
+          ...row,
+          createdAt: new Date(row.createdAt),
+          withdrawnAt: date(row.withdrawnAt),
+          usedAt: date(row.usedAt),
+        };
+      }),
+      total: rows[0]?.total ?? 0,
+      canInvite: level === "super",
     };
   });
 }

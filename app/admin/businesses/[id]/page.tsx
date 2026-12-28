@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { cn } from "@/lib/cn";
 import { storePath } from "@/lib/store-path";
 import { formatDate, formatDateTime } from "@/lib/time";
+import { formatWhatsapp } from "@/modules/accounts/rules";
 import { businessTypeLabels, type BusinessType } from "@/modules/accounts/business-types";
 import { auditHref } from "@/modules/admin/list-query";
 import { getBusinessForAdmin } from "@/modules/admin/queries";
@@ -12,8 +13,9 @@ import { buttonClasses } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { adminTimeZone, adminTitle, loadAdmin, orNotFound } from "../../admin";
-import { count, StatusBadge } from "../../list-parts";
+import { count, StatusBadge, StoreStateBadge } from "../../list-parts";
 import { StatusDialog } from "./status-dialog";
+import { CloseStore, ReviewStore } from "./store-decision";
 
 export const generateMetadata = () => adminTitle("Business");
 
@@ -35,11 +37,68 @@ function Detail({
   );
 }
 
+type AdminBusiness = Awaited<ReturnType<typeof getBusinessForAdmin>>;
+
+/** What to decide about the store now, and the last answer. Nothing while suspended. */
+function StoreApproval({ business }: { business: AdminBusiness }) {
+  const { id, name, slug, storeState, storeRequestedAt, storeDecidedAt, storeMessage } = business;
+  if (business.status !== "active" || storeState === "none") return null;
+  const when = (date: Date | null) => (date ? formatDateTime(date, adminTimeZone) : "");
+  const text = {
+    closed: storeDecidedAt
+      ? `Closed by DEALER on ${when(storeDecidedAt)}.`
+      : "The owner has not asked to open it yet.",
+    waiting: `The owner asked to open it on ${when(storeRequestedAt)}.`,
+    open: storeDecidedAt ? `Opened on ${when(storeDecidedAt)}.` : "Buyers can see it and order.",
+    declined: `Declined on ${when(storeDecidedAt)}. The owner can ask again.`,
+  }[storeState];
+  const seen = storeState === "waiting" || storeState === "open";
+  return (
+    <Card>
+      <CardHeader title="Store opening" description={text} />
+      <CardBody className="flex flex-col gap-4 empty:pt-0">
+        {storeMessage ? (
+          <p className="max-w-prose text-body break-words whitespace-pre-line text-text">
+            <span className="text-text-secondary">Message to the owner: </span>
+            {storeMessage}
+          </p>
+        ) : null}
+        {seen ? (
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            {business.canDecide && storeState === "waiting" ? (
+              <ReviewStore businessId={id} name={name} />
+            ) : null}
+            {
+              <a
+                href={storePath(slug)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonClasses({ variant: "secondary" })}
+              >
+                <ExternalLink aria-hidden strokeWidth={1.5} />
+                {storeState === "open" ? "View store" : "Preview store"}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            }
+            {business.canDecide && storeState === "open" ? (
+              <CloseStore businessId={id} name={name} />
+            ) : null}
+          </div>
+        ) : null}
+      </CardBody>
+    </Card>
+  );
+}
+
 async function BusinessDetail({ params }: Pick<PageProps<"/admin/businesses/[id]">, "params">) {
   const { id } = await params;
   const session = await loadAdmin();
   const business = await orNotFound(getBusinessForAdmin(session, id));
   const type = businessTypeLabels[business.businessType as BusinessType] ?? business.businessType;
+  // An admin sees what buyers see, and a store that waits for them.
+  const visible =
+    business.status === "active" &&
+    (business.storeState === "open" || business.storeState === "waiting");
   return (
     <div className="flex flex-col gap-6">
       <Link
@@ -54,8 +113,9 @@ async function BusinessDetail({ params }: Pick<PageProps<"/admin/businesses/[id]
           <h1 className="text-title font-semibold break-words text-text">
             <bdi>{business.name}</bdi>
           </h1>
-          <div>
+          <div className="flex flex-wrap gap-2">
             <StatusBadge status={business.status} />
+            <StoreStateBadge state={business.storeState} />
           </div>
         </div>
         <div className="flex flex-col gap-3 sm:shrink-0 sm:flex-row">
@@ -65,26 +125,36 @@ async function BusinessDetail({ params }: Pick<PageProps<"/admin/businesses/[id]
           >
             View audit log
           </Link>
-          {business.canChangeStatus ? (
+          {business.canDecide ? (
             <StatusDialog businessId={business.id} name={business.name} status={business.status} />
           ) : null}
         </div>
       </div>
+      <StoreApproval business={business} />
       <Card>
         <CardHeader title="Details" />
         <CardBody>
           <dl className="grid grid-cols-2 gap-5 sm:grid-cols-4">
             <Detail label="Store">
-              <a
-                href={storePath(business.slug)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex max-w-full items-center gap-1 text-accent underline-offset-4 hover:underline"
-              >
-                <span className="truncate">/{business.slug}</span>
-                <ExternalLink aria-hidden className="size-4 shrink-0" strokeWidth={1.5} />
-                <span className="sr-only">(opens in a new tab)</span>
-              </a>
+              {visible ? (
+                <a
+                  href={storePath(business.slug)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex max-w-full items-center gap-1 text-accent underline-offset-4 hover:underline"
+                >
+                  <span className="truncate">/{business.slug}</span>
+                  <ExternalLink aria-hidden className="size-4 shrink-0" strokeWidth={1.5} />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              ) : business.storeState === "none" ? (
+                "None, buying only"
+              ) : (
+                `/${business.slug}`
+              )}
+            </Detail>
+            <Detail label="WhatsApp">
+              {business.whatsapp ? formatWhatsapp(business.whatsapp) : "Not given"}
             </Detail>
             <Detail label="Type">{type}</Detail>
             <Detail label="City">{business.city || "Not given"}</Detail>

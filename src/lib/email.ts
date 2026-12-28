@@ -10,6 +10,7 @@ const resendUrl = "https://api.resend.com/emails";
 const senders = {
   orders: { name: "DEALER Orders", mailbox: "orders" },
   trade: { name: "DEALER Trade", mailbox: "trade" },
+  stores: { name: "DEALER Stores", mailbox: "stores" },
 } as const;
 
 type EmailConfig = { apiKey?: string; domain?: string; replyTo?: string | null };

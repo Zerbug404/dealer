@@ -7,8 +7,8 @@ export function uniqueSlug(prefix: string): string {
   return `${prefix}-${randomBytes(4).toString("hex")}`;
 }
 
-/** Fills in the create business form, waits for the new workspace and opens the store. */
-export async function createBusiness(page: Page, name: string, slug: string) {
+/** Fills in and sends the create business form. */
+export async function fillBusinessForm(page: Page, name: string, slug: string) {
   await page.goto("/w");
   await expect(page).toHaveURL(/\/w\/new$/);
   await page.getByLabel("Business name").fill(name);
@@ -17,6 +17,11 @@ export async function createBusiness(page: Page, name: string, slug: string) {
   await page.getByLabel("Business type").selectOption("wholesaler");
   await page.getByLabel("City").fill("Colombo");
   await page.getByRole("button", { name: "Create business" }).click();
+}
+
+/** Creates a business with the form, waits for its workspace and opens the store. */
+export async function createBusiness(page: Page, name: string, slug: string) {
+  await fillBusinessForm(page, name, slug);
   await expect(page).toHaveURL(new RegExp(`/w/${slug}$`));
   await expect(page.getByText(`This is the workspace for ${name}.`)).toBeVisible();
   await openStore(slug);

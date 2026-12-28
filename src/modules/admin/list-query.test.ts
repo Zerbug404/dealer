@@ -11,6 +11,7 @@ describe("admin list addresses", () => {
     expect(
       parseBusinessListQuery({ status: ["suspended", "all"], q: "  Asha ", page: "3" }),
     ).toEqual({ tab: "suspended", search: "Asha", page: 3 });
+    expect(parseBusinessListQuery({ status: "waiting" }).tab).toBe("waiting");
     expect(parseBusinessListQuery({ q: "a".repeat(900) }).search).toHaveLength(200);
   });
 

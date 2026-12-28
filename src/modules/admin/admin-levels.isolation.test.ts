@@ -31,7 +31,7 @@ describe("a restricted admin", () => {
     const staff = await createAdmin("restricted");
     const shop = await createBusiness({ name: "Asha Imports" });
     expect((await listBusinesses(staff, { search: shop.slug })).rows).toHaveLength(1);
-    expect((await getBusinessForAdmin(staff, shop.businessId)).canChangeStatus).toBe(false);
+    expect((await getBusinessForAdmin(staff, shop.businessId)).canDecide).toBe(false);
 
     session.current = staff;
     const input = { businessId: shop.businessId, status: "suspended", reason: "Test" } as const;
