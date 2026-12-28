@@ -14,7 +14,7 @@ Nothing in M0 is a placeholder. The workspace shows only what M0 builds; later i
 | --- | --- |
 | Landing | A minimal page at `/` with the product name, one sentence and "Sign in with Google". Terms and privacy pages with real draft text. |
 | Sign-in | Google sign-in through Supabase Auth. First sign-in creates a `users` row. Sign out from the user menu. |
-| Create business | Form with business name, store address (slug, suggested from the name, checked for uniqueness and reserved words), WhatsApp number (Sri Lankan and international formats), business type (importer, wholesaler, distributor, manufacturer, retailer, other) and city. Creates the business, the owner membership and the Retail price list. |
+| Create business | Form with business name, store address (slug, suggested from the name, checked for uniqueness and reserved words), WhatsApp number (Sri Lankan and international formats), business type (importer, wholesaler, distributor, manufacturer, retailer, other) and city (a searchable list of Sri Lankan towns; any other place can be typed, decision 0041). Creates the business, the owner membership and the Retail price list. |
 | Workspace frame | `brand-900` sidebar with the business name and switcher (lists only businesses the user belongs to), nav items for Overview, Team and Settings only; top bar with user menu. Phone: slide-over menu. |
 | Overview (empty) | Greeting, and a setup checklist with only the steps that work in M0: add your logo, invite your team. No stat cards or charts yet. |
 | Team | List members with role; owner creates an invite link for a role (owner or staff), copies it or shares it on WhatsApp; link expires in 7 days; accepting signs the person in and adds the membership; owner can remove staff. |

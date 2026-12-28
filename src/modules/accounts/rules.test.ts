@@ -110,6 +110,11 @@ describe("createBusinessInput", () => {
     });
   });
 
+  it("saves a known town in its standard spelling, and any other place as typed", () => {
+    expect(createBusinessInput.parse({ ...valid, city: " kattankudi " }).city).toBe("Kattankudy");
+    expect(createBusinessInput.parse({ ...valid, city: "Chennai" }).city).toBe("Chennai");
+  });
+
   it("refuses hidden characters in names, but not the joiners Sinhala needs", () => {
     const valid = {
       name: "Perera Traders",

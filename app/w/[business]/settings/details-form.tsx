@@ -11,6 +11,7 @@ import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
 import { Select } from "@/ui/select";
+import { CityField } from "../../city-field";
 
 const fieldOrder: DetailsField[] = [
   "name",
@@ -105,14 +106,7 @@ export function DetailsForm({ slug, initial, sells, quiet }: DetailsFormProps) {
         ) : (
           <input type="hidden" name="businessType" value={initial.businessType} />
         )}
-        <Field id="city" label="City" error={error("city")}>
-          <Input
-            name="city"
-            maxLength={80}
-            defaultValue={value("city")}
-            autoComplete="address-level2"
-          />
-        </Field>
+        <CityField defaultValue={value("city")} error={error("city")} />
         <Field
           id="whatsapp"
           label="WhatsApp number"

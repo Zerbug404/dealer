@@ -6,6 +6,7 @@ import { Field } from "@/ui/field";
 
 import { Input } from "@/ui/input";
 import { FormError } from "../form-error";
+import { CityField } from "../city-field";
 import { useBusinessForm } from "../use-business-form";
 
 /** The short form for a business that only buys (decision 0032). */
@@ -39,15 +40,7 @@ export function BuyingBusinessForm({ next }: { next?: string | null }) {
           defaultValue={state.values?.whatsapp}
         />
       </Field>
-      <Field id="city" label="City" error={errors.city}>
-        <Input
-          name="city"
-          autoComplete="address-level2"
-          maxLength={80}
-          required
-          defaultValue={state.values?.city}
-        />
-      </Field>
+      <CityField defaultValue={state.values?.city} error={errors.city} required />
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>
         {submitting ? "Adding business" : "Add business"}
       </Button>

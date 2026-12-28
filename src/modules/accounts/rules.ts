@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isReservedSlug } from "@/lib/reserved-slugs";
 import { businessTypes } from "./business-types";
+import { standardTown } from "./towns";
 
 // Pure rules for creating a business. Shared by the form, the server action and tests.
 
@@ -94,7 +95,8 @@ export const createBusinessInput = z.object({
     .trim()
     .min(1, "Enter the city.")
     .max(80, "Use 80 characters or fewer.")
-    .refine(visible, hiddenMessage),
+    .refine(visible, hiddenMessage)
+    .transform(standardTown),
 });
 
 /** What a business that only buys gives: no store link, no business type. */
