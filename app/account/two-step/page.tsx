@@ -5,9 +5,8 @@ import { Suspense } from "react";
 import { getAdminSession } from "@/lib/auth";
 import { safeNextPath, signInPath } from "@/lib/auth-paths";
 import { hasAuthenticator } from "@/modules/accounts/two-step";
+import { AuthFrame } from "@/ui/auth-frame";
 import { buttonClasses } from "@/ui/button";
-import { Card, CardBody } from "@/ui/card";
-import { Logo } from "@/ui/logo";
 import { Skeleton } from "@/ui/skeleton";
 import { CodeForm, SetUpAuthenticator } from "./two-step-forms";
 
@@ -18,10 +17,10 @@ export const metadata: Metadata = {
 
 function Intro({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <h1 className="text-title-sm font-semibold text-text">Two-step sign-in</h1>
-      <p className="text-body text-text-secondary">{children}</p>
-    </div>
+    <>
+      <h1>Two-step sign-in</h1>
+      <p className="mb-8 text-text-secondary">{children}</p>
+    </>
   );
 }
 
@@ -40,7 +39,7 @@ async function TwoStep({
     return (
       <>
         <Intro>You entered your code for this session.</Intro>
-        <Link href={next} className={buttonClasses()}>
+        <Link href={next} className={buttonClasses({ size: "lg", className: "w-full" })}>
           Continue
         </Link>
       </>
@@ -70,8 +69,9 @@ async function TwoStep({
 function TwoStepSkeleton() {
   return (
     <div className="flex flex-col gap-5" role="status" aria-busy="true" aria-label="Loading">
-      <Skeleton className="h-6 w-44" />
-      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-64 max-w-full lg:h-28" />
+      <Skeleton className="mb-3 h-12 w-full" />
+      <Skeleton className="h-14 w-full" />
       <Skeleton className="h-touch w-full" />
     </div>
   );
@@ -79,15 +79,10 @@ function TwoStepSkeleton() {
 
 export default function TwoStepPage({ searchParams }: PageProps<"/account/two-step">) {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
-      <Card className="w-full max-w-sm">
-        <CardBody className="flex flex-col gap-6">
-          <Logo className="self-start text-brand-900" />
-          <Suspense fallback={<TwoStepSkeleton />}>
-            <TwoStep searchParams={searchParams} />
-          </Suspense>
-        </CardBody>
-      </Card>
-    </main>
+    <AuthFrame>
+      <Suspense fallback={<TwoStepSkeleton />}>
+        <TwoStep searchParams={searchParams} />
+      </Suspense>
+    </AuthFrame>
   );
 }
