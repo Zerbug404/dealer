@@ -49,7 +49,7 @@ const downloadWithinMs = 90_000;
 const convertWithinMs = 200_000;
 const running = new Set<string>();
 
-// A conversion can take 100 MB, so conversions wait for each other across calls, whatever has
+// A conversion can take 300 MB, so conversions wait for each other across calls, whatever has
 // downloaded.
 let lastConversion: Promise<unknown> = Promise.resolve();
 

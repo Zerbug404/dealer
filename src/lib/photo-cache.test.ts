@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearResizedCopies } from "./photo-cache";
 
 const vercel = vi.hoisted(() => ({ calls: [] as string[][], failures: 0 }));
@@ -21,6 +21,8 @@ beforeEach(() => {
   alerts.where = [];
 });
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe("clearResizedCopies", () => {
   it("clears photos 16 at a time and leaves out missing ones", async () => {
     const urls = Array.from({ length: 20 }, (_, index) => `https://photos.test/${index}.webp`);
@@ -31,6 +33,21 @@ describe("clearResizedCopies", () => {
   it("makes no call when there is nothing to clear", async () => {
     await clearResizedCopies([null]);
     expect(vercel.calls).toEqual([]);
+  });
+
+  it("raises an alert on Vercel when the request cannot clear anything", async () => {
+    vi.stubEnv("VERCEL", "1");
+    await clearResizedCopies([null]);
+    expect(alerts.where).toEqual([]);
+    await clearResizedCopies(["https://photos.test/a.webp"]);
+    expect(alerts.where).toEqual(["clearing resized photos is unavailable"]);
+    expect(vercel.calls).toEqual([]);
+
+    const key = Symbol.for("@vercel/request-context");
+    vi.stubGlobal(key as unknown as string, { get: () => ({ purge: {} }) });
+    await clearResizedCopies(["https://photos.test/a.webp"]);
+    vi.unstubAllGlobals();
+    expect(vercel.calls).toHaveLength(1);
   });
 
   it("tries again after a refusal, without an alert", async () => {

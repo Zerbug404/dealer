@@ -10,7 +10,8 @@ export const productImageMaxSide = 1600;
 // headroom while bounding the memory one decode can take.
 const maxInputPixels = 2048 * 2048;
 // Linked images (imports) come straight from supplier sites, unshrunk, so they may be
-// larger: up to 25 megapixels. One conversion of that size used at most about 100 MB.
+// larger: up to 25 megapixels. One conversion of that size used 30 to 100 MB
+// for ordinary files and at most about 300 MB for the most demanding ones (16-bit PNG).
 const maxLinkedInputPixels = 25_000_000;
 const acceptedFormats = new Set(["jpeg", "png", "webp"]);
 const acceptedLinkedFormats = new Set([...acceptedFormats, "gif"]);

@@ -27,18 +27,22 @@ export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
   const input = useRef<HTMLInputElement>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
 
-  // Saving removes the button that had the focus; it moves on once the next one is enabled.
-  const focusChoose = useRef(false);
+  const saveButton = useRef<HTMLButtonElement>(null);
+
+  // A pressed button is disabled while it works, or goes away. The focus then moves to the
+  // button that comes next, once that one is enabled.
+  const working = useRef(false);
   useEffect(() => {
-    if (pending || !focusChoose.current) return;
-    focusChoose.current = false;
-    chooseButton.current?.focus();
+    if (pending || !working.current) return;
+    working.current = false;
+    (saveButton.current ?? chooseButton.current)?.focus();
   }, [pending]);
 
   // Frees the preview when it is replaced, saved or left.
   useEffect(() => (chosen ? () => URL.revokeObjectURL(chosen.url) : undefined), [chosen]);
 
   function run(kind: Work, work: () => Promise<void>) {
+    working.current = true;
     setAction(kind);
     setMessage(null);
     startTransition(async () => {
@@ -81,7 +85,6 @@ export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
       if (result.ok) {
         setUrl(result.logoUrl);
         setChosen(null);
-        focusChoose.current = true;
         setMessage({ kind: "status", text: "Logo saved." });
       } else {
         setMessage({ kind: "error", text: result.error });
@@ -137,7 +140,8 @@ export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
 
       <div className="flex flex-col gap-3">
         <p id="logo-hint" className="text-small text-text-secondary">
-          PNG, JPG or WebP, up to 5 MB. The whole logo is shown. A square one looks largest.
+          PNG, JPG or WebP, up to 5 MB. The whole logo is shown. A square one that shows on white
+          looks best.
         </p>
         <div className="flex flex-wrap gap-2">
           <input
@@ -151,7 +155,7 @@ export function LogoForm({ slug, businessName, initialUrl }: LogoFormProps) {
           />
           {chosen ? (
             <>
-              <Button variant="secondary" disabled={pending} onClick={onSave}>
+              <Button ref={saveButton} variant="secondary" disabled={pending} onClick={onSave}>
                 {pending && action === "save" ? "Saving..." : "Save logo"}
               </Button>
               <Button variant="ghost" disabled={pending} onClick={onCancel}>

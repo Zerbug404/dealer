@@ -65,6 +65,8 @@ test("an owner sees the whole logo before saving it", async ({ page, context, ba
     await preview.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight]),
   ).toEqual([512, 171]);
 
+  await expect(page.getByRole("button", { name: "Save logo" })).toBeFocused();
+
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(preview).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Upload logo" })).toBeFocused();
@@ -77,4 +79,5 @@ test("an owner sees the whole logo before saving it", async ({ page, context, ba
   await page.reload();
   await page.getByRole("button", { name: "Remove logo" }).click();
   await expect(page.getByText("Logo removed.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload logo" })).toBeFocused();
 });

@@ -16,12 +16,23 @@ export const storedFileCacheSeconds = "60";
 const perCall = 16;
 const waitsMs = [0, 300, 1200];
 
+/** Whether Vercel lets this request clear copies. Its package stays silent when it does not. */
+function canClear(): boolean {
+  const context = (globalThis as Record<symbol, unknown>)[Symbol.for("@vercel/request-context")] as
+    { get?: () => { purge?: unknown } | undefined } | undefined;
+  return Boolean(context?.get?.()?.purge);
+}
+
 /**
  * Clears every resized copy of these photo addresses, as `next/image` was given them. Tries
  * three times, then raises an alert; it never throws. Outside Vercel it does nothing.
  */
 export async function clearResizedCopies(addresses: (string | null)[]): Promise<void> {
   const urls = addresses.filter((address) => address !== null);
+  if (urls.length > 0 && process.env.VERCEL && !canClear()) {
+    logFailure("clearing resized photos is unavailable", new Error("No purge in this request"));
+    return;
+  }
   for (let from = 0; from < urls.length; from += perCall) {
     const batch = urls.slice(from, from + perCall);
     let failure: unknown;
