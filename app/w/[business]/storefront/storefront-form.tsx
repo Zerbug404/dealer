@@ -24,6 +24,7 @@ import { Input } from "@/ui/input";
 import { SaveForm } from "@/ui/save-form";
 import { useToast } from "@/ui/toast";
 import { bannerLinkErrors, BannersCard, shownAfterSave } from "./banners-card";
+import type { BannerTargets } from "./banner-link-field";
 import { StorePreview, type PreviewStore } from "./store-preview";
 
 /** The banners as they are once the page is saved. */
@@ -62,12 +63,14 @@ type Props = {
   everSaved: boolean;
   /** Null when the store can't be shown. */
   preview: PreviewStore | null;
+  /** What banners can lead to. */
+  targets: BannerTargets;
   /** What stands above the settings. */
   children: ReactNode;
 };
 
 /** Accent colour, announcement, banners and home sections, saved together. */
-export function StorefrontForm({ slug, initial, everSaved, preview, children }: Props) {
+export function StorefrontForm({ slug, initial, everSaved, preview, targets, children }: Props) {
   const [first, setFirst] = useState(!everSaved);
   // What the store has now: the last version the server accepted.
   const [saved, setSaved] = useState(initial);
@@ -79,6 +82,8 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
   const [checkBanners, setCheckBanners] = useState(false);
   const [pending, startTransition] = useTransition();
   const [moved, setMoved] = useState("");
+  // Undo also takes back half-made choices inside the banners card.
+  const [round, setRound] = useState(0);
   const toast = useToast();
   const values: StorefrontSettings = { accent, announcement, sections, banners };
   const unsaved = !sameSettings(values, saved);
@@ -102,6 +107,7 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
   }
 
   function undo() {
+    setRound((current) => current + 1);
     setAccent(saved.accent);
     setAnnouncement(saved.announcement);
     setSections(saved.sections);
@@ -246,6 +252,8 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
         </Card>
 
         <BannersCard
+          key={round}
+          targets={targets}
           slug={slug}
           banners={banners}
           onChange={setBanners}

@@ -15,8 +15,6 @@ import {
 import {
   isBannerLink,
   maxBannerAltLength,
-  maxBannerLabelLength,
-  maxBannerLinkLength,
   maxStoreBanners,
   phoneSides,
   type PhoneSide,
@@ -29,6 +27,7 @@ import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
+import { BannerLinkField, type BannerTargets } from "./banner-link-field";
 
 const acceptedTypes = ["image/png", "image/jpeg", "image/webp"];
 const maxChosenBytes = 5 * 1024 * 1024;
@@ -56,12 +55,13 @@ export function bannerLinkErrors(slide: StoreBanner): { link?: string; label?: s
     return { link: "Use a web address that starts with https://, or a page of your store." };
   }
   if (link && !label) return { label: "Add button text for the link." };
-  if (label && !link) return { link: "Add a link for the button, or clear the button text." };
+  if (label && !link) return { link: "Choose what the button opens, or clear its text." };
   return {};
 }
 
 type Props = {
   slug: string;
+  targets: BannerTargets;
   banners: StoreBanners;
   onChange: (banners: StoreBanners) => void;
   /** What the store has after a picture was added or removed, which saves at once. */
@@ -79,6 +79,7 @@ type Props = {
  */
 export function BannersCard({
   slug,
+  targets,
   banners,
   onChange,
   onStored,
@@ -465,38 +466,16 @@ export function BannersCard({
                           onChange={(event) => update(slide.path, { alt: event.target.value })}
                         />
                       </Field>
-                      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-3">
-                        <Field
-                          id={`banner-link-${index}`}
-                          label="Button link"
-                          hint={`Optional. A page of your store, such as /${slug}/products, or an https:// address.`}
-                          error={errors.link}
-                          className="sm:col-span-2"
-                        >
-                          <Input
-                            // Text, not type="url": a store path like /acme/products is allowed.
-                            inputMode="url"
-                            autoComplete="off"
-                            value={slide.link}
-                            maxLength={maxBannerLinkLength}
-                            onChange={(event) => update(slide.path, { link: event.target.value })}
-                            onBlur={() => check(slide.path)}
-                          />
-                        </Field>
-                        <Field
-                          id={`banner-label-${index}`}
-                          label="Button text"
-                          hint="Shown on the banner, such as Shop now."
-                          error={errors.label}
-                        >
-                          <Input
-                            value={slide.label}
-                            maxLength={maxBannerLabelLength}
-                            onChange={(event) => update(slide.path, { label: event.target.value })}
-                            onBlur={() => check(slide.path)}
-                          />
-                        </Field>
-                      </div>
+                      <BannerLinkField
+                        slug={slug}
+                        index={index}
+                        link={slide.link}
+                        label={slide.label}
+                        targets={targets}
+                        errors={errors}
+                        onChange={(change) => update(slide.path, change)}
+                        onChecked={() => check(slide.path)}
+                      />
                       <div className="flex flex-col gap-2">
                         <div className="flex flex-wrap items-center gap-3">
                           <label

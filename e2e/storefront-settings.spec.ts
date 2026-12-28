@@ -59,6 +59,10 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await signIn(context, await createUser("Banner Owner"), baseURL!);
   const slug = uniqueSlug("banner");
   await createBusiness(page, "Banner Traders", slug);
+  await seedProducts(slug, [
+    { name: "Desk lamp", sku: "LMP-1", price: 450_000 },
+    { name: "Old lamp", sku: "LMP-2", price: 450_000, hidden: true },
+  ]);
   await page.goto(`/w/${slug}/storefront`);
 
   const wide = await sharp({
@@ -99,11 +103,25 @@ test("an owner adds a banner with a link and can hide it again", async ({
 
   await page.getByLabel("Describe the picture").fill("Summer sale on lamps");
   await page.getByText("Right", { exact: true }).click();
-  // A link needs button text before the page saves.
-  await page.getByLabel("Button link").fill(`/${slug}/products`);
+  // A web address needs button text before the page saves.
+  const opens = page.getByLabel("Opens");
+  await opens.selectOption("A web address");
+  await page.getByLabel("Web address").fill("https://example.com/lamps");
+  await page.getByLabel("Button text").fill("");
   await page.getByRole("button", { name: "Save storefront" }).click();
   await expect(page.getByText("Check the link and button text for banner 1.")).toBeVisible();
   await expect(page.getByText("Add button text for the link.")).toBeVisible();
+  // A product is found by name; a hidden one is not offered.
+  await opens.selectOption("A product");
+  await page.getByLabel("Product", { exact: true }).fill("lamp");
+  const found = page.getByRole("list", { name: "Products found" }).getByRole("button");
+  await expect(found).toHaveText([/Desk lamp/]);
+  await expectAccessible(page);
+  await found.click();
+  await expect(page.getByText("Desk lamp", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change", exact: true })).toBeVisible();
+  // Or the button opens every product.
+  await opens.selectOption("All products");
   await page.getByLabel("Button text").fill("Shop lamps");
   await expectAccessible(page);
   await page.getByRole("button", { name: "Save storefront" }).click();
