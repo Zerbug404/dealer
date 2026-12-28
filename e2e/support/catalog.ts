@@ -411,3 +411,32 @@ export async function seedGuestOrder(slug: string, product: string): Promise<str
     await sql.end();
   }
 }
+
+/** Gives a product a first photo by its storage path, without a file behind it. */
+export async function seedProductPhoto(slug: string, name: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change products.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const rows = await sql`update products
+      set images = array[business_id || '/' || id || '/' || gen_random_uuid() || '.webp']
+      where name = ${name} and business_id = (select id from businesses where slug = ${slug})
+      returning id`;
+    if (rows.length !== 1) throw new Error(`No product ${name}`);
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Adds a user to a business as staff. */
+export async function addStaff(slug: string, userId: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to add staff.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`insert into memberships (business_id, user_id, role)
+      select id, ${userId}, 'staff' from businesses where slug = ${slug}`;
+  } finally {
+    await sql.end();
+  }
+}

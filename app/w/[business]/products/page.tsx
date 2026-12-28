@@ -1,7 +1,18 @@
-import { Eye, EyeOff, Package, PackageX, Plus, Tags, TriangleAlert, Upload } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  Package,
+  PackageX,
+  Plus,
+  Tags,
+  TriangleAlert,
+  Upload,
+  type LucideIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { productImageUrl } from "@/lib/storage";
 import {
   listCategoryOptions,
   listProducts,
@@ -27,7 +38,7 @@ import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { Page, PageHeader, PageSkeleton } from "@/ui/page";
 import { Skeleton } from "@/ui/skeleton";
-import { StatCard } from "@/ui/stat-card";
+import { StatCard, type StatTone } from "@/ui/stat-card";
 import { Table, TableBody, TableHead, TableRow, Td, Th } from "@/ui/table";
 import { loadSellerWorkspace } from "../workspace";
 import {
@@ -37,6 +48,7 @@ import {
   ProductListBody,
   ProductListState,
 } from "./product-filters";
+import { ProductThumb } from "./product-thumb";
 import { ProductPanel, ProductPanelLoading, ProductPanelMissing } from "./product-panel";
 import {
   PriceColumnCells,
@@ -101,11 +113,34 @@ function StatusBadge({ status }: { status: ProductListRow["status"] }) {
   );
 }
 
-function Thumb() {
+type Total = { label: string; value: number; icon: LucideIcon; tone?: StatTone };
+
+/** The counts above the list: tiles on wider screens, two short lines on phones. */
+function Totals({ items }: { items: Total[] }) {
   return (
-    <div className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted text-text-secondary">
-      <Package aria-hidden className="size-5" strokeWidth={1.5} />
-    </div>
+    <>
+      <ul
+        aria-label="Totals"
+        className="flex flex-wrap gap-x-4 gap-y-1 text-body text-text-secondary sm:hidden"
+      >
+        {items.map(({ label, value }) => (
+          <li key={label} className="flex gap-1">
+            {label}
+            <span className="font-semibold text-text tabular-nums">{count.format(value)}</span>
+          </li>
+        ))}
+      </ul>
+      <ul
+        aria-label="Totals"
+        className="hidden gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+      >
+        {items.map(({ label, value, icon, tone }) => (
+          <li key={label} className="sm:last:col-span-2 lg:last:col-span-1">
+            <StatCard icon={icon} label={label} value={count.format(value)} tone={tone} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -151,7 +186,7 @@ function ProductTable({
               </td>
               <Td>
                 <div className="flex items-center gap-3">
-                  <Thumb />
+                  <ProductThumb src={productImageUrl(row.coverPath)} />
                   <div className="flex min-w-0 flex-col">
                     <Link
                       href={links.editHref(row.id)}
@@ -204,7 +239,7 @@ function ProductTable({
         {rows.map((row) => (
           <li key={row.id} className="flex gap-3 py-4 pr-2 pl-1 has-checked:bg-brand-50">
             <SelectProduct id={row.id} name={row.name} />
-            <Thumb />
+            <ProductThumb src={productImageUrl(row.coverPath)} />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                 <Link
@@ -388,36 +423,15 @@ async function Products({
             storeKey={`${business.id}:${user.id}`}
             lists={priceLists.map((item) => ({ id: item.id, name: item.name }))}
           >
-            <ul
-              aria-label="Totals"
-              className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5"
-            >
-              <li>
-                <StatCard icon={Package} label="Products" value={count.format(totals.products)} />
-              </li>
-              <li>
-                <StatCard icon={Eye} label="Active" value={count.format(totals.active)} />
-              </li>
-              <li>
-                <StatCard icon={EyeOff} label="Hidden" value={count.format(totals.hidden)} />
-              </li>
-              <li>
-                <StatCard
-                  icon={TriangleAlert}
-                  label="Low stock"
-                  value={count.format(totals.low)}
-                  tone="warning"
-                />
-              </li>
-              <li className="col-span-2 lg:col-span-1">
-                <StatCard
-                  icon={PackageX}
-                  label="Out of stock"
-                  value={count.format(totals.out)}
-                  tone="danger"
-                />
-              </li>
-            </ul>
+            <Totals
+              items={[
+                { label: "Products", value: totals.products, icon: Package },
+                { label: "Active", value: totals.active, icon: Eye },
+                { label: "Hidden", value: totals.hidden, icon: EyeOff },
+                { label: "Low stock", value: totals.low, icon: TriangleAlert, tone: "warning" },
+                { label: "Out of stock", value: totals.out, icon: PackageX, tone: "danger" },
+              ]}
+            />
 
             <ProductFilters
               query={query}
@@ -540,7 +554,8 @@ async function EditPanel({
 function ProductsSkeleton() {
   return (
     <PageSkeleton label="Loading products" action>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
+      <Skeleton className="h-11 w-full sm:hidden" />
+      <div className="hidden gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {Array.from({ length: 5 }, (_, index) => (
           <Skeleton
             key={index}
@@ -548,7 +563,7 @@ function ProductsSkeleton() {
           />
         ))}
       </div>
-      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-40 w-full sm:h-10" />
       <div className="flex flex-col gap-px overflow-hidden rounded-lg border border-border bg-surface">
         {Array.from({ length: 6 }, (_, index) => (
           <div key={index} className="flex h-16 items-center gap-3 px-5">

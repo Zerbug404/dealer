@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { priceLists } from "@/modules/pricing/schema";
+import { order } from "@/test/orders";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { parseOrderListQuery } from "./list-query";
-import { countPendingOrders, listOrders } from "./orders-list";
+import { countPendingOrders, listOrders, newestPendingOrders } from "./orders-list";
 import { submitOrder } from "./submit";
 
 // The seller's orders list (docs/specs/M4-orders.md, ticket 7): tabs, counts, search,
@@ -116,6 +117,24 @@ describe("listOrders", () => {
     // A member of A cannot read B by passing B's id.
     await expect(listOrders(b.businessId, a.userId, query(), tz)).rejects.toThrow();
     await expect(countPendingOrders(b.businessId, a.userId)).rejects.toThrow();
+  });
+
+  it("gives the Overview only this business's pending orders, newest first", async () => {
+    const a = await createBusiness({ name: "Lanka Lighting" });
+    const b = await createBusiness({ name: "Matara Traders" });
+    const staffId = await addMember(a.businessId, "staff");
+    const first = await order(a, { status: "pending" });
+    await order(a);
+    await order(a, { status: "cancelled" });
+    const second = await order(a, { status: "pending" });
+    const third = await order(a, { status: "pending" });
+    await order(b, { status: "pending" });
+
+    const rows = await newestPendingOrders(a.businessId, staffId);
+    expect(rows.map((row) => row.id)).toEqual([third.id, second.id, first.id]);
+    expect(rows[0]).toMatchObject({ number: "TB-00005", status: "pending", itemCount: 2 });
+    expect(await newestPendingOrders(a.businessId, a.userId, 2)).toHaveLength(2);
+    await expect(newestPendingOrders(b.businessId, a.userId)).rejects.toThrow();
   });
 });
 
