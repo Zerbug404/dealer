@@ -1,7 +1,7 @@
 // Store addresses that businesses cannot take (docs/decisions/0003-store-addresses.md).
 // Stores move to `/{slug}` at launch, so every top-level route must be listed here,
 // together with words that could pass for DEALER itself. The same list is in
-// app.reserved_slugs (migrations 0003 and 0024); a test keeps them equal.
+// app.reserved_slugs (migrations 0003, 0024 and 0033); a test keeps them equal.
 
 export const reservedSlugs = [
   // Top-level routes, now and planned
@@ -17,6 +17,7 @@ export const reservedSlugs = [
   "dev",
   "terms",
   "privacy",
+  "beta",
   // Next.js metadata routes
   "icon",
   "apple-icon",

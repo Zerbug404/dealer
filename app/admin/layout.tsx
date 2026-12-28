@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getMyProfile } from "@/modules/accounts/businesses";
+import { countNewRegistrations } from "@/modules/admin/beta-queries";
 import { countWaitingStores } from "@/modules/admin/queries";
 import { Skeleton } from "@/ui/skeleton";
 import { loadAdmin, loadAdminLevel, orNotFound } from "./admin";
@@ -14,9 +15,10 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 async function Frame({ children }: { children: React.ReactNode }) {
   const session = await loadAdmin();
   const level = await loadAdminLevel();
-  const [profile, waitingStores] = await Promise.all([
+  const [profile, waitingStores, newRegistrations] = await Promise.all([
     getMyProfile(session.id),
     orNotFound(countWaitingStores(session)),
+    orNotFound(countNewRegistrations(session)),
   ]);
   return (
     <AdminShell
@@ -27,6 +29,7 @@ async function Frame({ children }: { children: React.ReactNode }) {
       }}
       level={level}
       waitingStores={waitingStores}
+      newRegistrations={newRegistrations}
     >
       {children}
     </AdminShell>

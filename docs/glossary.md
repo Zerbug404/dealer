@@ -10,6 +10,7 @@
 | Storefront / store | The public pages of a business at `/{slug}`. |
 | Store state | `none` (buying only), `closed`, `waiting` (asked DEALER to open), `open`, `declined`. Buyers can use a store only while it is open. Separate from suspension. |
 | Seller invitation | A Google email a super admin allowed to set up one store. |
+| Beta registration | Someone who asked on `/beta` to join the beta. Not an account and not an invitation (decision 0044). |
 | Buyer | Anyone ordering from a store: a guest, or a signed-in user acting for their own business or, when they have no active one, for themselves. |
 | Guest | A buyer who is not signed in. Identified on an order by name and WhatsApp number. |
 | Product | An item a business sells. Has at least one variant. |

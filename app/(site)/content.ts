@@ -12,7 +12,7 @@ export type SectionId =
   "sell" | "buy" | "manage" | "grow" | "network" | "free" | "questions" | "start";
 
 export const site = {
-  /** "pilot": new businesses ask to join. "open": the website offers account creation. */
+  /** "pilot": new businesses register for the beta. "open": the website offers account creation. */
   access: "pilot" as "pilot" | "open",
   motion: { opening: true, heroPlaysOnce: true },
   seo: {
@@ -48,31 +48,20 @@ export const site = {
 /** Buttons that lead a new business in, by access mode. */
 export const join = {
   pilot: {
-    label: "Request access",
-    short: "Request access",
-    whatsapp: "Chat on WhatsApp",
-    /** Opens in WhatsApp ready to fill in. Stars make the labels bold there. */
-    message: [
-      "Hello DEALER team,",
-      "",
-      "I would like to request access for my business.",
-      "",
-      "*Business name:* ",
-      "*My name:* ",
-      "*City:* ",
-      "*What we sell or buy:* ",
-      "",
-      "Thank you.",
-    ].join("\n"),
+    /** The way in during the beta: the registration page (decision 0044). */
+    href: "/beta",
+    label: "Get beta access",
+    short: "Get beta access",
+    /** Opens in WhatsApp, ready to add a question to. */
+    message: "Hello DEALER team, I have a question.",
     note: "Free invite-only beta. Buying is always free.",
-    subject: "Request access to DEALER",
-    how: "Request access on this page and tell us about your business. We reply with the next steps. You sign in with Google and bring your products from Excel.",
+    how: "Register for the beta with your name, business, WhatsApp number and city. We write to you on WhatsApp with the next steps. Then you sign in with Google and bring your products from Excel.",
   },
   open: {
+    href: "/sign-in",
     label: "Create your business account",
     short: "Create account",
     note: "Buying is always free.",
-    subject: "",
     how: "Create your account with Google, add your business, and bring your products from Excel.",
   },
 } as const;

@@ -36,6 +36,8 @@ export const rateLimits = {
   allEmailsPerDay: { max: 95, seconds: 86_400 },
   // The alert that the platform's day is used up.
   emailLimitAlert: { max: 1, seconds: 86_400 },
+  // The alert that beta registrations are being refused (migration 0033 holds that limit).
+  betaLimitAlert: { max: 1, seconds: 86_400 },
   // At most a third of the platform's day goes to trade requests; the rest is for orders.
   tradeEmailsPerDay: { max: 30, seconds: 86_400 },
   // Per person, so one account cannot use up that third.

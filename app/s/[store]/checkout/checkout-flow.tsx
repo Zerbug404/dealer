@@ -40,12 +40,12 @@ import { EmptyState } from "@/ui/empty-state";
 import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
+import { TurnstileCheck } from "@/ui/turnstile-check";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { CartSkeleton } from "../cart/cart-view";
 import { BuyerChoice, mustChoose, useBuyerChoice, type PriceNote } from "../buyer-choice";
 import { CartNotes } from "../cart-notes";
 import { useStoreCart } from "../store-cart";
-import { TurnstileCheck } from "./turnstile-check";
 
 export type CheckoutPrefill = {
   name: string;
@@ -680,6 +680,7 @@ export function CheckoutFlow({
           {step === "review" && turnstileSiteKey ? (
             <TurnstileCheck
               siteKey={turnstileSiteKey}
+              action="checkout"
               round={checkRound}
               nudge={checkNudge}
               onToken={setCheckToken}
