@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import type { Transaction } from "@/lib/db";
 import { withBusiness, withGuest, type BusinessContext } from "@/lib/tenancy";
-import type { Role } from "@/modules/accounts/schema";
+import type { Role, StoreState } from "@/modules/accounts/schema";
 
 // Shared helpers for cross-business tests (.claude/skills/tenant-isolation-tests).
 // Setup data is written with the owner connection, which RLS does not restrict.
@@ -24,7 +24,19 @@ export async function createUser(name = "Test user") {
     sql`insert into auth.users (id, email, raw_user_meta_data)
         values (${id}, ${`${id}@example.test`}, ${JSON.stringify({ full_name: name })}::jsonb)`,
   );
+  await admin().execute(
+    sql`insert into auth.identities (user_id, provider, identity_data)
+        values (${id}, 'google', ${JSON.stringify({ email: `${id}@example.test`, email_verified: true })}::jsonb)`,
+  );
   return { id, name };
+}
+
+/** Invites the person's Google account to set up one store (migration 0030). */
+export async function inviteSeller(userId: string) {
+  await admin().execute(
+    sql`insert into seller_invitations (email, invited_by)
+        values (${`${userId}@example.test`}, ${userId})`,
+  );
 }
 
 /**
@@ -44,12 +56,17 @@ export async function makeAdmin(userId: string, level: "super" | "restricted" = 
   return { id: userId, email: "", sessionId: session!.id, twoStep: true };
 }
 
-/** A business with one member (an owner unless `role` says otherwise). */
-export async function createBusiness({ role = "owner" as Role, name = "Test business" } = {}) {
+/** A business with one member (an owner unless `role` says otherwise) and an open store. */
+export async function createBusiness({
+  role = "owner" as Role,
+  name = "Test business",
+  storeState = "open" as StoreState,
+} = {}) {
   const user = await createUser(`${name} ${role}`);
   const slug = `t-${randomUUID().slice(0, 8)}`;
   const [row] = await admin().execute<{ id: string }>(
-    sql`insert into businesses (slug, name, business_type) values (${slug}, ${name}, 'wholesaler') returning id`,
+    sql`insert into businesses (slug, name, business_type, store_state)
+        values (${slug}, ${name}, 'wholesaler', ${storeState}) returning id`,
   );
   const businessId = row!.id;
   await admin().execute(

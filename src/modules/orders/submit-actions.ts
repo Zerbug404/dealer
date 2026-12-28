@@ -202,7 +202,8 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   const { slug, submissionId, lines, details, expectedTotal, buyingFor, turnstileToken } =
     parsed.data;
   const store = await loadStore(slug);
-  if (!store) return { ok: false, reason: "refused" };
+  // A preview takes no orders. The database refuses them too.
+  if (!store || store.preview) return { ok: false, reason: "refused" };
 
   const user = await getCurrentUser();
   // A guest's order opens in full in the browser that placed it (decision 0030).

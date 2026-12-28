@@ -2,7 +2,7 @@
 // variant ids and quantities; prices, availability and quantity rules come from the
 // database on every view: Retail for everyone except an approved buyer, who gets
 // their list's prices. Results are for this person only and are never cached.
-import { NotFoundError, withStore } from "@/lib/tenancy";
+import { NotFoundError } from "@/lib/tenancy";
 import { getStoreCartVariants, type StoreCartVariant } from "@/modules/catalog/store";
 import { getStoreCheckout, type StoreCheckout } from "@/modules/orders/checkout";
 import { fitQuantity, smallestQuantity } from "@/modules/orders/rules";
@@ -10,6 +10,7 @@ import { storePrices } from "@/modules/pricing/trade-prices";
 import { approvedBuyer, loadBuying } from "./buyer";
 import { cartSubtotal, type CartLine } from "./cart-store";
 import { stockStatus, type StockStatus } from "./rules";
+import { viewStore } from "./viewing";
 
 export type CartViewLine = Omit<StoreCartVariant, "stockQty" | "lowStockLevel" | "retailPrice"> & {
   /** The price this buyer pays, in cents. */
@@ -47,7 +48,7 @@ export async function loadStoreCart(
 ): Promise<CartView | null> {
   let read: { storeId: string; variants: StoreCartVariant[]; checkout: StoreCheckout } | null;
   try {
-    read = await withStore(slug, async (context) => ({
+    read = await viewStore(slug, async (context) => ({
       storeId: context.storeId,
       variants: await getStoreCartVariants(
         context,

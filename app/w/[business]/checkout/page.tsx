@@ -4,14 +4,14 @@ import { Suspense } from "react";
 import { getCheckoutSettings } from "@/modules/orders/checkout";
 import { defaultOrderPrefix } from "@/modules/orders/rules";
 import { Skeleton } from "@/ui/skeleton";
-import { loadWorkspace } from "../workspace";
+import { loadSellerWorkspace } from "../workspace";
 import { CheckoutForm } from "./checkout-form";
 
 export const metadata: Metadata = { title: "Checkout · DEALER" };
 
 async function Checkout({ params }: { params: PageProps<"/w/[business]/checkout">["params"] }) {
   const { business: slug } = await params;
-  const { role, business, user } = await loadWorkspace(slug);
+  const { role, business, user } = await loadSellerWorkspace(slug);
   // Checkout settings are owner work (docs/glossary.md); the page does not exist for staff.
   if (role !== "owner") notFound();
   const { settings } = await getCheckoutSettings(business.id, user.id);

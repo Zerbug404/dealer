@@ -50,16 +50,28 @@ export const loadWorkspace = cache(async (slug: string) => {
       avatarUrl: profile?.avatarUrl ?? null,
     },
     role: membership.role,
-    business: { id: membership.id, ...business },
+    business: { id: membership.id, storeState: membership.storeState, ...business },
     businesses: businesses.map(({ slug, name }) => ({ slug, name })),
   };
 });
+
+/**
+ * As `loadWorkspace`, for the pages about selling. They do not exist for a business that
+ * only buys (decision 0032).
+ */
+export async function loadSellerWorkspace(slug: string) {
+  const workspace = await loadWorkspace(slug);
+  if (workspace.business.storeState === "none") notFound();
+  return workspace;
+}
 
 export type Workspace = Awaited<ReturnType<typeof loadWorkspace>>;
 
 /** What is waiting on the business, shared by the sidebar, the bell and the Overview. */
 export const loadWaiting = cache(async (slug: string) => {
   const { user, role, business } = await loadWorkspace(slug);
+  // Nothing waits on a business that only buys.
+  if (business.storeState === "none") return { pendingOrders: 0, tradeRequests: 0, items: [] };
   const [pendingOrders, tradeRequests, bills] = await Promise.all([
     countPendingOrders(business.id, user.id),
     role === "owner" ? countOpenTradeRequests(business.id, user.id) : 0,

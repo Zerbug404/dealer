@@ -13,6 +13,7 @@ import { Card, CardBody } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { Select } from "@/ui/select";
 import { useToast } from "@/ui/toast";
+import { WhatsAppMark } from "@/ui/whatsapp-mark";
 
 export type TradeListOption = { id: string; name: string; label: string };
 export type TradeRequestItem = {
@@ -20,6 +21,8 @@ export type TradeRequestItem = {
   buyerName: string;
   /** "Wholesaler · Kandy" */
   buyerDetails: string;
+  /** The buyer's WhatsApp number, to check who asks. */
+  whatsapp: { shown: string; digits: string } | null;
   message: string | null;
   /** Formatted in the business's time zone. */
   requestedAt: string;
@@ -66,6 +69,18 @@ function RequestRow({
         </div>
         {request.buyerDetails ? (
           <p className="text-body text-text-secondary">{request.buyerDetails}</p>
+        ) : null}
+        {request.whatsapp ? (
+          <a
+            href={`https://wa.me/${request.whatsapp.digits}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-touch items-center gap-2 self-start text-body text-accent underline-offset-4 hover:underline sm:min-h-0"
+          >
+            <WhatsAppMark className="size-4 shrink-0" />
+            <span className="tabular-nums">{request.whatsapp.shown}</span>
+            <span className="sr-only"> (WhatsApp of {request.buyerName}, opens in a new tab)</span>
+          </a>
         ) : null}
       </div>
       {request.message ? (

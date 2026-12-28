@@ -95,8 +95,12 @@ export const reservedSlugs = [
   "partners",
 ] as const;
 
+/** The internal address of a business that only buys (app.create_buying_business). */
+const isBuyingOnlyAddress = (slug: string) =>
+  slug.startsWith("buyer-") && /^[0-9a-f]{16}$/.test(slug.slice("buyer-".length));
+
 const reservedSet: ReadonlySet<string> = new Set(reservedSlugs);
 
 export function isReservedSlug(slug: string): boolean {
-  return slug.startsWith("dealer") || reservedSet.has(slug);
+  return slug.startsWith("dealer") || isBuyingOnlyAddress(slug) || reservedSet.has(slug);
 }

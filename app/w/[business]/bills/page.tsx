@@ -22,7 +22,7 @@ import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
-import { loadWorkspace } from "../workspace";
+import { loadSellerWorkspace } from "../workspace";
 
 // Bills (docs/specs/M5-billing.md, ticket 6): every bill the business issued, by
 // payment status, with search. Owners and staff both see them.
@@ -199,7 +199,7 @@ async function Bills({
   searchParams: PageProps<"/w/[business]/bills">["searchParams"];
 }) {
   const [{ business: slug }, raw] = await Promise.all([params, searchParams]);
-  const { business, user } = await loadWorkspace(slug);
+  const { business, user } = await loadSellerWorkspace(slug);
   const query = parseBillListQuery(raw);
   const { rows, total, counts } = await listBills(business.id, user.id, query);
   const base = `/w/${business.slug}/bills`;

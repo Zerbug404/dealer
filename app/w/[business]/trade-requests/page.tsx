@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { formatDateTime } from "@/lib/time";
-import { businessTypeLabels, type BusinessType } from "@/modules/accounts/business-types";
+import { typeAndCity } from "@/modules/accounts/business-types";
+import { formatWhatsapp } from "@/modules/accounts/rules";
 import { listPriceLists } from "@/modules/pricing/price-lists";
 import { listTradeRequests } from "@/modules/pricing/trade-requests";
 import { Skeleton } from "@/ui/skeleton";
-import { loadWorkspace } from "../workspace";
+import { loadSellerWorkspace } from "../workspace";
 import { TradeRequestList } from "./trade-request-list";
 
 export const metadata: Metadata = { title: "Trade requests · DEALER" };
@@ -17,7 +18,7 @@ async function TradeRequests({
   params: PageProps<"/w/[business]/trade-requests">["params"];
 }) {
   const { business: slug } = await params;
-  const { role, business, user } = await loadWorkspace(slug);
+  const { role, business, user } = await loadSellerWorkspace(slug);
   // Trade access is owner work (docs/glossary.md); the page does not exist for staff.
   if (role !== "owner") notFound();
   const [requests, lists] = await Promise.all([
@@ -33,12 +34,13 @@ async function TradeRequests({
       requests={requests.map((request) => ({
         id: request.id,
         buyerName: request.buyerName,
-        buyerDetails: [
-          businessTypeLabels[request.buyerType as BusinessType] ?? null,
-          request.buyerCity || null,
-        ]
-          .filter(Boolean)
-          .join(" · "),
+        buyerDetails: typeAndCity(request.buyerType, request.buyerCity),
+        whatsapp: request.buyerWhatsapp
+          ? {
+              shown: formatWhatsapp(request.buyerWhatsapp),
+              digits: request.buyerWhatsapp.replace(/\D/g, ""),
+            }
+          : null,
         message: request.message,
         requestedAt: formatDateTime(request.requestedAt, business.timeZone),
       }))}

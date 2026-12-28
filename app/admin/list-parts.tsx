@@ -1,8 +1,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { adminPageSize } from "@/modules/admin/queries";
+import type { StoreState } from "@/modules/accounts/schema";
 import type { BusinessStatus } from "@/modules/admin/rules";
-import { Badge } from "@/ui/badge";
+import { Badge, type BadgeTone } from "@/ui/badge";
 import { buttonClasses } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 
@@ -15,6 +16,23 @@ export function StatusBadge({ status }: { status: BusinessStatus }) {
     <Badge tone="danger">Suspended</Badge>
   );
 }
+
+const storeStates: Record<StoreState, { label: string; tone: BadgeTone }> = {
+  none: { label: "Buying only", tone: "neutral" },
+  closed: { label: "Store closed", tone: "neutral" },
+  waiting: { label: "Store waiting", tone: "warning" },
+  open: { label: "Store open", tone: "brand" },
+  declined: { label: "Store declined", tone: "danger" },
+};
+
+export function StoreStateBadge({ state }: { state: StoreState }) {
+  const { label, tone } = storeStates[state];
+  return <Badge tone={tone}>{label}</Badge>;
+}
+
+/** What tells one row from another: the store address, or that there is none. */
+export const storeAddress = (slug: string, state: StoreState) =>
+  state === "none" ? "No store address" : `/${slug}`;
 
 function PageLink({ href, next }: { href: string; next: boolean }) {
   const Icon = next ? ChevronRight : ChevronLeft;

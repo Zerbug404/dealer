@@ -3,31 +3,40 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { storeReturnPath } from "@/lib/auth-paths";
 import { logFailure } from "@/lib/log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
+import { siteOrigin } from "@/lib/site-origin";
 import { logoUrl } from "@/lib/storage";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import {
   BusinessLimitError,
   createBusiness,
+  createBuyingBusiness,
   isSlugAvailable,
   listMyBusinesses,
+  NotInvitedError,
   setBusinessLogo,
   SlugTakenError,
+  startSelling,
   updateBusinessDetails,
 } from "./businesses";
 import {
   businessDetailsInput,
+  buyingBusinessInput,
   createBusinessInput,
   formatWhatsapp,
   logoImageType,
   maxLogoBytes,
   slugProblem,
+  startSellingInput,
 } from "./rules";
+import type { StoreState } from "./schema";
+import { sendStoreRenamedEmail } from "./store-opening";
 
 export type CreateBusinessField = "name" | "slug" | "whatsapp" | "businessType" | "city";
 
@@ -39,60 +48,130 @@ export type CreateBusinessState = {
 
 const fields: CreateBusinessField[] = ["name", "slug", "whatsapp", "businessType", "city"];
 
-/** Creates a business for the signed-in user and opens its workspace. */
+function readFields(formData: FormData, names: readonly CreateBusinessField[]) {
+  return Object.fromEntries(
+    names.map((field) => [field, String(formData.get(field) ?? "").slice(0, 200)]),
+  ) as Partial<Record<CreateBusinessField, string>>;
+}
+
+/** The first problem of each field. */
+function fieldErrors(error: z.ZodError): CreateBusinessState["errors"] {
+  const errors: CreateBusinessState["errors"] = {};
+  for (const issue of error.issues) {
+    errors[issue.path[0] as CreateBusinessField] ??= issue.message;
+  }
+  return errors;
+}
+
+/** What the form says when the business was not made. */
+function creationFailure(name: string, error: unknown): CreateBusinessState {
+  if (error instanceof SlugTakenError) {
+    return { errors: { slug: "This link is taken. Choose another." } };
+  }
+  if (error instanceof BusinessLimitError) {
+    return { formError: "You already own 10 businesses, the most allowed." };
+  }
+  if (error instanceof NotInvitedError) {
+    return { formError: "Setting up a store is by invitation for now." };
+  }
+  // Log no input values: database errors can carry the submitted details.
+  logFailure(`${name} failed`, error);
+  return { formError: "The business was not saved. Try again." };
+}
+
+async function mayCreateBusiness(userId: string) {
+  return hitRateLimit(rateLimitKey("create-business", "user", userId), rateLimits.createBusiness);
+}
+
+const tooManyNew = "Too many new businesses in a short time. Try again in an hour.";
+
+/** Creates a business with a store for the signed-in, invited user and opens its workspace. */
 export async function createBusinessAction(
   _previous: CreateBusinessState,
   formData: FormData,
 ): Promise<CreateBusinessState> {
   const user = await requireUser("/w/new");
-  const values = Object.fromEntries(
-    fields.map((field) => [field, String(formData.get(field) ?? "").slice(0, 200)]),
-  ) as Record<CreateBusinessField, string>;
-
+  const values = readFields(formData, fields);
   const parsed = createBusinessInput.safeParse(values);
-  if (!parsed.success) {
-    const errors: CreateBusinessState["errors"] = {};
-    for (const issue of parsed.error.issues) {
-      const field = issue.path[0] as CreateBusinessField;
-      errors[field] ??= issue.message;
-    }
-    return { errors, values };
-  }
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
 
   let slug: string;
   try {
-    const key = rateLimitKey("create-business", "user", user.id);
-    if (!(await hitRateLimit(key, rateLimits.createBusiness))) {
-      return {
-        formError: "Too many new businesses in a short time. Try again in an hour.",
-        values,
-      };
-    }
+    if (!(await mayCreateBusiness(user.id))) return { formError: tooManyNew, values };
     ({ slug } = await createBusiness(user.id, parsed.data));
   } catch (error) {
-    if (error instanceof SlugTakenError) {
-      return { errors: { slug: "This link is taken. Choose another." }, values };
-    }
-    if (error instanceof BusinessLimitError) {
-      return { formError: "You already own 10 businesses, the most allowed.", values };
-    }
-    // Log no input values: database errors can carry the submitted details.
-    logFailure("createBusinessAction failed", error);
-    return { formError: "The business was not created. Try again.", values };
+    return { ...creationFailure("createBusinessAction", error), values };
   }
   redirect(storeReturnPath(String(formData.get("next") ?? "")) ?? `/w/${slug}`);
 }
 
+/**
+ * Creates a business that only buys for the signed-in user, then returns to the store they
+ * came from or opens its purchases. Anyone may (decision 0032).
+ */
+export async function createBuyingBusinessAction(
+  _previous: CreateBusinessState,
+  formData: FormData,
+): Promise<CreateBusinessState> {
+  const user = await requireUser("/w/new");
+  const values = readFields(formData, ["name", "whatsapp", "city"]);
+  const parsed = buyingBusinessInput.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+
+  let slug: string;
+  try {
+    if (!(await mayCreateBusiness(user.id))) return { formError: tooManyNew, values };
+    ({ slug } = await createBuyingBusiness(user.id, parsed.data));
+  } catch (error) {
+    return { ...creationFailure("createBuyingBusinessAction", error), values };
+  }
+  redirect(storeReturnPath(String(formData.get("next") ?? "")) ?? `/w/${slug}/purchases`);
+}
+
+/** Gives a buying-only business a store. Its invited owner only; opens the new workspace. */
+export async function startSellingAction(
+  rawSlug: string,
+  _previous: CreateBusinessState,
+  formData: FormData,
+): Promise<CreateBusinessState> {
+  const user = await requireUser(`/w/${encodeURIComponent(String(rawSlug))}/settings`);
+  const values = readFields(formData, ["slug", "businessType"]);
+  const parsed = startSellingInput.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+
+  try {
+    if (!(await mayCreateBusiness(user.id))) {
+      return { formError: "Too many tries in a short time. Try again in an hour.", values };
+    }
+    const business = (await listMyBusinesses(user.id)).find(
+      (item) => item.slug === String(rawSlug) && item.status === "active",
+    );
+    if (business?.role !== "owner" || business.storeState !== "none") {
+      return { formError: "Only an owner can add a store, once.", values };
+    }
+    await startSelling(business.id, user.id, parsed.data);
+  } catch (error) {
+    return { ...creationFailure("startSellingAction", error), values };
+  }
+  redirect(`/w/${parsed.data.slug}`);
+}
+
 export type SlugCheck = { slug: string; available: boolean; message?: string };
 
-/** Checks a store address while the person types. Signed-in users only. */
-export async function checkSlugAction(rawSlug: string): Promise<SlugCheck> {
+/**
+ * Checks a store address while the person types. Signed-in users only. Null after too many
+ * checks, so nobody can list the stores that are not open yet; the form is still checked
+ * when it is sent.
+ */
+export async function checkSlugAction(rawSlug: string): Promise<SlugCheck | null> {
   const user = await requireUser("/w/new");
   const parsed = z.string().max(60).safeParse(rawSlug);
   if (!parsed.success) return { slug: "", available: false, message: "Enter a store address." };
   const slug = parsed.data.trim().toLowerCase();
   const problem = slugProblem(slug);
   if (problem) return { slug, available: false, message: problem };
+  const key = rateLimitKey("check-slug", "user", user.id);
+  if (!(await hitRateLimit(key, rateLimits.checkSlug))) return null;
   const available = await isSlugAvailable(user.id, slug);
   return available
     ? { slug, available }
@@ -145,7 +224,23 @@ export async function updateBusinessDetailsAction(
   );
   try {
     if (!business) throw new NotFoundError();
-    await updateBusinessDetails(business.id, user.id, parsed.data);
+    // DEALER approved the store, or is checking it, under its old name.
+    const checked = (state: StoreState) => state === "open" || state === "waiting";
+    const { name } = parsed.data;
+    if (checked(business.storeState) && business.role === "owner" && business.name !== name) {
+      const key = rateLimitKey("store-rename", business.id);
+      if (!(await hitRateLimit(key, rateLimits.storeRename))) {
+        return {
+          errors: { name: "You changed the name three times today. Try again tomorrow." },
+          values,
+        };
+      }
+    }
+    const origin = await siteOrigin();
+    const before = await updateBusinessDetails(business.id, user.id, parsed.data);
+    if (checked(before.storeState) && before.name !== name) {
+      after(() => sendStoreRenamedEmail({ ...business, name }, before.name, origin));
+    }
   } catch (error) {
     if (error instanceof ForbiddenError) {
       return { formError: "Only an owner can change business details.", values };

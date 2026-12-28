@@ -29,6 +29,7 @@ Machines send from `notify.dealer.lk` through Resend. People write from `dealer.
 | Kind | From | Replies go to |
 | --- | --- | --- |
 | New orders (built) | `DEALER Orders <orders@notify.dealer.lk>` | `support@dealer.lk` at Hostinger |
+| Store opening: a store asks, DEALER answers, an open store changes its name (built) | `DEALER Stores <stores@notify.dealer.lk>` | `support@dealer.lk` |
 | Trade requests (built) | `DEALER Trade <trade@notify.dealer.lk>` | `support@dealer.lk` |
 | Account security (later) | `DEALER Security <security@notify.dealer.lk>` | The contact address |
 | Bills and subscriptions (later) | `DEALER Billing <billing@notify.dealer.lk>` | The contact address, or the seller for a seller's bill |

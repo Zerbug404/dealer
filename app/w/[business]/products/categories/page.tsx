@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { listCategories } from "@/modules/catalog/categories";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
-import { loadWorkspace } from "../../workspace";
+import { loadSellerWorkspace } from "../../workspace";
 import { AddCategoryForm, CategoryList } from "./category-list";
 
 export const metadata: Metadata = { title: "Categories · DEALER" };
@@ -38,7 +38,7 @@ async function Categories({
   params: PageProps<"/w/[business]/products/categories">["params"];
 }) {
   const { business: slug } = await params;
-  const { user, business } = await loadWorkspace(slug);
+  const { user, business } = await loadSellerWorkspace(slug);
   const rows = await listCategories(business.id, user.id);
 
   return (
