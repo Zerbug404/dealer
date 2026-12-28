@@ -69,7 +69,7 @@ Weights: 400 regular, 500 medium, 600 semibold. No 700+.
 
 ## Website
 
-The public website and the sign-in screens (decision 0027) use tints of the two brand greens and one display font. The workspace and storefronts do not use them.
+The public website and the sign-in screens (decision 0027) use tints of the two brand greens and one display font. The workspace does not use them. In stores only the DEALER part of the footer does (decision 0042).
 
 | Token | Value | Use |
 | --- | --- | --- |
