@@ -15,12 +15,19 @@ import {
   type StockStatus,
 } from "@/modules/storefront/rules";
 import type { StorefrontVariant, TradeVariantPrice } from "@/modules/storefront/queries";
-import { smallestQuantity, type QuantityRule } from "@/modules/orders/rules";
+import { smallestQuantity } from "@/modules/orders/rules";
+import {
+  orderSizeLines,
+  perUnit,
+  quantityTotal,
+  type SellingRule,
+} from "@/modules/storefront/price-lines";
 import { variantLabel } from "@/modules/catalog/rules";
 import { Badge, type BadgeTone } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { QuantityStepper } from "../../quantity-stepper";
 import { addProblemText } from "@/modules/storefront/cart-store";
+import { OrderSizes } from "../../order-sizes";
 import { useStoreCart } from "../../store-cart";
 
 const stockTones: Record<StockStatus, BadgeTone> = {
@@ -32,10 +39,8 @@ const stockTones: Record<StockStatus, BadgeTone> = {
 type Props = {
   productId: string;
   productName: string;
-  /** Minimum order and pack size, for the quantity. */
-  rule: QuantityRule;
-  /** "Minimum order 20 pieces", "Pack of 10": shown with the quantity. */
-  facts: string[];
+  /** The unit the prices are for, with the minimum order and pack size. */
+  rule: SellingRule;
   optionNames: string[];
   variants: StorefrontVariant[];
   /** An approved buyer's prices by variant id, with their list label; null for Retail. */
@@ -52,7 +57,6 @@ export function VariantPicker({
   productId,
   productName,
   rule,
-  facts,
   optionNames,
   variants,
   trade,
@@ -62,14 +66,18 @@ export function VariantPicker({
   const status = variant.stock;
   const values = optionValues(optionNames, variants);
   const tradePrice = trade?.prices[variant.id] ?? null;
+  const price = tradePrice?.price ?? variant.retailPrice;
+  const sizes = orderSizeLines(rule, price);
+  const sizesId = `order-sizes-${productId}`;
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3" aria-live="polite">
         <p className="flex flex-wrap items-baseline gap-x-3 tabular-nums">
           {tradePrice ? <span className="sr-only">Your price </span> : null}
-          <span className="text-value font-semibold text-text">
-            {formatMoney(tradePrice?.price ?? variant.retailPrice)}
+          <span>
+            <span className="text-value font-semibold text-text">{formatMoney(price)}</span>{" "}
+            <span className="text-body-lg text-text-secondary">{perUnit(rule.unit)}</span>
           </span>
           {tradePrice?.strikeRetail ? (
             <s className="text-body-lg text-text-secondary">
@@ -83,6 +91,13 @@ export function VariantPicker({
           <Badge tone={stockTones[status]} dot>
             {stockStatusLabels[status]}
           </Badge>
+        ) : null}
+        {sizes.length > 0 ? (
+          <OrderSizes
+            id={sizesId}
+            sizes={sizes}
+            className="w-full gap-1 text-body-lg text-text sm:text-body"
+          />
         ) : null}
       </div>
       {optionNames.map((option, index) => (
@@ -121,7 +136,8 @@ export function VariantPicker({
       {status !== "out_of_stock" ? (
         <AddToCart
           key={variant.id}
-          facts={facts}
+          price={price}
+          describedBy={sizes.length > 0 ? sizesId : undefined}
           productId={productId}
           variantId={variant.id}
           name={
@@ -131,9 +147,7 @@ export function VariantPicker({
           }
           rule={rule}
         />
-      ) : (
-        <Facts facts={facts} id={`facts-${productId}`} />
-      )}
+      ) : null}
       <p className="text-small text-text-secondary">
         SKU <span className="font-mono text-text">{variant.sku}</span>
       </p>
@@ -147,13 +161,17 @@ function AddToCart({
   variantId,
   name,
   rule,
-  facts,
+  price,
+  describedBy,
 }: {
   productId: string;
   variantId: string;
   name: string;
-  rule: QuantityRule;
-  facts: string[];
+  rule: SellingRule;
+  /** What this buyer pays for one unit, in cents. */
+  price: number;
+  /** The pack and minimum lines, which explain the quantity's steps. */
+  describedBy?: string;
 }) {
   const { add, slug } = useStoreCart();
   const [quantity, setQuantity] = useState(() => smallestQuantity(rule));
@@ -163,7 +181,6 @@ function AddToCart({
   const [problem, setProblem] = useState({ count: 0, text: "" });
   // Next keeps a page the buyer left; clear the line, since the cart may change meanwhile.
   useEffect(() => () => setProblem({ count: 0, text: "" }), []);
-  const factsId = `facts-${productId}`;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
@@ -173,7 +190,7 @@ function AddToCart({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <QuantityStepper
             id={`quantity-${productId}`}
-            describedBy={facts.length > 0 ? factsId : undefined}
+            describedBy={describedBy}
             name={name}
             quantity={quantity}
             rule={rule}
@@ -208,7 +225,9 @@ function AddToCart({
           </Button>
         </div>
       </div>
-      <Facts facts={facts} id={factsId} />
+      <p className="text-body-lg font-medium text-text tabular-nums sm:text-body">
+        {quantityTotal(rule, quantity, price)}
+      </p>
       <div className="flex flex-wrap items-center gap-x-2 text-body text-text">
         <div>
           <p role="status">{adds.text}</p>
@@ -226,16 +245,5 @@ function AddToCart({
         ) : null}
       </div>
     </div>
-  );
-}
-
-function Facts({ facts, id }: { facts: string[]; id: string }) {
-  if (facts.length === 0) return null;
-  return (
-    <ul id={id} className="flex flex-col gap-1 text-body-lg text-text sm:text-body">
-      {facts.map((fact) => (
-        <li key={fact}>{fact}</li>
-      ))}
-    </ul>
   );
 }
