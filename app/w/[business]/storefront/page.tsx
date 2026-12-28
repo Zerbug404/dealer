@@ -7,7 +7,7 @@ import { homeSectionKinds } from "@/modules/accounts/settings";
 import {
   countFeaturedProducts,
   listCategoryOptions,
-  productNames,
+  linkedProducts,
 } from "@/modules/catalog/queries";
 import { listPriceLists } from "@/modules/pricing/price-lists";
 import { readBannerTarget } from "@/modules/storefront/banner-target";
@@ -66,7 +66,7 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
   });
   const targets = {
     categories: (preview?.store.categories ?? []).map(({ slug, name }) => ({ slug, name })),
-    products: Object.fromEntries(await productNames(business.id, user.id, linked)),
+    products: Object.fromEntries(await linkedProducts(business.id, user.id, linked)),
   };
   const base = `/w/${business.slug}`;
   const missing = [

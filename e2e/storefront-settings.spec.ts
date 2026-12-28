@@ -75,9 +75,10 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await page.getByRole("button", { name: "Save storefront" }).click();
   await expect(page.getByText("Storefront saved").first()).toBeVisible();
   const add = page.getByLabel("Add banner");
+  const waits = page.getByRole("form", { name: "Store design" }).getByText("Shown after you save");
   await add.setInputFiles({ name: "sale.png", mimeType: "image/png", buffer: wide });
   await expect(page.getByRole("heading", { name: /Banner 1 of 1/ })).toBeVisible();
-  await expect(page.getByText("Shown after you save")).toBeVisible();
+  await expect(waits).toBeVisible();
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
   const banners = guest.getByRole("region", { name: "Store banners" });
@@ -85,10 +86,11 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await expect(guest.getByRole("link", { name: "Banner Traders" }).first()).toBeVisible();
   await expect(banners).toHaveCount(0);
 
-  // It is still there, and still waiting, after a reload. Undo deletes it.
+  // It is still there, and still waiting, after a reload. Undo asks, then deletes it.
   await page.reload();
-  await expect(page.getByText("Shown after you save")).toBeVisible();
+  await expect(waits).toBeVisible();
   await page.getByRole("button", { name: "Undo changes" }).click();
+  await page.getByRole("button", { name: "Undo and delete" }).click();
   await expect(page.getByRole("heading", { name: /Banner 1/ })).toHaveCount(0);
   await expect(async () => {
     await page.reload();
@@ -109,24 +111,30 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await page.getByLabel("Web address").fill("https://example.com/lamps");
   await page.getByLabel("Button text").fill("");
   await page.getByRole("button", { name: "Save storefront" }).click();
-  await expect(page.getByText("Check the link and button text for banner 1.")).toBeVisible();
+  await expect(
+    page.getByText("Check what the button opens and its text for banner 1."),
+  ).toBeVisible();
   await expect(page.getByText("Add button text for the link.")).toBeVisible();
-  // A product is found by name; a hidden one is not offered.
+  // Picking a kind without choosing what to open is not saved as nothing.
   await opens.selectOption("A product");
+  await page.getByLabel("Button text").fill("");
+  await page.getByRole("button", { name: "Save storefront" }).click();
+  await expect(page.getByText("Choose a product, or set Opens to Nothing.")).toBeVisible();
+  // A product is found by name; a hidden one is not offered.
   await page.getByLabel("Product", { exact: true }).fill("lamp");
   const found = page.getByRole("list", { name: "Products found" }).getByRole("button");
   await expect(found).toHaveText([/Desk lamp/]);
   await expectAccessible(page);
   await found.click();
   await expect(page.getByText("Desk lamp", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Change", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change product" })).toBeVisible();
   // Or the button opens every product.
   await opens.selectOption("All products");
   await page.getByLabel("Button text").fill("Shop lamps");
   await expectAccessible(page);
   await page.getByRole("button", { name: "Save storefront" }).click();
   await expect(page.getByText("Not saved yet.", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Shown after you save")).toHaveCount(0);
+  await expect(waits).toHaveCount(0);
 
   // Phones show the side the owner chose.
   await guest.setViewportSize({ width: 360, height: 740 });
@@ -139,8 +147,8 @@ test("an owner adds a banner with a link and can hide it again", async ({
     mimeType: "image/png",
     buffer: wide,
   });
-  await expect(page.getByText("Phone image added.")).toBeVisible();
-  await expect(page.getByRole("img", { name: "Phone image for banner 1" })).toBeVisible();
+  await expect(page.getByText("Phone picture added.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Phone picture for banner 1" })).toBeVisible();
 
   await guest.reload();
   const link = banners.getByRole("link", { name: /Shop lamps/ });

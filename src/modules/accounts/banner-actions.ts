@@ -12,6 +12,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { NotFoundError } from "@/lib/tenancy";
 import {
   addStoreBanner,
+  discardWaitingBanners,
   getStorefrontSettings,
   listMyBusinesses,
   removeStoreBanner,
@@ -191,6 +192,29 @@ export async function removeStoreBannerAction(slug: string, path: string): Promi
   }
 }
 
+/** Deletes new banners that were never shown to buyers, and their files. */
+export async function discardWaitingBannersAction(
+  slug: string,
+  paths: string[],
+): Promise<BannersResult> {
+  const found = await ownedBusiness(slug);
+  if (!found) return ownerOnly;
+  const parsed = z.array(bannerPathInput).max(maxStoreBanners).safeParse(paths);
+  const failed = { ok: false as const, error: "Your changes were not undone. Try again." };
+  if (!parsed.success) return failed;
+  const { user, business } = found;
+  try {
+    const { banners, removed } = await discardWaitingBanners(business.id, user.id, parsed.data);
+    await removeFile(business.id, ...removed.flatMap((slide) => [slide.path, slide.phonePath]));
+    revalidate(business.slug);
+    return { ok: true, banners };
+  } catch (error) {
+    if (error instanceof NotFoundError) return ownerOnly;
+    logFailure("discardWaitingBanners failed", error);
+    return failed;
+  }
+}
+
 /**
  * Sets the phone picture of the banner whose wide picture is `bannerPath`, replacing
  * any earlier one. The server converts it to a WebP at most 1,600 px wide.
@@ -210,7 +234,7 @@ export async function uploadStoreBannerPhoneAction(
   const read = await readBannerFile(formData, phoneMaxWidth);
   if (!read.ok) return read;
   const phonePath = await storeBannerFile(business.id, stored, read.webp);
-  if (!phonePath) return { ok: false, error: "The phone image was not uploaded. Try again." };
+  if (!phonePath) return { ok: false, error: "The phone picture was not uploaded. Try again." };
   try {
     const { banners, replaced } = await setStoreBannerPhone(
       business.id,
@@ -225,7 +249,7 @@ export async function uploadStoreBannerPhoneAction(
     await removeFile(business.id, phonePath);
     if (failure instanceof NotFoundError) return notFound;
     logFailure("setStoreBannerPhone failed", failure);
-    return { ok: false, error: "The phone image was not added. Try again." };
+    return { ok: false, error: "The phone picture was not added. Try again." };
   }
 }
 
@@ -253,7 +277,7 @@ export async function removeStoreBannerPhoneAction(
     if (error instanceof NotFoundError) {
       return { ok: false, error: "This banner was not found. Reload the page." };
     }
-    logFailure("removing a banner phone image failed", error);
-    return { ok: false, error: "The phone image was not removed. Try again." };
+    logFailure("removing a banner phone picture failed", error);
+    return { ok: false, error: "The phone picture was not removed. Try again." };
   }
 }

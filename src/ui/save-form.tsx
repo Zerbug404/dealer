@@ -15,11 +15,15 @@ type Props = {
   /** Never saved yet: the bar also shows, so the starting settings can be accepted. */
   first?: boolean;
   pending: boolean;
+  /** Something else on the page is being stored: saving and undoing wait for it. */
+  busy?: boolean;
   /** Why the last save was refused. */
   error?: string | null;
   onSave: () => void;
   /** Puts every field back to what is saved. */
   onUndo: () => void;
+  /** Before leaving without saving, when that should do less than undoing. */
+  onDiscard?: () => void;
   /** Something to do before saving, such as looking at a preview. */
   action?: ReactNode;
   className?: string;
@@ -36,9 +40,11 @@ export function SaveForm({
   unsaved,
   first = false,
   pending,
+  busy = false,
   error,
   onSave,
   onUndo,
+  onDiscard = onUndo,
   action,
   className,
   children,
@@ -63,7 +69,7 @@ export function SaveForm({
       className={cn("flex flex-col gap-6 outline-none", className)}
       onSubmit={(event) => {
         event.preventDefault();
-        if (shown && !pending) onSave();
+        if (shown && !pending && !busy) onSave();
       }}
     >
       {children}
@@ -99,18 +105,18 @@ export function SaveForm({
             </div>
             <div className="flex gap-3 max-sm:*:flex-1">
               {unsaved ? (
-                <Button variant="secondary" disabled={pending} onClick={onUndo}>
+                <Button variant="secondary" disabled={pending || busy} onClick={onUndo}>
                   Undo changes
                 </Button>
               ) : null}
-              <Button type="submit" aria-disabled={pending}>
+              <Button type="submit" aria-disabled={pending || busy}>
                 {pending ? "Saving" : saveLabel}
               </Button>
             </div>
           </div>
         </div>
       ) : null}
-      <UnsavedGuard unsaved={unsaved} onDiscard={onUndo} formRef={form} />
+      <UnsavedGuard unsaved={unsaved} onDiscard={onDiscard} formRef={form} />
     </form>
   );
 }

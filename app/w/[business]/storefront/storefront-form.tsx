@@ -13,17 +13,17 @@ import {
   type StoreBanners,
   type StorefrontSettings,
 } from "@/modules/accounts/settings";
-import { removeStoreBannerAction } from "@/modules/accounts/banner-actions";
+import { discardWaitingBannersAction } from "@/modules/accounts/banner-actions";
 import { saveStorefrontSettingsAction } from "@/modules/accounts/storefront-actions";
 import { Button } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
-import { Dialog, DialogTrigger, SidePanelContent } from "@/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogTrigger, SidePanelContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { SaveForm } from "@/ui/save-form";
 import { useToast } from "@/ui/toast";
-import { bannerLinkErrors, BannersCard, shownAfterSave } from "./banners-card";
+import { bannerLinkErrors, BannersCard, shownAfterSave, type PickedKinds } from "./banners-card";
 import type { BannerTargets } from "./banner-link-field";
 import { StorePreview, type PreviewStore } from "./store-preview";
 
@@ -79,11 +79,14 @@ export function StorefrontForm({ slug, initial, everSaved, preview, targets, chi
   const [sections, setSections] = useState<HomeSection[]>(initial.sections);
   const [banners, setBanners] = useState<StoreBanners>(() => afterSave(initial.banners));
   const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<PickedKinds>({});
   const [checkBanners, setCheckBanners] = useState(false);
   const [pending, startTransition] = useTransition();
+  // A banner picture is being stored or removed.
+  const [bannersBusy, startBanners] = useTransition();
+  const [undoing, setUndoing] = useState(false);
+  const keepChanges = useRef<HTMLButtonElement>(null);
   const [moved, setMoved] = useState("");
-  // Undo also takes back half-made choices inside the banners card.
-  const [round, setRound] = useState(0);
   const toast = useToast();
   const values: StorefrontSettings = { accent, announcement, sections, banners };
   const unsaved = !sameSettings(values, saved);
@@ -106,36 +109,46 @@ export function StorefrontForm({ slug, initial, everSaved, preview, targets, chi
     }
   }
 
-  function undo() {
-    setRound((current) => current + 1);
+  // New banners that buyers have never seen. Undoing deletes them, so it asks first.
+  const waiting = saved.banners.slides.filter((slide) => slide.waiting);
+  const newBanners = waiting.length === 1 ? "the new banner" : `${waiting.length} new banners`;
+
+  /** Puts every field back to `to`. */
+  function reset(to: StoreBanners) {
     setAccent(saved.accent);
     setAnnouncement(saved.announcement);
     setSections(saved.sections);
-    // A banner that was never shown is a change too: undoing it deletes the picture.
-    const waiting = saved.banners.slides.filter((slide) => slide.waiting);
-    const kept = {
-      ...saved.banners,
-      slides: saved.banners.slides.filter((slide) => !slide.waiting),
-    };
-    setBanners(kept);
-    setSaved({ ...saved, banners: kept });
-    for (const { path } of waiting) {
-      // If this fails it is offered again on the next visit.
-      void removeStoreBannerAction(slug, path).catch(() => null);
-    }
+    setBanners(to);
+    setPicked({});
     setError(null);
     setCheckBanners(false);
+  }
+
+  function undoAndDelete() {
+    setUndoing(false);
+    setError(null);
+    startTransition(async () => {
+      const paths = waiting.map((slide) => slide.path);
+      const result = await discardWaitingBannersAction(slug, paths).catch(() => null);
+      if (!result?.ok) {
+        setError(result?.error ?? "Your changes were not undone. Try again.");
+        return;
+      }
+      setSaved((current) => ({ ...current, banners: result.banners }));
+      reset(afterSave(result.banners));
+    });
   }
 
   function save() {
     setError(null);
     const broken = banners.slides.findIndex(
-      (slide) => Object.keys(bannerLinkErrors(slide)).length > 0,
+      (slide) => Object.keys(bannerLinkErrors(slide, picked[slide.path])).length > 0,
     );
     if (broken >= 0) {
       setCheckBanners(true);
-      setError(`Check the link and button text for banner ${broken + 1}.`);
-      const field = bannerLinkErrors(banners.slides[broken]!).link ? "link" : "label";
+      setError(`Check what the button opens and its text for banner ${broken + 1}.`);
+      const slide = banners.slides[broken]!;
+      const field = bannerLinkErrors(slide, picked[slide.path]).link ? "link" : "label";
       requestAnimationFrame(() => document.getElementById(`banner-${field}-${broken}`)?.focus());
       return;
     }
@@ -164,7 +177,10 @@ export function StorefrontForm({ slug, initial, everSaved, preview, targets, chi
         pending={pending}
         error={error}
         onSave={save}
-        onUndo={undo}
+        busy={bannersBusy}
+        onUndo={() => (waiting.length > 0 ? setUndoing(true) : reset(saved.banners))}
+        // New banners stay stored, still hidden from buyers, for the next visit.
+        onDiscard={() => reset(saved.banners)}
         action={
           drawn ? (
             <Dialog>
@@ -252,14 +268,18 @@ export function StorefrontForm({ slug, initial, everSaved, preview, targets, chi
         </Card>
 
         <BannersCard
-          key={round}
           targets={targets}
+          picked={picked}
+          onPicked={(path, kind) => setPicked((current) => ({ ...current, [path]: kind }))}
           slug={slug}
           banners={banners}
           onChange={setBanners}
           stored={saved.banners}
           onStored={(stored) => setSaved((current) => ({ ...current, banners: stored }))}
           showErrors={checkBanners}
+          pending={pending || bannersBusy}
+          busy={bannersBusy}
+          start={startBanners}
         />
 
         <Card>
@@ -326,6 +346,29 @@ export function StorefrontForm({ slug, initial, everSaved, preview, targets, chi
           </CardBody>
         </Card>
       </SaveForm>
+      <Dialog open={undoing} onOpenChange={setUndoing}>
+        <DialogContent
+          title={`Undo changes and delete ${newBanners}?`}
+          description="Buyers have not seen them yet. Deleted pictures can't be brought back."
+          onOpenAutoFocus={(event) => {
+            // Start on the safe choice.
+            event.preventDefault();
+            keepChanges.current?.focus();
+          }}
+          footer={
+            <>
+              <DialogClose asChild>
+                <Button variant="secondary" ref={keepChanges}>
+                  Keep editing
+                </Button>
+              </DialogClose>
+              <Button variant="danger" onClick={undoAndDelete}>
+                Undo and delete
+              </Button>
+            </>
+          }
+        />
+      </Dialog>
       {drawn ? (
         <aside
           aria-labelledby="store-preview"

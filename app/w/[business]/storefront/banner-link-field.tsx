@@ -18,11 +18,11 @@ export type BannerTargets = {
   /** Categories buyers can open now. */
   categories: { slug: string; name: string }[];
   /** The names of products that stored banners lead to, by id. */
-  products: Record<string, string>;
+  products: Record<string, { name: string; hidden: boolean }>;
 };
 
-type Kind = BannerTarget["kind"];
-const kindLabels: Record<Kind, string> = {
+export type BannerKind = BannerTarget["kind"];
+const kindLabels: Record<BannerKind, string> = {
   none: "Nothing",
   products: "All products",
   category: "A category",
@@ -36,6 +36,9 @@ type Props = {
   index: number;
   link: string;
   label: string;
+  /** The kind picked here, which may not have a category, product or address yet. */
+  picked: BannerKind | undefined;
+  onPicked: (kind: BannerKind | undefined) => void;
   targets: BannerTargets;
   errors: { link?: string; label?: string };
   onChange: (change: { link?: string; label?: string }) => void;
@@ -49,21 +52,21 @@ export function BannerLinkField({
   index,
   link,
   label,
+  picked,
+  onPicked,
   targets,
   errors,
   onChange,
   onChecked,
 }: Props) {
   const target = readBannerTarget(slug, link);
-  // The kind picked before there is a category, product or address to go with it.
-  const [picked, setPicked] = useState<Kind | null>(null);
-  const [names, setNames] = useState(targets.products);
+  const [products, setProducts] = useState(targets.products);
   const kind = picked ?? target.kind;
   const id = `banner-link-${index}`;
 
-  function pickKind(next: Kind) {
+  function pickKind(next: BannerKind) {
     const ready = next === "none" || next === "products";
-    setPicked(ready ? null : next);
+    onPicked(ready ? undefined : next);
     onChange({
       link: ready ? bannerTargetLink(slug, { kind: next }) : "",
       label: next === "none" ? "" : label || "Shop now",
@@ -73,8 +76,8 @@ export function BannerLinkField({
   return (
     <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-3">
       <Field id={`banner-kind-${index}`} label="Opens">
-        <Select value={kind} onChange={(event) => pickKind(event.target.value as Kind)}>
-          {(Object.keys(kindLabels) as Kind[])
+        <Select value={kind} onChange={(event) => pickKind(event.target.value as BannerKind)}>
+          {(Object.keys(kindLabels) as BannerKind[])
             .filter((option) => option !== "category" || kind === option || targets.categories[0])
             .map((option) => (
               <option key={option} value={option}>
@@ -112,17 +115,16 @@ export function BannerLinkField({
         <ProductPicker
           slug={slug}
           id={id}
-          chosen={
-            target.kind === "product"
-              ? (names[target.id] ?? "This product is no longer in your store")
-              : null
-          }
+          chosen={target.kind === "product" ? productText(products[target.id]) : null}
           error={errors.link}
           onChoose={(product) => {
             // Stays a product while another is looked for.
-            setPicked("product");
+            onPicked("product");
             if (!product) return onChange({ link: "" });
-            setNames((current) => ({ ...current, [product.id]: product.title }));
+            setProducts((current) => ({
+              ...current,
+              [product.id]: { name: product.title, hidden: false },
+            }));
             onChange({ link: bannerTargetLink(slug, { kind: "product", id: product.id }) });
           }}
         />
@@ -142,7 +144,7 @@ export function BannerLinkField({
             maxLength={maxBannerLinkLength}
             onChange={(event) => {
               // Stays an address while typing passes through a page of the store.
-              setPicked("address");
+              onPicked("address");
               onChange({ link: event.target.value });
             }}
             onBlur={onChecked}
@@ -168,6 +170,11 @@ export function BannerLinkField({
   );
 }
 
+function productText(product: BannerTargets["products"][string] | undefined): string {
+  if (!product) return "This product is no longer in your store";
+  return product.hidden ? `${product.name} (hidden from buyers)` : product.name;
+}
+
 type Found = { id: string; title: string; code?: string };
 
 /** Finds one product by name or SKU with the workspace search. */
@@ -187,6 +194,7 @@ function ProductPicker({
 }) {
   const [text, setText] = useState("");
   const [answer, setAnswer] = useState<{ text: string; found: Found[] | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const wanted = text.trim();
   const ready = chosen === null && wanted.length >= minSearchLength;
 
@@ -212,7 +220,7 @@ function ProductPicker({
       clearTimeout(timer);
       request.abort();
     };
-  }, [slug, wanted, ready]);
+  }, [slug, wanted, ready, attempt]);
 
   if (chosen !== null) {
     return (
@@ -222,6 +230,7 @@ function ProductPicker({
           <span className="min-w-0 flex-1 text-body break-words text-text">{chosen}</span>
           <Button
             variant="secondary"
+            aria-label="Change product"
             onClick={() => {
               setText("");
               setAnswer(null);
@@ -235,6 +244,10 @@ function ProductPicker({
       </div>
     );
   }
+  function again() {
+    setAnswer(null);
+    setAttempt((count) => count + 1);
+  }
   const current = ready && answer?.text === wanted ? answer : null;
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -246,7 +259,9 @@ function ProductPicker({
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             // Enter looks for the product; it must not save the page.
-            if (event.key === "Enter") event.preventDefault();
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            again();
           }}
         />
       </Field>
@@ -256,11 +271,16 @@ function ProductPicker({
             ? "Searching"
             : ""
           : current.found === null
-            ? "The search did not work. Try again."
+            ? "The search did not work."
             : current.found.length === 0
               ? "No active product found."
               : `${current.found.length} found`}
       </p>
+      {current?.found === null ? (
+        <Button variant="secondary" className="self-start" onClick={again}>
+          Try again
+        </Button>
+      ) : null}
       {current?.found?.length ? (
         <ul aria-label="Products found" className="rounded-md border border-border p-1">
           {current.found.map((product) => (
