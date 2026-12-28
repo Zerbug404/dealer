@@ -86,6 +86,11 @@ test.describe("home page", () => {
       await expect(panel.getByText("Enter your name.")).toHaveCount(0);
       await panel.getByLabel("Business name").fill("Example Traders");
       await panel.getByLabel("City", { exact: true }).fill("kandi");
+      // Escape closes the list and keeps the form.
+      await page.keyboard.press("Escape");
+      await expect(panel.getByRole("listbox")).toBeHidden();
+      await expect(panel.getByLabel("Business name")).toHaveValue("Example Traders");
+      await panel.getByLabel("City", { exact: true }).fill("kandy");
       await panel.getByRole("option", { name: /^Kandy / }).click();
       await panel.getByLabel("Phone number").fill("077 123 4567");
       await expectAccessible(page);
@@ -98,7 +103,7 @@ test.describe("home page", () => {
       await chat.close();
 
       const ready = page.getByRole("dialog", { name: "Press send in WhatsApp" });
-      await expect(ready.getByRole("link", { name: "Open WhatsApp again" })).toHaveAttribute(
+      await expect(ready.getByRole("link", { name: /^Open WhatsApp/ })).toHaveAttribute(
         "href",
         /^https:\/\/wa\.me\/\d+\?text=Hello/,
       );

@@ -57,8 +57,8 @@ export const join = {
       line: "Tell us who you are. WhatsApp then opens with your message, and you press send.",
       submit: "Continue in WhatsApp",
       readyTitle: "Press send in WhatsApp",
-      readyLine: "Your message is ready there. We get your request once you send it.",
-      again: "Open WhatsApp again",
+      readyLine: "Your message is ready. We get your request once you send it there.",
+      again: "Open WhatsApp",
       done: "Close",
     },
     /** What arrives on DEALER's WhatsApp (access-request.ts). */
