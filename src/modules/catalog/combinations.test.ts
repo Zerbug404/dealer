@@ -52,7 +52,11 @@ describe("combinations", () => {
 
   it("refuses a value that is there, in any case, and more than 100 combinations", () => {
     const variants = [variant(["S"])];
-    expect(addValue(variants, 0, " s")).toEqual({ variants, problem: " s is already there." });
+    expect(addValue(variants, 0, " s")).toEqual({
+      variants,
+      problem: " s is already there.",
+      duplicate: true,
+    });
     const many = add([variant(["", ""])], 0, ...Array.from({ length: 60 }, (_, i) => `v${i}`));
     const one = add(many, 1, "Red");
     const full = addValue(one, 1, "Black");

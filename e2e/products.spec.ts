@@ -99,6 +99,12 @@ test("a product is added with variants, edited and deleted", async ({ page, cont
 
   // Correcting a value keeps its SKU. A second option gives every combination.
   await page.getByRole("link", { name: "Classic tee" }).first().click();
+  // A value still being typed is not lost without asking.
+  await edit.getByLabel("Size values").fill("XL");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Discard your changes?" })).toBeVisible();
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await page.getByRole("link", { name: "Classic tee" }).first().click();
   await edit.getByLabel("Size: S", { exact: true }).fill("Small");
   await edit.getByLabel("Size: S", { exact: true }).press("Enter");
   await edit.getByRole("button", { name: "Add another option" }).click();
@@ -111,7 +117,18 @@ test("a product is added with variants, edited and deleted", async ({ page, cont
   // Taking a value away can be undone.
   await edit.getByRole("button", { name: "Remove Black" }).click();
   await expect(edit.getByText("Black removed, with 2 combinations.")).toBeVisible();
+  await expect(edit.getByRole("button", { name: "Undo", exact: true })).toBeFocused();
+  // What was typed since then stays, and a refused value goes back into its box.
+  await row("M / Red").getByLabel("Stock").fill("9");
   await edit.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(row("M / Red").getByLabel("Stock")).toHaveValue("9");
+  await expect(row("M / Black")).toBeVisible();
+  const long = "A colour name that is far too long to be a real colour";
+  await edit.getByLabel("Colour values").fill(long);
+  await edit.getByLabel("Colour values").press("Enter");
+  await expect(edit.getByText("Use 50 characters or fewer for a value.")).toBeVisible();
+  await expect(edit.getByLabel("Colour values")).toHaveValue(long);
+  await edit.getByLabel("Colour values").fill("");
   await expect(edit.getByRole("heading", { name: "4 combinations" })).toBeVisible();
   // One combination that is not sold.
   await edit.getByRole("button", { name: "More for M / Black" }).click();
@@ -122,6 +139,13 @@ test("a product is added with variants, edited and deleted", async ({ page, cont
   await expect(row("Small / Black").getByLabel("Price (Rs)")).toBeFocused();
   await row("Small / Black").getByLabel("Price (Rs)").fill("1700");
   await row("Small / Black").getByRole("button", { name: /More/ }).click();
+  // Low stock: a field behind More stays open while its error is corrected.
+  await row("Small / Black").getByLabel("Low stock at").fill("few");
+  await row("Small / Black").getByRole("button", { name: /Less/ }).click();
+  await edit.getByRole("button", { name: "Save product" }).click();
+  await expect(row("Small / Black").getByLabel("Low stock at")).toBeFocused();
+  await row("Small / Black").getByLabel("Low stock at").fill("5");
+  await expect(row("Small / Black").getByLabel("Low stock at")).toHaveValue("5");
   await row("Small / Black").getByLabel("Barcode").fill("4791234567890");
   await expectAccessible(page);
   await edit.getByRole("button", { name: "Save product" }).click();

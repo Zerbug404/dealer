@@ -144,7 +144,8 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
   const close = () => router.replace(closeHref, { scroll: false });
   /** Outside click, Escape, X and Cancel: asks first when something was typed. */
   const requestClose = () => {
-    if (!typed) return close();
+    // Text still being typed in a box that adds or corrects a value counts too.
+    if (!typed && !formRef.current?.querySelector("[data-uncommitted]")) return close();
     askedFrom.current = document.activeElement;
     setDiscarding(true);
   };
@@ -453,6 +454,8 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
           </section>
 
           <ProductVariants
+            // A newer version has other variants, so nothing here can be undone in it.
+            key={opened?.version}
             formId={formId}
             fieldId={fieldId}
             draft={draft}
@@ -578,7 +581,7 @@ export function ProductPanelLoading({ closeHref }: { closeHref: string }) {
       open
       onOpenChange={(open) => (open ? null : router.replace(closeHref, { scroll: false }))}
     >
-      <SidePanelContent title="Edit product">
+      <SidePanelContent wide title="Edit product">
         <div
           className="flex flex-col gap-6"
           role="status"

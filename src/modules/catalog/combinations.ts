@@ -63,11 +63,11 @@ export function addValue(
   variants: VariantDraft[],
   index: number,
   value: string,
-): { variants: VariantDraft[]; problem?: string } {
+): { variants: VariantDraft[]; problem?: string; duplicate?: boolean } {
   const optionCount = variants[0]!.values.length;
   const lists = valueLists(variants, optionCount);
   if (lists[index]!.some((item) => plain(item) === plain(value))) {
-    return { variants, problem: `${value} is already there.` };
+    return { variants, problem: `${value} is already there.`, duplicate: true };
   }
   if (lists[index]!.length === 0) return { variants: setValue(variants, index, "", value) };
   const added = combinations(lists.map((list, i) => (i === index ? [value] : list)));

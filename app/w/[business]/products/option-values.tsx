@@ -12,7 +12,8 @@ type Props = {
   /** The option's name, for screen readers. */
   option: string;
   values: string[];
-  onAdd: (values: string[]) => void;
+  /** Returns the values that could not be added, to keep in the box. */
+  onAdd: (values: string[]) => string[];
   onRename: (from: string, to: string) => void;
   onRemove: (value: string) => void;
   // Given by Field, for the box that adds a value.
@@ -25,9 +26,10 @@ type Props = {
 export function OptionValues({ option, values, onAdd, onRename, onRemove, ...box }: Props) {
   const [text, setText] = useState("");
   function add() {
-    const added = splitValues(text);
-    setText("");
-    if (added.length > 0) onAdd(added);
+    put(splitValues(text));
+  }
+  function put(added: string[]) {
+    setText(added.length > 0 ? onAdd(added).join(", ") : "");
   }
   return (
     <div className="flex flex-wrap gap-2">
@@ -38,14 +40,12 @@ export function OptionValues({ option, values, onAdd, onRename, onRemove, ...box
           option={option}
           value={value}
           onRename={(to) => onRename(value, to)}
-          onRemove={() => {
-            onRemove(value);
-            if (box.id) document.getElementById(box.id)?.focus();
-          }}
+          onRemove={() => onRemove(value)}
         />
       ))}
       <input
         {...box}
+        data-uncommitted={text.trim() ? "" : undefined}
         className={cn(controlClasses, "h-touch min-w-32 flex-1 basis-32 sm:h-10")}
         placeholder="Add a value"
         autoComplete="off"
@@ -63,8 +63,7 @@ export function OptionValues({ option, values, onAdd, onRename, onRemove, ...box
           const pasted = event.clipboardData.getData("text");
           if (splitValues(pasted).length < 2) return;
           event.preventDefault();
-          setText("");
-          onAdd(splitValues(text + pasted));
+          put(splitValues(`${text},${pasted}`));
         }}
       />
     </div>
@@ -95,6 +94,7 @@ function Value({
     <span className="flex h-touch max-w-full items-center rounded-sm border border-border-strong bg-bg focus-within:border-brand-600 sm:h-10">
       <input
         aria-label={`${option}: ${value}`}
+        data-uncommitted={text === value ? undefined : ""}
         size={Math.max(text.length, 2)}
         maxLength={maxValueLength}
         className="h-full min-w-0 rounded-sm bg-transparent pl-3 text-body-lg text-text sm:text-body"

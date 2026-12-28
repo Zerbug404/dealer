@@ -1,7 +1,8 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant =
+  "primary" | "secondary" | "ghost" | "ghost-brand" | "ghost-danger" | "danger";
 export type ButtonSize = "md" | "lg";
 
 const base =
@@ -12,6 +13,9 @@ const variants: Record<ButtonVariant, string> = {
   primary: "bg-accent text-text-on-brand hover:bg-accent-strong active:bg-accent-strong",
   secondary: "border border-border-strong bg-surface text-text hover:bg-bg active:bg-muted",
   ghost: "text-text hover:bg-muted active:bg-muted",
+  // For a text button that must read as one, such as in a table.
+  "ghost-brand": "text-brand-600 hover:bg-brand-50 active:bg-brand-50",
+  "ghost-danger": "text-danger hover:bg-danger-bg active:bg-danger-bg",
   danger: "bg-danger text-text-on-brand hover:brightness-90 active:brightness-90",
 };
 

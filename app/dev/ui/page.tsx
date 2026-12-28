@@ -135,6 +135,8 @@ export default function ComponentCatalogue() {
             Import products
           </Button>
           <Button variant="ghost">Cancel</Button>
+          <Button variant="ghost-brand">More</Button>
+          <Button variant="ghost-danger">Remove</Button>
           <Button variant="danger">Decline order</Button>
           <Button disabled>Disabled</Button>
           <Button size="lg">Send order on WhatsApp</Button>

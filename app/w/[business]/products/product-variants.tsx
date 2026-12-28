@@ -1,7 +1,8 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps } from "react";
+import { cn } from "@/lib/cn";
 import { formatMoney, parseMoney } from "@/lib/money";
 import {
   addLeftOut,
@@ -65,17 +66,36 @@ export function ProductVariants({
   const full = variants.length >= maxVariantsPerProduct;
   // Why a value was not added or renamed, by the option's place.
   const [problems, setProblems] = useState<Record<number, string | undefined>>({});
-  // The last change that took something away, to undo while nothing else changed.
-  const [last, setLast] = useState<{ text: string; before: Options; after: VariantDraft[] }>();
-  const undo = last && last.after === variants ? last : undefined;
+  // The last change that took something away, to undo until the next one like it.
+  const [last, setLast] = useState<{ text: string; before: Options; prices: boolean }>();
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const total = useRef<HTMLHeadingElement>(null);
 
-  /** Other variants, or another number of them: errors by place no longer fit. */
-  function change(next: Options, text?: string) {
+  /**
+   * Other variants, or another number of them: errors by place no longer fit. With
+   * `text` it can be undone. The pressed button may be gone, so focus moves on.
+   */
+  function change(next: Options, text?: string, prices = false) {
     set(next);
     setProblems({});
     clearErrors((path) => path.startsWith("variants") || path.startsWith("optionNames"));
-    setLast(text ? { text, before: { optionNames, variants }, after: next.variants } : undefined);
+    setLast(text ? { text, before: { optionNames, variants }, prices } : undefined);
+    if (text) requestAnimationFrame(() => undoButton.current?.focus());
   }
+
+  /** Brings back what went. What was typed since then stays. */
+  function undo({ before, prices }: NonNullable<typeof last>) {
+    change({
+      optionNames:
+        optionNames.length === before.optionNames.length ? optionNames : before.optionNames,
+      variants: before.variants.map((was) => {
+        const now = variants.find((variant) => variant.key === was.key);
+        return now ? { ...now, values: was.values, price: prices ? was.price : now.price } : was;
+      }),
+    });
+    focusTotal();
+  }
+  const focusTotal = () => requestAnimationFrame(() => total.current?.focus());
 
   /** One variant's fields: what they hold, their errors and notes, and how to change them. */
   const accessTo = (variant: VariantDraft, index: number): VariantAccess => ({
@@ -91,19 +111,26 @@ export function ProductVariants({
     },
   });
 
-  function addValues(index: number, values: string[]) {
+  /** Returns the values that were refused, except those that are there already. */
+  function addValues(index: number, values: string[]): string[] {
     let next = variants;
+    const reasons: string[] = [];
     const refused: string[] = [];
     for (const value of values) {
-      const result =
+      const result: ReturnType<typeof addValue> =
         value.length > maxValueLength
           ? { variants: next, problem: `Use ${maxValueLength} characters or fewer for a value.` }
           : addValue(next, index, value);
       next = result.variants;
-      if (result.problem) refused.push(result.problem);
+      if (result.problem) reasons.push(result.problem);
+      if (result.problem && !result.duplicate) refused.push(value);
     }
     if (next !== variants) change({ optionNames, variants: next });
-    setProblems({ [index]: refused[0] });
+    const others = reasons.length - 1;
+    setProblems({
+      [index]: others > 0 ? `${reasons[0]} ${others} more not added.` : reasons[0],
+    });
+    return refused;
   }
 
   function rename(index: number, from: string, to: string) {
@@ -115,7 +142,7 @@ export function ProductVariants({
   /** Says how many combinations went, when some did. */
   function takeAway(next: Options, what: string) {
     const gone = variants.length - next.variants.length;
-    change(next, gone > 0 ? `${what} removed, with ${count(gone)}.` : undefined);
+    change(next, gone > 0 ? `${what} removed, with ${count(gone)}.` : `${what} removed.`);
   }
 
   function removeOption(index: number) {
@@ -268,11 +295,11 @@ export function ProductVariants({
         </Button>
       ) : null}
 
-      <div role="status" className={undo ? "rounded-md bg-muted px-4 py-3" : "sr-only"}>
-        {undo ? (
+      <div role="status" className={last ? "rounded-md bg-muted px-4 py-3" : "sr-only"}>
+        {last ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-body wrap-anywhere text-text">{undo.text}</p>
-            <Button variant="secondary" onClick={() => change(undo.before)}>
+            <p className="text-body wrap-anywhere text-text">{last.text}</p>
+            <Button variant="secondary" ref={undoButton} onClick={() => undo(last)}>
               Undo
             </Button>
           </div>
@@ -282,7 +309,12 @@ export function ProductVariants({
       {hasOptions ? (
         <div className="flex flex-col gap-3">
           <div className="flex min-h-touch flex-wrap items-center justify-between gap-3 sm:min-h-10">
-            <h4 className="text-body font-semibold text-text" aria-live="polite">
+            <h4
+              ref={total}
+              tabIndex={-1}
+              className="text-body font-semibold text-text"
+              aria-live="polite"
+            >
               {count(variants.length)}
             </h4>
             {samePrice ? (
@@ -295,6 +327,7 @@ export function ProductVariants({
                       variants: variants.map((variant) => ({ ...variant, price: firstPrice! })),
                     },
                     `Every combination now costs ${samePrice}.`,
+                    true,
                   )
                 }
               >
@@ -339,6 +372,11 @@ export function ProductVariants({
               ))}
             </ol>
           </div>
+          <p className="text-small text-text-secondary">
+            {priceLists.length > 0
+              ? "More has the barcode, low stock level and price lists."
+              : "More has the barcode and low stock level."}
+          </p>
           {leftOut > 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-small text-text-secondary">
@@ -346,7 +384,10 @@ export function ProductVariants({
               </p>
               <Button
                 variant="secondary"
-                onClick={() => change({ optionNames, variants: addLeftOut(variants) })}
+                onClick={() => {
+                  change({ optionNames, variants: addLeftOut(variants) });
+                  focusTotal();
+                }}
               >
                 <Plus aria-hidden strokeWidth={1.5} />
                 {leftOut === 1 ? "Add it" : "Add them"}
@@ -476,6 +517,8 @@ function Row({
   // What needs a look is never left behind More.
   const hidden = ["barcode", "low", ...priceLists.map((list) => `prices.${list.id}`)];
   const needed = error(paths.low) || hidden.some((path) => note(path) || error(path));
+  // Stays open while the person corrects it.
+  if (needed && !asked) setAsked(true);
   const open = asked || Boolean(needed);
   const label = "sm:sr-only";
   // After joining two versions of a product a variant can miss a value the others have.
@@ -493,11 +536,13 @@ function Row({
             {title}
           </span>
           <Button
-            variant="ghost"
+            variant="ghost-brand"
             aria-expanded={open}
             aria-label={`${open ? "Less" : "More"} for ${title}`}
-            disabled={Boolean(needed)}
-            className="justify-self-end sm:order-last sm:col-span-2"
+            className={cn(
+              "justify-self-end sm:order-last sm:col-span-2",
+              needed ? "invisible" : null,
+            )}
             onClick={() => setAsked(!open)}
           >
             {open ? "Less" : "More"}
@@ -567,7 +612,7 @@ function Row({
               <ListPrices {...access} lists={priceLists} unit={unit} />
             ) : null}
             {onRemove ? (
-              <Button variant="ghost" className="self-start text-danger" onClick={onRemove}>
+              <Button variant="ghost-danger" className="self-start" onClick={onRemove}>
                 <Trash2 aria-hidden strokeWidth={1.5} />
                 Remove this combination
               </Button>
