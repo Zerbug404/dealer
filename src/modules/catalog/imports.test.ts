@@ -1,7 +1,10 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { withBusiness } from "@/lib/tenancy";
 import { admin, createBusiness } from "@/test/tenancy";
 import { previewImportAction } from "./import-actions";
+import { importBatchInput } from "./import-input";
+import { planImportBatch } from "./imports";
 import { autoMap, checkImport, importBatches, type Sheet } from "./import-rules";
 import { categories, products, productVariants } from "./schema";
 
@@ -235,6 +238,23 @@ describe("import preview", () => {
         },
       ],
     });
+  });
+
+  it("gives the file's unit to new products only", async () => {
+    const seller = await createBusiness();
+    await seed(seller);
+    const batch = batchFor([
+      ["USB-C cable", "CAB-1", "", "", "1190", "", "", ""],
+      ["Soap", "SOAP-1", "", "", "2000", "", "", ""],
+    ]);
+    const { writes, rows } = await withBusiness(seller.businessId, seller.userId, (context) =>
+      planImportBatch(context, importBatchInput.parse({ ...batch, newProductUnit: "box" })),
+    );
+    expect(rows.map((row) => row.outcome)).toEqual(["unchanged", "new"]);
+    expect(writes.map((write) => write.changes.unit)).toEqual([undefined, "box"]);
+    session.userId = seller.userId;
+    const unsafe = { ...batch, newProductUnit: "x".repeat(21) };
+    expect(await previewImportAction(seller.slug, unsafe)).toMatchObject({ ok: false });
   });
 
   it("handles option names that exist on every object", async () => {

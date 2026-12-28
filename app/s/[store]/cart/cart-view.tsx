@@ -19,7 +19,8 @@ import {
   setLine,
   type QuantityChange,
 } from "@/modules/storefront/cart-store";
-import { minimumOrderLabel, packSizeLabel, stockStatusLabels } from "@/modules/storefront/rules";
+import { orderSizes, quantityLabel } from "@/modules/storefront/price-lines";
+import { stockStatusLabels } from "@/modules/storefront/rules";
 import { useCart } from "@/modules/storefront/use-cart";
 import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
@@ -236,7 +237,7 @@ export function CartView({
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <section aria-labelledby="cart-lines" className="flex flex-col gap-3 lg:col-span-2">
           <h3 id="cart-lines" className="sr-only">
-            Items
+            Products
           </h3>
           {cart.label ? (
             <p className="flex flex-wrap items-center gap-2 text-body text-text-secondary">
@@ -289,8 +290,8 @@ function CartLineRow({
 }) {
   const name = lineName(line);
   const image = productImageUrl(line.image);
-  const rules = [minimumOrderLabel(line.minOrderQty, line.unit), packSizeLabel(line.packSize)]
-    .filter(Boolean)
+  const sizes = orderSizes(line)
+    .map((size) => size.label)
     .join(" · ");
   return (
     <article className="flex gap-3 rounded-lg border border-border bg-surface p-3 sm:gap-4 sm:p-4">
@@ -317,7 +318,7 @@ function CartLineRow({
             {line.variantLabel ? (
               <p className="text-small text-text-secondary">{line.variantLabel}</p>
             ) : null}
-            {rules ? <p className="text-small text-text-secondary">{rules}</p> : null}
+            {sizes ? <p className="text-small text-text-secondary">{sizes}</p> : null}
             {line.stock === "low_stock" ? (
               <Badge tone="warning" className="self-start">
                 {stockStatusLabels.low_stock}
@@ -346,7 +347,7 @@ function CartLineRow({
           <div className="flex flex-col tabular-nums sm:items-end">
             <p className="text-body-lg font-semibold text-text">{formatMoney(line.lineTotal)}</p>
             <p className="text-small text-text-secondary">
-              {formatMoney(line.unitPrice)} each
+              {quantityLabel(line, line.quantity)} × {formatMoney(line.unitPrice)}
               {line.strikeRetail ? (
                 <>
                   {" "}

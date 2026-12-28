@@ -7,7 +7,16 @@ import postgres from "postgres";
  */
 export async function seedProducts(
   slug: string,
-  products: { name: string; sku: string; price: number; stock?: number | null; hidden?: boolean }[],
+  products: {
+    name: string;
+    sku: string;
+    price: number;
+    stock?: number | null;
+    hidden?: boolean;
+    unit?: string;
+    minOrderQty?: number;
+    packSize?: number;
+  }[],
 ) {
   const url = process.env.DATABASE_ADMIN_URL;
   if (!url) throw new Error("DATABASE_ADMIN_URL must be set to seed products.");
@@ -17,8 +26,9 @@ export async function seedProducts(
     if (!business) throw new Error(`No business ${slug}`);
     for (const [index, product] of products.entries()) {
       const [row] = await sql<{ id: string }[]>`
-        insert into products (business_id, name, status, created_at)
+        insert into products (business_id, name, status, unit, min_order_qty, pack_size, created_at)
         values (${business.id}, ${product.name}, ${product.hidden ? "hidden" : "active"},
+          ${product.unit ?? "piece"}, ${product.minOrderQty ?? 1}, ${product.packSize ?? 1},
           now() - make_interval(secs => ${index}))
         returning id`;
       await sql`
@@ -231,6 +241,19 @@ export async function setOrderRule(
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
     await sql`update products set min_order_qty = ${rule.minOrderQty}, pack_size = ${rule.packSize}
+      where name = ${name} and business_id = (select id from businesses where slug = ${slug})`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Changes what a product is sold by, as its seller would while a buyer checks out. */
+export async function setUnit(slug: string, name: string, unit: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change products.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update products set unit = ${unit}
       where name = ${name} and business_id = (select id from businesses where slug = ${slug})`;
   } finally {
     await sql.end();

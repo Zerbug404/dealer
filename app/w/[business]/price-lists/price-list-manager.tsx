@@ -376,7 +376,7 @@ export function PriceListManager({ slug, lists }: { slug: string; lists: PriceLi
     <Page>
       <PageHeader
         title="Price lists"
-        description="Offer your products at different prices to different kinds of buyer. Guests always see Retail."
+        description="Offer your products at different prices to different kinds of buyer. Guests always see Retail. Every list price is for the same unit as the product’s Retail price."
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus aria-hidden strokeWidth={1.5} />

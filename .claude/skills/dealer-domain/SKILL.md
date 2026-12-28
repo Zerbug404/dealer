@@ -24,11 +24,11 @@ Read `docs/glossary.md` first and use its terms in code, tests and UI copy.
 ## Orders
 
 - Checkout creates the order first (`pending`, 32-byte random `token`, number from `next_order_no`), then the client opens `https://wa.me/<seller number>?text=<encoded message>`.
-- Message to seller: `Hello {store}, I'd like to place order {number}: {items}, total {total}. Order details: {link}`, where `{items}` reads "1 item" or "3 items" (a count of order lines). Business can edit the template; number, items, total and link are always present.
+- Message to seller: `Hello {store}, I'd like to place order {number}: {items}, total {total}. Order details: {link}`, where `{items}` reads "1 product, 10 pieces", or only "3 products" when the lines have different units. Business can edit the template; number, items, total and link are always present.
 - Transitions (implement in `src/modules/orders/rules.ts`): pending -> confirmed | declined; confirmed -> completed | cancelled. Nothing else.
 - Only pending orders can be edited (quantities, remove lines, one discount). Every change writes `order_activity`.
 - Declining or cancelling needs a reason, shown on the buyer's order page.
-- Lines copy product name, variant label, SKU, unit price; the order copies price list name.
+- Lines copy product name, variant label, SKU, unit, unit price; the order copies price list name.
 - Minimum order quantity and pack size are enforced in the cart and again on the server.
 
 ## Bills

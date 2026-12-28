@@ -255,6 +255,55 @@ describe("a submission id", () => {
   });
 });
 
+describe("the unit the buyer reviewed", () => {
+  const reviewed = (s: Store, unit: string) => s.lines.map((line) => ({ ...line, unit }));
+  const setUnit = (s: Store, unit: string) =>
+    admin().execute(sql`update products set unit = ${unit} where id = ${s.productId}`);
+  const savedUnits = (s: Store) =>
+    admin().execute(sql`select unit from order_items where business_id = ${s.businessId}`);
+
+  it("is saved, and a changed one stops the order until the buyer reviews it", async () => {
+    const s = await store();
+    await setUnit(s, "box");
+    const id = randomUUID();
+    expect(await send(s, id, { lines: reviewed(s, "piece") })).toEqual({ outcome: "unit" });
+    expect(await counts(s.businessId)).toMatchObject({ orders: 0, next: 1 });
+    expect((await send(s, id, { lines: reviewed(s, "box") })).outcome).toBe("created");
+    expect(await savedUnits(s)).toEqual([{ unit: "box" }]);
+    // The product changing later alters nothing, and the same send still finds its order.
+    await setUnit(s, "carton");
+    expect(await savedUnits(s)).toEqual([{ unit: "box" }]);
+    const again = await find(s, id, { lines: reviewed(s, "box") });
+    expect(again).toMatchObject({ outcome: "saved", same: true });
+    expect(await find(s, id, { lines: reviewed(s, "carton") })).toMatchObject({ same: false });
+    expect(await find(s, id)).toMatchObject({ same: true });
+  });
+
+  it("must be text", async () => {
+    const s = await store();
+    await expectDatabaseError(
+      withGuest(({ tx }) =>
+        tx.execute(sql`select * from app.submit_order(${s.slug}, null, ${randomUUID()}::uuid,
+          ${JSON.stringify([{ ...s.lines[0], unit: 5 }])}::jsonb,
+          ${JSON.stringify(details)}::jsonb, 200000::bigint)`),
+      ),
+      /./,
+    );
+    expect(await counts(s.businessId)).toMatchObject({ orders: 0 });
+  });
+
+  it("cannot be changed by the app, even in the seller's own order", async () => {
+    const s = await store();
+    await send(s, randomUUID());
+    await expectDatabaseError(
+      withBusiness(s.businessId, s.userId, ({ tx }) =>
+        tx.execute(sql`update order_items set unit = 'box' where business_id = ${s.businessId}`),
+      ),
+      /permission denied/,
+    );
+  });
+});
+
 it("the app from before the release still saves orders", async () => {
   const s = await store();
   const before = () =>

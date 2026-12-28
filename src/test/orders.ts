@@ -11,7 +11,18 @@ export type Business = Awaited<ReturnType<typeof createBusiness>>;
 /** An order of 2 lamps (Rs 1,000) and 12 bulbs (Rs 3.33), confirmed unless said otherwise. */
 export async function order(
   business: Business,
-  { status = "confirmed", deliveryFee = 0, discount = 0 } = {},
+  {
+    status = "confirmed",
+    deliveryFee = 0,
+    discount = 0,
+    units = [null, null],
+  }: {
+    status?: string;
+    deliveryFee?: number;
+    discount?: number;
+    /** What the lamps and the bulbs were counted in; null as on orders from before 0031. */
+    units?: [string | null, string | null];
+  } = {},
 ): Promise<{ id: string; token: string }> {
   const id = randomUUID();
   const token = randomBytes(32).toString("base64url");
@@ -32,9 +43,9 @@ export async function order(
           'Test business', 'Retail', 'Retail', ${subtotal}, ${deliveryFee}, ${discount},
           ${subtotal + deliveryFee - discount}, 'LKR', ${randomUUID()})`);
       await tx.execute(sql`insert into order_items (business_id, order_id, product_name,
-          variant_label, sku, unit_price, quantity, line_total, position)
-        values (${business.businessId}, ${id}, 'Lamp', 'Size L', 'LMP-1', 100000, 2, 200000, 1),
-          (${business.businessId}, ${id}, 'Bulb', '', 'BLB-1', 333, 12, 3996, 2)`);
+          variant_label, sku, unit_price, quantity, line_total, position, unit)
+        values (${business.businessId}, ${id}, 'Lamp', 'Size L', 'LMP-1', 100000, 2, 200000, 1, ${units[0]}),
+          (${business.businessId}, ${id}, 'Bulb', '', 'BLB-1', 333, 12, 3996, 2, ${units[1]})`);
     });
   } finally {
     await client.end();

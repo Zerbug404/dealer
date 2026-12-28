@@ -201,6 +201,7 @@ describe("opening an order link", () => {
           productName: "Desk lamp",
           variantLabel: "",
           quantity: 2,
+          unit: "piece",
           unitPrice: null,
           lineTotal: null,
         },

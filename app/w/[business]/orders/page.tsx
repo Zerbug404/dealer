@@ -275,7 +275,7 @@ function OrderTable({
           <Th>Order</Th>
           <Th>Customer</Th>
           <Th>Placed</Th>
-          <Th numeric>Items</Th>
+          <Th numeric>Products</Th>
           <Th numeric>Total</Th>
           <Th>Status</Th>
         </TableHead>

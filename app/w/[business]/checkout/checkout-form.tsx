@@ -34,7 +34,7 @@ type Props = {
 /** The required message parts, with the names owners read. */
 const partNames: Record<(typeof messageParts)[number], string> = {
   "{number}": "Order number",
-  "{items}": "Item count",
+  "{items}": "Products",
   "{total}": "Total",
   "{link}": "Order link",
 };
@@ -81,7 +81,7 @@ export function CheckoutForm({ slug, storeName, defaultPrefix, initial }: Props)
   const example = {
     store: storeName,
     number: formatOrderNumber(shownPrefix, 42),
-    items: 3,
+    items: "3 products",
     total: 12_990_00,
     link: "https://www.dealer.lk/o/…",
   };
