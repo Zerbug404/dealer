@@ -9,7 +9,7 @@ import { Button, buttonClasses } from "@/ui/button";
 import { addProblemText } from "@/modules/storefront/cart-store";
 import { useStoreCart, type AddResult } from "./store-cart";
 
-const squareButton = "relative z-10 size-touch shrink-0 px-0";
+const squareButton = "relative z-10 ml-auto size-touch shrink-0 px-0";
 
 /**
  * The card's cart button: adds a product with one variant at its smallest quantity,

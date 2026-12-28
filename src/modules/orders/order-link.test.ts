@@ -97,6 +97,7 @@ describe("openOrder", () => {
           productName: "Desk lamp",
           variantLabel: "",
           quantity: 2,
+          unit: "piece",
           unitPrice: 100000,
           lineTotal: 200000,
         },

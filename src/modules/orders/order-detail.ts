@@ -27,6 +27,8 @@ export type OrderLine = {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  /** What the quantity counts; null for an order from before units were kept. */
+  unit: string | null;
   /** The product's current minimum order and pack size, for a changed quantity. */
   minOrderQty: number;
   packSize: number;
@@ -123,6 +125,7 @@ async function readLines(tx: Transaction, businessId: string, orderId: string) {
       unitPrice: orderItems.unitPrice,
       quantity: orderItems.quantity,
       lineTotal: orderItems.lineTotal,
+      unit: orderItems.unit,
     })
     .from(orderItems)
     .where(and(eq(orderItems.businessId, businessId), eq(orderItems.orderId, orderId)))
@@ -132,11 +135,17 @@ async function readLines(tx: Transaction, businessId: string, orderId: string) {
     businessId,
     rows.flatMap((row) => (row.variantId ? [row.variantId] : [])),
   );
-  // A line whose product is gone accepts any whole quantity.
-  return rows.map(({ variantId, ...line }) => ({
-    ...line,
-    ...((variantId && rules.get(variantId)) || { minOrderQty: 1, packSize: 1 }),
-  }));
+  return rows.map(({ variantId, ...line }) => {
+    const rule = variantId ? rules.get(variantId) : undefined;
+    // A line accepts any whole quantity when its product is gone, or is now sold by another
+    // unit: a minimum of 10 pieces says nothing about 10 boxes.
+    const applies = rule && (line.unit === null || line.unit === rule.unit);
+    return {
+      ...line,
+      minOrderQty: applies ? rule.minOrderQty : 1,
+      packSize: applies ? rule.packSize : 1,
+    };
+  });
 }
 
 /** The order with its lines and activity, or null when it is not this business's. */

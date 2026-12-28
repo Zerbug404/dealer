@@ -7,7 +7,12 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "@/lib/db";
 import { withGuest, withUser } from "@/lib/tenancy";
 
-export type OrderLine = { variantId: string; quantity: number };
+export type OrderLine = {
+  variantId: string;
+  quantity: number;
+  /** The unit the buyer reviewed; the order is refused when the product now has another. */
+  unit?: string;
+};
 
 export type OrderDetails = {
   name: string;
@@ -20,7 +25,7 @@ export type OrderDetails = {
 };
 
 export type SubmitRefusal =
-  "changed" | "unavailable" | "quantity" | "method" | "limited" | "refused";
+  "changed" | "unavailable" | "unit" | "quantity" | "method" | "limited" | "refused";
 
 type SavedOrder = {
   orderId: string;
@@ -66,6 +71,7 @@ type Row = {
 const refusals: readonly string[] = [
   "changed",
   "unavailable",
+  "unit",
   "quantity",
   "method",
   "limited",

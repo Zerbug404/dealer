@@ -50,7 +50,8 @@ test("the order message keeps its line breaks and shows WhatsApp formatting", as
     .locator("xpath=following-sibling::p");
   await expect(preview.locator("strong")).toHaveText("ORDER SUMMARY");
   // innerText follows the line breaks as they are drawn.
-  const drawn = /^Hello Message Traders,\n\nORDER SUMMARY\nReference: .+\nItems: 3 items\nTotal: /;
+  const drawn =
+    /^Hello Message Traders,\n\nORDER SUMMARY\nReference: .+\nItems: 3 products\nTotal: /;
   expect(await preview.innerText()).toMatch(drawn);
   await expectAccessible(page);
 

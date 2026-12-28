@@ -64,7 +64,7 @@ async function placeOrder(
   await page.getByRole("button", { name: "Add Desk lamp to cart" }).click();
   await page
     .getByRole("banner")
-    .getByRole("link", { name: /^Cart, 1 item/ })
+    .getByRole("link", { name: /^Cart, 1 product/ })
     .click();
   await page.getByRole("link", { name: "Check out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your details" })).toBeVisible();
@@ -133,7 +133,7 @@ for (const [label, viewport] of [
     for (const body of await Promise.all(received)) {
       // "Wholesaler" is the store's business type, so the list name is matched as a word.
       expect(body).not.toMatch(/\bWholesale\b/);
-      expect(body).not.toMatch(/\b80000\b|Rs 800\b/);
+      expect(body).not.toMatch(/\b80000\b|Rs\s800\b/);
     }
     await guestContext.close();
 

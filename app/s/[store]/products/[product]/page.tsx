@@ -6,12 +6,8 @@ import { formatMoney } from "@/lib/money";
 import { siteOrigin } from "@/lib/site-origin";
 import { productImageUrl } from "@/lib/storage";
 import { storePath } from "@/lib/store-path";
-import {
-  minimumOrderLabel,
-  packSizeLabel,
-  storeProductSearch,
-  whatsappShareLink,
-} from "@/modules/storefront/rules";
+import { perUnit } from "@/modules/storefront/price-lines";
+import { storeProductSearch, whatsappShareLink } from "@/modules/storefront/rules";
 import { loadStoreBuyer } from "@/modules/storefront/buyer";
 import {
   loadStore,
@@ -30,10 +26,10 @@ import { VariantPicker } from "./variant-picker";
 
 type Params = PageProps<"/s/[store]/products/[product]">["params"];
 
-/** Retail price only: the lowest, with "From" when variants differ. */
+/** Retail price only, for one unit: the lowest, with "From" when variants differ. */
 function priceText(product: StorefrontProduct): string {
   const prices = product.variants.map((variant) => variant.retailPrice);
-  const lowest = formatMoney(Math.min(...prices));
+  const lowest = `${formatMoney(Math.min(...prices))} ${perUnit(product.unit)}`;
   return Math.max(...prices) > Math.min(...prices) ? `From ${lowest}` : lowest;
 }
 
@@ -86,10 +82,6 @@ async function StoreProduct({ params }: { params: Params }) {
   );
   const base = storePath(slug, "/products");
   const link = `${await siteOrigin()}${base}/${product.id}`;
-  const facts = [
-    minimumOrderLabel(product.minOrderQty, product.unit),
-    packSizeLabel(product.packSize),
-  ].filter((fact): fact is string => fact !== null);
   const urls = product.images
     .map((path) => productImageUrl(path))
     .filter((url): url is string => url !== null);
@@ -139,8 +131,11 @@ async function StoreProduct({ params }: { params: Params }) {
           <VariantPicker
             productId={product.id}
             productName={product.name}
-            rule={{ minOrderQty: product.minOrderQty, packSize: product.packSize }}
-            facts={facts}
+            rule={{
+              unit: product.unit,
+              minOrderQty: product.minOrderQty,
+              packSize: product.packSize,
+            }}
             optionNames={product.optionNames}
             variants={product.variants}
             trade={trade}

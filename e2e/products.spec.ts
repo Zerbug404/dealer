@@ -74,10 +74,10 @@ test("a product is added with variants, edited and deleted", async ({ page, cont
   await panel.getByLabel("This product has options").check();
   await panel.getByLabel("Option 1").fill("Size");
   await panel.getByLabel("Size", { exact: true }).fill("S");
-  await panel.getByLabel("Retail price (Rs)").fill("1,500");
+  await panel.getByLabel("Price for one piece (Rs)").fill("1,500");
   await panel.getByRole("button", { name: "Add variant" }).click();
   await panel.getByLabel("Size", { exact: true }).nth(1).fill("M");
-  await panel.getByLabel("Retail price (Rs)").nth(1).fill("1650.50");
+  await panel.getByLabel("Price for one piece (Rs)").nth(1).fill("1650.50");
   await panel.getByLabel("Stock", { exact: true }).nth(1).fill("3");
   await expectAccessible(page);
   await panel.getByRole("button", { name: "Add product" }).click();

@@ -110,6 +110,8 @@ export const orderItems = pgTable(
     unitPrice: bigint("unit_price", { mode: "number" }).notNull(),
     quantity: integer("quantity").notNull(),
     lineTotal: bigint("line_total", { mode: "number" }).notNull(),
+    /** Copied from the product; null for orders from before units were kept. */
+    unit: text("unit"),
     position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

@@ -3,10 +3,8 @@
 import {
   Check,
   ClipboardList,
-  ChevronDown,
   ChevronsUpDown,
   House,
-  Menu,
   Package,
   Plus,
   ShoppingBag,
@@ -14,12 +12,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Role } from "@/modules/accounts/schema";
 import { signOut } from "@/modules/accounts/auth-actions";
+import { AppFrame, SidebarColumn } from "@/ui/app-frame";
 import { Avatar } from "@/ui/avatar";
-import { BottomBar, BottomBarButton, BottomBarLink } from "@/ui/bottom-bar";
-import { Dialog, DialogTrigger, NavPanelContent } from "@/ui/dialog";
+import { BottomBarLink } from "@/ui/bottom-bar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,16 +26,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
-import { Logo } from "@/ui/logo";
 import { SidebarNav } from "@/ui/sidebar-nav";
+import { UserMenu, type MenuUser } from "@/ui/user-menu";
 import type { WaitingItem } from "@/lib/needs-action";
-import { ToastProvider } from "@/ui/toast";
 import { NotificationBell } from "./notification-bell";
 import { pendingLabel, workspaceMenu } from "./workspace-menu";
 import { WorkspaceSearch } from "./workspace-search";
 
 export type ShellProps = {
-  user: { name: string; email: string | null; avatarUrl: string | null };
+  user: MenuUser;
   role: Role;
   business: {
     slug: string;
@@ -129,53 +126,14 @@ function SidebarContents({
     helpEmail,
   });
   return (
-    <div className="flex min-h-full flex-col gap-6 px-4 py-5">
-      <span className="flex h-touch items-center px-2 pr-12 text-text-on-brand lg:pr-2">
-        <Logo />
-      </span>
+    <SidebarColumn>
       <BusinessSwitcher business={business} businesses={businesses} onNavigate={onNavigate} />
       <SidebarNav label="Workspace" {...menu} onNavigate={onNavigate} />
-    </div>
+    </SidebarColumn>
   );
 }
 
-function UserMenu({ user, role }: Pick<ShellProps, "user" | "role">) {
-  const signOutForm = useRef<HTMLFormElement>(null);
-  return (
-    <>
-      <form ref={signOutForm} action={signOut} hidden />
-      <DropdownMenu>
-        <DropdownMenuTrigger className="flex min-h-touch items-center gap-3 rounded-md px-2 transition-colors hover:bg-muted">
-          <span aria-hidden className="contents">
-            <Avatar name={user.name} src={user.avatarUrl} size="sm" />
-          </span>
-          <span className="sr-only">Account menu: </span>
-          {/* On phones only the avatar shows; the name and role are still read out. */}
-          <span className="sr-only min-w-0 flex-col text-left sm:not-sr-only sm:flex">
-            <span className="max-w-48 truncate text-body font-medium text-text">{user.name}</span>
-            <span className="text-small text-text-secondary">{roleLabels[role]}</span>
-          </span>
-          <ChevronDown aria-hidden className="size-5 text-text-secondary" strokeWidth={1.5} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuLabel className="max-w-64 truncate">{user.email}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link href="/account/purchases">Your purchases</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => signOutForm.current?.requestSubmit()}>
-            Sign out
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
-  );
-}
-
-/**
- * Workspace frame: dark sidebar on desktop, a bottom bar with a slide-over
- * menu on phones, and a top bar.
- */
+/** The seller's area: its menu, search, notifications and account menu in the shared frame. */
 export function WorkspaceShell({
   user,
   role,
@@ -189,96 +147,77 @@ export function WorkspaceShell({
 }: ShellProps) {
   const pathname = usePathname();
   const base = `/w/${business.slug}`;
-  const [menuOpen, setMenuOpen] = useState(false);
-  const close = () => setMenuOpen(false);
-  // Every other page is reached through More, so it shows where you are.
   const inBar = business.sells
     ? pathname === base ||
       pathname.startsWith(`${base}/products`) ||
       pathname.startsWith(`${base}/orders`)
     : pathname.startsWith(`${base}/purchases`) || pathname.startsWith(`${base}/team`);
   return (
-    <div className="flex flex-1">
-      <aside className="hidden w-sidebar shrink-0 lg:block print:hidden">
-        <div className="fixed inset-y-0 left-0 w-sidebar overflow-y-auto bg-brand-900">
-          <SidebarContents
-            business={business}
-            businesses={businesses}
-            role={role}
-            openTradeRequests={openTradeRequests}
-            pendingOrders={pendingOrders}
-            helpEmail={helpEmail}
+    <AppFrame
+      title={business.name}
+      inBar={inBar}
+      sidebar={(onNavigate) => (
+        <SidebarContents
+          business={business}
+          businesses={businesses}
+          role={role}
+          openTradeRequests={openTradeRequests}
+          pendingOrders={pendingOrders}
+          helpEmail={helpEmail}
+          onNavigate={onNavigate}
+        />
+      )}
+      topBar={
+        <>
+          {business.sells ? <WorkspaceSearch slug={business.slug} /> : null}
+          <span aria-hidden className="hidden flex-1 lg:block" />
+          {business.sells ? <NotificationBell items={waiting} /> : null}
+          <UserMenu
+            user={user}
+            role={roleLabels[role]}
+            links={[{ href: "/account/purchases", label: "Your purchases" }]}
+            signOut={signOut}
           />
-        </div>
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-surface px-4 lg:px-6 print:hidden">
-          <span className="min-w-0 flex-1 truncate text-body font-semibold text-text lg:hidden">
-            {business.name}
-          </span>
-          <div className="ml-auto flex items-center gap-1 lg:ml-0 lg:flex-1">
-            {business.sells ? <WorkspaceSearch slug={business.slug} /> : null}
-            <span aria-hidden className="hidden flex-1 lg:block" />
-            {business.sells ? <NotificationBell items={waiting} /> : null}
-            <UserMenu user={user} role={role} />
-          </div>
-        </header>
-        <main className="mx-auto w-full max-w-content flex-1 px-4 py-6 lg:px-6 lg:py-8 print:max-w-none print:p-0">
-          <ToastProvider aboveBar>{children}</ToastProvider>
-        </main>
-        <BottomBar label="Main">
-          {business.sells ? (
-            <>
-              <BottomBarLink href={base} icon={House} label="Overview" active={pathname === base} />
-              <BottomBarLink
-                href={`${base}/products`}
-                icon={Package}
-                label="Products"
-                active={pathname.startsWith(`${base}/products`)}
-              />
-              <BottomBarLink
-                href={`${base}/orders`}
-                icon={ClipboardList}
-                label="Orders"
-                count={pendingOrders}
-                countLabel={pendingLabel(pendingOrders)}
-                active={pathname.startsWith(`${base}/orders`)}
-              />
-            </>
-          ) : (
-            <>
-              <BottomBarLink
-                href={`${base}/purchases`}
-                icon={ShoppingBag}
-                label="Purchases"
-                active={pathname.startsWith(`${base}/purchases`)}
-              />
-              <BottomBarLink
-                href={`${base}/team`}
-                icon={Users}
-                label="Team"
-                active={pathname.startsWith(`${base}/team`)}
-              />
-            </>
-          )}
-          <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-            <DialogTrigger asChild>
-              <BottomBarButton icon={Menu} label="More" active={!inBar} />
-            </DialogTrigger>
-            <NavPanelContent title="Menu">
-              <SidebarContents
-                business={business}
-                businesses={businesses}
-                role={role}
-                openTradeRequests={openTradeRequests}
-                pendingOrders={pendingOrders}
-                helpEmail={helpEmail}
-                onNavigate={close}
-              />
-            </NavPanelContent>
-          </Dialog>
-        </BottomBar>
-      </div>
-    </div>
+        </>
+      }
+      bar={
+        business.sells ? (
+          <>
+            <BottomBarLink href={base} icon={House} label="Overview" active={pathname === base} />
+            <BottomBarLink
+              href={`${base}/products`}
+              icon={Package}
+              label="Products"
+              active={pathname.startsWith(`${base}/products`)}
+            />
+            <BottomBarLink
+              href={`${base}/orders`}
+              icon={ClipboardList}
+              label="Orders"
+              count={pendingOrders}
+              countLabel={pendingLabel(pendingOrders)}
+              active={pathname.startsWith(`${base}/orders`)}
+            />
+          </>
+        ) : (
+          <>
+            <BottomBarLink
+              href={`${base}/purchases`}
+              icon={ShoppingBag}
+              label="Purchases"
+              active={pathname.startsWith(`${base}/purchases`)}
+            />
+            <BottomBarLink
+              href={`${base}/team`}
+              icon={Users}
+              label="Team"
+              active={pathname.startsWith(`${base}/team`)}
+            />
+          </>
+        )
+      }
+    >
+      {children}
+    </AppFrame>
   );
 }

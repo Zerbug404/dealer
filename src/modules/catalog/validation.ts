@@ -63,6 +63,13 @@ export const variantInput = z.object({
     .optional(),
 });
 
+// Control characters (Postgres cannot store NUL) and bidirectional overrides,
+// which can make a name display as something else.
+const unsafe = /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/;
+
+/** Whether a line of text shows as what it holds. */
+export const displaysAsTyped = (text: string) => !unsafe.test(text);
+
 export const productInput = z
   .object({
     name: z
@@ -78,7 +85,9 @@ export const productInput = z
       .string()
       .trim()
       .min(1, "Enter a unit, such as piece.")
-      .max(20, "Use 20 characters or fewer."),
+      .max(20, "Use 20 characters or fewer.")
+      // It is copied to orders and bills, where nobody can correct it.
+      .refine(displaysAsTyped, "Type the unit again, without hidden characters."),
     packSize: count("pack size"),
     minOrderQty: count("minimum order"),
     status: z.enum(["active", "hidden"]),

@@ -7,9 +7,7 @@ import {
   findVariant,
   isFiltered,
   isOptionAvailable,
-  minimumOrderLabel,
   optionValues,
-  packSizeLabel,
   stockStatus,
   whatsappShareLink,
   parseStoreProductQuery,
@@ -114,13 +112,18 @@ describe("parseStoreProductQuery", () => {
 
 describe("stockStatus", () => {
   it("is null when stock is not tracked", () => {
-    expect(stockStatus({ stockQty: null, lowStockLevel: 5 })).toBeNull();
+    expect(stockStatus({ stockQty: null, lowStockLevel: 5 }, 1)).toBeNull();
   });
   it("is out, low or in stock", () => {
-    expect(stockStatus({ stockQty: 0, lowStockLevel: null })).toBe("out_of_stock");
-    expect(stockStatus({ stockQty: 5, lowStockLevel: 5 })).toBe("low_stock");
-    expect(stockStatus({ stockQty: 6, lowStockLevel: 5 })).toBe("in_stock");
-    expect(stockStatus({ stockQty: 1, lowStockLevel: null })).toBe("in_stock");
+    expect(stockStatus({ stockQty: 0, lowStockLevel: null }, 1)).toBe("out_of_stock");
+    expect(stockStatus({ stockQty: 5, lowStockLevel: 5 }, 1)).toBe("low_stock");
+    expect(stockStatus({ stockQty: 6, lowStockLevel: 5 }, 1)).toBe("in_stock");
+    expect(stockStatus({ stockQty: 1, lowStockLevel: null }, 1)).toBe("in_stock");
+  });
+  it("is low when fewer are left than the smallest order", () => {
+    expect(stockStatus({ stockQty: 11, lowStockLevel: null }, 12)).toBe("low_stock");
+    expect(stockStatus({ stockQty: 12, lowStockLevel: null }, 12)).toBe("in_stock");
+    expect(stockStatus({ stockQty: 0, lowStockLevel: null }, 12)).toBe("out_of_stock");
   });
 });
 
@@ -165,20 +168,6 @@ describe("variant picking", () => {
       Size: "M",
       Colour: "White",
     });
-  });
-});
-
-describe("order labels", () => {
-  it("shows a minimum order only above one, with the unit", () => {
-    expect(minimumOrderLabel(1, "piece")).toBeNull();
-    expect(minimumOrderLabel(10, "piece")).toBe("Minimum order 10 pieces");
-    expect(minimumOrderLabel(1200, "box")).toBe("Minimum order 1,200 boxes");
-    expect(minimumOrderLabel(5, "kg")).toBe("Minimum order 5 kg");
-    expect(minimumOrderLabel(3, "")).toBe("Minimum order 3 pieces");
-  });
-  it("shows a pack size only above one", () => {
-    expect(packSizeLabel(1)).toBeNull();
-    expect(packSizeLabel(12)).toBe("Pack of 12");
   });
 });
 
