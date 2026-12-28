@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { contactEmail } from "@/lib/site";
 import { logoUrl } from "@/lib/storage";
 import { typeAndCity } from "@/modules/accounts/business-types";
 import { Skeleton } from "@/ui/skeleton";
@@ -27,12 +28,14 @@ async function Frame({
         name: business.name,
         subtitle: typeAndCity(business.businessType, business.city),
         sells: business.storeState !== "none",
+        storeOpen: business.storeState === "open",
         logoUrl: logoUrl(business.logoPath),
       }}
       businesses={businesses}
       openTradeRequests={waiting.tradeRequests}
       pendingOrders={waiting.pendingOrders}
       waiting={waiting.items}
+      helpEmail={contactEmail()}
     >
       {children}
     </WorkspaceShell>
