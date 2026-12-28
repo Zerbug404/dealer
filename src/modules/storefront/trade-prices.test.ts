@@ -181,6 +181,53 @@ describe("store pages with trade prices", () => {
     expect(await loadTradeVariantPrices(s.slug, null, [s.desk.variantId])).toBeNull();
   });
 
+  it("search finds the same products for everyone, with the buyer's own prices", async () => {
+    const s = await store();
+    await product(s.businessId, "Tall desk lamp", 8_000);
+    const b = await buyerAt(s);
+    const buyer: StoreBuyer = {
+      userId: b.userId,
+      buyerId: b.businessId,
+      label: "Reseller price",
+      showRetailStrike: true,
+    };
+    const find = async (params: Record<string, string>, as: StoreBuyer | null) => {
+      const page = await loadStoreProducts(s.slug, parseStoreProductQuery(params), as);
+      return { total: page!.total, rows: page!.rows.map((row) => [row.name, row.trade?.low]) };
+    };
+
+    expect(await find({ q: "lamp tall" }, buyer)).toEqual({
+      total: 1,
+      rows: [["Tall desk lamp", 8_000]],
+    });
+    expect(await find({ q: "lamp tall" }, null)).toEqual({
+      total: 1,
+      rows: [["Tall desk lamp", undefined]],
+    });
+    // Desk is Rs 200 for guests and Rs 50 for this buyer, so the order differs.
+    expect((await find({ q: "desk", sort: "price_asc" }, buyer)).rows).toEqual([
+      ["Desk", 5_000],
+      ["Tall desk lamp", 8_000],
+    ]);
+    expect((await find({ q: "desk", sort: "price_desc" }, buyer)).rows).toEqual([
+      ["Tall desk lamp", 8_000],
+      ["Desk", 5_000],
+    ]);
+    expect((await find({ q: "desk", sort: "price_asc" }, null)).rows).toEqual([
+      ["Tall desk lamp", undefined],
+      ["Desk", undefined],
+    ]);
+    expect(await find({ q: "desk", max: "60" }, buyer)).toEqual({
+      total: 1,
+      rows: [["Desk", 5_000]],
+    });
+    expect((await find({ q: "desk", max: "60" }, null)).rows).toEqual([]);
+    expect(await find({ q: "desk", sort: "price_asc", page: "2" }, buyer)).toEqual({
+      total: 2,
+      rows: [],
+    });
+  });
+
   it("gives nothing to a buyer object that is not entitled", async () => {
     const s = await store();
     const stranger = await createBusiness({ name: "Stranger" });
@@ -195,5 +242,9 @@ describe("store pages with trade prices", () => {
     expect(await loadTradeVariantPrices(s.slug, forged, [s.desk.variantId])).toBeNull();
     const page = await loadStoreProducts(s.slug, parseStoreProductQuery({}), forged);
     expect(page!.rows).toEqual([]);
+    for (const params of [{ q: "desk" }, { q: "desk", sort: "price_asc" }]) {
+      const found = await loadStoreProducts(s.slug, parseStoreProductQuery(params), forged);
+      expect(found).toMatchObject({ rows: [], total: 0 });
+    }
   });
 });
