@@ -103,7 +103,8 @@ async function Demos({ searchParams }: Pick<PageProps<"/admin/demos">, "searchPa
         <h1 className="text-title font-semibold text-text">Demos</h1>
         <p className="max-w-prose text-body text-text-secondary">
           Made-up businesses people can try. Each person works in their own copy, which closes after
-          14 days. Demo figures never count in the totals of real businesses.
+          14 days, or when their access ends if that is sooner. Demo figures never count in the
+          totals of real businesses.
         </p>
       </div>
       {canManage ? (
