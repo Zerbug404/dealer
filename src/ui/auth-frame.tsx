@@ -5,7 +5,7 @@ import { displayFont } from "./display-font";
 import { Logo } from "./logo";
 import { LayeredSymbol } from "./symbol";
 
-/** The screens where an account begins: sign in, create a business, join a team. */
+/** The screens where an account begins: sign in, enter a code, create a business, join a team. */
 export function AuthFrame({ children }: { children: ReactNode }) {
   return (
     <div className={`${displayFont.variable} ${styles.frame}`}>

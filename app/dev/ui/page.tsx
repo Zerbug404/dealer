@@ -12,6 +12,7 @@ import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
 import { EmptyState } from "@/ui/empty-state";
 import { Field } from "@/ui/field";
+import { CodeInput } from "@/ui/code-input";
 import { Input, PrefixInput, Textarea } from "@/ui/input";
 import { Logo } from "@/ui/logo";
 import { Select } from "@/ui/select";
@@ -168,6 +169,9 @@ export default function ComponentCatalogue() {
                 <option value="wholesaler">Wholesaler</option>
                 <option value="distributor">Distributor</option>
               </Select>
+            </Field>
+            <Field id="code" label="6-digit code">
+              <CodeInput />
             </Field>
             <Field id="description" label="Description">
               <Textarea />
