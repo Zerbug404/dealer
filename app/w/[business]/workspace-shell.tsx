@@ -1,23 +1,15 @@
 "use client";
 
 import {
-  BadgePercent,
-  Building2,
   Check,
-  ChartColumn,
   ClipboardList,
-  ReceiptText,
   ChevronDown,
   ChevronsUpDown,
-  Handshake,
   House,
   Menu,
   Package,
   Plus,
-  Settings,
   ShoppingBag,
-  ShoppingCart,
-  Store,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -37,10 +29,11 @@ import {
   DropdownMenuTrigger,
 } from "@/ui/dropdown-menu";
 import { Logo } from "@/ui/logo";
-import { SidebarNavLink } from "@/ui/sidebar-nav";
+import { SidebarNav } from "@/ui/sidebar-nav";
 import type { WaitingItem } from "@/lib/needs-action";
 import { ToastProvider } from "@/ui/toast";
 import { NotificationBell } from "./notification-bell";
+import { pendingLabel, workspaceMenu } from "./workspace-menu";
 import { WorkspaceSearch } from "./workspace-search";
 
 export type ShellProps = {
@@ -61,20 +54,18 @@ export type ShellProps = {
   pendingOrders?: number;
   /** What the notification bell lists. */
   waiting: WaitingItem[];
+  /** Where "Help and feedback" writes to. */
+  helpEmail: string | null;
   children: ReactNode;
 };
 
 const roleLabels: Record<Role, string> = { owner: "Owner", staff: "Staff" };
 
-function pendingLabel(count: number): string {
-  return count === 1 ? "1 pending order" : `${count.toLocaleString("en-US")} pending orders`;
-}
-
 function BusinessSwitcher({
   business,
   businesses,
   onNavigate,
-}: Omit<ShellProps, "user" | "role" | "waiting" | "children"> & { onNavigate?: () => void }) {
+}: Pick<ShellProps, "business" | "businesses"> & { onNavigate?: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg border border-brand-700 p-3 text-left transition-colors hover:bg-brand-700 focus-visible:outline-text-on-brand">
@@ -121,155 +112,26 @@ function SidebarContents({
   role,
   openTradeRequests = 0,
   pendingOrders = 0,
+  helpEmail,
   onNavigate,
 }: Omit<ShellProps, "user" | "waiting" | "children"> & { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const base = `/w/${business.slug}`;
+  const menu = workspaceMenu({
+    slug: business.slug,
+    role,
+    sells: business.sells,
+    pathname,
+    pendingOrders,
+    openTradeRequests,
+    helpEmail,
+  });
   return (
-    <div className="flex flex-col gap-6 px-4 py-5">
+    <div className="flex min-h-full flex-col gap-6 px-4 py-5">
       <span className="flex h-touch items-center px-2 pr-12 text-text-on-brand lg:pr-2">
         <Logo />
       </span>
       <BusinessSwitcher business={business} businesses={businesses} onNavigate={onNavigate} />
-      <nav aria-label="Workspace">
-        <ul className="flex flex-col gap-1">
-          {business.sells ? (
-            <>
-              <li>
-                <SidebarNavLink
-                  href={base}
-                  icon={House}
-                  label="Overview"
-                  active={pathname === base}
-                  onNavigate={onNavigate}
-                />
-              </li>
-              <li>
-                <SidebarNavLink
-                  href={`${base}/analytics`}
-                  icon={ChartColumn}
-                  label="Analytics"
-                  active={pathname.startsWith(`${base}/analytics`)}
-                  onNavigate={onNavigate}
-                />
-              </li>
-              <li>
-                <SidebarNavLink
-                  href={`${base}/orders`}
-                  icon={ClipboardList}
-                  label="Orders"
-                  count={pendingOrders}
-                  countLabel={pendingLabel(pendingOrders)}
-                  active={pathname.startsWith(`${base}/orders`)}
-                  onNavigate={onNavigate}
-                />
-              </li>
-              <li>
-                <SidebarNavLink
-                  href={`${base}/bills`}
-                  icon={ReceiptText}
-                  label="Bills"
-                  active={pathname.startsWith(`${base}/bills`)}
-                  onNavigate={onNavigate}
-                />
-              </li>
-              <li>
-                <SidebarNavLink
-                  href={`${base}/products`}
-                  icon={Package}
-                  label="Products"
-                  active={pathname.startsWith(`${base}/products`)}
-                  onNavigate={onNavigate}
-                />
-              </li>
-            </>
-          ) : null}
-          <li>
-            <SidebarNavLink
-              href={`${base}/purchases`}
-              icon={ShoppingBag}
-              label="Purchases"
-              active={pathname.startsWith(`${base}/purchases`)}
-              onNavigate={onNavigate}
-            />
-          </li>
-          {business.sells && role === "owner" ? (
-            <>
-              <li>
-                <SidebarNavLink
-                  href={`${base}/price-lists`}
-                  icon={BadgePercent}
-                  label="Price lists"
-                  active={pathname.startsWith(`${base}/price-lists`)}
-                  onNavigate={onNavigate}
-                />
-              </li>
-              <li>
-                <SidebarNavLink
-                  href={`${base}/trade-requests`}
-                  icon={Handshake}
-                  label="Trade requests"
-                  count={openTradeRequests}
-                  countLabel={
-                    openTradeRequests === 1
-                      ? "1 open request"
-                      : `${openTradeRequests} open requests`
-                  }
-                  active={pathname.startsWith(`${base}/trade-requests`)}
-                  onNavigate={onNavigate}
-                />
-              </li>
-              <li>
-                <SidebarNavLink
-                  href={`${base}/customers`}
-                  icon={Building2}
-                  label="Customers"
-                  active={pathname.startsWith(`${base}/customers`)}
-                  onNavigate={onNavigate}
-                />
-              </li>
-              <li>
-                <SidebarNavLink
-                  href={`${base}/checkout`}
-                  icon={ShoppingCart}
-                  label="Checkout"
-                  active={pathname.startsWith(`${base}/checkout`)}
-                  onNavigate={onNavigate}
-                />
-              </li>
-              <li>
-                <SidebarNavLink
-                  href={`${base}/storefront`}
-                  icon={Store}
-                  label="Storefront"
-                  active={pathname.startsWith(`${base}/storefront`)}
-                  onNavigate={onNavigate}
-                />
-              </li>
-            </>
-          ) : null}
-          <li>
-            <SidebarNavLink
-              href={`${base}/team`}
-              icon={Users}
-              label="Team"
-              active={pathname.startsWith(`${base}/team`)}
-              onNavigate={onNavigate}
-            />
-          </li>
-          {role === "owner" ? (
-            <li>
-              <SidebarNavLink
-                href={`${base}/settings`}
-                icon={Settings}
-                label="Settings"
-                active={pathname.startsWith(`${base}/settings`)}
-                onNavigate={onNavigate}
-              />
-            </li>
-          ) : null}
-        </ul>
-      </nav>
+      <SidebarNav label="Workspace" {...menu} onNavigate={onNavigate} />
     </div>
   );
 }
@@ -319,6 +181,7 @@ export function WorkspaceShell({
   openTradeRequests,
   pendingOrders = 0,
   waiting,
+  helpEmail,
   children,
 }: ShellProps) {
   const pathname = usePathname();
@@ -341,6 +204,7 @@ export function WorkspaceShell({
             role={role}
             openTradeRequests={openTradeRequests}
             pendingOrders={pendingOrders}
+            helpEmail={helpEmail}
           />
         </div>
       </aside>
@@ -405,6 +269,7 @@ export function WorkspaceShell({
                 role={role}
                 openTradeRequests={openTradeRequests}
                 pendingOrders={pendingOrders}
+                helpEmail={helpEmail}
                 onNavigate={close}
               />
             </NavPanelContent>

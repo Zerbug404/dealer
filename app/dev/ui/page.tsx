@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { House, Package, PackageOpen, Plus, Settings, TriangleAlert, Upload } from "lucide-react";
 import { Avatar } from "@/ui/avatar";
-import { SidebarNavLink } from "@/ui/sidebar-nav";
+import { SidebarNav } from "@/ui/sidebar-nav";
 import { Badge } from "@/ui/badge";
 import { BottomBar, BottomBarButton, BottomBarLink } from "@/ui/bottom-bar";
 import { Button } from "@/ui/button";
@@ -180,13 +180,22 @@ export default function ComponentCatalogue() {
       </Section>
 
       <Section title="Sidebar navigation">
-        <nav
-          aria-label="Example"
-          className="flex w-sidebar flex-col gap-1 rounded-lg bg-brand-900 p-4"
-        >
-          <SidebarNavLink href="/dev/ui" icon={House} label="Active item" active />
-          <SidebarNavLink href="/dev/ui" icon={Settings} label="Other item" />
-        </nav>
+        <div className="flex w-sidebar flex-col rounded-lg bg-brand-900 p-4">
+          <SidebarNav
+            label="Example"
+            groups={[
+              { items: [{ href: "/dev/ui", icon: House, label: "Active item", active: true }] },
+              {
+                label: "Group",
+                items: [
+                  { href: "/dev/ui#count", icon: Package, label: "Count", count: 3 },
+                  { href: "/dev/ui#tab", icon: Upload, label: "New tab", newTab: true },
+                ],
+              },
+            ]}
+            footer={[{ href: "/dev/ui#bottom", icon: Settings, label: "Bottom item" }]}
+          />
+        </div>
       </Section>
 
       <Section title="Bottom bar">

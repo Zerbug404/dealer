@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { contactEmail } from "@/lib/site";
 import { logoUrl } from "@/lib/storage";
 import { typeAndCity } from "@/modules/accounts/business-types";
 import { Skeleton } from "@/ui/skeleton";
@@ -33,6 +34,7 @@ async function Frame({
       openTradeRequests={waiting.tradeRequests}
       pendingOrders={waiting.pendingOrders}
       waiting={waiting.items}
+      helpEmail={contactEmail()}
     >
       {children}
     </WorkspaceShell>

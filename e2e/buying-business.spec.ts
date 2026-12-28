@@ -34,7 +34,11 @@ for (const width of [360, 1440]) {
     // Its pages, and none about selling.
     const menu = page.getByRole("navigation", { name: "Workspace" });
     if (width < 1024) await page.getByRole("button", { name: "More" }).click();
-    await expect(menu.getByRole("link")).toHaveText(["Purchases", "Team", "Settings"]);
+    await expect(menu.getByRole("link").filter({ hasNotText: "Help" })).toHaveText([
+      "Purchases",
+      "Team",
+      "Settings",
+    ]);
     await page.goto(base);
     await expect(page).toHaveURL(new RegExp(`${base}/purchases$`));
     for (const path of [
