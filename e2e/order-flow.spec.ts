@@ -68,7 +68,11 @@ async function placeOrder(
     .click();
   await page.getByRole("link", { name: "Check out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your details" })).toBeVisible();
-  if (orderingFor) await expect(page.getByText("Ordering for")).toContainText(orderingFor);
+  if (orderingFor) {
+    // The cart names the buyer too, and Next keeps that page mounted but hidden.
+    const buyer = page.getByText("Ordering for").filter({ visible: true });
+    await expect(buyer).toContainText(orderingFor);
+  }
   await page.getByLabel("Full name").fill(name);
   await page.getByLabel("WhatsApp number").fill(phone);
   await page.getByRole("button", { name: "Review order" }).click();

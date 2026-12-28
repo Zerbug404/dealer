@@ -22,10 +22,12 @@ import {
   type OrderAnswer,
 } from "@/modules/orders/submit-actions";
 import { deliveryFee } from "@/modules/orders/rules";
+import type { BuyingChoice } from "@/modules/pricing/buying-as";
 import type { CartView } from "@/modules/storefront/cart";
 import { loadCartAction } from "@/modules/storefront/cart-actions";
 import {
   cartSubtotal,
+  pricesDiffer,
   quantityChanges,
   type QuantityChange,
 } from "@/modules/storefront/cart-store";
@@ -35,8 +37,10 @@ import { Card, CardBody } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
+import { Skeleton } from "@/ui/skeleton";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { CartSkeleton } from "../cart/cart-view";
+import { BuyerChoice, mustChoose, useBuyerChoice, type PriceNote } from "../buyer-choice";
 import { CartNotes } from "../cart-notes";
 import { useStoreCart } from "../store-cart";
 import { TurnstileCheck } from "./turnstile-check";
@@ -45,8 +49,8 @@ export type CheckoutPrefill = {
   name: string;
   phone: string;
   shopName: string;
-  /** The business a signed-in buyer orders for, or null when they order for themselves. */
-  buyingAs: { id: string; name: string } | null;
+  /** Who a signed-in person's order is for: a business of theirs, or themselves without one. */
+  buying: BuyingChoice;
 };
 
 type Details = {
@@ -57,7 +61,7 @@ type Details = {
   address: string;
   note: string;
 };
-type FieldName = "name" | "phone" | "shopName" | "address" | "note";
+type FieldName = "buyer" | "name" | "phone" | "shopName" | "address" | "note";
 type Step = "details" | "review" | "sent";
 type Sent = OrderAnswer & {
   /** WhatsApp opened with the message. */
@@ -74,6 +78,7 @@ const refusalText: Record<string, string> = {
   limited: "Too many orders were sent just now. Wait a few minutes and try again.",
   refused: "This store is not taking orders now.",
   buyer: "This order is now for a different buyer. Check your details, then review it again.",
+  choose: "Choose which business this order is for, then review it again.",
   "own-store": "You work for this store, so you can’t order from it.",
   invalid: "Check your details and send again.",
   check: "The security check did not pass. Wait for it to finish and send again.",
@@ -107,7 +112,12 @@ export function CheckoutFlow({
 }) {
   const router = useRouter();
   const { lines, ready, update, storeId } = useStoreCart();
+  const choice = useBuyerChoice(slug, prefill?.buying ?? null);
+  const buyerId = prefill?.buying.current?.id ?? null;
   const [cart, setCart] = useState<CartView | null>(null);
+  // The last prices shown, to tell the buyer when another business has different ones.
+  const priced = useRef<CartView | null>(null);
+  const [priceNote, setPriceNote] = useState<PriceNote | null>(null);
   // Quantities the store changed in this cart, told to the buyer before they send.
   const [changes, setChanges] = useState<QuantityChange[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -120,10 +130,15 @@ export function CheckoutFlow({
     address: "",
     note: "",
   });
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
+  const [problem, setProblem] = useState<string | null>(null);
   // When the buyer changes under an open checkout, what was filled in for the old one goes;
   // what they typed stays.
   const [filledFrom, setFilledFrom] = useState(prefill);
-  if ((prefill?.buyingAs?.id ?? null) !== (filledFrom?.buyingAs?.id ?? null)) {
+  if (
+    buyerId !== (filledFrom?.buying.current?.id ?? null) ||
+    mustChoose(prefill?.buying ?? null) !== mustChoose(filledFrom?.buying ?? null)
+  ) {
     setFilledFrom(prefill);
     setDetails((current) => ({
       ...current,
@@ -133,9 +148,19 @@ export function CheckoutFlow({
           ? (prefill?.shopName ?? "")
           : current.shopName,
     }));
+    // These fields may just have been filled in, so an earlier problem with them is out of date.
+    setErrors((current) => ({
+      ...current,
+      buyer: undefined,
+      phone: undefined,
+      shopName: undefined,
+    }));
+    // The buyer reviewed the order for someone else, so they review it again.
+    if (step === "review") {
+      setStep("details");
+      setProblem(refusalText[mustChoose(prefill?.buying ?? null) ? "choose" : "buyer"]!);
+    }
   }
-  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
-  const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState<"order" | "check" | null>(null);
   // The checkout being sent, until its order is known to be saved (decision 0028).
   const submission = useRef<Submission | null>(null);
@@ -154,8 +179,12 @@ export function CheckoutFlow({
   const focusField = useRef<string | null>(null);
   const started = useRef(false);
 
+  const request = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++request.current;
     const result = await loadCartAction(slug, lines).catch(() => null);
+    // A later request has the prices to show, for example another business's.
+    if (id !== request.current) return null;
     if (!result?.ok) {
       setLoadFailed(true);
       return null;
@@ -163,8 +192,18 @@ export function CheckoutFlow({
     setLoadFailed(false);
     setCart(result.cart);
     setChanges(quantityChanges(lines, result.cart.lines));
+    if (result.cart.pricedFor !== buyerId) {
+      // Another tab changed the buyer. These prices stay hidden until the page names them.
+      router.refresh();
+      return null;
+    }
+    const before = priced.current;
+    if (before && before.pricedFor !== result.cart.pricedFor) {
+      setPriceNote({ buyerId, changed: pricesDiffer(before.lines, result.cart.lines) });
+    }
+    priced.current = result.cart;
     return result.cart;
-  }, [slug, lines]);
+  }, [slug, lines, buyerId, router]);
 
   const keepSubmission = useCallback(
     (value: Submission | null) => {
@@ -193,7 +232,7 @@ export function CheckoutFlow({
       const result = await checkOrder({
         slug,
         submissionId: stored.id,
-        buyingFor: prefill?.buyingAs?.id ?? null,
+        buyingFor: buyerId,
         lines: linesToCheck(stored, lines),
         details: null,
       });
@@ -227,9 +266,10 @@ export function CheckoutFlow({
     if (!ready || lines.length === 0 || sent) return;
     const timer = window.setTimeout(() => void refresh(), 0);
     return () => window.clearTimeout(timer);
-    // `key` stands for the lines.
+    // `key` stands for the lines. `prefill` is new whenever the server rendered the page again,
+    // for example for another buyer, who has other prices.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ready]);
+  }, [key, ready, prefill]);
 
   // Counts that checkout opened, once, for the store's analytics. Nothing personal.
   useEffect(() => {
@@ -262,7 +302,7 @@ export function CheckoutFlow({
         sent={sent}
         slug={slug}
         storeName={storeName}
-        ownPurchase={prefill !== null && !prefill.buyingAs}
+        ownPurchase={prefill !== null && prefill.buying.businesses.length === 0}
         heading={heading}
       />
     );
@@ -328,13 +368,19 @@ export function CheckoutFlow({
         })
       : 0;
   const total = subtotal + fee;
+  // Never the prices of a buyer other than the one named on the page.
+  const pricesReady = !choice.busy && cart.pricedFor === buyerId;
   const set = (field: keyof Details, value: string) => {
     setDetails((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
   const toReview = (): boolean => {
+    if (!pricesReady) return false;
     const found: Partial<Record<FieldName, string>> = {};
+    if (mustChoose(prefill?.buying ?? null)) {
+      found.buyer = "Choose which business this order is for.";
+    }
     if (!details.name.trim()) found.name = "Enter your name.";
     if (details.phone.replace(/\D/g, "").length < 9) {
       found.phone = "Enter a WhatsApp number, for example 077 123 4567.";
@@ -354,7 +400,7 @@ export function CheckoutFlow({
   };
 
   const send = async () => {
-    if (sending) return;
+    if (sending || !pricesReady) return;
     if (turnstileSiteKey && !checkToken) {
       // The line under the check says what to do; the page scrolls to it.
       setCheckNudge((nudge) => nudge + 1);
@@ -381,7 +427,7 @@ export function CheckoutFlow({
       submissionId: id,
       lines: items,
       details: order,
-      buyingFor: prefill?.buyingAs?.id ?? null,
+      buyingFor: buyerId,
     };
     const result = await placeOrderAction({
       ...checkout,
@@ -433,7 +479,7 @@ export function CheckoutFlow({
     }
     setProblem(refusalText[result.reason] ?? refusalText.invalid!);
     if (["changed", "unavailable", "quantity"].includes(result.reason)) await refresh();
-    if (result.reason === "buyer") {
+    if (result.reason === "buyer" || result.reason === "choose") {
       // Shows who the order is for now.
       router.refresh();
       setStep("details");
@@ -453,31 +499,32 @@ export function CheckoutFlow({
     if (step === "review") void send();
   };
 
-  const action =
-    step === "details" ? (
-      <Button size="lg" className="w-full" onClick={() => toReview()}>
-        Review order
+  const action = !pricesReady ? (
+    <Skeleton className="h-touch w-full rounded-md" />
+  ) : step === "details" ? (
+    <Button size="lg" className="w-full" onClick={() => toReview()}>
+      Review order
+    </Button>
+  ) : (
+    <div className="flex flex-col gap-2 pb-4 sm:pb-0">
+      <Button
+        size="lg"
+        className="w-full aria-disabled:opacity-50"
+        onClick={() => void send()}
+        aria-disabled={sending !== null}
+      >
+        <WhatsAppMark />
+        {sending === "order"
+          ? "Sending"
+          : sending === "check"
+            ? "Checking your order"
+            : "Send order on WhatsApp"}
       </Button>
-    ) : (
-      <div className="flex flex-col gap-2 pb-4 sm:pb-0">
-        <Button
-          size="lg"
-          className="w-full aria-disabled:opacity-50"
-          onClick={() => void send()}
-          aria-disabled={sending !== null}
-        >
-          <WhatsAppMark />
-          {sending === "order"
-            ? "Sending"
-            : sending === "check"
-              ? "Checking your order"
-              : "Send order on WhatsApp"}
-        </Button>
-        <p className="text-small text-text-secondary">
-          Your order is saved in DEALER before WhatsApp opens.
-        </p>
-      </div>
-    );
+      <p className="text-small text-text-secondary">
+        Your order is saved in DEALER before WhatsApp opens.
+      </p>
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -534,15 +581,21 @@ export function CheckoutFlow({
                 >
                   Your details
                 </h3>
-                {prefill?.buyingAs ? (
-                  <p className="text-body text-text-secondary">
-                    Ordering for{" "}
-                    <span className="font-medium text-text">{prefill.buyingAs.name}</span>
-                  </p>
-                ) : prefill ? (
-                  <p className="text-body text-text-secondary">
-                    Ordering for yourself. This order will be listed in Your purchases.
-                  </p>
+                {prefill ? (
+                  <BuyerChoice
+                    id="checkout-buyer"
+                    buying={prefill.buying}
+                    choice={{
+                      ...choice,
+                      choose: (buyer) => {
+                        setProblem(null);
+                        choice.choose(buyer);
+                      },
+                    }}
+                    error={errors.buyer}
+                    updating={!pricesReady}
+                    priceNote={priceNote}
+                  />
                 ) : null}
                 <Field id="checkout-name" label="Full name" error={errors.name}>
                   <Input
@@ -605,10 +658,13 @@ export function CheckoutFlow({
                 </Field>
               </CardBody>
             </Card>
+          ) : !pricesReady ? (
+            <CartSkeleton />
           ) : (
             <Review
               cart={cart}
               details={order}
+              buyer={prefill ? (prefill.buying.current?.name ?? "yourself") : null}
               storeName={storeName}
               heading={heading}
               onEdit={() => setStep("details")}
@@ -628,6 +684,7 @@ export function CheckoutFlow({
           subtotal={subtotal}
           fee={fee}
           total={total}
+          ready={pricesReady}
           method={method}
           action={<div className="hidden sm:block">{action}</div>}
         />
@@ -642,7 +699,7 @@ export function CheckoutFlow({
           className="flex justify-between text-body-lg font-semibold text-text tabular-nums"
         >
           <span>Total</span>
-          <span>{formatMoney(total)}</span>
+          {pricesReady ? <span>{formatMoney(total)}</span> : <Skeleton className="h-6 w-24" />}
         </div>
         {action}
       </div>
@@ -770,12 +827,15 @@ function MethodChoice({
 function Review({
   cart,
   details,
+  buyer,
   storeName,
   heading,
   onEdit,
 }: {
   cart: CartView;
   details: Details;
+  /** Who a signed-in person's order is for; null for a guest. */
+  buyer: string | null;
   storeName: string;
   heading: React.RefObject<HTMLHeadingElement | null>;
   onEdit: () => void;
@@ -821,6 +881,11 @@ function Review({
               Edit details
             </Button>
           </div>
+          {buyer ? (
+            <p className="text-body wrap-anywhere text-text-secondary">
+              Ordering for <span className="font-medium text-text">{buyer}</span>
+            </p>
+          ) : null}
           <dl className="flex flex-col gap-2 text-body">
             <Detail term="Name">{details.name}</Detail>
             <Detail term="WhatsApp">{details.phone}</Detail>
@@ -850,6 +915,7 @@ function Totals({
   subtotal,
   fee,
   total,
+  ready,
   method,
   action,
 }: {
@@ -857,10 +923,13 @@ function Totals({
   subtotal: number;
   fee: number;
   total: number;
+  /** False while another buyer's prices are being loaded: no amount is shown. */
+  ready: boolean;
   method: Details["method"];
   /** The step's one primary action: fixed to the bottom on phones. */
   action: React.ReactNode;
 }) {
+  const waiting = <Skeleton className="h-5 w-20" />;
   return (
     <section
       aria-labelledby="checkout-summary"
@@ -869,7 +938,7 @@ function Totals({
       <h3 id="checkout-summary" className="text-title-sm font-semibold text-text">
         Order summary
       </h3>
-      {cart.label ? (
+      {ready && cart.label ? (
         <Badge tone="neutral" className="self-start">
           {cart.label}
         </Badge>
@@ -879,16 +948,16 @@ function Totals({
           <dt className="text-text-secondary">
             Subtotal ({cart.lines.length === 1 ? "1 item" : `${cart.lines.length} items`})
           </dt>
-          <dd className="text-text">{formatMoney(subtotal)}</dd>
+          <dd className="text-text">{ready ? formatMoney(subtotal) : waiting}</dd>
         </div>
         <div className="flex justify-between gap-4">
           <dt className="text-text-secondary">{method === "delivery" ? "Delivery" : "Pickup"}</dt>
-          <dd className="text-text">{fee === 0 ? "Free" : formatMoney(fee)}</dd>
+          <dd className="text-text">{!ready ? waiting : fee === 0 ? "Free" : formatMoney(fee)}</dd>
         </div>
         <div className="flex justify-between gap-4 border-t border-border-strong pt-2">
           <dt className="font-semibold text-text">Total</dt>
           <dd aria-live="polite" className="font-semibold text-text">
-            {formatMoney(total)}
+            {ready ? formatMoney(total) : waiting}
           </dd>
         </div>
       </dl>

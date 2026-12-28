@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { getCurrentUser } from "@/lib/auth";
-import { buyerBusinessesFor, pickBuyer, rememberedBuyer } from "@/modules/pricing/buying-as";
+import { buyingAt } from "@/modules/pricing/buying-as";
 import { myTradeAccess } from "@/modules/pricing/trade-access";
 
 // Who is looking at a store, for prices (docs/specs/M3-pricing.md, "Who is the
@@ -18,30 +18,36 @@ export type StoreBuyer = {
   showRetailStrike: boolean;
 };
 
+/** Who the signed-in person buys as at the store, or null for a guest. Cached per request. */
+export const loadBuying = cache(async (storeId: string) => {
+  const user = await getCurrentUser();
+  return user ? { userId: user.id, ...(await buyingAt(user.id, storeId)) } : null;
+});
+
+type Buying = Awaited<ReturnType<typeof loadBuying>>;
+
+/** The person's business as a buyer with approved trade access at the store, else null. */
+export async function approvedBuyer(storeSlug: string, buying: Buying): Promise<StoreBuyer | null> {
+  // Members of the seller see their own store as customers do: Retail. So does someone with
+  // several businesses who has not chosen one: no business's prices are shown for them.
+  if (!buying || buying.ownStore || !buying.buyer) return null;
+  const { userId, buyer } = buying;
+  const access = await myTradeAccess(userId, storeSlug, buyer.id);
+  if (access?.status !== "approved" || !access.listLabel) return null;
+  return {
+    userId,
+    buyerId: buyer.id,
+    label: access.listLabel,
+    showRetailStrike: access.showRetailStrike,
+  };
+}
+
 /**
  * The approved buyer viewing the store, or null for guests, people without a
  * business, members of the store itself, and businesses without approved access.
  * Cached per request so the layout and the page agree.
  */
 export const loadStoreBuyer = cache(
-  async (storeSlug: string, storeId: string): Promise<StoreBuyer | null> => {
-    const user = await getCurrentUser();
-    if (!user) return null;
-    const [{ candidates, ownStore }, remembered] = await Promise.all([
-      buyerBusinessesFor(user.id, storeId),
-      rememberedBuyer(),
-    ]);
-    // Members of the seller see their own store as customers do: Retail.
-    if (ownStore) return null;
-    const buyer = pickBuyer(candidates, remembered);
-    if (!buyer) return null;
-    const access = await myTradeAccess(user.id, storeSlug, buyer.id);
-    if (access?.status !== "approved" || !access.listLabel) return null;
-    return {
-      userId: user.id,
-      buyerId: buyer.id,
-      label: access.listLabel,
-      showRetailStrike: access.showRetailStrike,
-    };
-  },
+  async (storeSlug: string, storeId: string): Promise<StoreBuyer | null> =>
+    approvedBuyer(storeSlug, await loadBuying(storeId)),
 );

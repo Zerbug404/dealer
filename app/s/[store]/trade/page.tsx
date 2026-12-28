@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { signInPath } from "@/lib/auth-paths";
 import { storePath } from "@/lib/store-path";
 import { formatDate } from "@/lib/time";
-import { buyerBusinessesFor, pickBuyer, rememberedBuyer } from "@/modules/pricing/buying-as";
+import { buyingAt } from "@/modules/pricing/buying-as";
 import { nextTradeRequestAt } from "@/modules/pricing/rules";
 import { chooseBuyingAsAction } from "@/modules/pricing/trade-actions";
 import { myTradeAccess, type MyTradeAccess } from "@/modules/pricing/trade-access";
@@ -125,12 +125,8 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
     );
   }
 
-  const [{ candidates, ownStore }, remembered] = await Promise.all([
-    buyerBusinessesFor(user.id, store.id),
-    rememberedBuyer(),
-  ]);
-  const buyer = pickBuyer(candidates, remembered);
-  if (!buyer && ownStore) {
+  const { candidates, ownStore, buyer } = await buyingAt(user.id, store.id);
+  if (candidates.length === 0 && ownStore) {
     return (
       <Panel store={store}>
         <p className="text-body-lg text-text">
@@ -139,7 +135,7 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
       </Panel>
     );
   }
-  if (!buyer) {
+  if (candidates.length === 0) {
     return (
       <Panel store={store}>
         <p className="text-body-lg text-text">
@@ -155,8 +151,9 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
     );
   }
 
-  const access = await myTradeAccess(user.id, store.slug, buyer.id);
+  const access = buyer ? await myTradeAccess(user.id, store.slug, buyer.id) : null;
   const now = new Date();
+  // With several businesses and none chosen yet, the only thing to do is to choose one.
   const canAsk =
     !access ||
     ((access.status === "declined" || access.status === "revoked") &&
@@ -164,14 +161,19 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
 
   return (
     <Panel store={store} intro={canAsk}>
-      {candidates.length > 1 ? (
+      {candidates.length > 1 || !buyer ? (
         <form
           action={chooseBuyingAsAction}
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
         >
           <input type="hidden" name="store" value={store.slug} />
           <Field id="buying-as" label="Buying as" className="sm:min-w-72">
-            <Select name="buyer" size="lg" defaultValue={buyer.id}>
+            <Select name="buyer" size="lg" defaultValue={buyer?.id ?? ""} required>
+              {buyer ? null : (
+                <option value="" disabled>
+                  Choose a business
+                </option>
+              )}
               {candidates.map((business) => (
                 <option key={business.id} value={business.id}>
                   {business.name}
@@ -180,7 +182,7 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
             </Select>
           </Field>
           <Button type="submit" variant="secondary" size="lg">
-            Switch business
+            {buyer ? "Switch business" : "Use this business"}
           </Button>
         </form>
       ) : (
@@ -191,7 +193,7 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
       <div role="status" className="empty:hidden">
         {access ? <Status access={access} store={store} now={now} /> : null}
       </div>
-      {canAsk ? (
+      {canAsk && buyer ? (
         <TradeRequestForm slug={store.slug} buyerId={buyer.id} storeName={store.name} />
       ) : null}
     </Panel>
