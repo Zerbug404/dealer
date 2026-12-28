@@ -21,10 +21,6 @@
 .layer {
   fill: var(--color-site-layer);
 }
-.lace {
-  fill: none;
-  stroke: var(--color-surface);
-}
 .handle {
   fill: none;
   stroke: var(--color-brand-900);

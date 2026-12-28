@@ -23,3 +23,9 @@ export const operator = {
 export function contactEmail(): string | null {
   return process.env.NEXT_PUBLIC_CONTACT_EMAIL || null;
 }
+
+// The public WhatsApp number for new businesses, with the country code. Without it the
+// website shows no WhatsApp button. Set NEXT_PUBLIC_CONTACT_WHATSAPP to change it.
+export function contactWhatsApp(): string | null {
+  return process.env.NEXT_PUBLIC_CONTACT_WHATSAPP || null;
+}

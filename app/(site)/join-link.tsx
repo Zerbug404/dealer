@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { contactEmail } from "@/lib/site";
+import { contactEmail, contactWhatsApp } from "@/lib/site";
+import { whatsappChatLink } from "@/modules/storefront/rules";
+import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { join, site } from "./content";
 
 /**
@@ -27,5 +29,25 @@ export function JoinLink({ className, short }: { className?: string; short?: boo
     <Link href={href} className={className}>
       {label}
     </Link>
+  );
+}
+
+/** The same way in for people without an email app. Absent until there is a number. */
+export function WhatsAppLink({ className, short }: { className?: string; short?: boolean }) {
+  const number = contactWhatsApp();
+  const href = number && whatsappChatLink(number, join.pilot.message);
+  if (site.access !== "pilot" || !href) return null;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+      {short ? (
+        "WhatsApp"
+      ) : (
+        <>
+          <WhatsAppMark />
+          {join.pilot.whatsapp}
+        </>
+      )}
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
   );
 }

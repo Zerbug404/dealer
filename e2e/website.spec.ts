@@ -41,8 +41,8 @@ test.describe("home page", () => {
     await page.goto("/");
     await page.locator("#sell").getByRole("button", { name: "Building supplies" }).click();
     for (const id of ["sell", "buy", "manage"])
-      await expect(page.locator(`#${id}`).getByText("Cement").first()).toBeAttached();
-    await expect(page.locator("main").getByText("Rice", { exact: true })).toHaveCount(0);
+      await expect(page.locator(`#${id}`).getByText("Kitchen taps").first()).toBeAttached();
+    await expect(page.locator("main").getByText("Cartons", { exact: true })).toHaveCount(0);
   });
 
   test("a buyer asks for a price, is approved and orders", async ({ page }) => {

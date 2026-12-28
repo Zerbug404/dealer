@@ -6,7 +6,7 @@ import { buy } from "../content";
 import styles from "../site.module.css";
 import { useGoods } from "./goods";
 import { IndustryIcon } from "./industry-icon";
-import { ProductArt } from "./product-art";
+import { SamplePhoto } from "./sample-photo";
 import { rupees } from "./samples";
 import { useArrival } from "./use-arrival";
 
@@ -35,7 +35,9 @@ export function PriceRequest() {
         {buy.asking.store}
       </p>
       <div className={styles.askingProduct}>
-        <ProductArt art={product.art} />
+        <i>
+          <SamplePhoto photo={product.photo} />
+        </i>
         <div>
           <b>{product.name}</b>
           <small>{product.unit}</small>

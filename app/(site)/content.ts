@@ -1,5 +1,4 @@
 import type { Industry } from "./home/industry-icon";
-import type { Art } from "./home/product-art";
 
 /*
  * Everything on the public website that is a business decision, not code: words, order,
@@ -51,9 +50,11 @@ export const join = {
   pilot: {
     label: "Request access",
     short: "Request access",
-    note: "In private pilot. Buying is always free.",
+    whatsapp: "Chat on WhatsApp",
+    message: "Hello, I would like access to DEALER for my business.",
+    note: "Free invite-only beta. Buying is always free.",
     subject: "Request access to DEALER",
-    how: "Request access with the button on this page and tell us about your business. We reply by email with the next steps. You sign in with Google and bring your products from Excel.",
+    how: "Request access on this page and tell us about your business. We reply with the next steps. You sign in with Google and bring your products from Excel.",
   },
   open: {
     label: "Create your business account",
@@ -77,7 +78,30 @@ export const sample = {
   bill: "Bill 0218",
 } as const;
 
-export type Product = { art: Art; name: string; unit: string; retail: number; trade: number };
+/** The photos in home/photos (sources and licence in the README there). */
+export type Photo =
+  | "backpacks"
+  | "biscuits"
+  | "bubblewrap"
+  | "bulbs"
+  | "caps"
+  | "carrots"
+  | "cartons"
+  | "chargers"
+  | "envelopes"
+  | "handles"
+  | "headphones"
+  | "ladders"
+  | "mangoes"
+  | "microwaves"
+  | "onions"
+  | "shirts"
+  | "shoes"
+  | "speakers"
+  | "stretchwrap"
+  | "taps"
+  | "wireless";
+export type Product = { photo: Photo; name: string; unit: string; retail: number; trade: number };
 export type Trade = {
   id: string;
   name: string;
@@ -94,22 +118,28 @@ export const trades: [Trade, ...Trade[]] = [
     id: "all",
     name: "All kinds",
     products: [
-      { art: "rice", name: "Rice", unit: "Bag of 25 kg", retail: 6_900, trade: 6_000 },
-      { art: "paint", name: "Wall paint", unit: "Tin of 10 litres", retail: 10_500, trade: 9_000 },
-      { art: "shirts", name: "T-shirts", unit: "Pack of 12", retail: 11_400, trade: 9_600 },
-      { art: "headphones", name: "Headphones", unit: "Per piece", retail: 5_900, trade: 4_500 },
+      { photo: "cartons", name: "Cartons", unit: "Bundle of 25", retail: 6_900, trade: 6_000 },
+      { photo: "microwaves", name: "Microwaves", unit: "Per piece", retail: 21_500, trade: 18_000 },
+      { photo: "shirts", name: "T-shirts", unit: "Pack of 12", retail: 11_400, trade: 9_600 },
+      { photo: "headphones", name: "Headphones", unit: "Per piece", retail: 5_900, trade: 4_500 },
     ],
-    order: [12, 12],
+    order: [12, 6],
     others: [20, 16],
   },
   {
     id: "food",
-    name: "Food and drink",
+    name: "Food",
     products: [
-      { art: "rice", name: "Rice", unit: "Bag of 25 kg", retail: 6_900, trade: 6_000 },
-      { art: "tea", name: "Tea", unit: "Pack of 1 kg", retail: 2_400, trade: 2_000 },
-      { art: "oil", name: "Cooking oil", unit: "Carton of 12", retail: 14_900, trade: 13_200 },
-      { art: "biscuits", name: "Biscuits", unit: "Carton of 24", retail: 4_300, trade: 3_600 },
+      { photo: "onions", name: "Onions", unit: "Bag of 25 kg", retail: 6_900, trade: 6_000 },
+      { photo: "carrots", name: "Carrots", unit: "Box of 10 kg", retail: 2_400, trade: 2_000 },
+      {
+        photo: "mangoes",
+        name: "Mango pieces",
+        unit: "Carton of 12",
+        retail: 14_900,
+        trade: 13_200,
+      },
+      { photo: "biscuits", name: "Biscuits", unit: "Carton of 24", retail: 4_300, trade: 3_600 },
     ],
     order: [20, 30],
     others: [15, 25],
@@ -118,22 +148,22 @@ export const trades: [Trade, ...Trade[]] = [
     id: "building",
     name: "Building supplies",
     products: [
-      { art: "paint", name: "Wall paint", unit: "Tin of 10 litres", retail: 10_500, trade: 9_000 },
-      { art: "cement", name: "Cement", unit: "Bag of 50 kg", retail: 2_500, trade: 2_250 },
-      { art: "tiles", name: "Floor tiles", unit: "Box of 10", retail: 8_200, trade: 7_100 },
-      { art: "bulbs", name: "LED bulbs", unit: "Pack of 10", retail: 3_900, trade: 3_200 },
+      { photo: "taps", name: "Kitchen taps", unit: "Per piece", retail: 10_500, trade: 9_000 },
+      { photo: "handles", name: "Door handles", unit: "Per piece", retail: 2_500, trade: 2_250 },
+      { photo: "ladders", name: "Step ladders", unit: "Per piece", retail: 14_200, trade: 12_500 },
+      { photo: "bulbs", name: "LED bulbs", unit: "Pack of 10", retail: 3_900, trade: 3_200 },
     ],
     order: [12, 32],
-    others: [40, 30],
+    others: [8, 30],
   },
   {
     id: "clothing",
     name: "Clothing",
     products: [
-      { art: "shirts", name: "T-shirts", unit: "Pack of 12", retail: 11_400, trade: 9_600 },
-      { art: "trousers", name: "Work trousers", unit: "Per piece", retail: 3_400, trade: 2_800 },
-      { art: "shoes", name: "Canvas shoes", unit: "Per pair", retail: 4_900, trade: 4_100 },
-      { art: "bags", name: "Backpacks", unit: "Per piece", retail: 4_600, trade: 3_900 },
+      { photo: "shirts", name: "T-shirts", unit: "Pack of 12", retail: 11_400, trade: 9_600 },
+      { photo: "caps", name: "Caps", unit: "Pack of 6", retail: 3_400, trade: 2_800 },
+      { photo: "shoes", name: "Canvas shoes", unit: "Per pair", retail: 4_900, trade: 4_100 },
+      { photo: "backpacks", name: "Backpacks", unit: "Per piece", retail: 4_600, trade: 3_900 },
     ],
     order: [10, 30],
     others: [36, 24],
@@ -142,19 +172,55 @@ export const trades: [Trade, ...Trade[]] = [
     id: "electronics",
     name: "Electronics",
     products: [
-      { art: "headphones", name: "Headphones", unit: "Per piece", retail: 5_900, trade: 4_500 },
+      { photo: "headphones", name: "Headphones", unit: "Per piece", retail: 5_900, trade: 4_500 },
       {
-        art: "chargers",
+        photo: "chargers",
         name: "Phone chargers",
         unit: "Carton of 20",
         retail: 22_000,
         trade: 18_000,
       },
-      { art: "speakers", name: "Speakers", unit: "Per piece", retail: 8_900, trade: 7_400 },
-      { art: "keyboards", name: "Keyboards", unit: "Per piece", retail: 4_400, trade: 3_700 },
+      { photo: "speakers", name: "Speakers", unit: "Per pair", retail: 8_900, trade: 7_400 },
+      {
+        photo: "wireless",
+        name: "Wireless chargers",
+        unit: "Per piece",
+        retail: 4_400,
+        trade: 3_700,
+      },
     ],
     order: [24, 4],
     others: [18, 30],
+  },
+  {
+    id: "packaging",
+    name: "Packaging",
+    products: [
+      { photo: "cartons", name: "Cartons", unit: "Bundle of 25", retail: 6_900, trade: 6_000 },
+      {
+        photo: "bubblewrap",
+        name: "Bubble wrap",
+        unit: "Pack of 4 rolls",
+        retail: 5_600,
+        trade: 4_800,
+      },
+      {
+        photo: "envelopes",
+        name: "Padded envelopes",
+        unit: "Carton of 100",
+        retail: 7_900,
+        trade: 6_800,
+      },
+      {
+        photo: "stretchwrap",
+        name: "Stretch wrap",
+        unit: "Carton of 12",
+        retail: 10_900,
+        trade: 9_500,
+      },
+    ],
+    order: [14, 20],
+    others: [15, 12],
   },
 ];
 
@@ -300,4 +366,13 @@ export const footer = {
     legal: "Legal",
   },
   sample: "Products and figures on this page are examples.",
+  /** Required by the licence of the photos (home/photos/README.md). */
+  photos: {
+    label: "Photos:",
+    source: "Amazon Berkeley Objects",
+    href: "https://amazon-berkeley-objects.s3.amazonaws.com/index.html",
+    licence: "CC BY 4.0",
+    licenceHref: "https://creativecommons.org/licenses/by/4.0/",
+    changes: "cropped",
+  },
 } as const;

@@ -1,7 +1,9 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buy, sample, site, trades } from "./content";
+import { buy, footer, join, sample, site, trades } from "./content";
 import { orderLines, purchases, total } from "./home/samples";
-import { joinHref } from "./join-link";
+import { joinHref, WhatsAppLink } from "./join-link";
 import { structuredData } from "./structured-data";
 import { yearInColombo } from "./year";
 
@@ -17,6 +19,20 @@ describe("website content", () => {
   it("goes to sign in when there is nobody to write to", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "");
     expect(joinHref()).toBe("/sign-in");
+  });
+
+  it("offers WhatsApp only when there is a number", () => {
+    vi.stubEnv("NEXT_PUBLIC_CONTACT_WHATSAPP", "");
+    expect(renderToStaticMarkup(createElement(WhatsAppLink))).toBe("");
+    vi.stubEnv("NEXT_PUBLIC_CONTACT_WHATSAPP", "+94 00 000 0000");
+    const link = renderToStaticMarkup(createElement(WhatsAppLink));
+    expect(link).toContain('href="https://wa.me/94000000000?text=Hello%2C%20I%20would%20like');
+    expect(link).toContain(join.pilot.whatsapp);
+  });
+
+  it("credits the photos, as their licence asks", () => {
+    expect(footer.photos.licenceHref).toBe("https://creativecommons.org/licenses/by/4.0/");
+    expect(footer.photos.source).toBe("Amazon Berkeley Objects");
   });
 
   it("has a sample order that adds up to the same total for any goods", () => {

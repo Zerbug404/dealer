@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/ui/logo";
 import { site } from "./content";
-import { JoinLink } from "./join-link";
+import { JoinLink, WhatsAppLink } from "./join-link";
 import styles from "./site.module.css";
 
 const more = [
@@ -86,7 +86,10 @@ export function SiteHeader() {
               </Link>
             ))}
           </nav>
-          <JoinLink className={`${styles.button} ${styles.white}`} />
+          <div className={styles.menuLinks}>
+            <JoinLink className={`${styles.button} ${styles.white}`} />
+            <WhatsAppLink className={`${styles.button} ${styles.outline}`} />
+          </div>
           <Link href="/sign-in" className={styles.menuSignIn}>
             Sign in
           </Link>
