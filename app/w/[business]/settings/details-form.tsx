@@ -30,9 +30,11 @@ type DetailsFormProps = {
   sells: boolean;
   /** Another form on the page has the primary button. */
   quiet?: boolean;
+  /** A demo keeps its WhatsApp number. The database refuses another one. */
+  demo?: boolean;
 };
 
-export function DetailsForm({ slug, initial, sells, quiet }: DetailsFormProps) {
+export function DetailsForm({ slug, initial, sells, quiet, demo }: DetailsFormProps) {
   const [state, formAction, saving] = useActionState<DetailsState, FormData>(
     updateBusinessDetailsAction.bind(null, slug),
     {},
@@ -110,7 +112,13 @@ export function DetailsForm({ slug, initial, sells, quiet }: DetailsFormProps) {
         <Field
           id="whatsapp"
           label="WhatsApp number"
-          hint={sells ? "Orders from your store open on this number." : undefined}
+          hint={
+            demo
+              ? "A demo keeps its made-up number, so it can never reach anyone."
+              : sells
+                ? "Orders from your store open on this number."
+                : undefined
+          }
           error={error("whatsapp")}
         >
           <Input
@@ -118,6 +126,7 @@ export function DetailsForm({ slug, initial, sells, quiet }: DetailsFormProps) {
             type="tel"
             inputMode="tel"
             autoComplete="tel"
+            readOnly={demo}
             defaultValue={value("whatsapp")}
           />
         </Field>

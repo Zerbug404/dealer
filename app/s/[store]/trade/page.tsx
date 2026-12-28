@@ -118,6 +118,10 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
     );
   }
 
+  if (store.demo === "master") {
+    return <NotInPreview>This is a demo store, so it takes no price requests.</NotInPreview>;
+  }
+
   const user = await getCurrentUser();
   if (!user) {
     return (
@@ -138,6 +142,16 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
       <Panel store={store}>
         <p className="text-body-lg text-text">
           This is your store. Buyers from other businesses ask for trade prices here.
+        </p>
+      </Panel>
+    );
+  }
+  if (candidates.length === 0 && store.demo) {
+    return (
+      <Panel store={store}>
+        <p className="text-body-lg text-text">
+          You are playing a retail customer. Choose “Trade buyer” at the top of the page to ask for
+          trade prices as Nila Stores.
         </p>
       </Panel>
     );

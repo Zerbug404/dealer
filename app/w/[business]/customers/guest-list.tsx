@@ -1,5 +1,6 @@
 import { User } from "lucide-react";
 import Link from "next/link";
+import { whatsappUrl } from "@/lib/demo";
 import { buttonClasses } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
@@ -33,7 +34,7 @@ function Name({ guest }: { guest: GuestItem }) {
 function Contact({ guest }: { guest: GuestItem }) {
   return (
     <a
-      href={`https://wa.me/${guest.phone}`}
+      href={whatsappUrl(guest.phone)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`WhatsApp ${guest.name}, ${guest.whatsapp}`}

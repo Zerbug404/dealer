@@ -1,4 +1,12 @@
-import { Building2, House, MailPlus, ScrollText, UserCog, type LucideIcon } from "lucide-react";
+import {
+  Building2,
+  House,
+  MailPlus,
+  Presentation,
+  ScrollText,
+  UserCog,
+  type LucideIcon,
+} from "lucide-react";
 import type { SidebarGroup, SidebarItem } from "@/ui/sidebar-nav";
 
 export function waitingLabel(count: number): string {
@@ -38,6 +46,7 @@ export function adminMenu({
           countLabel: waitingLabel(waitingStores),
         },
         page("/admin/invitations", MailPlus, "Invitations"),
+        page("/admin/demos", Presentation, "Demos"),
       ],
     },
     {

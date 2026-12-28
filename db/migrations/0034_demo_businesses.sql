@@ -179,6 +179,13 @@ do $$ begin
     $b$seller.demo = 'master'
     or (seller.demo is null and caller is not null and app.is_member_of(seller.id))$b$);
 
+  -- Their own order opens as the buyer's page, not as the seller's.
+  perform pg_temp.edit('app.order_viewer(uuid, text)',
+    $a$when app.is_member_of(o.business_id) then 'seller'$a$,
+    $b$when app.is_member_of(o.business_id) and not (app.is_demo(o.business_id) and coalesce(
+        o.buyer_user_id = app.current_user_id() or app.is_member_of(o.buyer_business_id), false
+      )) then 'seller'$b$);
+
   -- Nothing about a demo is ever emailed.
   perform pg_temp.edit('app.new_order_email(text)', $a$b.status = 'active'$a$,
     $b$b.status = 'active' and b.demo is null$b$);
@@ -480,8 +487,8 @@ create function app.open_demo(master uuid) returns text
       perform app.delete_demo(copy);
     end loop;
     perform app.sweep_demos();
-    -- About 1 MB each: keeps demos well inside the database plan.
-    if (select count(*) from public.businesses b where b.demo = 'copy') >= 150 then
+    -- About 2 MB each: keeps demos well inside the database plan.
+    if (select count(*) from public.businesses b where b.demo = 'copy') >= 100 then
       raise exception 'too many demos' using errcode = 'DL006';
     end if;
 

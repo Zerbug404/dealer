@@ -5,6 +5,7 @@ import {
   ClipboardList,
   ChevronsUpDown,
   House,
+  LayoutGrid,
   Package,
   Plus,
   ShoppingBag,
@@ -45,8 +46,11 @@ export type ShellProps = {
     sells: boolean;
     /** Buyers can use the store. */
     storeOpen: boolean;
+    /** The person's copy of a demo business (decision 0045). */
+    demo: boolean;
   };
-  businesses: { slug: string; name: string }[];
+  /** The demos come last. */
+  businesses: { slug: string; name: string; demo: boolean }[];
   /** Open trade requests, for owners (shown as a count in the sidebar). */
   openTradeRequests?: number;
   /** Pending orders (shown as a count in the sidebar). */
@@ -65,6 +69,18 @@ function BusinessSwitcher({
   businesses,
   onNavigate,
 }: Pick<ShellProps, "business" | "businesses"> & { onNavigate?: () => void }) {
+  const own = businesses.filter((item) => !item.demo);
+  const demos = businesses.filter((item) => item.demo);
+  const choice = (item: ShellProps["businesses"][number]) => (
+    <DropdownMenuItem key={item.slug} asChild>
+      <Link href={`/w/${item.slug}`} onClick={onNavigate}>
+        <span className="line-clamp-2 min-w-0 flex-1 py-2">{item.name}</span>
+        {item.slug === business.slug ? (
+          <Check aria-label="Current business" className="text-brand-600" strokeWidth={1.5} />
+        ) : null}
+      </Link>
+    </DropdownMenuItem>
+  );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-lg border border-brand-700 p-3 text-left transition-colors hover:bg-brand-700 focus-visible:outline-text-on-brand">
@@ -82,17 +98,20 @@ function BusinessSwitcher({
         <ChevronsUpDown aria-hidden className="size-5 shrink-0 text-brand-50" strokeWidth={1.5} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
-        <DropdownMenuLabel>Your businesses</DropdownMenuLabel>
-        {businesses.map((item) => (
-          <DropdownMenuItem key={item.slug} asChild>
-            <Link href={`/w/${item.slug}`} onClick={onNavigate}>
-              <span className="line-clamp-2 min-w-0 flex-1 py-2">{item.name}</span>
-              {item.slug === business.slug ? (
-                <Check aria-label="Current business" className="text-brand-600" strokeWidth={1.5} />
-              ) : null}
-            </Link>
-          </DropdownMenuItem>
-        ))}
+        {own.length > 0 ? <DropdownMenuLabel>Your businesses</DropdownMenuLabel> : null}
+        {own.map(choice)}
+        {demos.length > 0 ? (
+          <>
+            <DropdownMenuLabel>Demo businesses</DropdownMenuLabel>
+            {demos.map(choice)}
+            <DropdownMenuItem asChild>
+              <Link href="/demo" onClick={onNavigate}>
+                <LayoutGrid aria-hidden strokeWidth={1.5} />
+                All demos
+              </Link>
+            </DropdownMenuItem>
+          </>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/w/new" onClick={onNavigate}>
@@ -130,6 +149,24 @@ function SidebarContents({
       <BusinessSwitcher business={business} businesses={businesses} onNavigate={onNavigate} />
       <SidebarNav label="Workspace" {...menu} onNavigate={onNavigate} />
     </SidebarColumn>
+  );
+}
+
+/** On every page of a demo, so made-up numbers are never taken for real ones. */
+function DemoNote() {
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 rounded-lg bg-info-bg px-4 py-1 text-body text-text">
+      <p className="py-2">
+        <span className="font-medium">Demo business.</span> All data here is made up, and this copy
+        is yours alone.
+      </p>
+      <Link
+        href="/demo"
+        className="inline-flex min-h-touch items-center font-medium underline underline-offset-4 sm:min-h-0"
+      >
+        All demos
+      </Link>
+    </div>
   );
 }
 
@@ -217,6 +254,7 @@ export function WorkspaceShell({
         )
       }
     >
+      {business.demo ? <DemoNote /> : null}
       {children}
     </AppFrame>
   );

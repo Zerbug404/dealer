@@ -7,6 +7,7 @@ import { loadStore, type StoreSummary } from "@/modules/storefront/queries";
 import { deliveryLabel, hasCategoryColumn, productCountLabel } from "@/modules/storefront/rules";
 import { Skeleton } from "@/ui/skeleton";
 import { ContactOnWhatsApp } from "./contact-whatsapp";
+import { DemoStrip } from "./demo-strip";
 import { PreviewStrip } from "./preview-strip";
 import { StoreBeacon } from "./store-beacon";
 import { StoreBottomBar } from "./store-bottom-bar";
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: LayoutProps<"/s/[store]">): P
   if (!store) return { title: "Store not available · DEALER", robots: { index: false } };
   return {
     title: { default: store.name, template: `%s · ${store.name}` },
-    ...(store.preview ? { robots: { index: false, follow: false } } : {}),
+    ...(store.preview || store.demo ? { robots: { index: false, follow: false } } : {}),
     description: store.description ?? `${store.name} on DEALER`,
   };
 }
@@ -105,6 +106,7 @@ async function StoreFrame({
     <StoreCartProvider slug={store.slug} storeId={store.id}>
       <div data-accent={store.storefront.accent} className="flex flex-1 flex-col bg-bg">
         {store.preview ? <PreviewStrip store={store} /> : <StoreBeacon slug={store.slug} />}
+        {store.demo ? <DemoStrip store={store} /> : null}
         <StoreHeader
           store={headerStore(store)}
           account={

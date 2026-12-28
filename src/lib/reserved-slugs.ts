@@ -102,5 +102,12 @@ const isBuyingOnlyAddress = (slug: string) =>
 const reservedSet: ReadonlySet<string> = new Set(reservedSlugs);
 
 export function isReservedSlug(slug: string): boolean {
-  return slug.startsWith("dealer") || isBuyingOnlyAddress(slug) || reservedSet.has(slug);
+  return (
+    slug.startsWith("dealer") ||
+    isBuyingOnlyAddress(slug) ||
+    // Demo businesses and their pages (migration 0034).
+    slug === "demo" ||
+    slug.startsWith("demo-") ||
+    reservedSet.has(slug)
+  );
 }

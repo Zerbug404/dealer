@@ -1,3 +1,4 @@
+import { demoKind } from "./demo";
 import { logFailure } from "./log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "./rate-limit";
 
@@ -16,6 +17,8 @@ export async function takeEmailAllowance(
   recipients: number,
   share?: { key: string; limit: { max: number; seconds: number } },
 ): Promise<boolean> {
+  // Nothing about a demo is emailed. The database gives no addresses for one either.
+  if (demoKind(storeSlug)) return false;
   // The store's own share first, so a store past it stops using up everyone's.
   const storeDay = rateLimitKey("store-emails-day", storeSlug);
   if (!(await hitRateLimit(storeDay, rateLimits.storeEmailsPerDay, recipients))) return false;

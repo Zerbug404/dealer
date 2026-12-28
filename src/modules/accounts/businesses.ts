@@ -137,13 +137,15 @@ export type MyBusiness = {
   role: Role;
   status: "active" | "suspended";
   storeState: StoreState;
+  /** One of the person's demo businesses (decision 0045). */
+  demo: boolean;
 };
 
-/** The businesses the user belongs to, by name. */
+/** The businesses the user belongs to, by name; their demos last. */
 export function listMyBusinesses(userId: string): Promise<MyBusiness[]> {
   return withUser(userId, async ({ tx }) => {
     const rows = await tx.execute<MyBusiness>(
-      sql`select id, slug, name, role, status, store_state as "storeState" from app.my_businesses()`,
+      sql`select id, slug, name, role, status, store_state as "storeState", demo from app.my_businesses()`,
     );
     return [...rows];
   });

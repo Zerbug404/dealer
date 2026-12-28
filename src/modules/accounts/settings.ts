@@ -2,6 +2,7 @@
 // Every field has a default, so a business that never saved settings, or an older
 // shape of settings, still reads as a valid store.
 import { z } from "zod";
+import { isDemoFile } from "@/lib/demo";
 
 export const storeAccents = ["green", "blue", "violet", "teal", "rose", "amber"] as const;
 export type StoreAccent = (typeof storeAccents)[number];
@@ -46,8 +47,11 @@ const bannerPathPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/;
 
 export function isBannerPath(businessId: string, path: string): boolean {
-  return bannerPathPattern.test(path) && path.startsWith(`${businessId}/`);
+  return (bannerPathPattern.test(path) && path.startsWith(`${businessId}/`)) || isDemoFile(path);
 }
+
+/** A stored banner file: the business's own, or a demo's (public/demo). */
+const bannerFile = z.string().refine((path) => bannerPathPattern.test(path) || isDemoFile(path));
 
 const bannerAlt = z
   .string()
@@ -129,8 +133,8 @@ function normaliseBanners(value: unknown): StoreBanners {
   for (const entry of parsed.data.slides) {
     const slide = z
       .object({
-        path: z.string().regex(bannerPathPattern),
-        phonePath: z.string().regex(bannerPathPattern).catch(""),
+        path: bannerFile,
+        phonePath: bannerFile.catch(""),
         alt: bannerAlt.catch(""),
         link: bannerLink.catch(""),
         label: bannerLabel.catch(""),

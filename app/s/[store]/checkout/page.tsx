@@ -41,6 +41,9 @@ async function Checkout({ params }: { params: PageProps<"/s/[store]/checkout">["
   if (store.preview) {
     return <NotInPreview>Buyers can order here once the store is open.</NotInPreview>;
   }
+  if (store.demo === "master") {
+    return <NotInPreview>This is a demo store, so it takes no orders.</NotInPreview>;
+  }
   const user = await getCurrentUser();
   const result = user ? await prefillFor(user.id, store.id) : null;
   if (result?.ownStore) {

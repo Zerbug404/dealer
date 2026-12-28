@@ -138,7 +138,7 @@ async function StoreProduct({ params }: { params: Params }) {
           />
           {store.offersTrade && !buyer ? <TradePricesLink slug={store.slug} /> : null}
           <a
-            href={whatsappShareLink(product.name, link)}
+            href={whatsappShareLink(product.name, link, store.demo !== null)}
             target="_blank"
             rel="noopener noreferrer"
             className={buttonClasses({ variant: "secondary", className: "sm:self-start" })}

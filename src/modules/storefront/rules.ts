@@ -1,11 +1,12 @@
 // Pure storefront rules (client-safe).
+import { whatsappUrl } from "@/lib/demo";
 import { formatMoney } from "@/lib/money";
 
 /** A WhatsApp click-to-chat link: https://wa.me/94771234567?text=... */
 export function whatsappChatLink(number: string, message: string): string | null {
   const digits = number.replace(/\D/g, "");
   if (digits.length < 8 || digits.length > 15) return null;
-  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  return whatsappUrl(digits, message);
 }
 
 /** The greeting a buyer sends from the store's Contact on WhatsApp button. */
@@ -221,8 +222,8 @@ export function chooseOption<T extends PickableVariant>(
 }
 
 /** A WhatsApp share link (no number) carrying the product name and its link. */
-export function whatsappShareLink(productName: string, url: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(`${productName}\n${url}`)}`;
+export function whatsappShareLink(productName: string, url: string, demo = false): string {
+  return whatsappUrl(null, `${productName}\n${url}`, demo);
 }
 
 // Analytics recording (M2 ticket 8). No personal data: the user agent is only

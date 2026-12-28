@@ -41,7 +41,7 @@ async function Team({ params }: { params: PageProps<"/w/[business]/team">["param
         />
       )}
       <PageColumn>
-        {isOwner ? (
+        {isOwner && !business.demo ? (
           <Card>
             <CardHeader
               title="Invite someone"
@@ -59,6 +59,12 @@ async function Team({ params }: { params: PageProps<"/w/[business]/team">["param
           </Card>
         ) : null}
 
+        {business.demo ? (
+          <p className="text-body text-text-secondary">
+            A demo is yours alone, so nobody can be invited to it. In your own business you add your
+            team here.
+          </p>
+        ) : null}
         <Card>
           <CardHeader
             title="Members"

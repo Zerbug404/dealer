@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { storeReturnPath } from "@/lib/auth-paths";
+import { demoKind, demoNoFiles } from "@/lib/demo";
 import { looksLikeAcceptedImage, toLogoWebp, UnreadableImageError } from "@/lib/images";
 import { logFailure } from "@/lib/log-failure";
 import { clearResizedCopies, storedFileCacheSeconds } from "@/lib/photo-cache";
@@ -327,6 +328,7 @@ export async function uploadLogoAction(slug: string, formData: FormData): Promis
     .object({ slug: logoSlug, file: z.instanceof(File).refine((file) => file.size > 0) })
     .safeParse({ slug, file: formData.get("logo") });
   if (!input.success) return { ok: false, error: "Choose an image to upload." };
+  if (demoKind(input.data.slug)) return { ok: false, error: demoNoFiles };
   const { file } = input.data;
   if (file.size > maxLogoBytes) return { ok: false, error: "The image must be 2 MB or smaller." };
   const bytes = new Uint8Array(await file.arrayBuffer());

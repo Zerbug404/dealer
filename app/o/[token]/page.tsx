@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { signInPath } from "@/lib/auth-paths";
+import { demoKind, whatsappUrl } from "@/lib/demo";
 import { isLinkPreview } from "@/lib/link-preview";
 import { formatMoney } from "@/lib/money";
 import { siteOrigin } from "@/lib/site-origin";
@@ -191,9 +192,10 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
   const link = `${origin}/o/${token}`;
   const whatsapp =
     order.storeWhatsapp && !seller
-      ? `https://wa.me/${order.storeWhatsapp}?text=${encodeURIComponent(
+      ? whatsappUrl(
+          order.storeWhatsapp,
           buyerMessage({ store: order.storeName, number: order.number, link }),
-        )}`
+        )
       : null;
   const items = order.lines.length;
   return (
@@ -215,6 +217,7 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
             Order <span className="font-mono">{order.number}</span>
           </h1>
           <OrderStatusBadge status={order.status} />
+          {demoKind(order.storeSlug) ? <Badge tone="info">Demo order</Badge> : null}
         </div>
         <p className="text-body text-text-secondary">
           Placed {formatDateTime(order.submittedAt, order.timeZone)}

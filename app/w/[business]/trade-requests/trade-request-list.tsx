@@ -4,6 +4,7 @@ import { Handshake } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { whatsappUrl } from "@/lib/demo";
 import {
   approveTradeRequestAction,
   declineTradeRequestAction,
@@ -72,7 +73,7 @@ function RequestRow({
         ) : null}
         {request.whatsapp ? (
           <a
-            href={`https://wa.me/${request.whatsapp.digits}`}
+            href={whatsappUrl(request.whatsapp.digits)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-touch items-center gap-2 self-start text-body text-accent underline-offset-4 hover:underline sm:min-h-0"

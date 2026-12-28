@@ -7,6 +7,8 @@ import { listMyBusinesses, type MyBusiness } from "@/modules/accounts/businesses
 // businesses here, and every database function checks membership again.
 
 export const buyingAsCookie = "dealer-buying-as";
+/** "trade" or "retail": which customer a person plays in their demo stores (decision 0045). */
+export const demoBuyerCookie = "dealer-demo-buyer";
 
 /**
  * The person's active businesses that can buy at a store (all but the store
@@ -14,8 +16,20 @@ export const buyingAsCookie = "dealer-buying-as";
  */
 export async function buyerBusinessesFor(userId: string, storeId: string) {
   const mine = await listMyBusinesses(userId);
+  if (mine.some((business) => business.id === storeId && business.demo)) {
+    // In their own demo store a person plays its customer: a retail one, or the example shop.
+    const trade = (await cookies()).get(demoBuyerCookie)?.value === "trade";
+    return {
+      candidates: trade
+        ? mine.filter((business) => business.demo && business.storeState === "none")
+        : [],
+      ownStore: false,
+    };
+  }
   return {
-    candidates: mine.filter((business) => business.status === "active" && business.id !== storeId),
+    candidates: mine.filter(
+      (business) => business.status === "active" && business.id !== storeId && !business.demo,
+    ),
     ownStore: mine.some((business) => business.id === storeId),
   };
 }
