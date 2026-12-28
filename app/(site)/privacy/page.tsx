@@ -45,6 +45,10 @@ export default function PrivacyPage() {
             business you ask for, your message and the answer.
           </li>
           <li>
+            <strong className="font-medium">When we invite you to sell:</strong> your email address,
+            to match the invitation to your Google account.
+          </li>
+          <li>
             <strong className="font-medium">When you visit a store:</strong> counts of visits,
             product views, carts, checkouts and orders, under a random number that changes after 30
             minutes without activity. We do not store your name, number or internet address with
@@ -89,7 +93,7 @@ export default function PrivacyPage() {
           <li>
             <strong className="font-medium">To provide what you asked for:</strong> signing you in,
             running your business&apos;s workspace and store, passing on orders and trade price
-            requests, and sending emails about them.
+            requests, matching invitations, and sending emails about them.
           </li>
           <li>
             <strong className="font-medium">Our legitimate interests:</strong> keeping DEALER
@@ -120,7 +124,7 @@ export default function PrivacyPage() {
           <li>
             Resend, for emails to a store&apos;s team about new orders, which include the
             customer&apos;s name and the order total, and to its owners about trade price requests,
-            which include the business&apos;s name;
+            which include the business&apos;s name. It also sends emails about opening a store;
           </li>
           <li>
             Sentry, for reports when something breaks. We remove personal details from them before
@@ -145,8 +149,8 @@ export default function PrivacyPage() {
           </li>
           <li>Other businesses cannot see your business&apos;s workspace.</li>
           <li>
-            Anyone can see a store: the business&apos;s name, type, logo, city, WhatsApp number,
-            products, and its description and address if entered.
+            Anyone can see an open store: the business&apos;s name, type, logo, city, WhatsApp
+            number, products, and its description and address if entered.
           </li>
           <li>
             The team of the store you order from sees your order and the details you gave. They are
@@ -163,12 +167,14 @@ export default function PrivacyPage() {
             WhatsApp number. An order for a business opens for its members when they sign in.
           </li>
           <li>
-            The owners of a store you ask for trade prices see your business&apos;s name, type and
-            city, and your message.
+            The owners of a store you ask for trade prices see your business&apos;s name, type, city
+            and WhatsApp number, and your message, so that they can check who is asking. They see
+            the number while your request waits and while they give you access.
           </li>
           <li>
-            A few DEALER staff can see business details and team members to help or to suspend a
-            business. Every change they make is recorded.
+            A few DEALER staff can see business details, team members and stores, to help, to invite
+            sellers, and to open, close or suspend a store or business. Every change they make is
+            recorded.
           </li>
         </LegalList>
       </LegalSection>

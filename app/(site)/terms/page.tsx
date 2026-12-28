@@ -13,14 +13,18 @@ export default function TermsPage() {
     <LegalPage title="Terms of use" updated="28 Dec 2026">
       <LegalSection title="What DEALER is">
         <p>
-          DEALER is an online service that businesses use to sell to other businesses. Each business
-          gets a workspace for its team and a store where buyers place orders. These terms apply to
-          everyone who signs in or orders from a store.
+          DEALER is an online service that businesses use to sell to and buy from other businesses.
+          Each business gets a workspace for its team. A business that sells also has a store where
+          buyers place orders. These terms apply to everyone who signs in or orders from a store.
         </p>
         <p>
           DEALER is in a free beta. Features change often and some are not built yet. We may change
           or stop parts of the service, and we will tell businesses before a change that affects
           their data.
+        </p>
+        <p>
+          During the beta we choose which businesses can sell, and when a new store opens to buyers.
+          We may close a store. Its existing orders and bills stay available.
         </p>
       </LegalSection>
 
