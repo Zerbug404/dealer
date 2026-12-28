@@ -48,12 +48,21 @@ test("every seller page shares one layout", async ({ page, context, baseURL }) =
         expect({ x: card.x, right: card.x + card.width }).toEqual({ x: 288, right: 1416 });
       }
 
+      // On a small laptop the buttons still stand beside the title.
+      await page.setViewportSize({ width: 1024, height: 768 });
+      const action = main.getByRole("link", { name: "Add product" });
+      if (path === "products") {
+        const button = (await action.boundingBox())!;
+        expect(button.y).toBeLessThan((await title.boundingBox())!.y + 60);
+      }
+
       await page.setViewportSize({ width: 360, height: 780 });
+      await page.reload();
+      await expect(title).toBeVisible();
       const sideways = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
       expect(sideways).toBeLessThanOrEqual(0);
-      await page.reload();
       const current = main.locator('nav [aria-current="page"]').first();
       if (await current.count()) await expect(current).toBeInViewport({ ratio: 1 });
     });

@@ -21,7 +21,7 @@ async function ImportPage({
       <PageHeader
         back={{ href: `/w/${business.slug}/products`, label: "Products" }}
         title="Import products"
-        description="Bring in your catalogue from Excel or CSV. Rows with a SKU you already have update that product."
+        description="Bring in your catalogue from Excel or CSV. Rows with a known SKU update that product."
       />
       <ImportWizard slug={business.slug} listNames={lists.map((list) => list.name)} />
     </Page>

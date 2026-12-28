@@ -33,14 +33,14 @@ export function PageHeader({ title, description, back, badge, actions, titleId }
       {back ? (
         <Link
           href={back.href}
-          className="inline-flex min-h-6 items-center gap-1 self-start rounded-sm text-small font-medium text-text-secondary hover:text-text"
+          className="inline-flex min-h-touch items-center gap-1 self-start rounded-sm text-small font-medium text-text-secondary hover:text-text sm:min-h-6"
         >
           <ArrowLeft aria-hidden strokeWidth={1.5} className="size-4" />
           {back.label}
         </Link>
       ) : null}
-      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-1 sm:min-w-60 sm:flex-1">
           <div className="flex flex-wrap items-center gap-3">
             <h1
               id={titleId}
@@ -59,7 +59,7 @@ export function PageHeader({ title, description, back, badge, actions, titleId }
           ) : null}
         </div>
         {actions ? (
-          <div className="flex flex-wrap gap-3 max-sm:*:grow sm:shrink-0">{actions}</div>
+          <div className="flex flex-wrap gap-3 max-sm:*:grow sm:justify-end">{actions}</div>
         ) : null}
       </div>
     </div>

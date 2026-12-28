@@ -24,8 +24,10 @@ export function TabNav({ label, tabs }: { label: string; tabs: TabItem[] }) {
     const tab = row?.querySelector<HTMLElement>("[aria-current]");
     if (!row || !tab) return;
     // Only the row moves, never the page.
-    const hidden = tab.getBoundingClientRect().right - row.getBoundingClientRect().right;
-    if (hidden > 0) row.scrollLeft += hidden + tab.offsetWidth / 2;
+    const box = row.getBoundingClientRect();
+    const { left, right, width } = tab.getBoundingClientRect();
+    if (right > box.right) row.scrollLeft += right - box.right + width / 2;
+    else if (left < box.left) row.scrollLeft -= box.left - left + width / 2;
   }, [current]);
   return (
     <nav aria-label={label}>
