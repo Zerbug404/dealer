@@ -104,16 +104,19 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
 
   // The seller finds them under Customers and revokes their access.
   await seller.goto(`/w/${store}/customers`);
-  const customers = seller.getByRole("list", { name: "Approved customers" });
-  await expect(customers.getByRole("heading", { name: "Kandy Resellers" })).toBeVisible();
-  await expect(customers.getByLabel("Price list")).toHaveValue(/.+/);
+  const customers = seller.getByRole("table", { name: "Trade customers" });
+  await expect(customers.getByRole("cell", { name: /^Kandy Resellers/ })).toBeVisible();
+  await expect(customers.getByLabel("Price list for Kandy Resellers")).toHaveValue(/.+/);
   await expectAccessible(seller);
   await customers.getByRole("button", { name: "Revoke Kandy Resellers" }).click();
-  await customers.getByRole("button", { name: "Revoke access" }).click();
+  const revoke = seller.getByRole("dialog", { name: "Revoke Kandy Resellers?" });
+  await expectAccessible(seller);
+  await revoke.getByRole("button", { name: "Revoke access" }).click();
   await expect(seller.getByText("Kandy Resellers revoked").first()).toBeVisible();
+  await expect(seller.getByRole("heading", { name: "Customers", level: 1 })).toBeFocused();
   await seller.getByRole("link", { name: /^Declined and revoked/ }).click();
-  const ended = seller.getByRole("list", { name: "Declined and revoked" });
-  await expect(ended.getByRole("heading", { name: "Kandy Resellers" })).toBeVisible();
+  const ended = seller.getByRole("table", { name: "Declined and revoked" });
+  await expect(ended.getByRole("cell", { name: /^Kandy Resellers/ })).toBeVisible();
   await expect(ended.getByText("Revoked", { exact: true })).toBeVisible();
 
   await page.reload();
