@@ -1,10 +1,8 @@
 "use client";
 
 import { ImagePlus, LoaderCircle } from "lucide-react";
-import Image from "next/image";
 import { useId, useRef, useState, useTransition } from "react";
 import { shrinkImage } from "@/lib/shrink-image";
-import { productImageUrl } from "@/lib/storage";
 import {
   removeProductImageAction,
   setProductCoverAction,
@@ -13,6 +11,7 @@ import {
 import { maxImagesPerProduct } from "@/modules/catalog/rules";
 import { Badge } from "@/ui/badge";
 import { buttonClasses } from "@/ui/button";
+import { ProductPhoto } from "@/ui/product-photo";
 import { cn } from "@/lib/cn";
 
 const acceptedTypes = ["image/png", "image/jpeg", "image/webp"];
@@ -126,14 +125,17 @@ export function ProductImages({ slug, productId, productName, initial }: Props) 
       {images.length > 0 ? (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {images.map((path, index) => {
-            const url = productImageUrl(path);
             const label = `Photo ${index + 1} of ${productName}`;
             return (
               <li key={path} className="flex flex-col gap-2">
                 <div className="relative aspect-square overflow-hidden rounded-md border border-border bg-muted">
-                  {url ? (
-                    <Image src={url} alt={label} fill sizes="160px" className="object-cover" />
-                  ) : null}
+                  <ProductPhoto
+                    path={path}
+                    alt={label}
+                    fill
+                    sizes="160px"
+                    className="object-cover"
+                  />
                   {index === 0 ? (
                     <Badge tone="brand" className="absolute top-2 left-2">
                       Cover

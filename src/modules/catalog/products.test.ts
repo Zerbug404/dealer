@@ -9,6 +9,7 @@ import { productInput } from "./validation";
 const session = vi.hoisted(() => ({ userId: null as string | null }));
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/server", () => ({ after: (work: () => unknown) => work() }));
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => {
     if (!session.userId) throw new Error("redirect:/sign-in");

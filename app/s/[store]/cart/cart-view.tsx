@@ -1,12 +1,10 @@
 "use client";
 
 import { Package, ShoppingCart, Trash2 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "@/lib/money";
-import { productImageUrl } from "@/lib/storage";
 import { storePath } from "@/lib/store-path";
 import { freeDeliveryShortfall } from "@/modules/orders/rules";
 import type { BuyingChoice } from "@/modules/pricing/buying-as";
@@ -23,6 +21,7 @@ import { orderSizes, quantityLabel } from "@/modules/storefront/price-lines";
 import { stockStatusLabels } from "@/modules/storefront/rules";
 import { useCart } from "@/modules/storefront/use-cart";
 import { Badge } from "@/ui/badge";
+import { ProductPhoto } from "@/ui/product-photo";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
@@ -289,15 +288,14 @@ function CartLineRow({
   removeRef: (element: HTMLButtonElement | null) => void;
 }) {
   const name = lineName(line);
-  const image = productImageUrl(line.image);
   const sizes = orderSizes(line)
     .map((size) => size.label)
     .join(" · ");
   return (
     <article className="flex gap-3 rounded-lg border border-border bg-surface p-3 sm:gap-4 sm:p-4">
       <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted sm:size-20">
-        {image ? (
-          <Image src={image} alt="" fill sizes="80px" className="object-cover" />
+        {line.image ? (
+          <ProductPhoto path={line.image} alt="" fill sizes="80px" className="object-cover" />
         ) : (
           <div className="flex size-full items-center justify-center text-text-secondary">
             <Package aria-hidden className="size-6" strokeWidth={1.5} />

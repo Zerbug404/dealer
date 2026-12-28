@@ -19,6 +19,7 @@ import {
   createUser,
   expectDatabaseError,
   makeAdmin,
+  addProductPhoto,
 } from "@/test/tenancy";
 import {
   countWaitingStores,
@@ -38,6 +39,13 @@ const session = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth", () => ({ getAdminSession: async () => session.current }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/server", () => ({ after: (work: () => unknown) => work() }));
+// The photos whose resized copies would be cleared.
+const closed = vi.hoisted(() => [] as string[]);
+vi.mock("@/lib/photo-cache", () => ({
+  closePhotosLater: async (find: () => Promise<string[]> | string[]) =>
+    void closed.push(...(await find())),
+}));
 
 const setStatus = async (input: unknown) =>
   (await import("./actions")).setBusinessStatusAction(input as never);
@@ -169,7 +177,7 @@ describe("who can use the admin functions", () => {
         and (p.proname like 'admin\\_%' or p.proname like '%platform_admin'
             or p.proname in ('keep_audit_log', 'my_admin_level', 'require_super_admin',
               'protect_founder', 'log_admin_access'))`);
-    expect(rows).toHaveLength(19);
+    expect(rows).toHaveLength(20);
     expect(rows.filter((row) => row.api)).toEqual([]);
     expect(
       rows
@@ -336,6 +344,20 @@ describe("reading businesses", () => {
 });
 
 describe("setBusinessStatusAction", () => {
+  it("clears the photos of the suspended business only, and none when restoring", async () => {
+    session.current = staff;
+    const other = await createBusiness({ name: "Other" });
+    const photo = await addProductPhoto(a.businessId);
+    await addProductPhoto(other.businessId);
+    closed.length = 0;
+    const input = { businessId: a.businessId, status: "suspended", reason: "Test" };
+    await setStatus(input);
+    expect(closed).toEqual([photo]);
+    await setStatus(input);
+    await setStatus({ ...input, status: "active" });
+    expect(closed).toHaveLength(1);
+  });
+
   it("suspends and restores, and records who and why each time", async () => {
     session.current = staff;
     const suspend = { businessId: a.businessId, status: "suspended", reason: "  Fake goods  " };

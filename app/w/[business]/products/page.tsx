@@ -12,7 +12,6 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { productImageUrl } from "@/lib/storage";
 import {
   listCategoryOptions,
   listProducts,
@@ -186,7 +185,7 @@ function ProductTable({
               </td>
               <Td>
                 <div className="flex items-center gap-3">
-                  <ProductThumb src={productImageUrl(row.coverPath)} />
+                  <ProductThumb path={row.coverPath} />
                   <div className="flex min-w-0 flex-col">
                     <Link
                       href={links.editHref(row.id)}
@@ -239,7 +238,7 @@ function ProductTable({
         {rows.map((row) => (
           <li key={row.id} className="flex gap-3 py-4 pr-2 pl-1 has-checked:bg-brand-50">
             <SelectProduct id={row.id} name={row.name} />
-            <ProductThumb src={productImageUrl(row.coverPath)} />
+            <ProductThumb path={row.coverPath} />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                 <Link

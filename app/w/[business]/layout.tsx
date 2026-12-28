@@ -5,6 +5,7 @@ import { typeAndCity } from "@/modules/accounts/business-types";
 import { Skeleton } from "@/ui/skeleton";
 import { SuspendedNotice } from "./suspended-notice";
 import { loadSuspension, loadWaiting, loadWorkspace } from "./workspace";
+import { OwnPhotos } from "@/ui/product-photo";
 import { WorkspaceShell } from "./workspace-shell";
 
 async function Frame({
@@ -37,7 +38,7 @@ async function Frame({
       waiting={waiting.items}
       helpEmail={contactEmail()}
     >
-      {children}
+      <OwnPhotos>{children}</OwnPhotos>
     </WorkspaceShell>
   );
 }

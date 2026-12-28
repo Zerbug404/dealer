@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +20,12 @@ const remote = vi.hoisted(() => ({
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/site-origin", () => ({ siteOrigin: async () => "https://www.dealer.test" }));
+// Our own photos that anyone may see.
+const own = vi.hoisted(() => new Map<string, Uint8Array>());
+vi.mock("@/lib/photo-files", () => ({
+  readPublicPhoto: async (path: string) => own.get(path) ?? null,
+}));
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     storage: {
@@ -102,6 +109,22 @@ beforeEach(() => {
 });
 
 describe("addPhotosFromLinksAction", () => {
+  it("reads links from a product export in our own storage, when anyone may see them", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const product = await productOf(a.businessId);
+    const name = () => `${randomUUID()}/${randomUUID()}/${randomUUID()}.webp`;
+    const [open, hidden] = [name(), name()];
+    own.set(open, await sharp(gif).webp().toBuffer());
+    const site = "https://www.dealer.test/images";
+    expect(await add(a.slug, product, `${site}/${open}`, `${site}/${hidden}`)).toEqual([
+      { ok: true },
+      { ok: false, error: "No image was found at this link." },
+    ]);
+    expect(remote.fetched).toEqual([]);
+    expect(await storedImages(product)).toHaveLength(1);
+  });
+
   it("stops a business that asks for too many, before downloading, and no other", async () => {
     const a = await createBusiness();
     const b = await createBusiness();

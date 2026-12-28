@@ -1,9 +1,11 @@
 import { dangerouslyDeleteBySrcImage } from "@vercel/functions";
+import { after } from "next/server";
 import { logFailure } from "./log-failure";
+import { productImageUrl } from "./storage";
 
 // Vercel keeps the resized copies of a photo for 31 days (images.minimumCacheTTL in
-// next.config.ts), so whatever removes or replaces a stored file also clears its copies here
-// (docs/decisions/0040-keeping-and-clearing-photos.md).
+// next.config.ts), so whatever removes or replaces a stored file, or stops a photo being
+// public, also clears its copies here (docs/decisions/0040 and 0041).
 
 /**
  * How long, in seconds, Supabase's own copies of a stored file may live. Short, because the
@@ -49,4 +51,18 @@ export async function clearResizedCopies(addresses: (string | null)[]): Promise<
     }
     if (!cleared) logFailure("clearing resized photos failed", failure);
   }
+}
+
+/**
+ * The same for the stored paths of product photos that buyers may no longer see, after the
+ * person has their answer: there can be thousands. A failure raises an alert, no error.
+ */
+export function closePhotosLater(find: () => Promise<string[]> | string[]): void {
+  after(async () => {
+    try {
+      await clearResizedCopies((await find()).map(productImageUrl));
+    } catch (error) {
+      logFailure("finding photos to clear failed", error);
+    }
+  });
 }

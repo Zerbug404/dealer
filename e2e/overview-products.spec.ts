@@ -73,7 +73,7 @@ test("the products list shows photos, and products start on a phone's first scre
   await seedProductPhoto(slug, "Coconut oil");
   // The first photo loads and the second does not.
   let served = 0;
-  await context.route(/\/_next\/image\?.*product-images/, (route) =>
+  await context.route(/\/images\/own\//, (route) =>
     served++ === 0
       ? route.fulfill({ contentType: "image/png", body: pixel })
       : route.fulfill({ status: 402 }),

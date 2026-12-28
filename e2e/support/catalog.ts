@@ -305,12 +305,12 @@ export async function setBusinessStatus(slug: string, status: "active" | "suspen
 }
 
 /** Opens a new store, as a platform admin will, and invites its owner to set up another. */
-export async function openStore(slug: string) {
+export async function openStore(slug: string, state: "open" | "closed" = "open") {
   const url = process.env.DATABASE_ADMIN_URL;
   if (!url) throw new Error("DATABASE_ADMIN_URL must be set to open a store.");
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
-    const rows = await sql`update businesses set store_state = 'open' where slug = ${slug}
+    const rows = await sql`update businesses set store_state = ${state} where slug = ${slug}
       returning id`;
     if (rows.length !== 1) throw new Error(`No business ${slug}`);
     await sql`insert into seller_invitations (email, invited_by)

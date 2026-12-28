@@ -1,5 +1,5 @@
 import { linkPreviewSize, toLinkPreviewJpeg } from "@/lib/images";
-import { productImageUrl } from "@/lib/storage";
+import { readPublicPhoto } from "@/lib/photo-files";
 import { storeIsOpen } from "@/lib/tenancy";
 import { loadStoreProduct } from "@/modules/storefront/queries";
 
@@ -19,16 +19,12 @@ export default async function Image({
   // Anyone may keep this picture, so a store that is not open has none, even in a preview.
   if (!(await storeIsOpen(store))) return new Response(null, { status: 404 });
   const product = await loadStoreProduct(store, id);
-  const url = productImageUrl(product?.images[0]);
-  if (!url) return new Response(null, { status: 404 });
+  const path = product?.images[0];
+  if (!path) return new Response(null, { status: 404 });
   try {
-    // Our own storage address, built from a path the database constrains.
-    const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
-    if (!response.ok) return new Response(null, { status: 404 });
-    const length = Number(response.headers.get("content-length") ?? 0);
-    if (length > 2 * 1024 * 1024) return new Response(null, { status: 404 });
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.length > 2 * 1024 * 1024) return new Response(null, { status: 404 });
+    // Storage holds photos of at most 2 MB.
+    const bytes = await readPublicPhoto(path);
+    if (!bytes) return new Response(null, { status: 404 });
     const jpeg = await toLinkPreviewJpeg(bytes);
     return new Response(new Uint8Array(jpeg), {
       headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=3600" },

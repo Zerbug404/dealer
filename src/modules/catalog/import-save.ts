@@ -26,7 +26,7 @@ async function hasImages(tx: BusinessContext["tx"], businessId: string, productI
 
 /** Products saved with image links and no photos yet, for the image step (ticket 8). */
 export type SavedImages = { productId: string; imageUrls: string[] };
-export type BatchResult = { rows: RowResult[]; images: SavedImages[] };
+export type BatchResult = { rows: RowResult[]; images: SavedImages[]; hiddenPhotos: string[] };
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -232,6 +232,7 @@ export function saveImportBatch(
       ),
     );
     const images: SavedImages[] = [];
+    const hiddenPhotos: string[] = [];
 
     for (const write of plan.writes) {
       const fail = (message: string) => {
@@ -252,6 +253,7 @@ export function saveImportBatch(
         const productId = await tx.transaction((savepoint) =>
           writeProduct(savepoint, businessId, write, categoryId, unchanged),
         );
+        hiddenPhotos.push(...write.hiddenPhotos);
         // Links are fetched only for products without photos, so importing the
         // same file again never adds the same pictures twice.
         if (write.imageUrls.length > 0 && !(await hasImages(tx, businessId, productId))) {
@@ -284,6 +286,6 @@ export function saveImportBatch(
         failedCount: sql`${importJobs.failedCount} + ${tally("error")}`,
       })
       .where(and(eq(importJobs.businessId, businessId), eq(importJobs.id, jobId)));
-    return { rows, images };
+    return { rows, images, hiddenPhotos };
   });
 }

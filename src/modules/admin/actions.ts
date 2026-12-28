@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
+import { closePhotosLater } from "@/lib/photo-cache";
 import { siteOrigin } from "@/lib/site-origin";
 import { ForbiddenError, NotFoundError, withAdmin, type AdminContext } from "@/lib/tenancy";
 import { sendStoreDecisionEmail } from "@/modules/accounts/store-opening";
@@ -53,6 +54,19 @@ async function asSuperAdmin<T>(
   }
 }
 
+/** Clears the resized photos of a store that buyers may no longer see (decision 0041). */
+async function clearStorePhotos(tx: AdminContext["tx"], businessId: string) {
+  // This version goes live before migration 0032 does. Remove the check once it has.
+  const [found] = await tx.execute<{ ready: boolean }>(
+    sql`select to_regprocedure('app.admin_business_photos(uuid)') is not null as ready`,
+  );
+  if (!found?.ready) return;
+  const rows = await tx.execute<{ path: string }>(
+    sql`select path from app.admin_business_photos(${businessId})`,
+  );
+  closePhotosLater(() => [...rows].map((row) => row.path));
+}
+
 const businessMissing = "This business was not found.";
 
 /** Suspends or restores a business. The change and its audit entry are saved together. */
@@ -71,6 +85,9 @@ export async function setBusinessStatusAction(
       const [row] = await tx.execute<{ outcome: "changed" | "unchanged" | "missing" }>(
         sql`select app.admin_set_business_status(${businessId}, ${status}, ${reason}) as outcome`,
       );
+      if (row?.outcome === "changed" && status === "suspended") {
+        await clearStorePhotos(tx, businessId);
+      }
       return row?.outcome;
     },
   );
@@ -100,6 +117,7 @@ export async function decideStoreAction(input: StoreDecisionInput): Promise<Admi
         sql`select app.admin_decide_store(${businessId}, ${decision}, ${message}) as outcome`,
       );
       if (row?.outcome !== "changed") return { outcome: row?.outcome, store: null };
+      if (decision === "closed") await clearStorePhotos(tx, businessId);
       const [store] = await tx.execute<{ slug: string; name: string }>(
         sql`select slug, name from app.admin_business(${businessId})`,
       );

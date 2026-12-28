@@ -281,14 +281,15 @@ export function saveProduct(
   });
 }
 
-/** Deletes a product and its variants. */
+/** Deletes a product and its variants. Returns the paths of its photos. */
 export function deleteProduct(businessId: string, userId: string, productId: string) {
   if (!uuidPattern.test(productId)) throw new NotFoundError();
   return withBusiness(businessId, userId, async ({ tx }) => {
     const deleted = await tx
       .delete(products)
       .where(and(eq(products.businessId, businessId), eq(products.id, productId)))
-      .returning({ id: products.id });
-    if (deleted.length === 0) throw new NotFoundError();
+      .returning({ images: products.images });
+    if (!deleted[0]) throw new NotFoundError();
+    return deleted[0].images;
   });
 }

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { formatMoney } from "@/lib/money";
 import { siteOrigin } from "@/lib/site-origin";
-import { productImageUrl } from "@/lib/storage";
 import { storePath } from "@/lib/store-path";
 import { perUnit } from "@/modules/storefront/price-lines";
 import { storeProductSearch, whatsappShareLink } from "@/modules/storefront/rules";
@@ -82,9 +81,6 @@ async function StoreProduct({ params }: { params: Params }) {
   );
   const base = storePath(slug, "/products");
   const link = `${await siteOrigin()}${base}/${product.id}`;
-  const urls = product.images
-    .map((path) => productImageUrl(path))
-    .filter((url): url is string => url !== null);
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
@@ -114,7 +110,7 @@ async function StoreProduct({ params }: { params: Params }) {
       </nav>
       <article className="grid gap-6 lg:grid-cols-5 lg:gap-10">
         <div className="lg:col-span-2">
-          <ProductGallery name={product.name} urls={urls} />
+          <ProductGallery name={product.name} paths={product.images} />
         </div>
         <div className="flex flex-col gap-6 lg:sticky lg:top-6 lg:col-span-3 lg:self-start">
           <div className="flex flex-col gap-2">

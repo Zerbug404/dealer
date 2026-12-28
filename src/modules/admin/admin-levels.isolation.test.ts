@@ -12,6 +12,7 @@ const session = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth", () => ({ getAdminSession: async () => session.current }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/server", () => ({ after: (work: () => unknown) => work() }));
 
 const run = (statement: ReturnType<typeof sql>) => admin().execute(statement);
 

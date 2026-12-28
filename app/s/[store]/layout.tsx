@@ -7,6 +7,7 @@ import { PreviewStrip } from "./preview-strip";
 import { StoreBeacon } from "./store-beacon";
 import { StoreBottomBar } from "./store-bottom-bar";
 import { StoreCartProvider } from "./store-cart";
+import { OwnPhotos } from "@/ui/product-photo";
 import { StoreHeader } from "./store-header";
 
 export async function generateMetadata({ params }: LayoutProps<"/s/[store]">): Promise<Metadata> {
@@ -84,7 +85,7 @@ async function StoreFrame({
         {store.preview ? <PreviewStrip store={store} /> : <StoreBeacon slug={store.slug} />}
         <StoreHeader store={store} />
         <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 py-6 lg:px-6 lg:py-8">
-          {children}
+          <OwnPhotos on={store.preview}>{children}</OwnPhotos>
         </main>
         <StoreFooter />
         <StoreBottomBar />
