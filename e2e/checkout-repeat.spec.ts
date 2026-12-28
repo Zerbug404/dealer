@@ -155,7 +155,7 @@ for (const [label, viewport] of Object.entries(viewports)) {
     await send(page, "person");
     await expect(alert).toContainText("We can’t check yet.");
     await page.unrouteAll();
-    // The lamp is still in the cart, so its card shows the quantity instead of Add.
+    // The first lamp is still in the cart, so its card shows the quantity.
     await page.goto(`/${slug}/products`);
     await page.getByRole("button", { name: "More Desk lamp" }).click();
     await expect(page.getByLabel("Quantity of Desk lamp")).toHaveValue("2");
