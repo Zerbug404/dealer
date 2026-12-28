@@ -12,9 +12,11 @@ test("an owner sets up checkout from the Overview", async ({ page, context, base
   await createBusiness(page, "Setup Traders", slug);
   await page.goto(`/w/${slug}`);
   await page.getByRole("link", { name: "Set up checkout" }).click();
-  await expect(page.getByRole("heading", { name: "Checkout", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Storefront", level: 1 })).toBeVisible();
   await expect(
-    page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Checkout" }),
+    page
+      .getByRole("navigation", { name: "Storefront pages" })
+      .getByRole("link", { name: "Checkout" }),
   ).toHaveAttribute("aria-current", "page");
   await expectAccessible(page);
   await page.getByRole("button", { name: "Save checkout" }).click();

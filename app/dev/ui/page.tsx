@@ -15,6 +15,7 @@ import { Input, PrefixInput, Textarea } from "@/ui/input";
 import { Logo } from "@/ui/logo";
 import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
+import { TabNav } from "@/ui/tab-nav";
 import { StatCard } from "@/ui/stat-card";
 import { OverlayDemo } from "./overlay-demo";
 import { SwitchDemo } from "./switch-demo";
@@ -196,6 +197,16 @@ export default function ComponentCatalogue() {
             footer={[{ href: "/dev/ui#bottom", icon: Settings, label: "Bottom item" }]}
           />
         </div>
+      </Section>
+
+      <Section title="Tabs">
+        <TabNav
+          label="Example tabs"
+          tabs={[
+            { label: "Active tab", href: "/dev/ui", active: true, count: 3 },
+            { label: "Other tab", href: "/dev/ui#other", active: false },
+          ]}
+        />
       </Section>
 
       <Section title="Bottom bar">

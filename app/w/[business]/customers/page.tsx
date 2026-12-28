@@ -17,7 +17,7 @@ import {
   type CustomerFilter,
 } from "@/modules/pricing/trade-customers";
 import { Skeleton } from "@/ui/skeleton";
-import { loadSellerWorkspace } from "../workspace";
+import { loadSellerWorkspace, loadWaiting } from "../workspace";
 import { CustomerList } from "./customer-list";
 import { CustomersHeader } from "./customers-header";
 import { GuestList } from "./guest-list";
@@ -38,15 +38,16 @@ async function Customers({
   const { role, business, user } = await loadSellerWorkspace(slug);
   // Trade access is owner work (docs/glossary.md); the page does not exist for staff.
   if (role !== "owner") notFound();
-  const [tradeCounts, { guests, any }] = await Promise.all([
+  const [tradeCounts, { guests, any }, { tradeRequests }] = await Promise.all([
     countCustomers(business.id, user.id),
     countOrderCustomers(business.id, user.id),
+    loadWaiting(slug),
   ]);
   const header = (tab: "approved" | "guests" | "ended") => (
     <CustomersHeader
       slug={business.slug}
       tab={tab}
-      counts={{ ...tradeCounts, guests }}
+      counts={{ ...tradeCounts, requests: tradeRequests, guests }}
       canExport={any || tradeCounts.approved > 0}
     />
   );
@@ -125,6 +126,7 @@ function CustomersSkeleton() {
         <Skeleton className="h-5 w-96 max-w-full" />
       </div>
       <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-touch w-28 rounded-md" />
         <Skeleton className="h-touch w-28 rounded-md" />
         <Skeleton className="h-touch w-24 rounded-md" />
         <Skeleton className="h-touch w-48 rounded-md" />

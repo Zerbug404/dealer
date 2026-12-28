@@ -10,7 +10,7 @@ test("an owner saves billing settings", async ({ page, context, baseURL }) => {
   await signIn(context, await createUser("Billing Owner"), baseURL!);
   const slug = uniqueSlug("billing");
   await createBusiness(page, "Billing Traders", slug);
-  await page.goto(`/w/${slug}/settings`);
+  await page.goto(`/w/${slug}/settings/bills`);
   await expect(page.getByRole("heading", { name: "Billing" })).toBeVisible();
 
   await page.getByLabel("Document name").selectOption("invoice");

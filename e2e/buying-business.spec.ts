@@ -53,6 +53,8 @@ for (const width of [360, 1440]) {
       "customers",
       "checkout",
       "storefront",
+      "settings/bills",
+      "settings/notifications",
     ]) {
       await page.goto(`${base}/${path}`);
       await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();

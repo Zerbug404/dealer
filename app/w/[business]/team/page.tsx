@@ -4,6 +4,7 @@ import { formatDate, formatDateTime } from "@/lib/time";
 import { listMembers, listPendingInvitations } from "@/modules/accounts/team";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
+import { SettingsHeader } from "../settings/settings-header";
 import { loadWorkspace } from "../workspace";
 import { InviteForm } from "./invite-form";
 import { MemberList } from "./member-list";
@@ -16,6 +17,9 @@ async function Team({ params }: { params: PageProps<"/w/[business]/team">["param
   const { user, role, business } = await loadWorkspace(slug);
   const isOwner = role === "owner";
   const sells = business.storeState !== "none";
+  // For an owner who sells, the team is a tab of Settings. Staff have no settings, and a
+  // business that only buys keeps Team in its short menu.
+  const tabbed = isOwner && sells;
   const [members, pending] = await Promise.all([
     listMembers(business.id, user.id),
     isOwner ? listPendingInvitations(business.id, user.id) : Promise.resolve([]),
@@ -23,8 +27,9 @@ async function Team({ params }: { params: PageProps<"/w/[business]/team">["param
 
   return (
     <div className="flex flex-col gap-6">
+      {tabbed ? <SettingsHeader slug={business.slug} tab="team" /> : null}
       <div className="flex flex-col gap-1">
-        <h1 className="text-title font-semibold text-text">Team</h1>
+        {tabbed ? null : <h1 className="text-title font-semibold text-text">Team</h1>}
         <p className="text-body text-text-secondary">
           {isOwner
             ? sells

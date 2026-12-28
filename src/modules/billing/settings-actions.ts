@@ -50,6 +50,6 @@ export async function saveBillingSettingsAction(
     logFailure("saveBillingSettingsAction failed", error);
     return { ok: false, error: "The billing settings were not saved. Try again." };
   }
-  revalidatePath(`/w/${business.slug}/settings`);
+  revalidatePath(`/w/${business.slug}/settings`, "layout");
   return { ok: true };
 }
