@@ -102,8 +102,8 @@ async function Demos({ searchParams }: Pick<PageProps<"/admin/demos">, "searchPa
       <div className="flex flex-col gap-2">
         <h1 className="text-title font-semibold text-text">Demos</h1>
         <p className="max-w-prose text-body text-text-secondary">
-          Made-up businesses people can try. Each person works in their own copy, which deletes
-          itself. Demo figures never count in the totals of real businesses.
+          Made-up businesses people can try. Each person works in their own copy, which closes after
+          14 days. Demo figures never count in the totals of real businesses.
         </p>
       </div>
       {canManage ? (

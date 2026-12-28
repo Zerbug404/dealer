@@ -155,14 +155,14 @@ function SidebarContents({
 /** On every page of a demo, so made-up numbers are never taken for real ones. */
 function DemoNote() {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 rounded-lg bg-info-bg px-4 py-1 text-body text-text">
+    <div className="mb-6 flex items-center justify-between gap-x-4 rounded-lg bg-info-bg px-4 py-1 text-body text-text print:hidden">
       <p className="py-2">
-        <span className="font-medium">Demo business.</span> All data here is made up, and this copy
-        is yours alone.
+        <span className="font-medium">Demo business.</span> All data here is made up
+        <span className="max-sm:sr-only">, and this copy is yours alone</span>.
       </p>
       <Link
         href="/demo"
-        className="inline-flex min-h-touch items-center font-medium underline underline-offset-4 sm:min-h-0"
+        className="inline-flex min-h-touch shrink-0 items-center font-medium underline underline-offset-4 sm:min-h-0"
       >
         All demos
       </Link>

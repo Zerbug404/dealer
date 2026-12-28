@@ -46,7 +46,8 @@ const ways = [
   },
 ];
 
-function Demo({ demo }: { demo: DemoBusiness }) {
+function Demo({ demo, until }: { demo: DemoBusiness; until: Date }) {
+  const copyUntil = demo.copy && demo.copy.until < until ? demo.copy.until : until;
   return (
     <li>
       <Card className="flex h-full flex-col gap-4 p-5">
@@ -68,7 +69,7 @@ function Demo({ demo }: { demo: DemoBusiness }) {
         {demo.copy ? (
           <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-3">
             <p className="text-small text-text-secondary tabular-nums">
-              Your copy stays until {day(demo.copy.until)}
+              Your copy stays until {day(copyUntil)}
             </p>
             <StartAgain slug={demo.copy.slug} name={demo.name} />
           </div>
@@ -167,7 +168,7 @@ async function Demos() {
         {demos.length > 0 ? (
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {demos.map((demo) => (
-              <Demo key={demo.id} demo={demo} />
+              <Demo key={demo.id} demo={demo} until={until} />
             ))}
           </ul>
         ) : (

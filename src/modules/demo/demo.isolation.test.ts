@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import postgres from "postgres";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { demoKind } from "@/lib/demo";
+import { demoKind, demoNoFiles } from "@/lib/demo";
 import { takeEmailAllowance } from "@/lib/email-allowance";
 import { NotFoundError, withBusiness, withGuest, withStore, withUser } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
@@ -34,6 +34,7 @@ const session = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: async () => session.current,
+  requireUser: async () => session.current,
   getAdminSession: async () => session.current,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
@@ -336,6 +337,67 @@ describe("the edge between demo and real", () => {
     );
     expect([...found]).toEqual([]);
     expect(await takeEmailAllowance(copy.slug, 1)).toBe(false);
+  });
+
+  it("opens an order for the demo's person alone, and only while the demo lives", async () => {
+    const [person, stranger] = [await invited(), await invited()];
+    const copy = await openCopy(person);
+    const placed = await send(person, copy.slug, copy.id);
+    if (placed.outcome !== "created") throw new Error(placed.outcome);
+    const master = await one<string>(
+      sql`select token from orders where business_id = ${sunrise} and source = 'guest' limit 1`,
+    );
+    const browser = "ab".repeat(32);
+    const open = async (userId: string | null, token: string) => {
+      const query = sql`select viewer, shown, way_in from app.open_order(${token}, ${browser})`;
+      const rows = userId
+        ? await withUser(userId, ({ tx }) => tx.execute(query))
+        : await withGuest(({ tx }) => tx.execute(query));
+      return { ...rows[0] };
+    };
+    const closed = { viewer: null, shown: false, way_in: null };
+    expect(await open(person, placed.token!)).toMatchObject({ viewer: "buyer", shown: true });
+    for (const token of [placed.token!, master]) {
+      const [row] = await withGuest(({ tx }) =>
+        tx.execute<{ result: string }>(
+          sql`select app.check_order_number(${token}, '94100300199', ${browser}) as result`,
+        ),
+      );
+      expect(row!.result).toBe("unknown");
+      expect(await open(null, token)).toEqual(closed);
+      expect(await open(stranger, token)).toEqual(closed);
+    }
+    await admin().execute(sql`update demo_access set created_at = now() - interval '2 days',
+      expires_at = now() - interval '1 minute' where email = ${emailOf(person)}`);
+    expect(await open(person, placed.token!)).toEqual(closed);
+    const purchases = await withUser(person, ({ tx }) =>
+      tx.execute(sql`select * from app.my_own_purchases(10, 0)`),
+    );
+    expect([...purchases]).toEqual([]);
+  });
+
+  it("keeps no file and fetches no picture", async () => {
+    const person = await invited();
+    const copy = await openCopy(person);
+    asPerson(person);
+    const fetched = vi.spyOn(globalThis, "fetch");
+    const product = await one<string>(
+      sql`select id from products where business_id = ${copy.id} limit 1`,
+    );
+    const { addPhotosFromLinksAction } = await import("@/modules/catalog/image-link-actions");
+    const { uploadProductImageAction } = await import("@/modules/catalog/image-actions");
+    const { uploadLogoAction } = await import("@/modules/accounts/actions");
+    const form = new FormData();
+    for (const name of ["image", "logo"]) form.append(name, new File(["x"], "a.png"));
+    const refused = { ok: false, error: demoNoFiles };
+    expect(
+      await addPhotosFromLinksAction(copy.slug, [
+        { productId: product, link: "https://example.test/a.png" },
+      ]),
+    ).toEqual(refused);
+    expect(await uploadProductImageAction(copy.slug, product, form)).toEqual(refused);
+    expect(await uploadLogoAction(copy.slug, form)).toEqual(refused);
+    expect(fetched).not.toHaveBeenCalled();
   });
 
   it("keeps demo addresses for demos", async () => {

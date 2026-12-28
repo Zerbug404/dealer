@@ -1,0 +1,33 @@
+# Demo businesses
+
+Made-up businesses for participants, training and sales. Why it works this way: `docs/decisions/0045-demo-businesses.md`.
+
+| Demo | Shows |
+| --- | --- |
+| Sunrise Distributors | Groceries by the piece, pack and carton; a trade buyer who is already approved |
+| Lanka Tech Imports | Options such as size and colour, packs, low stock; asking for trade prices and approving it |
+| Kandy Home Store | A retail shop with one price |
+| Ceylon Tools and Supply | Three trade price lists and VAT invoices |
+| PackRight Packaging | A manufacturer with minimum quantities; a price request that waits |
+| HACTION Business Solutions | Services: no stock, no delivery. Prices are samples |
+
+**The data is synthetic.** Never show it as a real customer, a result or a testimonial. Picture credits: `public/demo/CREDITS.md`.
+
+## Loading
+
+```
+DATABASE_ADMIN_URL=postgres://... node scripts/demo/load.mjs   # a local or the development database
+node scripts/demo/load.mjs --sql demo.sql                       # one file, for a reviewed run
+```
+
+The script refuses the live database. Loading again replaces the masters and leaves people's copies alone.
+
+## Running it
+
+Admin > Demos: give a Google email access for 7 to 90 days, see how much they use it, delete their copies, end access, switch a demo off, or make its store public. A person with access and no business of their own lands on `/demo` after signing in.
+
+## Changing a demo
+
+- Catalogue, words, prices and settings: `scripts/demo/stores/`.
+- Orders, bills, visits and buyers: `scripts/demo/activity.mjs`. It always makes the same activity from the same input, apart from order links.
+- Then load again.

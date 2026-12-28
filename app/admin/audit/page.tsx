@@ -18,6 +18,7 @@ const actionLabels: Record<AuditAction, string> = {
   business_suspended: "Suspended",
   business_restored: "Restored",
   store_opened: "Store opened",
+  demo_changed: "Demo changed",
   store_declined: "Store declined",
   store_closed: "Store closed",
 };
@@ -31,7 +32,9 @@ function Entry({ row }: { row: AuditRow }) {
           {actionLabels[row.action]}
         </Badge>
         <Link
-          href={`/admin/businesses/${row.businessId}`}
+          href={
+            row.action === "demo_changed" ? "/admin/demos" : `/admin/businesses/${row.businessId}`
+          }
           className="min-w-0 truncate text-body font-medium text-accent underline-offset-4 hover:underline"
         >
           <bdi>{row.businessName}</bdi>

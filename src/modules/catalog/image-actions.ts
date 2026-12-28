@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { isDemoFile } from "@/lib/demo";
+import { demoKind, demoNoFiles, isDemoFile } from "@/lib/demo";
 import { toProductWebp, UnreadableImageError } from "@/lib/images";
 import { logFailure } from "@/lib/log-failure";
 import { NotFoundError } from "@/lib/tenancy";
@@ -31,6 +31,7 @@ export async function uploadProductImageAction(
 ): Promise<ImagesResult> {
   const found = await target(slug, productId);
   if (!found) return notFound;
+  if (demoKind(found.business.slug)) return { ok: false, error: demoNoFiles };
   const file = formData.get("image");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an image." };
   if (file.size > maxImageBytes) return { ok: false, error: "The image must be 2 MB or smaller." };

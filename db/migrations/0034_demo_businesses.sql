@@ -87,6 +87,9 @@ create table public.demo_access (
   expires_at timestamptz not null,
   ended_at timestamptz,
   ended_by uuid references public.users (id) on delete set null,
+  /* The last time an admin moved the end date or deleted the person's copies, and who. */
+  changed_at timestamptz,
+  changed_by uuid references public.users (id) on delete set null,
   opens integer not null default 0 check (opens >= 0),
   last_opened_at timestamptz
 );
@@ -185,6 +188,23 @@ do $$ begin
     $b$when app.is_member_of(o.business_id) and not (app.is_demo(o.business_id) and coalesce(
         o.buyer_user_id = app.current_user_id() or app.is_member_of(o.buyer_business_id), false
       )) then 'seller'$b$);
+
+  -- An order in a demo opens for the demo's person alone: no link, phone number or browser
+  -- opens it for anyone else, a master's order opens for nobody, and all of it ends with the demo.
+  perform pg_temp.edit('app.order_viewer(uuid, text)', $a$when o.customer_phone = '' then null$a$,
+    $b$when app.is_demo(o.business_id) and not app.is_member_of(o.business_id) then null
+      when o.customer_phone = '' then null$b$);
+  perform pg_temp.edit('app.open_order(text, text)', $a$b.status = 'active' as shown$a$,
+    $b$(b.status = 'active' and b.demo is null) as shown$b$);
+  perform pg_temp.edit('app.open_order(text, text)', $a$(b.status = 'active' and not o.trade$a$,
+    $b$(b.status = 'active' and b.demo is null and not o.trade$b$);
+  perform pg_temp.edit('app.open_order(text, text)', $a$or o.customer_phone = '' then null$a$,
+    $b$or o.customer_phone = '' or b.demo is not null then null$b$);
+  perform pg_temp.edit('app.check_order_number(text, text, text)', $a$o.token = order_token$a$,
+    $b$o.token = order_token and not app.is_demo(o.business_id)$b$);
+  perform pg_temp.edit('app.my_own_purchases(integer, integer)', $a$o.source = 'guest'$a$,
+    $b$o.source = 'guest'
+      and (not app.is_demo(o.business_id) or app.is_member_of(o.business_id))$b$);
 
   -- Nothing about a demo is ever emailed.
   perform pg_temp.edit('app.new_order_email(text)', $a$b.status = 'active'$a$,
@@ -439,12 +459,13 @@ create function app.sweep_demos() returns void
   begin
     for old_copy in
       select b.id from public.businesses b
-      where b.demo = 'copy' and (b.demo_until < now() or b.demo_owner is null)
+      where b.demo = 'copy'
+        and (b.demo_until < now() or app.demo_access_of(b.demo_owner) is null)
         -- The example buyer goes after the stores that hold its orders.
         and (b.store_state <> 'none' or not exists (
           select 1 from public.orders o where o.buyer_business_id = b.id
         ))
-      order by b.demo_until limit 4 for update skip locked
+      order by b.demo_until limit 10 for update skip locked
     loop
       perform app.delete_demo(old_copy);
     end loop;
@@ -565,6 +586,11 @@ create function app.demo_businesses()
     order by t.position, b.name
   $$;
 
+alter table public.audit_log drop constraint audit_log_action_check;
+alter table public.audit_log add constraint audit_log_action_check check (action in (
+  'business_suspended', 'business_restored', 'store_opened', 'store_declined', 'store_closed',
+  'demo_changed'));
+
 -- Super Admin --------------------------------------------------------------------------------
 create function app.admin_demo_access(page_size integer, page_offset integer)
   returns table (id uuid, email text, created_at timestamptz, expires_at timestamptz,
@@ -575,8 +601,12 @@ create function app.admin_demo_access(page_size integer, page_offset integer)
     return query
       select a.id, a.email, a.created_at, a.expires_at, a.ended_at, a.opens, a.last_opened_at,
         case when a.ended_at is null then (
-          select count(*) from public.businesses b join public.users u on u.id = b.demo_owner
-          where b.demo = 'copy' and b.store_state = 'open' and lower(u.email) = a.email
+          select count(*) from public.businesses b
+          where b.demo = 'copy' and b.store_state = 'open' and exists (
+            select 1 from auth.identities g
+            where g.user_id = b.demo_owner and g.provider = 'google'
+              and lower(btrim(g.identity_data ->> 'email')) = a.email
+          )
         ) else 0 end,
         count(*) over ()
       from public.demo_access a
@@ -593,7 +623,9 @@ create function app.admin_give_demo_access(person_email text, days integer) retu
   begin
     perform app.require_super_admin();
     if days is null or days not between 1 and 365 then return 'invalid'; end if;
-    update public.demo_access a set expires_at = now() + make_interval(days => days)
+    perform app.sweep_demos();
+    update public.demo_access a set expires_at = now() + make_interval(days => days),
+      changed_at = now(), changed_by = app.current_user_id()
       where a.email = address and a.ended_at is null;
     if found then return 'changed'; end if;
     insert into public.demo_access (email, invited_by, expires_at)
@@ -618,8 +650,14 @@ create function app.admin_clear_demos(target_access uuid, ending boolean) return
       update public.demo_access a set ended_at = now(), ended_by = app.current_user_id()
         where a.id = target_access;
     end if;
-    for copy in select b.id from public.businesses b join public.users u on u.id = b.demo_owner
-      where b.demo = 'copy' and lower(u.email) = person_email
+    update public.demo_access a set changed_at = now(), changed_by = app.current_user_id()
+      where a.id = target_access;
+    for copy in select b.id from public.businesses b
+      where b.demo = 'copy' and exists (
+        select 1 from auth.identities g
+        where g.user_id = b.demo_owner and g.provider = 'google'
+          and lower(btrim(g.identity_data ->> 'email')) = person_email
+      )
       order by b.store_state = 'none'
     loop
       perform app.delete_demo(copy);
@@ -648,7 +686,12 @@ create function app.admin_set_demo(target uuid, now_available boolean, now_publi
     if now_available is null or now_public is null then return false; end if;
     update public.demo_templates t set available = now_available, is_public = now_public
       where t.business_id = target and t.kind = 'store';
-    return found;
+    if not found then return false; end if;
+    insert into public.audit_log (business_id, actor_user_id, action, reason)
+      values (target, app.current_user_id(), 'demo_changed',
+        case when now_available then 'On offer' else 'Not on offer' end
+        || case when now_public then ', store public' else ', store not public' end);
+    return true;
   end $$;
 
 -- Rights: the app role may call what the screens use, nothing else. --------------------------

@@ -24,9 +24,11 @@ export async function DemoStrip({ store }: { store: StoreSummary }) {
   const playing = await demoBuyer();
   return (
     <div className="border-b border-border bg-info-bg">
-      <div className="mx-auto flex w-full max-w-content flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1 text-body text-text lg:px-6">
-        <p className="font-medium">Demo store</p>
-        <form action={playDemoBuyerAction} className="flex items-center gap-1">
+      <div className="mx-auto flex w-full max-w-content flex-wrap items-center gap-x-2 px-4 text-small text-text sm:gap-x-4 sm:text-body lg:px-6">
+        <p className="font-medium">
+          Demo<span className="max-sm:sr-only"> store</span>
+        </p>
+        <form action={playDemoBuyerAction} className="flex items-center">
           <input type="hidden" name="store" value={store.slug} />
           <span className="mr-1 max-sm:sr-only">Buying as</span>
           {buyers.map(({ as, label }) => (

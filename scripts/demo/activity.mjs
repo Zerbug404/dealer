@@ -1,7 +1,7 @@
 // Turns a demo store's catalog into rows: products, prices, buyers and about two months of
 // orders, bills, payments and visits. Pure and repeatable: the same `now` gives the same rows.
 // Everything is made up. No total is written down anywhere: the app adds up these rows itself.
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 const minute = 60_000;
 const hour = 60 * minute;
@@ -478,7 +478,7 @@ export function storeRows(store, now) {
       buyer_business_id: buyer?.id ?? null,
       number,
       number_prefix: store.prefix,
-      token: createHash("sha256").update(`dealer-demo:${store.key}:${number}`).digest("base64url"),
+      token: randomBytes(32).toString("base64url"),
       status,
       source: buyer ? "business" : "guest",
       customer_name: buyer ? contacts[buyer.key] : guests[guest],
