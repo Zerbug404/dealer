@@ -20,6 +20,8 @@ type Props = {
   onSave: () => void;
   /** Puts every field back to what is saved. */
   onUndo: () => void;
+  /** Something to do before saving, such as looking at a preview. */
+  action?: ReactNode;
   className?: string;
   children: ReactNode;
 };
@@ -37,6 +39,7 @@ export function SaveForm({
   error,
   onSave,
   onUndo,
+  action,
   className,
   children,
 }: Props) {
@@ -79,18 +82,21 @@ export function SaveForm({
             </p>
           ) : null}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-body text-text">
-              {unsaved || pending ? (
-                <>
-                  <span className="font-medium">Not saved yet.</span>{" "}
-                  <span className="text-text-secondary">Buyers see changes after you save.</span>
-                </>
-              ) : (
-                <span className="text-text-secondary">
-                  These are the starting settings. Change them, or save them as they are.
-                </span>
-              )}
-            </p>
+            <div className="flex items-center justify-between gap-3 sm:flex-1">
+              <p className="text-body text-text">
+                {unsaved || pending ? (
+                  <>
+                    <span className="font-medium">Not saved yet.</span>{" "}
+                    <span className="text-text-secondary">Buyers see changes after you save.</span>
+                  </>
+                ) : (
+                  <span className="text-text-secondary">
+                    These are the starting settings. Change them, or save them as they are.
+                  </span>
+                )}
+              </p>
+              {action}
+            </div>
             <div className="flex gap-3 max-sm:*:flex-1">
               {unsaved ? (
                 <Button variant="secondary" disabled={pending} onClick={onUndo}>

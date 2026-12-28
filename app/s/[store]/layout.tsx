@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { logoUrl } from "@/lib/storage";
-import { typeInCity } from "@/modules/accounts/business-types";
-import { loadStore, type StoreSummary } from "@/modules/storefront/queries";
-import { deliveryLabel, hasCategoryColumn, productCountLabel } from "@/modules/storefront/rules";
+import { loadStore } from "@/modules/storefront/queries";
 import { Skeleton } from "@/ui/skeleton";
 import { ContactOnWhatsApp } from "./contact-whatsapp";
 import { PreviewStrip } from "./preview-strip";
@@ -13,7 +10,8 @@ import { StoreBottomBar } from "./store-bottom-bar";
 import { StoreCartProvider } from "./store-cart";
 import { OwnPhotos } from "@/ui/product-photo";
 import { PricingLink, StoreAccount, StorePricing } from "./store-account";
-import { StoreHeader, type HeaderStore } from "./store-header";
+import { headerStore } from "./header-store";
+import { StoreHeader } from "./store-header";
 
 export async function generateMetadata({ params }: LayoutProps<"/s/[store]">): Promise<Metadata> {
   const { store: slug } = await params;
@@ -72,23 +70,6 @@ function StoreFooter() {
       </div>
     </footer>
   );
-}
-
-function headerStore(store: StoreSummary): HeaderStore {
-  return {
-    slug: store.slug,
-    name: store.name,
-    logo: logoUrl(store.logoPath),
-    about: typeInCity(store.businessType, store.city),
-    products: productCountLabel(store.productCount),
-    city: store.city,
-    pickup: store.checkout.pickup,
-    delivery: deliveryLabel(store.checkout),
-    categoriesTab: !(
-      hasCategoryColumn(store.categories.length) &&
-      store.storefront.sections.some(({ kind, enabled }) => kind === "categories" && enabled)
-    ),
-  };
 }
 
 async function StoreFrame({

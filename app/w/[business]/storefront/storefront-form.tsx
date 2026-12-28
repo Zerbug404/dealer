@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { ArrowDown, ArrowUp, Check, Eye } from "lucide-react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import {
   homeSectionLabels,
@@ -17,11 +17,13 @@ import { saveStorefrontSettingsAction } from "@/modules/accounts/storefront-acti
 import { Button } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
+import { Dialog, DialogTrigger, SidePanelContent } from "@/ui/dialog";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { SaveForm } from "@/ui/save-form";
 import { useToast } from "@/ui/toast";
 import { bannerLinkErrors, BannersCard } from "./banners-card";
+import { StorePreview, type PreviewStore } from "./store-preview";
 
 /** Whether nothing differs that a save would change. */
 function sameSettings(a: StorefrontSettings, b: StorefrontSettings): boolean {
@@ -45,10 +47,14 @@ type Props = {
   initial: StorefrontSettings;
   /** The owner has saved this page before. */
   everSaved: boolean;
+  /** Null when the store can't be shown. */
+  preview: PreviewStore | null;
+  /** What stands above the settings. */
+  children: ReactNode;
 };
 
 /** Accent colour, announcement, banners and home sections, saved together. */
-export function StorefrontForm({ slug, initial, everSaved }: Props) {
+export function StorefrontForm({ slug, initial, everSaved, preview, children }: Props) {
   const [first, setFirst] = useState(!everSaved);
   // What the store has now: the last version the server accepted.
   const [saved, setSaved] = useState(initial);
@@ -116,157 +122,188 @@ export function StorefrontForm({ slug, initial, everSaved }: Props) {
     });
   }
 
+  const drawn = preview ? <StorePreview preview={preview} settings={values} /> : null;
+
   return (
-    <SaveForm
-      label="Store design"
-      saveLabel="Save storefront"
-      unsaved={unsaved}
-      first={first}
-      pending={pending}
-      error={error}
-      onSave={save}
-      onUndo={undo}
-      className="max-w-3xl"
-    >
-      <Card>
-        <CardHeader
-          title="Accent colour"
-          description="Colours your store's buttons, links and selected items."
-        />
-        <CardBody>
-          <fieldset>
-            <legend className="sr-only">Accent colour</legend>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {storeAccents.map((option) => {
-                const chosen = option === accent;
-                return (
-                  <label
-                    key={option}
-                    data-accent={option}
-                    className={cn(
-                      "flex min-h-touch cursor-pointer items-center gap-3 rounded-md border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
-                      chosen
-                        ? "border-accent bg-accent-tint"
-                        : "border-border hover:border-border-strong",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="accent"
-                      value={option}
-                      checked={chosen}
-                      onChange={() => setAccent(option)}
-                      className="sr-only"
-                    />
-                    <span
-                      aria-hidden
-                      className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-text-on-brand"
+    <div className="flex items-start gap-6">
+      <SaveForm
+        label="Store design"
+        saveLabel="Save storefront"
+        unsaved={unsaved}
+        first={first}
+        pending={pending}
+        error={error}
+        onSave={save}
+        onUndo={undo}
+        action={
+          drawn ? (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="ghost" className="xl:hidden">
+                  <Eye aria-hidden strokeWidth={1.5} />
+                  Preview
+                </Button>
+              </DialogTrigger>
+              <SidePanelContent title="Preview" description="Buyers see this after you save.">
+                {drawn}
+              </SidePanelContent>
+            </Dialog>
+          ) : null
+        }
+        className="max-w-3xl min-w-0 flex-1"
+      >
+        {children}
+        <Card>
+          <CardHeader
+            title="Accent colour"
+            description="Colours your store's buttons, links and selected items."
+          />
+          <CardBody>
+            <fieldset>
+              <legend className="sr-only">Accent colour</legend>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {storeAccents.map((option) => {
+                  const chosen = option === accent;
+                  return (
+                    <label
+                      key={option}
+                      data-accent={option}
+                      className={cn(
+                        "flex min-h-touch cursor-pointer items-center gap-3 rounded-md border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
+                        chosen
+                          ? "border-accent bg-accent-tint"
+                          : "border-border hover:border-border-strong",
+                      )}
                     >
-                      {chosen ? <Check className="size-4" strokeWidth={2} /> : null}
-                    </span>
-                    <span className="text-body font-medium text-text">
-                      {storeAccentLabels[option]}
-                    </span>
-                  </label>
+                      <input
+                        type="radio"
+                        name="accent"
+                        value={option}
+                        checked={chosen}
+                        onChange={() => setAccent(option)}
+                        className="sr-only"
+                      />
+                      <span
+                        aria-hidden
+                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-text-on-brand"
+                      >
+                        {chosen ? <Check className="size-4" strokeWidth={2} /> : null}
+                      </span>
+                      <span className="text-body font-medium text-text">
+                        {storeAccentLabels[option]}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Announcement"
+            description="One line at the top of your store home. Leave empty to hide it."
+          />
+          <CardBody>
+            <Field
+              id="storefront-announcement"
+              label="Announcement text"
+              hint={`${announcement.length} of ${maxAnnouncementLength} characters`}
+            >
+              <Input
+                value={announcement}
+                maxLength={maxAnnouncementLength}
+                placeholder="For example Free delivery in Colombo"
+                onChange={(event) => setAnnouncement(event.target.value)}
+              />
+            </Field>
+          </CardBody>
+        </Card>
+
+        <BannersCard
+          slug={slug}
+          banners={banners}
+          onChange={setBanners}
+          onStored={(stored) => setSaved((current) => ({ ...current, banners: stored }))}
+          showErrors={checkBanners}
+        />
+
+        <Card>
+          <CardHeader
+            title="Home sections"
+            description="Turn sections on or off and set their order. Empty sections stay hidden."
+          />
+          <CardBody>
+            <ol className="flex flex-col divide-y divide-border">
+              {sections.map((section, index) => {
+                const label = homeSectionLabels[section.kind];
+                return (
+                  <li key={section.kind} className="flex items-center gap-3">
+                    <Checkbox
+                      id={`section-${section.kind}`}
+                      label={label.title}
+                      description={label.description}
+                      checked={section.enabled}
+                      onChange={(event) => {
+                        const enabled = event.target.checked;
+                        setSections((current) =>
+                          current.map((item) =>
+                            item.kind === section.kind ? { ...item, enabled } : item,
+                          ),
+                        );
+                      }}
+                      className="flex-1"
+                    />
+                    <div className="flex gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        ref={(node) => {
+                          moveButtons.current.set(`${section.kind}-up`, node);
+                        }}
+                        aria-label={`Move ${label.title} up`}
+                        disabled={index === 0}
+                        onClick={() => move(index, -1)}
+                        className="w-touch px-0 sm:w-10"
+                      >
+                        <ArrowUp aria-hidden strokeWidth={1.5} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        ref={(node) => {
+                          moveButtons.current.set(`${section.kind}-down`, node);
+                        }}
+                        aria-label={`Move ${label.title} down`}
+                        disabled={index === sections.length - 1}
+                        onClick={() => move(index, 1)}
+                        className="w-touch px-0 sm:w-10"
+                      >
+                        <ArrowDown aria-hidden strokeWidth={1.5} />
+                      </Button>
+                    </div>
+                  </li>
                 );
               })}
-            </div>
-          </fieldset>
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader
-          title="Announcement"
-          description="One line at the top of your store home. Leave empty to hide it."
-        />
-        <CardBody>
-          <Field
-            id="storefront-announcement"
-            label="Announcement text"
-            hint={`${announcement.length} of ${maxAnnouncementLength} characters`}
-          >
-            <Input
-              value={announcement}
-              maxLength={maxAnnouncementLength}
-              placeholder="For example Free delivery in Colombo"
-              onChange={(event) => setAnnouncement(event.target.value)}
-            />
-          </Field>
-        </CardBody>
-      </Card>
-
-      <BannersCard
-        slug={slug}
-        banners={banners}
-        onChange={setBanners}
-        onStored={(stored) => setSaved((current) => ({ ...current, banners: stored }))}
-        showErrors={checkBanners}
-      />
-
-      <Card>
-        <CardHeader
-          title="Home sections"
-          description="Turn sections on or off and set their order. Empty sections stay hidden."
-        />
-        <CardBody>
-          <ol className="flex flex-col divide-y divide-border">
-            {sections.map((section, index) => {
-              const label = homeSectionLabels[section.kind];
-              return (
-                <li key={section.kind} className="flex items-center gap-3">
-                  <Checkbox
-                    id={`section-${section.kind}`}
-                    label={label.title}
-                    description={label.description}
-                    checked={section.enabled}
-                    onChange={(event) => {
-                      const enabled = event.target.checked;
-                      setSections((current) =>
-                        current.map((item) =>
-                          item.kind === section.kind ? { ...item, enabled } : item,
-                        ),
-                      );
-                    }}
-                    className="flex-1"
-                  />
-                  <div className="flex gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      ref={(node) => {
-                        moveButtons.current.set(`${section.kind}-up`, node);
-                      }}
-                      aria-label={`Move ${label.title} up`}
-                      disabled={index === 0}
-                      onClick={() => move(index, -1)}
-                      className="w-touch px-0 sm:w-10"
-                    >
-                      <ArrowUp aria-hidden strokeWidth={1.5} />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      ref={(node) => {
-                        moveButtons.current.set(`${section.kind}-down`, node);
-                      }}
-                      aria-label={`Move ${label.title} down`}
-                      disabled={index === sections.length - 1}
-                      onClick={() => move(index, 1)}
-                      className="w-touch px-0 sm:w-10"
-                    >
-                      <ArrowDown aria-hidden strokeWidth={1.5} />
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-          <p aria-live="polite" className="sr-only">
-            {moved}
-          </p>
-        </CardBody>
-      </Card>
-    </SaveForm>
+            </ol>
+            <p aria-live="polite" className="sr-only">
+              {moved}
+            </p>
+          </CardBody>
+        </Card>
+      </SaveForm>
+      {drawn ? (
+        <aside
+          aria-labelledby="store-preview"
+          className="sticky top-22 hidden w-80 shrink-0 xl:block"
+        >
+          <h2 id="store-preview" className="mb-3 text-title-sm font-semibold text-text">
+            Preview
+          </h2>
+          {drawn}
+        </aside>
+      ) : null}
+    </div>
   );
 }

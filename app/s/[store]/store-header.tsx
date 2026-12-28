@@ -47,14 +47,17 @@ function Facts({ store }: { store: HeaderStore }) {
 }
 
 /** The store's name, contact and delivery facts, on its home and About pages. */
-function StoreIdentity({
+export function StoreIdentity({
   store,
   mark,
   actions,
+  preview = false,
 }: {
   store: HeaderStore;
-  mark: RefObject<HTMLSpanElement | null>;
+  mark?: RefObject<HTMLSpanElement | null>;
   actions: ReactNode;
+  /** Drawn in the seller's workspace, as the store's home. */
+  preview?: boolean;
 }) {
   return (
     <section aria-label="About this store" className="border-b border-border bg-surface">
@@ -90,7 +93,7 @@ function StoreIdentity({
           <div className="flex flex-wrap gap-2">{actions}</div>
         </div>
         <div className="flex items-center gap-6">
-          <StoreNav slug={store.slug} categories={store.categoriesTab} />
+          <StoreNav slug={store.slug} categories={store.categoriesTab} home={preview} />
           <Facts store={store} />
         </div>
       </div>
