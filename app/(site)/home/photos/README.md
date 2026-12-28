@@ -2,7 +2,7 @@
 
 Sample goods for the home page. All come from [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html), © Amazon.com, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which allows commercial use with credit. The credit is in the website footer: keep it while any of these photos is in use. Dataset built by Matthieu Guillaumin, Thomas Dideriksen, Kenan Deng, Himanshu Arora, Jasmine Collins and Jitendra Malik.
 
-Changes made: trimmed, resized to 440 px squares on white, saved as WebP. The T-shirt photo is cropped so that no face shows. Only photos without a visible brand name were chosen.
+Changes made: trimmed, resized to 440 px squares on white, saved as WebP. The T-shirt photo is cropped so that no face shows, and the shadow of the shoe fades out. Only photos without a visible brand name were chosen.
 
 | File | Image id in the dataset |
 | --- | --- |
