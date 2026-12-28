@@ -67,7 +67,7 @@ function Demo({ demo, until }: { demo: DemoBusiness; until: Date }) {
         </div>
         <OpenDemo master={demo.id} name={demo.name} />
         {demo.copy ? (
-          <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-3">
+          <div className="flex justify-between gap-x-3 border-t border-border pt-3 max-sm:flex-col max-sm:items-start sm:items-center">
             <p className="text-small text-text-secondary tabular-nums">
               Your copy stays until {day(copyUntil)}
             </p>

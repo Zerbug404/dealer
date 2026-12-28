@@ -127,6 +127,7 @@ export function DetailsForm({ slug, initial, sells, quiet, demo }: DetailsFormPr
             inputMode="tel"
             autoComplete="tel"
             readOnly={demo}
+            className={demo ? "bg-bg text-text-secondary" : undefined}
             defaultValue={value("whatsapp")}
           />
         </Field>

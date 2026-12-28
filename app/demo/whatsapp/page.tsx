@@ -16,8 +16,8 @@ export const metadata: Metadata = {
 async function Message({ searchParams }: Pick<PageProps<"/demo/whatsapp">, "searchParams">) {
   const [{ text }, user] = await Promise.all([searchParams, getCurrentUser()]);
   // Shown only to someone with demo access: a link must not put anyone's words on this page.
-  const message =
-    typeof text === "string" && user && (await demoAccessUntil(user.id)) ? text.slice(0, 4000) : "";
+  const invited = user !== null && (await demoAccessUntil(user.id)) !== null;
+  const message = invited && typeof text === "string" ? text.slice(0, 4000) : "";
   return (
     <StatusPage
       title="WhatsApp opens here"
@@ -33,7 +33,11 @@ async function Message({ searchParams }: Pick<PageProps<"/demo/whatsapp">, "sear
             {message}
           </p>
         ) : null}
-        <CloseTab />
+        {invited ? (
+          <CloseTab />
+        ) : (
+          <p className="text-body text-text-secondary">You can close this tab.</p>
+        )}
       </div>
     </StatusPage>
   );

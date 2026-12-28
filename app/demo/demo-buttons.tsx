@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { openDemoAction, restartDemoAction } from "@/modules/demo/actions";
 import { Button } from "@/ui/button";
@@ -21,7 +22,8 @@ export function OpenDemo({ master, name }: { master: string; name: string }) {
         // A copy that opens leaves this page, so an answer is always a problem.
         const result = await openDemoAction({ master, view });
         if (result) setError(result.error);
-      } catch {
+      } catch (failure) {
+        unstable_rethrow(failure);
         setError(offline);
       }
     });
@@ -86,7 +88,7 @@ export function StartAgain({ slug, name }: { slug: string; name: string }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" className="min-h-touch">
+        <Button variant="ghost" className="min-h-touch max-sm:-ml-4 sm:-mr-4">
           Start again<span className="sr-only"> with {name}</span>
         </Button>
       </DialogTrigger>
