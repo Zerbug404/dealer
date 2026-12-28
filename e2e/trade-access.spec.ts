@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
 import { withdrawInvitations } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
-import { createBusiness, uniqueSlug } from "./support/workspace";
+import { chooseCity, createBusiness, uniqueSlug } from "./support/workspace";
 
 test("a buyer signs in, adds their business and asks a store for trade prices", async ({
   browser,
@@ -58,7 +58,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   await expectAccessible(page);
   await page.getByLabel("Business name").fill("Kandy Resellers");
   await page.getByLabel("WhatsApp number").fill("077 765 4321");
-  await page.getByLabel("City").fill("Kandy");
+  await chooseCity(page, "Kandy");
   await page.getByRole("button", { name: "Add business" }).click();
   await expect(page).toHaveURL(new RegExp(`/${store}/trade$`));
 
