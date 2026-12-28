@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
+import { openStore } from "./catalog";
 
 /** A store link that is unique to this run and passes the slug rules. */
 export function uniqueSlug(prefix: string): string {
   return `${prefix}-${randomBytes(4).toString("hex")}`;
 }
 
-/** Fills in the create business form and waits for the new workspace. */
+/** Fills in the create business form, waits for the new workspace and opens the store. */
 export async function createBusiness(page: Page, name: string, slug: string) {
   await page.goto("/w");
   await expect(page).toHaveURL(/\/w\/new$/);
@@ -18,4 +19,5 @@ export async function createBusiness(page: Page, name: string, slug: string) {
   await page.getByRole("button", { name: "Create business" }).click();
   await expect(page).toHaveURL(new RegExp(`/w/${slug}$`));
   await expect(page.getByText(`This is the workspace for ${name}.`)).toBeVisible();
+  await openStore(slug);
 }

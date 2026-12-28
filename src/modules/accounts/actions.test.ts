@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addMember, admin, createBusiness as createTestBusiness, createUser } from "@/test/tenancy";
+import {
+  addMember,
+  admin,
+  createBusiness as createTestBusiness,
+  createUser,
+  inviteSeller,
+} from "@/test/tenancy";
 import {
   checkSlugAction,
   createBusinessAction,
@@ -82,6 +88,12 @@ beforeEach(() => {
   storage.failUpload = false;
 });
 
+async function invitedUser() {
+  const { id } = await createUser();
+  await inviteSeller(id);
+  return id;
+}
+
 describe("createBusinessAction", () => {
   it("sends a signed-out person to sign in and creates nothing", async () => {
     const slug = `out-${randomUUID().slice(0, 8)}`;
@@ -91,7 +103,7 @@ describe("createBusinessAction", () => {
   });
 
   it("creates the business and opens its workspace", async () => {
-    session.userId = (await createUser()).id;
+    session.userId = await invitedUser();
     const slug = `new-${randomUUID().slice(0, 8)}`;
     expect(await redirectOf(createBusinessAction({}, valid(slug)))).toContain(`/w/${slug}`);
     const rows = await admin().select().from(businesses).where(eq(businesses.slug, slug));
@@ -99,10 +111,11 @@ describe("createBusinessAction", () => {
   });
 
   it("returns to a store page it came from, and nowhere else", async () => {
-    session.userId = (await createUser()).id;
+    session.userId = await invitedUser();
     const back = valid(`back-${randomUUID().slice(0, 8)}`);
     back.set("next", "/s/haction/trade");
     expect(await redirectOf(createBusinessAction({}, back))).toContain("/s/haction/trade");
+    await inviteSeller(session.userId);
     const slug = `away-${randomUUID().slice(0, 8)}`;
     const away = valid(slug);
     away.set("next", "https://evil.example/s/x");
@@ -110,7 +123,7 @@ describe("createBusinessAction", () => {
   });
 
   it("returns field errors and keeps the values", async () => {
-    session.userId = (await createUser()).id;
+    session.userId = await invitedUser();
     const state = await createBusinessAction(
       {},
       form({ name: "Shop", slug: "admin", whatsapp: "1" }),
@@ -125,24 +138,33 @@ describe("createBusinessAction", () => {
   });
 
   it("says when the address is taken", async () => {
-    session.userId = (await createUser()).id;
+    session.userId = await invitedUser();
     const other = await createTestBusiness();
     const state = await createBusinessAction({}, valid(other.slug));
     expect(state.errors?.slug).toMatch(/taken/);
   });
 
-  it("limits how many businesses one person creates in an hour", async () => {
+  it("tells someone who was not invited, and creates nothing", async () => {
     session.userId = (await createUser()).id;
+    const slug = `uninvited-${randomUUID().slice(0, 8)}`;
+    const state = await createBusinessAction({}, valid(slug));
+    expect(state.formError).toMatch(/by invitation/);
+    expect(await admin().select().from(businesses).where(eq(businesses.slug, slug))).toEqual([]);
+  });
+
+  it("limits how many businesses one person creates in an hour", async () => {
+    session.userId = await invitedUser();
     for (let made = 0; made < 10; made += 1) {
       const slug = `burst-${randomUUID().slice(0, 8)}`;
       expect(await redirectOf(createBusinessAction({}, valid(slug)))).toContain(`/w/${slug}`);
+      await inviteSeller(session.userId!);
     }
     const slug = `burst-${randomUUID().slice(0, 8)}`;
     const state = await createBusinessAction({}, valid(slug));
     expect(state.formError).toMatch(/Too many new businesses/);
     expect(await admin().select().from(businesses).where(eq(businesses.slug, slug))).toEqual([]);
     // Someone else is not affected.
-    session.userId = (await createUser()).id;
+    session.userId = await invitedUser();
     const free = `burst-${randomUUID().slice(0, 8)}`;
     expect(await redirectOf(createBusinessAction({}, valid(free)))).toContain(`/w/${free}`);
   });

@@ -354,7 +354,13 @@ describe("trade_access for the seller", () => {
     await request(otherBuyer.userId, other.slug, otherBuyer.businessId);
     const rows = await asMember(s, ({ tx }) => tx.execute(sql`select * from app.trade_buyers()`));
     expect([...rows]).toEqual([
-      { id: buyer.businessId, name: "Kandy Traders", business_type: "wholesaler", city: "" },
+      {
+        id: buyer.businessId,
+        name: "Kandy Traders",
+        business_type: "wholesaler",
+        city: "",
+        whatsapp: "",
+      },
     ]);
     const staff = { businessId: s.businessId, userId: await addMember(s.businessId, "staff") };
     const asStaff = await asMember(staff, ({ tx }) =>

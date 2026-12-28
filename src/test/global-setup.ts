@@ -60,6 +60,12 @@ export default async function setup() {
       aal text,
       factor_id uuid
     );
+    -- And of the sign-in providers a person used.
+    create table if not exists auth.identities (
+      user_id uuid not null references auth.users (id) on delete cascade,
+      provider text not null,
+      identity_data jsonb not null
+    );
     -- Supabase's auth.uid(): the user id from the request's token.
     create or replace function auth.uid() returns uuid language sql stable as
       $fn$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $fn$;

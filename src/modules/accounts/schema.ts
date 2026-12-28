@@ -29,6 +29,9 @@ export const users = pgTable("users", {
 
 export { businessTypes, type BusinessType } from "./business-types";
 
+export const storeStates = ["none", "closed", "waiting", "open", "declined"] as const;
+export type StoreState = (typeof storeStates)[number];
+
 export const businesses = pgTable("businesses", {
   id: uuid("id").primaryKey().defaultRandom(),
   slug: text("slug").notNull().unique(),
@@ -43,6 +46,8 @@ export const businesses = pgTable("businesses", {
   currency: char("currency", { length: 3 }).notNull().default("LKR"),
   timeZone: text("time_zone").notNull().default("Asia/Colombo"),
   status: text("status").$type<"active" | "suspended">().notNull().default("active"),
+  // Whether buyers can use the store; "none" only buys (migration 0030). Changed by functions only.
+  storeState: text("store_state").$type<StoreState>().notNull().default("closed"),
   nextOrderNo: bigint("next_order_no", { mode: "bigint" }).notNull().default(1n),
   nextBillNo: bigint("next_bill_no", { mode: "bigint" }).notNull().default(1n),
   // Typed and defaulted in settings.ts (migration 0009); storefront settings live under "storefront".

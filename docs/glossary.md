@@ -2,12 +2,14 @@
 
 | Term | Meaning |
 | --- | --- |
-| Business | An account for a company. Every business can sell (has a storefront) and buy (places orders with other businesses). Code name: `business`. |
+| Business | An account for a company. Every business can buy (places orders with other businesses). One that was invited to sell also has a storefront; the others are buying-only businesses. Code name: `business`. |
 | Member | A user who belongs to a business with a role: `owner` or `staff`. |
 | Owner | Full control of a business: settings, prices, staff, orders. |
 | Staff | Can manage products and orders; cannot change settings, price lists, trade access or staff. |
 | Platform admin | DEALER staff who can find, suspend and restore businesses. Every action is audited. |
 | Storefront / store | The public pages of a business at `/{slug}`. |
+| Store state | `none` (buying only), `closed`, `waiting` (asked DEALER to open), `open`, `declined`. Buyers can use a store only while it is open. Separate from suspension. |
+| Seller invitation | A Google email a super admin allowed to set up one store. |
 | Buyer | Anyone ordering from a store: a guest, or a signed-in user acting for their own business or, when they have no active one, for themselves. |
 | Guest | A buyer who is not signed in. Identified on an order by name and WhatsApp number. |
 | Product | An item a business sells. Has at least one variant. |
