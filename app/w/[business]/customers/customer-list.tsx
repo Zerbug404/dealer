@@ -76,9 +76,11 @@ function PriceListPicker({
   function save() {
     setError(null);
     startTransition(async () => {
-      const result: Result = await changeCustomerListAction(slug, customer.id, listId);
-      if (!result.ok) {
-        setError(result.error);
+      const result: Result | null = await changeCustomerListAction(slug, customer.id, listId).catch(
+        () => null,
+      );
+      if (!result?.ok) {
+        setError(result?.error ?? "The list was not saved. Check your connection and try again.");
         return;
       }
       toast({
@@ -251,7 +253,13 @@ function ApprovedCustomers({
               <RevokeAccess slug={slug} customer={customer} />
             </div>
             <FigureLines figures={customer.figures} />
-            <PriceListPicker slug={slug} customer={customer} lists={lists} />
+            <div className="flex flex-col gap-1">
+              {/* The picker's own label names the customer too. */}
+              <span aria-hidden className="text-small text-text-secondary">
+                Price list
+              </span>
+              <PriceListPicker slug={slug} customer={customer} lists={lists} />
+            </div>
             <p className="text-small text-text-secondary">Approved {customer.decidedAt}</p>
           </li>
         ))}
