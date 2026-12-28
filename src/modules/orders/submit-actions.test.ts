@@ -22,6 +22,9 @@ const cookiesSet = vi.hoisted(() => [] as [string, string, Record<string, unknow
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: async () =>
     session.userId ? { id: session.userId, email: "person@example.test" } : null,
+  // Previews of stores that are not open read the whole session.
+  getAdminSession: async () =>
+    session.userId ? { id: session.userId, email: "", sessionId: "", twoStep: false } : null,
 }));
 // Work after the response runs at once here.
 const sent = vi.hoisted(() => [] as [string, string][]);
@@ -231,7 +234,7 @@ describe("placeOrderAction", () => {
     const message = decodeURIComponent(result.whatsappUrl!.split("?text=")[1]!);
     expect(result.whatsappUrl).toMatch(/^https:\/\/wa\.me\/94771234567\?text=/);
     expect(message).toBe(
-      `Hello Lanka Lighting, I'd like to place order LL-00001: 1 item, total Rs 2,000. Order details: ${result.link}`,
+      `Hello Lanka Lighting, I'd like to place order LL-00001: 1 product, total Rs 2,000. Order details: ${result.link}`,
     );
     const [row] = await saved(s.businessId);
     expect(row).toMatchObject({
@@ -253,7 +256,7 @@ describe("placeOrderAction", () => {
     const withNumber = await order(t.slug, t.variantId);
     expect(
       withNumber.ok && decodeURIComponent(withNumber.whatsappUrl!.split("?text=")[1]!),
-    ).toMatch(/^Order LA-00001, 1 item, Rs 2,000: https:\/\/www\.dealer\.test\/o\//);
+    ).toMatch(/^Order LA-00001, 1 product, Rs 2,000: https:\/\/www\.dealer\.test\/o\//);
   });
 
   it.each([
@@ -276,7 +279,7 @@ describe("placeOrderAction", () => {
     const expected = messageTemplate
       .replace("{store}", "Lanka Lighting")
       .replace("{number}", "LL-00001")
-      .replace("{items}", "1 item")
+      .replace("{items}", "1 product")
       .replace("{total}", "Rs 2,000")
       .replace("{link}", result.link!);
     expect(new URL(result.whatsappUrl!).searchParams.get("text")).toBe(expected);

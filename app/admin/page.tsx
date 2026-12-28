@@ -16,17 +16,47 @@ import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { Input } from "@/ui/input";
 import { adminTimeZone, adminTitle, loadAdmin, orNotFound } from "./admin";
-import { count, ListSkeleton, Pager, StatusBadge } from "./list-parts";
+import {
+  count,
+  ListSkeleton,
+  Pager,
+  StatusBadge,
+  storeAddress,
+  StoreStateBadge,
+} from "./list-parts";
 
 export const generateMetadata = () => adminTitle("Businesses");
 
 const tabLabels: Record<BusinessTab, string> = {
   active: "Active",
+  waiting: "Waiting",
   suspended: "Suspended",
   all: "All",
 };
 
-function BusinessTable({ rows }: { rows: AdminBusinessRow[] }) {
+const noBusinesses = {
+  title: "No businesses yet",
+  description: "A business appears here as soon as someone creates one.",
+};
+const emptyTabs: Record<BusinessTab, { title: string; description: string }> = {
+  active: noBusinesses,
+  all: noBusinesses,
+  waiting: {
+    title: "No stores waiting",
+    description: "Stores whose owner asks to open appear here, longest wait first.",
+  },
+  suspended: {
+    title: "No suspended businesses",
+    description: "Businesses you suspend appear here.",
+  },
+};
+
+/** The date that matters: when a waiting store asked, otherwise when the business began. */
+function rowDate(row: AdminBusinessRow, waiting: boolean) {
+  return formatDate((waiting && row.storeRequestedAt) || row.createdAt, adminTimeZone);
+}
+
+function BusinessTable({ rows, waiting }: { rows: AdminBusinessRow[]; waiting: boolean }) {
   const cell = "px-3 py-2";
   return (
     <>
@@ -41,7 +71,7 @@ function BusinessTable({ rows }: { rows: AdminBusinessRow[] }) {
               Owner
             </th>
             <th scope="col" className="px-3 py-3 font-medium">
-              Created
+              {waiting ? "Asked to open" : "Created"}
             </th>
             <th scope="col" className="px-3 py-3 text-right font-medium">
               Products
@@ -64,7 +94,9 @@ function BusinessTable({ rows }: { rows: AdminBusinessRow[] }) {
                 >
                   <bdi>{row.name}</bdi>
                 </Link>
-                <span className="block truncate text-small text-text-secondary">/{row.slug}</span>
+                <span className="block truncate text-small text-text-secondary">
+                  {storeAddress(row.slug, row.storeState)}
+                </span>
               </td>
               <td className={cn(cell, "max-w-xs")}>
                 <span className="block truncate text-text">{row.ownerName ?? "No owner"}</span>
@@ -73,14 +105,17 @@ function BusinessTable({ rows }: { rows: AdminBusinessRow[] }) {
                 </span>
               </td>
               <td className={cn(cell, "whitespace-nowrap text-text-secondary")}>
-                {formatDate(row.createdAt, adminTimeZone)}
+                {rowDate(row, waiting)}
               </td>
               <td className={cn(cell, "text-right tabular-nums")}>{count.format(row.products)}</td>
               <td className={cn(cell, "text-right tabular-nums")}>
                 {count.format(row.recentOrders)}
               </td>
               <td className="py-2 pr-5 pl-3">
-                <StatusBadge status={row.status} />
+                <span className="flex flex-wrap gap-1">
+                  <StatusBadge status={row.status} />
+                  <StoreStateBadge state={row.storeState} />
+                </span>
               </td>
             </tr>
           ))}
@@ -97,12 +132,14 @@ function BusinessTable({ rows }: { rows: AdminBusinessRow[] }) {
                 <span className="truncate text-body font-medium text-text">
                   <bdi>{row.name}</bdi>
                 </span>
-                <span className="truncate text-small text-text-secondary">/{row.slug}</span>
+                <span className="truncate text-small text-text-secondary">
+                  {storeAddress(row.slug, row.storeState)}
+                </span>
                 <span className="truncate text-small text-text-secondary">
                   {row.ownerEmail ? `${row.ownerName} · ${row.ownerEmail}` : "No owner"}
                 </span>
                 <span className="text-small text-text-secondary">
-                  Created {formatDate(row.createdAt, adminTimeZone)}
+                  {waiting ? "Asked to open" : "Created"} {rowDate(row, waiting)}
                 </span>
                 <span className="text-small text-text-secondary tabular-nums">
                   {count.format(row.products)} {row.products === 1 ? "product" : "products"} ·{" "}
@@ -110,7 +147,10 @@ function BusinessTable({ rows }: { rows: AdminBusinessRow[] }) {
                   30 days
                 </span>
               </span>
-              <StatusBadge status={row.status} />
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <StatusBadge status={row.status} />
+                <StoreStateBadge state={row.storeState} />
+              </span>
             </Link>
           </li>
         ))}
@@ -137,7 +177,7 @@ async function Businesses({ searchParams }: Pick<PageProps<"/admin">, "searchPar
       <div className="flex flex-col gap-2">
         <h1 className="text-title font-semibold text-text">Businesses</h1>
         <p className="max-w-prose text-body text-text-secondary">
-          Find a business to view, suspend or restore it.
+          Find a business, or open the stores that wait for you.
         </p>
       </div>
       <nav aria-label="Status">
@@ -208,7 +248,7 @@ async function Businesses({ searchParams }: Pick<PageProps<"/admin">, "searchPar
       <Card className="overflow-hidden">
         {rows.length > 0 ? (
           <>
-            <BusinessTable rows={rows} />
+            <BusinessTable rows={rows} waiting={query.tab === "waiting"} />
             <Pager
               page={query.page}
               shown={rows.length}
@@ -246,12 +286,8 @@ async function Businesses({ searchParams }: Pick<PageProps<"/admin">, "searchPar
         ) : (
           <EmptyState
             icon={Building2}
-            title={query.tab === "suspended" ? "No suspended businesses" : "No businesses yet"}
-            description={
-              query.tab === "suspended"
-                ? "Businesses you suspend appear here."
-                : "A business appears here as soon as someone creates one."
-            }
+            title={emptyTabs[query.tab].title}
+            description={emptyTabs[query.tab].description}
           />
         )}
       </Card>

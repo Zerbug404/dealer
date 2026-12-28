@@ -10,7 +10,8 @@ export const signInWords = {
     invite: "You need a DEALER account to join. New accounts are not open yet.",
   },
   open: {
-    account: "Use your Google account. New here? Signing in creates your account.",
+    account:
+      "Use your Google account. New here? Signing in creates your free buying account. Selling is by invitation during the beta.",
     invite: "New to DEALER? Signing in creates your account.",
   },
 } as const;

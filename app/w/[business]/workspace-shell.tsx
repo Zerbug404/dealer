@@ -46,7 +46,14 @@ import { WorkspaceSearch } from "./workspace-search";
 export type ShellProps = {
   user: { name: string; email: string | null; avatarUrl: string | null };
   role: Role;
-  business: { slug: string; name: string; subtitle: string; logoUrl: string | null };
+  business: {
+    slug: string;
+    name: string;
+    subtitle: string;
+    logoUrl: string | null;
+    /** False for a business that only buys: it has purchases, a team and settings, no store. */
+    sells: boolean;
+  };
   businesses: { slug: string; name: string }[];
   /** Open trade requests, for owners (shown as a count in the sidebar). */
   openTradeRequests?: number;
@@ -126,53 +133,57 @@ function SidebarContents({
       <BusinessSwitcher business={business} businesses={businesses} onNavigate={onNavigate} />
       <nav aria-label="Workspace">
         <ul className="flex flex-col gap-1">
-          <li>
-            <SidebarNavLink
-              href={base}
-              icon={House}
-              label="Overview"
-              active={pathname === base}
-              onNavigate={onNavigate}
-            />
-          </li>
-          <li>
-            <SidebarNavLink
-              href={`${base}/analytics`}
-              icon={ChartColumn}
-              label="Analytics"
-              active={pathname.startsWith(`${base}/analytics`)}
-              onNavigate={onNavigate}
-            />
-          </li>
-          <li>
-            <SidebarNavLink
-              href={`${base}/orders`}
-              icon={ClipboardList}
-              label="Orders"
-              count={pendingOrders}
-              countLabel={pendingLabel(pendingOrders)}
-              active={pathname.startsWith(`${base}/orders`)}
-              onNavigate={onNavigate}
-            />
-          </li>
-          <li>
-            <SidebarNavLink
-              href={`${base}/bills`}
-              icon={ReceiptText}
-              label="Bills"
-              active={pathname.startsWith(`${base}/bills`)}
-              onNavigate={onNavigate}
-            />
-          </li>
-          <li>
-            <SidebarNavLink
-              href={`${base}/products`}
-              icon={Package}
-              label="Products"
-              active={pathname.startsWith(`${base}/products`)}
-              onNavigate={onNavigate}
-            />
-          </li>
+          {business.sells ? (
+            <>
+              <li>
+                <SidebarNavLink
+                  href={base}
+                  icon={House}
+                  label="Overview"
+                  active={pathname === base}
+                  onNavigate={onNavigate}
+                />
+              </li>
+              <li>
+                <SidebarNavLink
+                  href={`${base}/analytics`}
+                  icon={ChartColumn}
+                  label="Analytics"
+                  active={pathname.startsWith(`${base}/analytics`)}
+                  onNavigate={onNavigate}
+                />
+              </li>
+              <li>
+                <SidebarNavLink
+                  href={`${base}/orders`}
+                  icon={ClipboardList}
+                  label="Orders"
+                  count={pendingOrders}
+                  countLabel={pendingLabel(pendingOrders)}
+                  active={pathname.startsWith(`${base}/orders`)}
+                  onNavigate={onNavigate}
+                />
+              </li>
+              <li>
+                <SidebarNavLink
+                  href={`${base}/bills`}
+                  icon={ReceiptText}
+                  label="Bills"
+                  active={pathname.startsWith(`${base}/bills`)}
+                  onNavigate={onNavigate}
+                />
+              </li>
+              <li>
+                <SidebarNavLink
+                  href={`${base}/products`}
+                  icon={Package}
+                  label="Products"
+                  active={pathname.startsWith(`${base}/products`)}
+                  onNavigate={onNavigate}
+                />
+              </li>
+            </>
+          ) : null}
           <li>
             <SidebarNavLink
               href={`${base}/purchases`}
@@ -182,64 +193,60 @@ function SidebarContents({
               onNavigate={onNavigate}
             />
           </li>
-          {role === "owner" ? (
-            <li>
-              <SidebarNavLink
-                href={`${base}/price-lists`}
-                icon={BadgePercent}
-                label="Price lists"
-                active={pathname.startsWith(`${base}/price-lists`)}
-                onNavigate={onNavigate}
-              />
-            </li>
-          ) : null}
-          {role === "owner" ? (
-            <li>
-              <SidebarNavLink
-                href={`${base}/trade-requests`}
-                icon={Handshake}
-                label="Trade requests"
-                count={openTradeRequests}
-                countLabel={
-                  openTradeRequests === 1 ? "1 open request" : `${openTradeRequests} open requests`
-                }
-                active={pathname.startsWith(`${base}/trade-requests`)}
-                onNavigate={onNavigate}
-              />
-            </li>
-          ) : null}
-          {role === "owner" ? (
-            <li>
-              <SidebarNavLink
-                href={`${base}/customers`}
-                icon={Building2}
-                label="Customers"
-                active={pathname.startsWith(`${base}/customers`)}
-                onNavigate={onNavigate}
-              />
-            </li>
-          ) : null}
-          {role === "owner" ? (
-            <li>
-              <SidebarNavLink
-                href={`${base}/checkout`}
-                icon={ShoppingCart}
-                label="Checkout"
-                active={pathname.startsWith(`${base}/checkout`)}
-                onNavigate={onNavigate}
-              />
-            </li>
-          ) : null}
-          {role === "owner" ? (
-            <li>
-              <SidebarNavLink
-                href={`${base}/storefront`}
-                icon={Store}
-                label="Storefront"
-                active={pathname.startsWith(`${base}/storefront`)}
-                onNavigate={onNavigate}
-              />
-            </li>
+          {business.sells && role === "owner" ? (
+            <>
+              <li>
+                <SidebarNavLink
+                  href={`${base}/price-lists`}
+                  icon={BadgePercent}
+                  label="Price lists"
+                  active={pathname.startsWith(`${base}/price-lists`)}
+                  onNavigate={onNavigate}
+                />
+              </li>
+              <li>
+                <SidebarNavLink
+                  href={`${base}/trade-requests`}
+                  icon={Handshake}
+                  label="Trade requests"
+                  count={openTradeRequests}
+                  countLabel={
+                    openTradeRequests === 1
+                      ? "1 open request"
+                      : `${openTradeRequests} open requests`
+                  }
+                  active={pathname.startsWith(`${base}/trade-requests`)}
+                  onNavigate={onNavigate}
+                />
+              </li>
+              <li>
+                <SidebarNavLink
+                  href={`${base}/customers`}
+                  icon={Building2}
+                  label="Customers"
+                  active={pathname.startsWith(`${base}/customers`)}
+                  onNavigate={onNavigate}
+                />
+              </li>
+              <li>
+                <SidebarNavLink
+                  href={`${base}/checkout`}
+                  icon={ShoppingCart}
+                  label="Checkout"
+                  active={pathname.startsWith(`${base}/checkout`)}
+                  onNavigate={onNavigate}
+                />
+              </li>
+              <li>
+                <SidebarNavLink
+                  href={`${base}/storefront`}
+                  icon={Store}
+                  label="Storefront"
+                  active={pathname.startsWith(`${base}/storefront`)}
+                  onNavigate={onNavigate}
+                />
+              </li>
+            </>
           ) : null}
           <li>
             <SidebarNavLink
@@ -319,10 +326,11 @@ export function WorkspaceShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const close = () => setMenuOpen(false);
   // Every other page is reached through More, so it shows where you are.
-  const inBar =
-    pathname === base ||
-    pathname.startsWith(`${base}/products`) ||
-    pathname.startsWith(`${base}/orders`);
+  const inBar = business.sells
+    ? pathname === base ||
+      pathname.startsWith(`${base}/products`) ||
+      pathname.startsWith(`${base}/orders`)
+    : pathname.startsWith(`${base}/purchases`) || pathname.startsWith(`${base}/team`);
   return (
     <div className="flex flex-1">
       <aside className="hidden w-sidebar shrink-0 lg:block print:hidden">
@@ -342,9 +350,9 @@ export function WorkspaceShell({
             {business.name}
           </span>
           <div className="ml-auto flex items-center gap-1 lg:ml-0 lg:flex-1">
-            <WorkspaceSearch slug={business.slug} />
+            {business.sells ? <WorkspaceSearch slug={business.slug} /> : null}
             <span aria-hidden className="hidden flex-1 lg:block" />
-            <NotificationBell items={waiting} />
+            {business.sells ? <NotificationBell items={waiting} /> : null}
             <UserMenu user={user} role={role} />
           </div>
         </header>
@@ -352,21 +360,40 @@ export function WorkspaceShell({
           <ToastProvider aboveBar>{children}</ToastProvider>
         </main>
         <BottomBar label="Main">
-          <BottomBarLink href={base} icon={House} label="Overview" active={pathname === base} />
-          <BottomBarLink
-            href={`${base}/products`}
-            icon={Package}
-            label="Products"
-            active={pathname.startsWith(`${base}/products`)}
-          />
-          <BottomBarLink
-            href={`${base}/orders`}
-            icon={ClipboardList}
-            label="Orders"
-            count={pendingOrders}
-            countLabel={pendingLabel(pendingOrders)}
-            active={pathname.startsWith(`${base}/orders`)}
-          />
+          {business.sells ? (
+            <>
+              <BottomBarLink href={base} icon={House} label="Overview" active={pathname === base} />
+              <BottomBarLink
+                href={`${base}/products`}
+                icon={Package}
+                label="Products"
+                active={pathname.startsWith(`${base}/products`)}
+              />
+              <BottomBarLink
+                href={`${base}/orders`}
+                icon={ClipboardList}
+                label="Orders"
+                count={pendingOrders}
+                countLabel={pendingLabel(pendingOrders)}
+                active={pathname.startsWith(`${base}/orders`)}
+              />
+            </>
+          ) : (
+            <>
+              <BottomBarLink
+                href={`${base}/purchases`}
+                icon={ShoppingBag}
+                label="Purchases"
+                active={pathname.startsWith(`${base}/purchases`)}
+              />
+              <BottomBarLink
+                href={`${base}/team`}
+                icon={Users}
+                label="Team"
+                active={pathname.startsWith(`${base}/team`)}
+              />
+            </>
+          )}
           <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
             <DialogTrigger asChild>
               <BottomBarButton icon={Menu} label="More" active={!inBar} />

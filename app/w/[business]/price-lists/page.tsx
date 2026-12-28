@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { listPriceLists } from "@/modules/pricing/price-lists";
 import { countBuyersByList } from "@/modules/pricing/trade-customers";
 import { Skeleton } from "@/ui/skeleton";
-import { loadWorkspace } from "../workspace";
+import { loadSellerWorkspace } from "../workspace";
 import { PriceListManager } from "./price-list-manager";
 
 export const metadata: Metadata = { title: "Price lists · DEALER" };
@@ -15,7 +15,7 @@ async function PriceLists({
   params: PageProps<"/w/[business]/price-lists">["params"];
 }) {
   const { business: slug } = await params;
-  const { role, business, user } = await loadWorkspace(slug);
+  const { role, business, user } = await loadSellerWorkspace(slug);
   // Price lists are owner work (docs/glossary.md); the page does not exist for staff.
   if (role !== "owner") notFound();
   const [lists, buyers] = await Promise.all([

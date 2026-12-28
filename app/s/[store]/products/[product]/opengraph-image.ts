@@ -1,5 +1,6 @@
 import { linkPreviewSize, toLinkPreviewJpeg } from "@/lib/images";
 import { productImageUrl } from "@/lib/storage";
+import { storeIsOpen } from "@/lib/tenancy";
 import { loadStoreProduct } from "@/modules/storefront/queries";
 
 // The link preview image for a product: its cover photo as a JPEG. A product
@@ -15,6 +16,8 @@ export default async function Image({
   params: Promise<{ store: string; product: string }>;
 }) {
   const { store, product: id } = await params;
+  // Anyone may keep this picture, so a store that is not open has none, even in a preview.
+  if (!(await storeIsOpen(store))) return new Response(null, { status: 404 });
   const product = await loadStoreProduct(store, id);
   const url = productImageUrl(product?.images[0]);
   if (!url) return new Response(null, { status: 404 });

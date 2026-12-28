@@ -3,7 +3,13 @@ import { z } from "zod";
 import type { AdminLevel } from "@/lib/tenancy";
 import { cleanOrderText } from "@/modules/orders/rules";
 
-export const auditActions = ["business_suspended", "business_restored"] as const;
+export const auditActions = [
+  "business_suspended",
+  "business_restored",
+  "store_opened",
+  "store_declined",
+  "store_closed",
+] as const;
 export type AuditAction = (typeof auditActions)[number];
 
 export const businessStatuses = ["active", "suspended"] as const;
@@ -23,6 +29,27 @@ export const statusChangeInput = z.object({
     .pipe(z.string().min(1, "Enter a reason.").max(maxReasonLength, reasonTooLong)),
 });
 export type StatusChangeInput = z.input<typeof statusChangeInput>;
+
+const messageTooLong = `Keep the message to ${maxReasonLength} characters.`;
+
+/** What opening, declining or closing a store sends. The seller reads the message. */
+export const storeDecisionInput = z
+  .object({
+    businessId: z.uuid(),
+    decision: z.enum(["open", "declined", "closed"]),
+    message: z
+      .string()
+      .max(5_000, messageTooLong)
+      .transform(cleanOrderText)
+      .pipe(z.string().max(maxReasonLength, messageTooLong)),
+  })
+  .refine(({ decision, message }) => decision === "open" || message !== "", "Enter a message.");
+export type StoreDecisionInput = z.input<typeof storeDecisionInput>;
+
+/** The Google account a seller will sign in with. */
+export const invitationInput = z.object({
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email("Enter an email address.")),
+});
 
 export type AccessChange = {
   change: "added" | "changed" | "authenticator_changed" | "removed";

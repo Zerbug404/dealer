@@ -7,7 +7,16 @@ import postgres from "postgres";
  */
 export async function seedProducts(
   slug: string,
-  products: { name: string; sku: string; price: number; stock?: number | null; hidden?: boolean }[],
+  products: {
+    name: string;
+    sku: string;
+    price: number;
+    stock?: number | null;
+    hidden?: boolean;
+    unit?: string;
+    minOrderQty?: number;
+    packSize?: number;
+  }[],
 ) {
   const url = process.env.DATABASE_ADMIN_URL;
   if (!url) throw new Error("DATABASE_ADMIN_URL must be set to seed products.");
@@ -17,8 +26,9 @@ export async function seedProducts(
     if (!business) throw new Error(`No business ${slug}`);
     for (const [index, product] of products.entries()) {
       const [row] = await sql<{ id: string }[]>`
-        insert into products (business_id, name, status, created_at)
+        insert into products (business_id, name, status, unit, min_order_qty, pack_size, created_at)
         values (${business.id}, ${product.name}, ${product.hidden ? "hidden" : "active"},
+          ${product.unit ?? "piece"}, ${product.minOrderQty ?? 1}, ${product.packSize ?? 1},
           now() - make_interval(secs => ${index}))
         returning id`;
       await sql`
@@ -237,6 +247,19 @@ export async function setOrderRule(
   }
 }
 
+/** Changes what a product is sold by, as its seller would while a buyer checks out. */
+export async function setUnit(slug: string, name: string, unit: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change products.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update products set unit = ${unit}
+      where name = ${name} and business_id = (select id from businesses where slug = ${slug})`;
+  } finally {
+    await sql.end();
+  }
+}
+
 /** The store's saved orders, newest last, for checking that checkout saved one. */
 export async function storeOrders(slug: string) {
   const url = process.env.DATABASE_ADMIN_URL;
@@ -276,6 +299,54 @@ export async function setBusinessStatus(slug: string, status: "active" | "suspen
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
     await sql`update businesses set status = ${status} where slug = ${slug}`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Opens a new store, as a platform admin will, and invites its owner to set up another. */
+export async function openStore(slug: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to open a store.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const rows = await sql`update businesses set store_state = 'open' where slug = ${slug}
+      returning id`;
+    if (rows.length !== 1) throw new Error(`No business ${slug}`);
+    await sql`insert into seller_invitations (email, invited_by)
+      select u.email, u.id from memberships m join users u on u.id = m.user_id
+      where m.business_id = ${rows[0]!.id} and m.role = 'owner'
+      on conflict do nothing`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Gives a test user the Google identity a real person has, once, and invites it to sell. */
+export async function inviteSeller(user: { id: string; email: string }) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to invite a seller.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`insert into auth.identities
+        (provider_id, user_id, identity_data, provider, created_at, updated_at)
+      values (${user.id}, ${user.id},
+        ${sql.json({ sub: user.id, email: user.email, email_verified: true })}, 'google', now(), now())
+      on conflict do nothing`;
+    await sql`insert into seller_invitations (email, invited_by) values (${user.email}, ${user.id})`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Takes back the invitation `createUser` gave, for tests that invite on the page. */
+export async function withdrawInvitations(email: string) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to withdraw an invitation.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    await sql`update seller_invitations set withdrawn_at = now(), withdrawn_by = invited_by
+      where email = ${email} and used_at is null`;
   } finally {
     await sql.end();
   }

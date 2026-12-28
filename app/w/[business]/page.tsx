@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { io } from "next/cache";
 import { Suspense } from "react";
 import { cn } from "@/lib/cn";
@@ -48,7 +49,9 @@ import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { storeDomain } from "@/lib/site";
 import { getCheckoutSettings } from "@/modules/orders/checkout";
+import { getStoreOpening } from "@/modules/accounts/store-opening";
 import { RangePicker } from "./range-picker";
+import { StoreOpeningCard } from "./store-opening-card";
 import { loadWaiting, loadWorkspace } from "./workspace";
 
 export const metadata: Metadata = { title: "Overview · DEALER" };
@@ -184,31 +187,35 @@ async function Overview({
 }) {
   const [{ business: slug }, raw] = await Promise.all([params, searchParams]);
   const { user, role, business } = await loadWorkspace(slug);
+  // A business that only buys starts at its purchases.
+  if (business.storeState === "none") redirect(`/w/${business.slug}/purchases`);
   const days = parseRangeDays(raw.range);
   const chart = parseChart(raw.chart);
   const range = { days, timeZone: business.timeZone };
   const owner = role === "owner";
-  const [totals, visits, products, recent, top, waiting, ownerData, daily] = await Promise.all([
-    orderTotals(business.id, user.id, range),
-    countEvents(business.id, user.id, "visit", range),
-    productTotals(business.id, user.id),
-    recentOrders(business.id, user.id),
-    topSellingProducts(business.id, user.id, range),
-    loadWaiting(slug),
-    owner
-      ? Promise.all([
-          listMembers(business.id, user.id),
-          getStorefrontSettings(business.id, user.id),
-          hasTradePriceList(business.id, user.id),
-          getCheckoutSettings(business.id, user.id),
-        ])
-      : null,
-    chart === "visits"
-      ? eventsByDay(business.id, user.id, "visit", range)
-      : dailyOrderTotals(business.id, user.id, range).then(
-          (byDay) => new Map([...byDay].map(([day, value]) => [day, value[chart]])),
-        ),
-  ]);
+  const [totals, visits, products, recent, top, waiting, opening, ownerData, daily] =
+    await Promise.all([
+      orderTotals(business.id, user.id, range),
+      countEvents(business.id, user.id, "visit", range),
+      productTotals(business.id, user.id),
+      recentOrders(business.id, user.id),
+      topSellingProducts(business.id, user.id, range),
+      loadWaiting(slug),
+      getStoreOpening(business.id, user.id),
+      owner
+        ? Promise.all([
+            listMembers(business.id, user.id),
+            getStorefrontSettings(business.id, user.id),
+            hasTradePriceList(business.id, user.id),
+            getCheckoutSettings(business.id, user.id),
+          ])
+        : null,
+      chart === "visits"
+        ? eventsByDay(business.id, user.id, "visit", range)
+        : dailyOrderTotals(business.id, user.id, range).then(
+            (byDay) => new Map([...byDay].map(([day, value]) => [day, value[chart]])),
+          ),
+    ]);
   const points = rangeDates(range).map((date) => ({ date, value: daily.get(date) ?? 0 }));
   // The first given name, skipping a title such as "Mr" or "Dr".
   const names = user.name.includes("@") ? [] : user.name.split(/\s+/);
@@ -310,7 +317,7 @@ async function Overview({
               className={buttonClasses({ variant: "secondary" })}
             >
               <ExternalLink aria-hidden strokeWidth={1.5} />
-              View store
+              {opening.state === "open" ? "View store" : "Preview store"}
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           </li>
@@ -338,6 +345,13 @@ async function Overview({
           />
         ) : null}
       </div>
+
+      <StoreOpeningCard
+        slug={business.slug}
+        timeZone={business.timeZone}
+        owner={owner}
+        opening={opening}
+      />
 
       <NeedsAction items={actions} />
 

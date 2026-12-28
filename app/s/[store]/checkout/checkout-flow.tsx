@@ -31,6 +31,8 @@ import {
   quantityChanges,
   type QuantityChange,
 } from "@/modules/storefront/cart-store";
+import { quantityLabel } from "@/modules/storefront/price-lines";
+import { productCountLabel } from "@/modules/storefront/rules";
 import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
@@ -73,6 +75,7 @@ const steps = ["Cart", "Details", "Review", "Submit"] as const;
 const refusalText: Record<string, string> = {
   changed: "Prices changed since you opened checkout. Check the new total and send again.",
   unavailable: "Something in your order is no longer available. Check your order and send again.",
+  unit: "A product is now sold by a different unit. Check the quantities and send again.",
   quantity: "A quantity no longer fits the store's minimum or pack size. Check your order.",
   method: "The store changed how it takes orders. Choose pickup or delivery again.",
   limited: "Too many orders were sent just now. Wait a few minutes and try again.",
@@ -415,7 +418,11 @@ export function CheckoutFlow({
       whatsapp.opener = null;
       whatsapp.document.title = "Saving your order";
     }
-    const items = cart.lines.map(({ variantId, quantity }) => ({ variantId, quantity }));
+    const items = cart.lines.map(({ variantId, quantity, unit }) => ({
+      variantId,
+      quantity,
+      unit,
+    }));
     // The same id until an order is known to be saved, so a repeat finds the first order.
     const now = Date.now();
     const current = submission.current ?? readSubmission(storeId);
@@ -478,7 +485,7 @@ export function CheckoutFlow({
       return;
     }
     setProblem(refusalText[result.reason] ?? refusalText.invalid!);
-    if (["changed", "unavailable", "quantity"].includes(result.reason)) await refresh();
+    if (["changed", "unavailable", "unit", "quantity"].includes(result.reason)) await refresh();
     if (result.reason === "buyer" || result.reason === "choose") {
       // Shows who the order is for now.
       router.refresh();
@@ -865,7 +872,7 @@ function Review({
                   <span className="text-small text-text-secondary">{line.variantLabel}</span>
                 ) : null}
                 <span className="text-small text-text-secondary tabular-nums">
-                  {line.quantity.toLocaleString("en-US")} × {formatMoney(line.unitPrice)}
+                  {quantityLabel(line, line.quantity)} × {formatMoney(line.unitPrice)}
                 </span>
               </div>
               <span className="text-body-lg font-medium text-text tabular-nums sm:text-body">
@@ -945,9 +952,7 @@ function Totals({
       ) : null}
       <dl className="flex flex-col gap-2 text-body tabular-nums">
         <div className="flex justify-between gap-4">
-          <dt className="text-text-secondary">
-            Subtotal ({cart.lines.length === 1 ? "1 item" : `${cart.lines.length} items`})
-          </dt>
+          <dt className="text-text-secondary">Subtotal ({productCountLabel(cart.lines.length)})</dt>
           <dd className="text-text">{ready ? formatMoney(subtotal) : waiting}</dd>
         </div>
         <div className="flex justify-between gap-4">

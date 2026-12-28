@@ -71,6 +71,10 @@ describe("who can use the admin functions", () => {
     ],
     ["admin_audit_log", sql`select * from app.admin_audit_log(null, 25, 0)`],
     ["admin_access_log", sql`select * from app.admin_access_log(25, 0)`],
+    ["admin_decide_store", sql`select app.admin_decide_store(${businessId}, 'open', null)`],
+    ["admin_invite_seller", sql`select app.admin_invite_seller('seller@example.test')`],
+    ["admin_withdraw_invitation", sql`select app.admin_withdraw_invitation(${businessId})`],
+    ["admin_seller_invitations", sql`select * from app.admin_seller_invitations(25, 0)`],
   ];
 
   it("refuses owners, people with no business and guests in the database", async () => {
@@ -155,7 +159,7 @@ describe("who can use the admin functions", () => {
         and (p.proname like 'admin\\_%' or p.proname like '%platform_admin'
             or p.proname in ('keep_audit_log', 'my_admin_level', 'require_super_admin',
               'protect_founder', 'log_admin_access'))`);
-    expect(rows).toHaveLength(15);
+    expect(rows).toHaveLength(19);
     expect(rows.filter((row) => row.api)).toEqual([]);
     expect(
       rows
@@ -252,7 +256,7 @@ describe("reading businesses", () => {
       .set({ status: "suspended" })
       .where(eq(businesses.id, a.businessId));
     const suspended = await listBusinesses(staff, { search: a.slug, status: "suspended" });
-    expect(suspended.counts).toEqual({ active: 0, suspended: 1 });
+    expect(suspended.counts).toEqual({ active: 0, suspended: 1, waiting: 0 });
     expect(suspended.rows).toHaveLength(1);
     expect((await listBusinesses(staff, { search: a.slug, status: "active" })).rows).toEqual([]);
   });

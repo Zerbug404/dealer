@@ -32,7 +32,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { OrderStatusBadge } from "../../../order-status-badge";
-import { loadWorkspace } from "../workspace";
+import { loadSellerWorkspace } from "../workspace";
 import { ExportOrdersButton } from "./export-button";
 import {
   OrderPanel,
@@ -283,7 +283,7 @@ function OrderTable({
               Placed
             </th>
             <th scope="col" className="px-3 py-3 text-right font-medium">
-              Items
+              Products
             </th>
             <th scope="col" className="px-3 py-3 text-right font-medium">
               Total
@@ -448,7 +448,7 @@ async function Orders({
   searchParams: PageProps<"/w/[business]/orders">["searchParams"];
 }) {
   const [{ business: slug }, raw] = await Promise.all([params, searchParams]);
-  const { business, user, role } = await loadWorkspace(slug);
+  const { business, user, role } = await loadSellerWorkspace(slug);
   const query = parseOrderListQuery(raw);
   const { rows, total, counts } = await listOrders(business.id, user.id, query, business.timeZone);
   const base = `/w/${business.slug}/orders`;

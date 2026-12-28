@@ -45,7 +45,7 @@ test("a person without a business finds their order in Your purchases", async ({
   await buyer.goto(`/${slug}/products`);
   await buyer.getByRole("button", { name: "Add Desk lamp to cart" }).click();
   await expect(
-    buyer.getByRole("banner").getByRole("link", { name: /^Cart, 1 item/ }),
+    buyer.getByRole("banner").getByRole("link", { name: /^Cart, 1 product/ }),
   ).toBeVisible();
   await buyer.goto(`/${slug}/checkout`);
   await expect(buyer.getByText(/^Ordering for yourself\./)).toBeVisible();

@@ -17,7 +17,7 @@ export async function GET(request: Request, context: RouteContext<"/w/[business]
   const user = await getCurrentUser();
   const membership = user
     ? (await listMyBusinesses(user.id)).find(
-        (item) => item.slug === slug && item.status === "active",
+        (item) => item.slug === slug && item.status === "active" && item.storeState !== "none",
       )
     : null;
   if (!user || !membership) return new Response("Not found", { status: 404, headers });

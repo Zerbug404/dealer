@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { formatDateTime } from "@/lib/time";
-import { businessTypeLabels, type BusinessType } from "@/modules/accounts/business-types";
+import { typeAndCity } from "@/modules/accounts/business-types";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import {
   countOrderCustomers,
@@ -17,7 +17,7 @@ import {
   type CustomerFilter,
 } from "@/modules/pricing/trade-customers";
 import { Skeleton } from "@/ui/skeleton";
-import { loadWorkspace } from "../workspace";
+import { loadSellerWorkspace } from "../workspace";
 import { CustomerList } from "./customer-list";
 import { CustomersHeader } from "./customers-header";
 import { GuestList } from "./guest-list";
@@ -35,7 +35,7 @@ async function Customers({
     params,
     searchParams,
   ]);
-  const { role, business, user } = await loadWorkspace(slug);
+  const { role, business, user } = await loadSellerWorkspace(slug);
   // Trade access is owner work (docs/glossary.md); the page does not exist for staff.
   if (role !== "owner") notFound();
   const [tradeCounts, { guests, any }] = await Promise.all([
@@ -100,12 +100,7 @@ async function Customers({
           return {
             id: customer.id,
             buyerName: customer.buyerName,
-            buyerDetails: [
-              businessTypeLabels[customer.buyerType as BusinessType] ?? null,
-              customer.buyerCity || null,
-            ]
-              .filter(Boolean)
-              .join(" · "),
+            buyerDetails: typeAndCity(customer.buyerType, customer.buyerCity),
             status: customer.status,
             priceListId: customer.priceListId,
             decidedAt: formatDateTime(customer.decidedAt, business.timeZone),

@@ -18,3 +18,12 @@ export const businessTypeLabels: Record<BusinessType, string> = {
   retailer: "Retailer",
   other: "Other",
 };
+
+/**
+ * "Wholesaler · Kandy". Leaves out "Other", which says nothing and is what every business
+ * that only buys has, because it is not asked for a type.
+ */
+export function typeAndCity(type: string, city: string): string {
+  const label = type === "other" ? null : businessTypeLabels[type as BusinessType];
+  return [label, city].filter(Boolean).join(" · ");
+}

@@ -216,11 +216,12 @@ export async function variantQuantityRules(
   tx: Transaction,
   businessId: string,
   variantIds: readonly string[],
-): Promise<Map<string, { minOrderQty: number; packSize: number }>> {
+): Promise<Map<string, { unit: string; minOrderQty: number; packSize: number }>> {
   if (variantIds.length === 0) return new Map();
   const rows = await tx
     .select({
       variantId: productVariants.id,
+      unit: products.unit,
       minOrderQty: products.minOrderQty,
       packSize: products.packSize,
     })

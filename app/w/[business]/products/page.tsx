@@ -27,7 +27,7 @@ import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { StatCard } from "@/ui/stat-card";
-import { loadWorkspace } from "../workspace";
+import { loadSellerWorkspace } from "../workspace";
 import {
   PageLink,
   PageSizeSelect,
@@ -292,7 +292,7 @@ async function Products({
   searchParams: PageProps<"/w/[business]/products">["searchParams"];
 }) {
   const { business: slug } = await params;
-  const { user, business } = await loadWorkspace(slug);
+  const { user, business } = await loadSellerWorkspace(slug);
   const listParams = await searchParams;
   const query = parseProductListQuery(listParams);
   const panel = productPanelParam(listParams);

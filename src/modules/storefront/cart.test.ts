@@ -16,6 +16,9 @@ const session = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: async () =>
     session.userId ? { id: session.userId, email: "person@example.test" } : null,
+  // Previews of stores that are not open read the whole session.
+  getAdminSession: async () =>
+    session.userId ? { id: session.userId, email: "", sessionId: "", twoStep: false } : null,
 }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -216,6 +219,11 @@ describe("loadStoreCart", () => {
       where id = ${s.lamp.productId}`);
     const cart = await loadStoreCart(s.slug, [line(s.lamp.variantId, 3)]);
     expect(cart?.lines[0]).toMatchObject({ quantity: 10, adjusted: true, lineTotal: 100_000 });
+    // With packs of 12 the smallest order is 12, not 10.
+    await admin().execute(sql`update products set pack_size = 12 where id = ${s.lamp.productId}`);
+    const packs = await loadStoreCart(s.slug, [line(s.lamp.variantId, 10)]);
+    expect(packs?.lines[0]).toMatchObject({ quantity: 12, adjusted: true, unit: "piece" });
+    await admin().execute(sql`update products set pack_size = 5 where id = ${s.lamp.productId}`);
     const exact = await loadStoreCart(s.slug, [line(s.lamp.variantId, 15)]);
     expect(exact?.lines[0]).toMatchObject({ quantity: 15, adjusted: false });
   });

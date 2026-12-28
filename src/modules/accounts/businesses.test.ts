@@ -12,6 +12,7 @@ import {
   createBusiness as createTestBusiness,
   createUser,
   expectDatabaseError,
+  inviteSeller,
 } from "@/test/tenancy";
 import {
   BusinessLimitError,
@@ -19,6 +20,7 @@ import {
   getBusinessDetails,
   getMyProfile,
   isSlugAvailable,
+  NotInvitedError,
   listMyBusinesses,
   SlugTakenError,
   updateBusinessDetails,
@@ -35,9 +37,21 @@ function input(slug = `shop-${randomUUID().slice(0, 8)}`) {
   });
 }
 
+/** A person DEALER has invited to set up one store. */
+async function invitedUser() {
+  const user = await createUser();
+  await inviteSeller(user.id);
+  return user;
+}
+
+const addBuyingBusiness = (userId: string) =>
+  withUser(userId, ({ tx }) =>
+    tx.execute(sql`select * from app.create_buying_business('Shop', 'Kandy', '+94771234567')`),
+  );
+
 describe("createBusiness", () => {
   it("creates the business, the owner membership and the Retail price list", async () => {
-    const user = await createUser();
+    const user = await invitedUser();
     const { businessId, slug } = await createBusiness(user.id, input());
 
     const [business] = await admin().select().from(businesses).where(eq(businesses.id, businessId));
@@ -67,15 +81,15 @@ describe("createBusiness", () => {
   });
 
   it("lets the new owner work in the business straight away", async () => {
-    const user = await createUser();
+    const user = await invitedUser();
     const { businessId } = await createBusiness(user.id, input());
     const role = await withBusiness(businessId, user.id, async ({ role }) => role);
     expect(role).toBe("owner");
   });
 
   it("refuses a store address that is taken, and creates nothing", async () => {
-    const first = await createUser();
-    const second = await createUser();
+    const first = await invitedUser();
+    const second = await invitedUser();
     const { slug } = await createBusiness(first.id, input());
     await expect(createBusiness(second.id, input(slug))).rejects.toBeInstanceOf(SlugTakenError);
     const owned = await admin().select().from(memberships).where(eq(memberships.userId, second.id));
@@ -83,13 +97,14 @@ describe("createBusiness", () => {
   });
 
   it("allows at most 10 owned businesses per person", async () => {
-    const user = await createUser();
-    for (let i = 0; i < 10; i++) await createBusiness(user.id, input());
+    const user = await invitedUser();
+    for (let i = 0; i < 10; i++) await addBuyingBusiness(user.id);
     await expect(createBusiness(user.id, input())).rejects.toBeInstanceOf(BusinessLimitError);
   });
 
   it("refuses a user id that has not signed in", async () => {
-    await expectDatabaseError(createBusiness(randomUUID(), input()), /no_user/);
+    await expect(createBusiness(randomUUID(), input())).rejects.toBeInstanceOf(NotInvitedError);
+    await expectDatabaseError(addBuyingBusiness(randomUUID()), /no_user/);
   });
 
   it("cannot be called without a user", async () => {
@@ -104,7 +119,7 @@ describe("createBusiness", () => {
   });
 
   it("refuses reserved addresses and bad numbers in the database too", async () => {
-    const user = await createUser();
+    const user = await invitedUser();
     const call = (slug: string, whatsapp: string) =>
       withUser(user.id, ({ tx }) =>
         tx.execute(sql`select app.create_business(${slug}, 'Shop', 'other', 'Kandy', ${whatsapp})`),
@@ -121,15 +136,15 @@ describe("createBusiness", () => {
   it("keeps the limit when requests arrive at the same time", async () => {
     const user = await createUser();
     const results = await Promise.allSettled(
-      Array.from({ length: 11 }, () => createBusiness(user.id, input())),
+      Array.from({ length: 11 }, () => addBuyingBusiness(user.id)),
     );
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(10);
-    const rejected = results.find((result) => result.status === "rejected");
-    expect(rejected?.reason).toBeInstanceOf(BusinessLimitError);
+    const rejected = results.find((result) => result.status === "rejected")!;
+    await expectDatabaseError(Promise.reject(rejected.reason), /business_limit/);
   });
 
   it("gives a taken address to only one of two requests at the same time", async () => {
-    const [first, second] = [await createUser(), await createUser()];
+    const [first, second] = [await invitedUser(), await invitedUser()];
     const slug = `race-${randomUUID().slice(0, 8)}`;
     const results = await Promise.allSettled([
       createBusiness(first.id, input(slug)),
@@ -213,7 +228,7 @@ describe("whatsapp", () => {
 
 describe("listMyBusinesses", () => {
   it("lists only the businesses the person belongs to, with their role", async () => {
-    const user = await createUser();
+    const user = await invitedUser();
     const owned = await createBusiness(user.id, input());
     const other = await createTestBusiness({ name: "Other business" });
     const staffOf = await createTestBusiness({ name: "Staff business" });

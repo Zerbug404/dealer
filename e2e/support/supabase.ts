@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { BrowserContext } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
+import { inviteSeller } from "./catalog";
 
 /**
  * Test users on the local Supabase stack. A user is created with the admin API and
@@ -27,7 +28,7 @@ function localSupabase() {
 
 export type TestUser = { id: string; email: string; password: string; name: string };
 
-/** Creates a confirmed user with a unique email. */
+/** Creates a confirmed user with a unique email, invited to set up a store. */
 export async function createUser(name: string): Promise<TestUser> {
   const { url } = localSupabase();
   const admin = createClient(url, env("E2E_SUPABASE_SECRET_KEY"), {
@@ -42,6 +43,7 @@ export async function createUser(name: string): Promise<TestUser> {
     user_metadata: { full_name: name },
   });
   if (error || !data.user) throw new Error(`Could not create test user: ${error?.message}`);
+  await inviteSeller({ id: data.user.id, email });
   return { id: data.user.id, email, password, name };
 }
 

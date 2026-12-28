@@ -9,6 +9,8 @@ import { withGuest } from "./tenancy";
 export const rateLimits = {
   // Room for a few taken addresses: every attempt that reaches the database counts.
   createBusiness: { max: 10, seconds: 3_600 },
+  // Checks while typing a store link, per person. Without a limit they could list every store.
+  checkSlug: { max: 120, seconds: 3_600 },
   // Every beacon of one open store, so sessions minted per request stop somewhere.
   storeEvents: { max: 3_000, seconds: 600 },
   storeSessionEvents: { max: 120, seconds: 600 },
@@ -42,6 +44,8 @@ export const rateLimits = {
   tradeEmailsPerStore: { max: 15, seconds: 86_400 },
   // Per request, which is emailed once however often its form is sent.
   tradeRequestEmail: { max: 1, seconds: 86_400 },
+  // Per store that DEALER approved or is checking: each new name sends DEALER an email.
+  storeRename: { max: 3, seconds: 86_400 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */

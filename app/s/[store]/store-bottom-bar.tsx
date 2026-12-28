@@ -4,6 +4,7 @@ import { House, LayoutGrid, ShoppingCart, UserRound } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { publicStorePath, storePath } from "@/lib/store-path";
 import { cartItemCount } from "@/modules/storefront/cart-store";
+import { productCountLabel } from "@/modules/storefront/rules";
 import { BottomBar, BottomBarLink } from "@/ui/bottom-bar";
 import { useStoreCart } from "./store-cart";
 
@@ -39,7 +40,7 @@ export function StoreBottomBar() {
         icon={ShoppingCart}
         label="Cart"
         count={count}
-        countLabel={count === 1 ? "1 item" : `${count.toLocaleString("en-US")} items`}
+        countLabel={productCountLabel(count)}
         active={pathname.startsWith(`${base}/cart`)}
       />
       {/* The buyer's own workspace, with their purchases; signs them in first if needed. */}
