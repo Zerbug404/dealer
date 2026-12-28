@@ -132,7 +132,7 @@ async function tradeSearchCards(
   const { minPrice, maxPrice, sort, limit, offset } = filter;
   const byPrice = sort === "price_asc" || sort === "price_desc";
   const priceAll = byPrice || minPrice !== null || maxPrice !== null;
-  const { found, variants } = await withStore(slug, async (context) => {
+  const { found, variants } = await viewStore(slug, async (context) => {
     const found = await listStoreProducts(context, {
       ...filter,
       minPrice: null,
