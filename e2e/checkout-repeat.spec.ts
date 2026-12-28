@@ -155,7 +155,10 @@ for (const [label, viewport] of Object.entries(viewports)) {
     await send(page, "person");
     await expect(alert).toContainText("We can’t check yet.");
     await page.unrouteAll();
-    await addLamp(page, slug);
+    // The lamp is still in the cart, so its card shows the quantity instead of Add.
+    await page.goto(`/${slug}/products`);
+    await page.getByRole("button", { name: "More Desk lamp" }).click();
+    await expect(page.getByLabel("Quantity of Desk lamp")).toHaveValue("2");
     await page.goto(`/${slug}/checkout`);
     await expect(alert).toContainText(
       /Order [A-Z]{2}-00002 was already saved before your changes\./,

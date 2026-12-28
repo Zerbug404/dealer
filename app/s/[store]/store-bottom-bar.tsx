@@ -25,7 +25,10 @@ export function StoreBottomBar() {
   if (item) return <BuyBar item={item} />;
   const count = ready ? cartItemCount(lines) : 0;
   return (
-    <div className="pointer-events-none sticky bottom-0 z-30 lg:hidden print:hidden">
+    <div
+      data-bottom-bar
+      className="pointer-events-none sticky bottom-0 z-30 lg:hidden print:hidden"
+    >
       <CartStrip />
       <div className="pointer-events-auto">
         <BottomBar label="Store shortcuts">

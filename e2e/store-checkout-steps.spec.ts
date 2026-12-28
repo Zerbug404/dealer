@@ -101,6 +101,8 @@ for (const [label, viewport] of Object.entries(viewports)) {
     await expect(main.getByLabel("Full name")).toHaveValue("Nimal P.");
     await main.getByRole("button", { name: "Review order" }).click();
     await main.getByRole("button", { name: "Edit details" }).click();
+    await expect(main.getByRole("heading", { name: "Your details" })).toBeFocused();
+    await expect.poll(() => page.evaluate(() => history.state?.dealerCheckoutReview)).toBeFalsy();
     await expect(main.getByLabel("WhatsApp number")).toHaveValue("077 123 4567");
 
     // From the review to the cart and back in: the details first, so Back stays predictable.

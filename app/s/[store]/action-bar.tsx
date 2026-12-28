@@ -20,6 +20,7 @@ export function ActionBar({
   return (
     <div
       data-bottom-bar
+      data-action-bar
       className="sticky bottom-0 z-20 -mx-4 border-t border-border bg-surface pb-safe-bottom lg:hidden print:hidden"
     >
       <div className="mx-auto flex min-h-bottom-bar max-w-2xl flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-1.5">

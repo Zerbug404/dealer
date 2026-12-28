@@ -226,8 +226,6 @@ export function CheckoutFlow({
       update(() => []);
       setEarlier(null);
       setSent({ ...order, opened });
-      // There is nothing left to review: Back from here leaves checkout.
-      if (onReviewEntry()) window.history.back();
       setStep("sent");
     },
     [keepSubmission, update],
@@ -301,10 +299,13 @@ export function CheckoutFlow({
     window.addEventListener("popstate", follow);
     return () => window.removeEventListener("popstate", follow);
   }, []);
-  const toDetails = () => {
-    if (onReviewEntry()) window.history.back();
-    else setStep("details");
-  };
+  // However the review ends, its history entry goes too, or the next Back would do nothing.
+  const lastStep = useRef(step);
+  useEffect(() => {
+    const left = lastStep.current === "review" && step !== "review";
+    lastStep.current = step;
+    if (left && onReviewEntry()) window.history.back();
+  }, [step]);
 
   const key = JSON.stringify(lines);
   useEffect(() => {
@@ -558,7 +559,7 @@ export function CheckoutFlow({
   ) : (
     <Button
       size="snug"
-      className="w-full aria-disabled:opacity-50"
+      className="w-full aria-disabled:opacity-50 max-xs:text-body"
       onClick={() => void send()}
       aria-disabled={sending !== null}
     >
@@ -714,7 +715,7 @@ export function CheckoutFlow({
               buyer={prefill ? (prefill.buying.current?.name ?? "yourself") : null}
               storeName={storeName}
               heading={heading}
-              onEdit={toDetails}
+              onEdit={() => setStep("details")}
             />
           )}
           {step === "review" && turnstileSiteKey ? (
@@ -764,11 +765,17 @@ function Stepper({ review, slug }: { review: boolean; slug: string }) {
         </Link>
         {next}
       </li>
-      <li className={cn(step, !review && "text-accent")} aria-current={review ? undefined : "step"}>
+      <li
+        className={cn(step, !review && "font-semibold text-accent")}
+        aria-current={review ? undefined : "step"}
+      >
         Details
         {next}
       </li>
-      <li className={cn(step, review && "text-accent")} aria-current={review ? "step" : undefined}>
+      <li
+        className={cn(step, review && "font-semibold text-accent")}
+        aria-current={review ? "step" : undefined}
+      >
         Review
       </li>
     </ol>

@@ -354,7 +354,7 @@ function CartLineRow({
     .join(" · ");
   return (
     <article className="flex flex-wrap gap-3 rounded-lg border border-border bg-surface p-3 sm:gap-x-4 sm:p-4">
-      <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted sm:size-20">
+      <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted max-xs:size-12 sm:size-20">
         {line.image ? (
           <ProductPhoto path={line.image} alt="" fill sizes="80px" className="object-cover" />
         ) : (
@@ -447,9 +447,9 @@ function Summary({
         Summary
       </h3>
       <dl className="flex flex-col gap-2 text-body">
-        <div className="flex justify-between gap-4">
+        <div className="flex flex-wrap justify-between gap-x-4">
           <dt className="text-text-secondary">{label}</dt>
-          <dd aria-live="polite" className="font-semibold text-text tabular-nums">
+          <dd aria-live="polite" className="font-semibold whitespace-nowrap text-text tabular-nums">
             {formatMoney(subtotal)}
           </dd>
         </div>
