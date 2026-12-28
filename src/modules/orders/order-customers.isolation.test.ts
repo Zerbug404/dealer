@@ -4,7 +4,7 @@ import { ForbiddenError, NotFoundError } from "@/lib/tenancy";
 import { order, type Business } from "@/test/orders";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import { exportCustomersAction } from "./customer-export-actions";
-import { countOrderCustomers, listOrderCustomers } from "./order-customers";
+import { countOrderCustomers, figuresByBuyer, listOrderCustomers } from "./order-customers";
 
 // Guests and the customers export (docs/specs/M6-launch.md, ticket 7): owners only, and
 // only their own business's customers.
@@ -76,7 +76,40 @@ it("finds one guest by number, with only this business's guest orders and open o
     phone: "94771234567",
     limit: 1,
   });
-  expect(found).toMatchObject([{ phone: "94771234567", orders: 4, openOrders: 2 }]);
+  expect(found).toMatchObject([
+    { phone: "94771234567", orders: 4, openOrders: 2, confirmedTotal: 407_992 },
+  ]);
+});
+
+it("adds up what each buying business ordered here, and nowhere else", async () => {
+  const buyer = await approvedBuyer(a, "Kandy Traders");
+  const quiet = await approvedBuyer(a, "Galle Hardware");
+  const from = async (seller: Business, buyerId: string, status: string, daysAgo: number) => {
+    const { id } = await order(seller, { status });
+    await admin().execute(sql`update orders set source = 'business',
+      buyer_business_id = ${buyerId},
+      submitted_at = '2026-12-20T00:00:00Z'::timestamptz - make_interval(days => ${daysAgo})
+      where id = ${id}`);
+  };
+  await from(a, buyer.businessId, "confirmed", 5);
+  await from(a, buyer.businessId, "completed", 4);
+  await from(a, buyer.businessId, "cancelled", 3);
+  await from(a, buyer.businessId, "pending", 2);
+  // The same buyer orders more, and later, from another store; a guest orders here.
+  await from(b, buyer.businessId, "confirmed", 0);
+  await order(a);
+  const ids = [buyer.businessId, quiet.businessId, a.businessId];
+  expect([...(await figuresByBuyer(a.businessId, a.userId, ids))]).toEqual([
+    [
+      buyer.businessId,
+      { orders: 4, confirmedTotal: 407_992, lastOrderAt: new Date("2026-12-18T00:00:00Z") },
+    ],
+  ]);
+  expect((await figuresByBuyer(b.businessId, b.userId, ids)).get(buyer.businessId)).toMatchObject({
+    orders: 1,
+    confirmedTotal: 203_996,
+  });
+  expect(await figuresByBuyer(a.businessId, a.userId, [])).toEqual(new Map());
 });
 
 it("exports guests, buying businesses and trade buyers who have not ordered", async () => {
@@ -115,6 +148,10 @@ it("refuses staff, other businesses and signed-out people", async () => {
     ForbiddenError,
   );
   await expect(listOrderCustomers(a.businessId, b.userId, { limit: 5 })).rejects.toThrow(
+    NotFoundError,
+  );
+  await expect(figuresByBuyer(a.businessId, staff, [b.businessId])).rejects.toThrow(ForbiddenError);
+  await expect(figuresByBuyer(a.businessId, b.userId, [b.businessId])).rejects.toThrow(
     NotFoundError,
   );
   session.userId = staff;
