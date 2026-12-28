@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 
 export type TabItem = {
@@ -9,13 +12,27 @@ export type TabItem = {
   count?: number;
 };
 
-/** Tabs that are pages: each has its own address, and the current one is filled in. */
+/**
+ * Tabs that are pages: each has its own address, and the current one is filled in.
+ * They stay on one line. Where they don't fit they scroll sideways, starting at the current one.
+ */
 export function TabNav({ label, tabs }: { label: string; tabs: TabItem[] }) {
+  const list = useRef<HTMLUListElement>(null);
+  const current = tabs.find((tab) => tab.active)?.href;
+  useEffect(() => {
+    const row = list.current;
+    const tab = row?.querySelector<HTMLElement>("[aria-current]");
+    if (!row || !tab) return;
+    // Only the row moves, never the page.
+    const hidden = tab.getBoundingClientRect().right - row.getBoundingClientRect().right;
+    if (hidden > 0) row.scrollLeft += hidden + tab.offsetWidth / 2;
+  }, [current]);
   return (
     <nav aria-label={label}>
-      <ul className="flex flex-wrap gap-2">
+      {/* The padding leaves room for the focus ring, which scrolling would cut off. */}
+      <ul ref={list} className="-m-1 flex gap-2 overflow-x-auto p-1">
         {tabs.map((tab) => (
-          <li key={tab.href}>
+          <li key={tab.href} className="shrink-0">
             <Link
               href={tab.href}
               aria-current={tab.active ? "page" : undefined}

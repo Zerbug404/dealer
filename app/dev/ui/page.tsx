@@ -10,6 +10,10 @@ import { Button } from "@/ui/button";
 import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Checkbox } from "@/ui/checkbox";
 import { EmptyState } from "@/ui/empty-state";
+import { ListSearch } from "@/ui/list-search";
+import { PageHeader, PageSkeleton } from "@/ui/page";
+import { Pager } from "@/ui/pager";
+import { Table, TableBody, TableHead, TableRow, Td, Th } from "@/ui/table";
 import { Field } from "@/ui/field";
 import { Input, PrefixInput, Textarea } from "@/ui/input";
 import { Logo } from "@/ui/logo";
@@ -207,6 +211,59 @@ export default function ComponentCatalogue() {
             { label: "Other tab", href: "/dev/ui#other", active: false },
           ]}
         />
+      </Section>
+
+      <Section title="Page header">
+        <PageHeader
+          back={{ href: "/dev/ui", label: "Back to its page" }}
+          title="Page title"
+          badge={<Badge tone="warning">Unpaid</Badge>}
+          description="One line on what the page is for."
+          actions={
+            <>
+              <Button variant="secondary">Export</Button>
+              <Button>Add product</Button>
+            </>
+          }
+        />
+      </Section>
+
+      <Section title="List search, table and pager">
+        <ListSearch
+          label="Search examples"
+          action="/dev/ui"
+          defaultValue=""
+          maxLength={100}
+          placeholder="Name or number"
+          clearHref="/dev/ui"
+        />
+        <Card className="overflow-hidden">
+          <Table caption="Example orders">
+            <TableHead>
+              <Th>Order</Th>
+              <Th numeric>Total</Th>
+            </TableHead>
+            <TableBody>
+              <TableRow>
+                <Td className="font-mono">OD-10456</Td>
+                <Td numeric>Rs 12,990</Td>
+              </TableRow>
+            </TableBody>
+          </Table>
+          <Pager
+            page={2}
+            pageSize={1}
+            shown={1}
+            total={3}
+            one="order"
+            many="orders"
+            hrefFor={(page) => `/dev/ui?page=${page}`}
+          />
+        </Card>
+      </Section>
+
+      <Section title="Page skeleton">
+        <PageSkeleton label="Loading example" action tabs filters />
       </Section>
 
       <Section title="Bottom bar">
