@@ -9,7 +9,7 @@ import { siteOrigin } from "@/lib/site-origin";
 import { maxTurnstileTokenLength, verifyTurnstile } from "@/lib/turnstile";
 import { storeSlugPattern } from "@/lib/store-path";
 import { NotFoundError, withStore } from "@/lib/tenancy";
-import { buyerBusinessesFor, pickBuyer, rememberedBuyer } from "@/modules/pricing/buying-as";
+import { buyingAt } from "@/modules/pricing/buying-as";
 import { loadStore } from "@/modules/storefront/queries";
 import { readStoreSession, storeSessionCookie, whatsappChatLink } from "@/modules/storefront/rules";
 import { getStoreCheckout } from "./checkout";
@@ -121,7 +121,14 @@ export type PlaceOrderResult =
   | {
       ok: false;
       reason:
-        SubmitRefusal | "used" | "invalid" | "own-store" | "buyer" | "check" | "check-unavailable";
+        | SubmitRefusal
+        | "used"
+        | "invalid"
+        | "own-store"
+        | "choose"
+        | "buyer"
+        | "check"
+        | "check-unavailable";
       field?: string;
       message?: string;
     };
@@ -219,9 +226,11 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   }
   let buyerBusinessId: string | null = null;
   if (user) {
-    const { candidates, ownStore } = await buyerBusinessesFor(user.id, store.id);
+    const { ownStore, buyer, mustChoose } = await buyingAt(user.id, store.id);
     if (ownStore) return { ok: false, reason: "own-store" };
-    buyerBusinessId = pickBuyer(candidates, await rememberedBuyer())?.id ?? null;
+    // Never guessed: someone with several businesses says which one first (decision 0033).
+    if (mustChoose) return { ok: false, reason: "choose" };
+    buyerBusinessId = buyer?.id ?? null;
     // An order never moves between a person and a business, so it is not saved for a buyer
     // other than the one on the page (they joined or left a business in the meantime).
     if (buyingFor !== undefined && buyingFor !== buyerBusinessId) {

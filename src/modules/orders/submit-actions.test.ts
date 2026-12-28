@@ -327,6 +327,64 @@ describe("placeOrderAction", () => {
     expect(new Set(buyers)).toEqual(new Set([null, buyer.businessId]));
   });
 
+  it("never guesses between a person's businesses, and orders at the chosen one's price", async () => {
+    const s = await store();
+    const galle = await createBusiness({ name: "Galle Hardware" });
+    const kandy = await createBusiness({ name: "Kandy Traders" });
+    const other = await createBusiness({ name: "Someone Else" });
+    const join = sql`insert into memberships (business_id, user_id, role)
+      values (${kandy.businessId}, ${galle.userId}, 'staff')`;
+    await admin().execute(join);
+    await admin().execute(sql`insert into trade_access
+        (business_id, buyer_business_id, status, price_list_id, decided_at)
+      values (${s.businessId}, ${kandy.businessId}, 'approved', ${s.wholesaleId}, now())`);
+    session.userId = galle.userId;
+    const choose = { ok: false, reason: "choose" };
+    const at = (buyingFor: string | null | undefined, expectedTotal: number) =>
+      order(s.slug, s.variantId, { buyingFor, expectedTotal });
+
+    // Nothing chosen on this device, whatever the page says: an old page, a page that shows
+    // no buyer, a forged one. Someone else's business in the cookie is not a choice either.
+    for (const buyingAs of [undefined, other.businessId]) {
+      session.buyingAs = buyingAs;
+      for (const buyingFor of [undefined, null, galle.businessId, other.businessId]) {
+        expect(await at(buyingFor, 200000)).toEqual(choose);
+      }
+    }
+    expect(await saved(s.businessId)).toHaveLength(0);
+
+    // The page names one business and another tab chose the other.
+    session.buyingAs = kandy.businessId;
+    expect(await at(galle.businessId, 200000)).toEqual({ ok: false, reason: "buyer" });
+    // Another business's price is not accepted for the chosen one.
+    expect(await at(kandy.businessId, 200000)).toEqual({ ok: false, reason: "changed" });
+    expect(await saved(s.businessId)).toHaveLength(0);
+
+    expect((await at(kandy.businessId, 160000)).ok).toBe(true);
+    session.buyingAs = galle.businessId;
+    expect((await at(galle.businessId, 200000)).ok).toBe(true);
+    const orders = await saved(s.businessId);
+    expect(new Map(orders.map((o) => [o.buyer_business_id, String(o.total)]))).toEqual(
+      new Map([
+        [kandy.businessId, "160000"],
+        [galle.businessId, "200000"],
+      ]),
+    );
+
+    // Removed from the chosen business: the page still names it, so nothing is saved.
+    session.buyingAs = kandy.businessId;
+    await admin().execute(sql`delete from memberships
+      where business_id = ${kandy.businessId} and user_id = ${galle.userId}`);
+    expect(await at(kandy.businessId, 160000)).toEqual({ ok: false, reason: "buyer" });
+    // The same when the chosen business is suspended.
+    await admin().execute(join);
+    await admin().execute(
+      sql`update businesses set status = 'suspended' where id = ${kandy.businessId}`,
+    );
+    expect(await at(kandy.businessId, 160000)).toEqual({ ok: false, reason: "buyer" });
+    expect(await saved(s.businessId)).toHaveLength(2);
+  });
+
   it("refuses members of the store, changed totals and bad details", async () => {
     const s = await store();
     session.userId = s.userId;
@@ -416,6 +474,27 @@ describe("a checkout sent again", () => {
     });
     expect(again).toEqual({ ...first, earlier: "changed" });
     expect(sent).toHaveLength(1);
+  });
+
+  it("is told about the first order when the business was changed after a lost answer", async () => {
+    const s = await store();
+    const galle = await createBusiness({ name: "Galle Hardware" });
+    const kandy = await createBusiness({ name: "Kandy Traders" });
+    await admin().execute(sql`insert into memberships (business_id, user_id, role)
+      values (${kandy.businessId}, ${galle.userId}, 'staff')`);
+    session.userId = galle.userId;
+    session.buyingAs = galle.businessId;
+    const submissionId = randomUUID();
+    const first = await order(s.slug, s.variantId, { submissionId, buyingFor: galle.businessId });
+    expect(first.ok && first.earlier).toBe(null);
+    session.buyingAs = kandy.businessId;
+    const again = await order(s.slug, s.variantId, { submissionId, buyingFor: kandy.businessId });
+    expect(again.ok && [again.number, again.earlier]).toEqual([
+      first.ok && first.number,
+      "changed",
+    ]);
+    // One order, still with the business it was placed for.
+    expect((await saved(s.businessId)).map((o) => o.buyer_business_id)).toEqual([galle.businessId]);
   });
 
   it("is checked without sending, and tells another person only that the id was used", async () => {

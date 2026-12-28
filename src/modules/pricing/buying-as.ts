@@ -20,12 +20,45 @@ export async function buyerBusinessesFor(userId: string, storeId: string) {
   };
 }
 
-/** The remembered business when it is still one of `candidates`, else the first. */
-export function pickBuyer<T extends Pick<MyBusiness, "id">>(
+/**
+ * Which of `candidates` the person buys as: the remembered one, or their only one. With
+ * several and none remembered, nobody: `mustChoose` says the person has to pick first,
+ * because an order can never move to another buyer afterwards (decision 0033). With no
+ * candidates the person buys for themselves.
+ */
+export function resolveBuyer<T extends Pick<MyBusiness, "id">>(
   candidates: T[],
   remembered: string | undefined,
-): T | null {
-  return candidates.find((business) => business.id === remembered) ?? candidates[0] ?? null;
+): { buyer: T | null; mustChoose: boolean } {
+  const buyer =
+    candidates.find((business) => business.id === remembered) ??
+    (candidates.length === 1 ? candidates[0]! : null);
+  return { buyer, mustChoose: buyer === null && candidates.length > 1 };
+}
+
+/** Who the signed-in person buys as at a store, checked against their businesses now. */
+export async function buyingAt(userId: string, storeId: string) {
+  const [{ candidates, ownStore }, remembered] = await Promise.all([
+    buyerBusinessesFor(userId, storeId),
+    rememberedBuyer(),
+  ]);
+  return { candidates, ownStore, ...resolveBuyer(candidates, remembered) };
+}
+
+/** What store pages show about who an order is for. Null `current` with businesses: not chosen. */
+export type BuyingChoice = {
+  businesses: { id: string; name: string }[];
+  current: { id: string; name: string } | null;
+};
+
+export function buyingChoice({
+  candidates,
+  buyer,
+}: Pick<Awaited<ReturnType<typeof buyingAt>>, "candidates" | "buyer">): BuyingChoice {
+  return {
+    businesses: candidates.map(({ id, name }) => ({ id, name })),
+    current: buyer ? { id: buyer.id, name: buyer.name } : null,
+  };
 }
 
 export async function rememberedBuyer(): Promise<string | undefined> {

@@ -1,6 +1,6 @@
 # 0019 Who a person acts for, and buying or selling
 
-Date: 2026-12-23 · Status: direction agreed by the founder, for after the MVP is accepted. Nothing is built.
+Date: 2026-12-23 · Status: direction agreed by the founder, for after the MVP is accepted. The first two parts of priority 1 are built: [decision 0033](0033-choosing-who-an-order-is-for.md).
 
 ## Context
 

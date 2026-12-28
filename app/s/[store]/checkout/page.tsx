@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { storePath } from "@/lib/store-path";
 import { getBusinessDetails, getMyProfile } from "@/modules/accounts/businesses";
 import { formatWhatsapp } from "@/modules/accounts/rules";
-import { buyerBusinessesFor, pickBuyer, rememberedBuyer } from "@/modules/pricing/buying-as";
+import { buyingAt, buyingChoice } from "@/modules/pricing/buying-as";
 import { loadStore } from "@/modules/storefront/queries";
 import { buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
@@ -20,19 +20,15 @@ import { CheckoutFlow, type CheckoutPrefill } from "./checkout-flow";
 export const metadata: Metadata = { title: "Checkout", robots: { index: false } };
 
 async function prefillFor(userId: string, storeId: string) {
-  const [{ candidates, ownStore }, remembered, profile] = await Promise.all([
-    buyerBusinessesFor(userId, storeId),
-    rememberedBuyer(),
-    getMyProfile(userId),
-  ]);
-  if (ownStore) return { ownStore: true as const };
-  const buyer = pickBuyer(candidates, remembered);
+  const [buying, profile] = await Promise.all([buyingAt(userId, storeId), getMyProfile(userId)]);
+  if (buying.ownStore) return { ownStore: true as const };
+  const { buyer } = buying;
   const details = buyer ? await getBusinessDetails(buyer.id, userId) : null;
   const prefill: CheckoutPrefill = {
     name: profile?.name ?? "",
     phone: details?.whatsapp ? formatWhatsapp(details.whatsapp) : "",
     shopName: details?.name ?? "",
-    buyingAs: buyer ? { id: buyer.id, name: buyer.name } : null,
+    buying: buyingChoice(buying),
   };
   return { ownStore: false as const, prefill };
 }
