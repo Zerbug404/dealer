@@ -26,7 +26,7 @@ import {
   type RangeDays,
 } from "@/lib/ranges";
 import { storePath } from "@/lib/store-path";
-import { formatDate, greeting } from "@/lib/time";
+import { formatDate, formatDateTime, greeting } from "@/lib/time";
 import { countEvents, eventsByDay } from "@/modules/analytics/queries";
 import {
   dailyOrderTotals,
@@ -34,6 +34,7 @@ import {
   recentOrders,
   topSellingProducts,
 } from "@/modules/orders/overview";
+import { newestPendingOrders, type OrderListRow } from "@/modules/orders/orders-list";
 import { Badge } from "@/ui/badge";
 import { DailyChart } from "@/ui/chart";
 import { StatCard } from "@/ui/stat-card";
@@ -65,6 +66,10 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
     </div>
   );
 }
+
+/** The link at the top right of a card. */
+const cardLinkClasses =
+  "inline-flex min-h-touch items-center text-body font-medium text-accent underline-offset-4 hover:underline sm:min-h-0";
 
 type SetupStep = { label: string; done: boolean; href?: string; action?: string };
 
@@ -153,6 +158,75 @@ function change(value: PeriodValue, days: RangeDays) {
   return percent === null ? null : { percent, against: `vs previous ${days} days` };
 }
 
+/** The newest orders waiting for an answer, before any figures. Absent when none wait. */
+function OrdersToConfirm({
+  rows,
+  total,
+  href,
+  timeZone,
+}: {
+  rows: OrderListRow[];
+  total: number;
+  /** The pending orders list. */
+  href: string;
+  timeZone: string;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <Card>
+      <CardHeader
+        title="Orders to confirm"
+        description={
+          total > rows.length ? `The newest ${rows.length} of ${count.format(total)}` : undefined
+        }
+        action={
+          <Link href={href} className={cardLinkClasses}>
+            View all<span className="sr-only"> orders to confirm</span>
+          </Link>
+        }
+      />
+      <ul className="flex flex-col divide-y divide-border px-5 py-3 sm:px-6">
+        {rows.map((row) => (
+          <li key={row.id} className="relative -mx-2 flex items-center gap-4 px-2 py-3 hover:bg-bg">
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="truncate text-body font-medium text-text">
+                {row.shopName ?? row.customerName}
+              </span>
+              <span className="flex flex-wrap items-center gap-x-2 text-small text-text-secondary">
+                <span>
+                  <span className="font-mono">{row.number}</span> ·{" "}
+                  {row.source === "business" ? row.priceListName : "Guest"} ·{" "}
+                  {plural(row.itemCount, "item", "items")}
+                </span>
+                <span aria-hidden="true" className="max-sm:hidden">
+                  ·
+                </span>
+                <span className="whitespace-nowrap">
+                  {formatDateTime(row.submittedAt, timeZone)}
+                </span>
+              </span>
+            </span>
+            <span className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-4">
+              <span className="text-body font-medium text-text tabular-nums">
+                {formatMoney(row.total)}
+              </span>
+              <Link
+                href={`${href}?order=${row.id}`}
+                className={buttonClasses({
+                  variant: "secondary",
+                  className: "after:absolute after:inset-0",
+                })}
+              >
+                Review<span className="sr-only"> order {row.number}</span>
+              </Link>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 type ActionItem = { label: string; href: string };
 
 /** Things waiting on the business. Shown only when something is waiting. */
@@ -194,7 +268,7 @@ async function Overview({
   const chart = parseChart(raw.chart);
   const range = { days, timeZone: business.timeZone };
   const owner = role === "owner";
-  const [totals, visits, products, recent, top, waiting, opening, ownerData, daily] =
+  const [totals, visits, products, recent, top, waiting, toConfirm, opening, ownerData, daily] =
     await Promise.all([
       orderTotals(business.id, user.id, range),
       countEvents(business.id, user.id, "visit", range),
@@ -202,6 +276,7 @@ async function Overview({
       recentOrders(business.id, user.id),
       topSellingProducts(business.id, user.id, range),
       loadWaiting(slug),
+      newestPendingOrders(business.id, user.id),
       getStoreOpening(business.id, user.id),
       owner
         ? Promise.all([
@@ -225,6 +300,7 @@ async function Overview({
   await io();
   const hello = greeting(new Date(), business.timeZone);
   const base = `/w/${business.slug}`;
+  const ordersHref = `${base}/orders`;
 
   const steps: SetupStep[] = ownerData
     ? [
@@ -269,7 +345,8 @@ async function Overview({
     : [];
   const stepsLeft = steps.filter((step) => !step.done).length;
   const actions: ActionItem[] = [
-    ...waiting.items,
+    // Pending orders have their own card above.
+    ...waiting.items.filter((item) => item.href !== ordersHref),
     ...(stepsLeft > 0 && totals.anyOrders
       ? [{ label: plural(stepsLeft, "setup step left", "setup steps left"), href: "#setup" }]
       : []),
@@ -343,6 +420,13 @@ async function Overview({
             />
           ) : null
         }
+      />
+
+      <OrdersToConfirm
+        rows={toConfirm}
+        total={waiting.pendingOrders}
+        href={ordersHref}
+        timeZone={business.timeZone}
       />
 
       <StoreOpeningCard
@@ -440,10 +524,7 @@ async function Overview({
               <CardHeader
                 title="Recent orders"
                 action={
-                  <Link
-                    href={`${base}/orders?status=all`}
-                    className="inline-flex min-h-touch items-center text-body font-medium text-accent underline-offset-4 hover:underline sm:min-h-0"
-                  >
+                  <Link href={`${base}/orders?status=all`} className={cardLinkClasses}>
                     View all
                   </Link>
                 }
