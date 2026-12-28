@@ -10,6 +10,7 @@ const pages = [
   "orders?status=all",
   "bills",
   "customers",
+  "customers?show=guests",
   "customers?show=ended",
   "trade-requests",
   "products",
@@ -23,7 +24,14 @@ const pages = [
   "team",
 ];
 /** Pages whose first card is a list, which fills the page. */
-const lists = ["orders?status=all", "bills", "customers", "trade-requests", "purchases"];
+const lists = [
+  "orders?status=all",
+  "bills",
+  "customers",
+  "customers?show=guests",
+  "trade-requests",
+  "purchases",
+];
 
 test("every seller page shares one layout", async ({ page, context, baseURL }) => {
   test.slow();

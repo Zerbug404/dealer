@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { formatDateTime } from "@/lib/time";
+import { formatMoney } from "@/lib/money";
+import { formatDate, formatDateTime } from "@/lib/time";
 import { typeAndCity } from "@/modules/accounts/business-types";
 import { formatWhatsapp } from "@/modules/accounts/rules";
 import {
   countOrderCustomers,
+  figuresByBuyer,
   guestPageSize,
   listOrderCustomers,
+  type BuyerFigures,
 } from "@/modules/orders/order-customers";
 import { listPriceLists } from "@/modules/pricing/price-lists";
 import { nextTradeRequestAt } from "@/modules/pricing/rules";
@@ -20,9 +23,18 @@ import { Page, PageSkeleton } from "@/ui/page";
 import { loadSellerWorkspace, loadWaiting } from "../workspace";
 import { CustomerList } from "./customer-list";
 import { CustomersHeader } from "./customers-header";
+import type { CustomerFigures } from "./figures";
 import { GuestList } from "./guest-list";
 
 export const metadata: Metadata = { title: "Customers · DEALER" };
+
+function showFigures(figures: BuyerFigures | undefined, timeZone: string): CustomerFigures {
+  return {
+    orders: (figures?.orders ?? 0).toLocaleString("en-US"),
+    total: formatMoney(figures?.confirmedTotal ?? 0),
+    lastOrderAt: figures ? formatDate(figures.lastOrderAt, timeZone) : null,
+  };
+}
 
 async function Customers({
   params,
@@ -69,7 +81,7 @@ async function Customers({
             whatsapp: formatWhatsapp(`+${guest.phone}`),
             orders: guest.orders,
             openOrders: guest.openOrders,
-            lastOrderAt: formatDateTime(guest.lastOrderAt, business.timeZone),
+            figures: showFigures(guest, business.timeZone),
           }))}
         />
       </Page>
@@ -84,6 +96,11 @@ async function Customers({
   const only =
     filter === "approved" ? customers.filter((customer) => customer.id === customerId) : [];
   const shown = only.length > 0 ? only : customers;
+  const figures = await figuresByBuyer(
+    business.id,
+    user.id,
+    shown.map((customer) => customer.buyerBusinessId),
+  );
   const now = new Date();
   return (
     <Page>
@@ -104,7 +121,8 @@ async function Customers({
             buyerDetails: typeAndCity(customer.buyerType, customer.buyerCity),
             status: customer.status,
             priceListId: customer.priceListId,
-            decidedAt: formatDateTime(customer.decidedAt, business.timeZone),
+            decidedAt: formatDate(customer.decidedAt, business.timeZone),
+            figures: showFigures(figures.get(customer.buyerBusinessId), business.timeZone),
             askAgainAt: askAgain ? formatDateTime(askAgain, business.timeZone) : null,
           };
         })}

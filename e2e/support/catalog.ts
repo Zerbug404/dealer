@@ -417,3 +417,22 @@ export async function addStaff(slug: string, userId: string) {
     await sql.end();
   }
 }
+
+/** Turns a seeded guest order into one a buying business placed, confirmed or still pending. */
+export async function giveOrderToBuyer(
+  token: string,
+  buyerSlug: string,
+  status: "pending" | "confirmed",
+) {
+  const url = process.env.DATABASE_ADMIN_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL must be set to change an order.");
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    const rows = await sql`update orders set source = 'business', status = ${status},
+      buyer_business_id = (select id from businesses where slug = ${buyerSlug})
+      where token = ${token} returning id`;
+    if (rows.length !== 1) throw new Error("No such order");
+  } finally {
+    await sql.end();
+  }
+}

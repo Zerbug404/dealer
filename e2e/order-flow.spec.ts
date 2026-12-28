@@ -382,7 +382,7 @@ for (const [label, viewport] of [
 
     // The guest asks to be forgotten: their order stays, without saying who placed it.
     await seller.goto(`/w/${store}/customers?show=guests`);
-    const guests = seller.getByRole("list", { name: "Guests" });
+    const guests = seller.getByRole("table", { name: "Guests" });
     await guests.getByRole("button", { name: "Delete details of Nimal Perera" }).click();
     const forget = seller.getByRole("dialog", { name: "Delete customer details?" });
     await expect(forget.getByText("1 order is still open.", { exact: false })).toBeVisible();
