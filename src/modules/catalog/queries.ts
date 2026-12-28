@@ -381,12 +381,15 @@ export type ExportPage =
       nextOffset: number | null;
       /** Only on the first page: how many rows and products the whole export holds. */
       totals: { rows: number; products: number } | null;
+      /** Whether these rows hold photos, and photos of hidden products. */
+      photos: boolean;
+      hiddenPhotos: boolean;
     };
 
 /**
  * One page of the export: a row of text per variant for the products matching the list
  * filters, newest product first, in `exportFields` order, from `offset`. A page ends at
- * `pageRows` rows or `pageBytes` of text. Image cells hold public links built with
+ * `pageRows` rows or `pageBytes` of text. Image cells hold links built with
  * `imageUrl`. After them comes one column per list in `lists`, holding the
  * variant's entered price in that list, or nothing when the list's rule applies.
  * The first page refuses when more than `maxRows` rows match.
@@ -457,7 +460,15 @@ export function exportProductRows(
       bytes += size;
     }
     const more = rows.length < records.length;
-    return { tooMany: false, rows, nextOffset: more ? offset + rows.length : null, totals };
+    const withPhotos = page.slice(0, rows.length).filter((record) => record.images.length > 0);
+    return {
+      tooMany: false,
+      rows,
+      nextOffset: more ? offset + rows.length : null,
+      totals,
+      photos: withPhotos.length > 0,
+      hiddenPhotos: withPhotos.some((record) => record.status === "hidden"),
+    };
   });
 }
 

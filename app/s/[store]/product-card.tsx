@@ -1,11 +1,10 @@
 import { Package } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { formatMoney } from "@/lib/money";
-import { productImageUrl } from "@/lib/storage";
 import { orderSizeLines, perUnit } from "@/modules/storefront/price-lines";
 import type { StoreCard } from "@/modules/storefront/queries";
 import { Badge } from "@/ui/badge";
+import { ProductPhoto } from "@/ui/product-photo";
 import { CardCartButton } from "./card-cart-button";
 import { OrderSizes } from "./order-sizes";
 
@@ -75,15 +74,14 @@ export function ProductCard({
   /** Loads the photo at once instead of when it scrolls near: for a page's first products. */
   eager?: boolean;
 }) {
-  const image = productImageUrl(product.coverPath);
   const { low, high } = viewerPrice(product);
   const sizes = orderSizeLines(product, low, high > low);
   return (
     <article className="relative flex w-full flex-col overflow-hidden rounded-lg border border-border bg-surface hover:border-border-strong">
       <div className="relative aspect-square bg-muted">
-        {image ? (
-          <Image
-            src={image}
+        {product.coverPath ? (
+          <ProductPhoto
+            path={product.coverPath}
             alt=""
             fill
             sizes="(min-width: 1280px) 20vw, (min-width: 640px) 30vw, 50vw"

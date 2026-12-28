@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
+import { closePhotosLater } from "@/lib/photo-cache";
 import { siteOrigin } from "@/lib/site-origin";
 import { ForbiddenError, NotFoundError, withAdmin, type AdminContext } from "@/lib/tenancy";
 import { sendStoreDecisionEmail } from "@/modules/accounts/store-opening";
@@ -53,6 +54,23 @@ async function asSuperAdmin<T>(
   }
 }
 
+/**
+ * Clears the resized photos of a store that buyers may no longer see (decision 0041). Runs on
+ * its own after the change is saved, so it can never undo a suspension.
+ */
+async function clearStorePhotos(businessId: string) {
+  const session = await getAdminSession();
+  if (!session) return;
+  closePhotosLater(() =>
+    withAdmin(session, async ({ tx }) => {
+      const rows = await tx.execute<{ path: string }>(
+        sql`select path from app.admin_business_photos(${businessId})`,
+      );
+      return rows.map((row) => row.path);
+    }),
+  );
+}
+
 const businessMissing = "This business was not found.";
 
 /** Suspends or restores a business. The change and its audit entry are saved together. */
@@ -78,6 +96,7 @@ export async function setBusinessStatusAction(
   if (result.value !== "changed" && result.value !== "unchanged") {
     return { ok: false, error: businessMissing };
   }
+  if (result.value === "changed" && status === "suspended") await clearStorePhotos(businessId);
   revalidatePath("/admin", "layout");
   return { ok: true, changed: result.value === "changed" };
 }
@@ -118,6 +137,7 @@ export async function decideStoreAction(input: StoreDecisionInput): Promise<Admi
     return { ok: false, error: businessMissing };
   }
   if (store) {
+    if (decision === "closed") await clearStorePhotos(businessId);
     after(() => sendStoreDecisionEmail(store, decision, message, origin));
   }
   revalidatePath("/admin", "layout");

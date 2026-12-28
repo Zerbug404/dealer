@@ -1,23 +1,23 @@
 "use client";
 
 import { Package } from "lucide-react";
-import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { ProductPhoto } from "@/ui/product-photo";
 
-type Props = { name: string; urls: string[] };
+type Props = { name: string; paths: string[] };
 
 /** The product's photos: one large image and, when there are several, thumbnails to switch. */
-export function ProductGallery({ name, urls }: Props) {
+export function ProductGallery({ name, paths }: Props) {
   const [current, setCurrent] = useState(0);
-  const shown = urls[current] ?? urls[0];
+  const shown = paths[current] ?? paths[0];
   return (
     <div className="flex flex-col gap-3">
       <div className="relative aspect-square overflow-hidden rounded-lg border border-border bg-surface">
         {shown ? (
-          <Image
-            src={shown}
-            alt={urls.length > 1 ? `${name}, photo ${current + 1} of ${urls.length}` : name}
+          <ProductPhoto
+            path={shown}
+            alt={paths.length > 1 ? `${name}, photo ${current + 1} of ${paths.length}` : name}
             fill
             priority
             sizes="(min-width: 1024px) 40vw, 100vw"
@@ -29,10 +29,10 @@ export function ProductGallery({ name, urls }: Props) {
           </div>
         )}
       </div>
-      {urls.length > 1 ? (
+      {paths.length > 1 ? (
         <ul className="flex gap-2 overflow-x-auto pb-1" aria-label="Photos">
-          {urls.map((url, index) => (
-            <li key={url} className="shrink-0">
+          {paths.map((path, index) => (
+            <li key={path} className="shrink-0">
               <button
                 type="button"
                 aria-label={`Show photo ${index + 1}`}
@@ -43,7 +43,7 @@ export function ProductGallery({ name, urls }: Props) {
                   index === current ? "border-accent" : "border-border hover:border-border-strong",
                 )}
               >
-                <Image src={url} alt="" fill sizes="64px" className="object-cover" />
+                <ProductPhoto path={path} alt="" fill sizes="64px" className="object-cover" />
               </button>
             </li>
           ))}

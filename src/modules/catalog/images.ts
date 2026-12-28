@@ -1,4 +1,4 @@
-// Product images (M1 ticket 4). Files live in the public `product-images` bucket at
+// Product images (M1 ticket 4). Files live in the `product-images` bucket at
 // {business_id}/{product_id}/{uuid}.webp (migration 0008); products.images holds
 // their paths in order, the first being the cover. Everything runs in withBusiness.
 import { sql } from "drizzle-orm";

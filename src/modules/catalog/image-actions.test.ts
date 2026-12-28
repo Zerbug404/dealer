@@ -113,7 +113,7 @@ describe("product image actions", () => {
       images: [one],
     });
     expect(storage.files).toEqual(new Set([one]));
-    expect(cleared).toEqual([productImageUrl(two)]);
+    expect(cleared).toEqual([productImageUrl(two!)]);
   });
 
   it("refuses files that are not WebP, too large, or past the limit", async () => {

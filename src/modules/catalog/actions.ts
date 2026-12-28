@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { logFailure } from "@/lib/log-failure";
 import { NotFoundError } from "@/lib/tenancy";
 import { maxCents, PriceTooHighError } from "@/lib/money";
+import { closePhotosLater } from "@/lib/photo-cache";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { UnknownPriceListError } from "@/modules/pricing/price-entries";
 import {
@@ -25,6 +26,7 @@ import {
   UnknownCategoryError,
   type EditableProduct,
 } from "./products";
+import { getProductImages } from "./images";
 import { parseProductListQuery, productPageSizes, productStockFilters } from "./rules";
 import { fieldErrors, productInput } from "./validation";
 
@@ -87,6 +89,9 @@ export async function saveProductAction(
       id ? id.data : null,
       versionInput.parse(version),
     );
+    if (input.data.status === "hidden" && id) {
+      closePhotosLater(() => getProductImages(business.id, user.id, saved));
+    }
     revalidatePath(`/w/${business.slug}/products`);
     return { ok: true, id: saved };
   } catch (error) {
@@ -145,7 +150,8 @@ export async function deleteProductAction(slug: string, productId: string): Prom
   const id = z.uuid().safeParse(productId);
   if (!business || !id.success) return notFound;
   try {
-    await deleteProduct(business.id, user.id, id.data);
+    const photos = await deleteProduct(business.id, user.id, id.data);
+    closePhotosLater(() => photos);
   } catch (error) {
     if (error instanceof NotFoundError) return notFound;
     logFailure("deleteProductAction failed", error);
@@ -279,6 +285,7 @@ export async function bulkProductsAction(
       bulkSelection(parsedSelection.data),
       parsedChange.data,
     );
+    if (result.hiddenPhotos) closePhotosLater(() => result.hiddenPhotos!);
     revalidatePath(`/w/${business.slug}/products`);
     return { ok: true, products: result.products, prices: result.prices };
   } catch (error) {

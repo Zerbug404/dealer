@@ -4,12 +4,10 @@ import { assertIsolated } from "./src/lib/supabase-projects.mjs";
 // A build or dev server set up for the wrong database stops here, before it serves anything.
 assertIsolated();
 
-// Business logos, product images and store banners in Supabase Storage (see src/lib/storage.ts).
+// Business logos and store banners in Supabase Storage (see src/lib/storage.ts). Product
+// photos come from DEALER itself, at /images (decision 0041).
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const logoPattern = supabaseUrl ? [new URL("/storage/v1/object/public/logos/**", supabaseUrl)] : [];
-const productImagePattern = supabaseUrl
-  ? [new URL("/storage/v1/object/public/product-images/**", supabaseUrl)]
-  : [];
 const bannerPattern = supabaseUrl
   ? [new URL("/storage/v1/object/public/store-banners/**", supabaseUrl)]
   : [];
@@ -33,11 +31,10 @@ const nextConfig: NextConfig = {
     // 31 days, so each resized copy is made once, not daily (Vercel's free plan allows 5,000 a
     // month). Only safe with src/lib/photo-cache.ts, which clears the copies of removed photos.
     minimumCacheTTL: 60 * 60 * 24 * 31,
-    // Google profile pictures (only these URLs are stored, see migration 0002), logos and product photos.
+    // Google profile pictures (only these URLs are stored, see migration 0002), logos and banners.
     remotePatterns: [
       new URL("https://lh3.googleusercontent.com/**"),
       ...logoPattern,
-      ...productImagePattern,
       ...bannerPattern,
     ],
   },

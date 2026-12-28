@@ -106,3 +106,16 @@ export async function expectDatabaseError(promise: Promise<unknown>, pattern: Re
   const message = error.cause instanceof Error ? error.cause.message : error.message;
   if (!pattern.test(message)) throw new Error(`Expected ${pattern}, got: ${message}`);
 }
+
+/** Gives a product its first photo, or adds a product with one. Returns the photo's path. */
+export async function addProductPhoto(businessId: string, productId?: string) {
+  const product = productId ?? randomUUID();
+  const path = `${businessId}/${product}/${randomUUID()}.webp`;
+  await admin().execute(
+    productId
+      ? sql`update products set images = array[${path}] where id = ${product}`
+      : sql`insert into products (id, business_id, name, images)
+          values (${product}, ${businessId}, 'Kettle', array[${path}])`,
+  );
+  return path;
+}

@@ -67,6 +67,8 @@ export type ProductWrite = {
   changes: Partial<Omit<StoredProduct, "id" | "categoryId" | "images" | "optionNames">>;
   categoryChanged: boolean;
   imageUrls: string[];
+  /** Photos that buyers stop seeing, because this hides the product. */
+  hiddenPhotos: string[];
   variants: VariantWrite[];
 };
 
@@ -285,6 +287,7 @@ export async function planImportBatch(
       changes: {},
       categoryChanged: false,
       imageUrls: stored && stored.images.length > 0 ? [] : product.imageUrls,
+      hiddenPhotos: [],
       variants: [],
     };
 
@@ -305,6 +308,7 @@ export async function planImportBatch(
           (write.changes as Record<string, unknown>)[key] = value;
         }
       }
+      if (write.changes.status === "hidden") write.hiddenPhotos = stored.images;
       const current = stored.categoryId ? categoryNames.get(stored.categoryId) : undefined;
       if (product.fields.category && lower(product.fields.category) !== lower(current ?? "")) {
         write.category = product.fields.category;

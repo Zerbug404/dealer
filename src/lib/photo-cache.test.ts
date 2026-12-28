@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearResizedCopies } from "./photo-cache";
+import { clearResizedCopies, closePhotosLater } from "./photo-cache";
 
 const vercel = vi.hoisted(() => ({ calls: [] as string[][], failures: 0 }));
 const alerts = vi.hoisted(() => ({ where: [] as string[] }));
@@ -12,6 +12,10 @@ vi.mock("@vercel/functions", () => ({
       throw new Error("429");
     }
   },
+}));
+const later = vi.hoisted(() => ({ jobs: [] as (() => Promise<void>)[] }));
+vi.mock("next/server", () => ({
+  after: (job: () => Promise<void>) => void later.jobs.push(job),
 }));
 vi.mock("./log-failure", () => ({ logFailure: (where: string) => alerts.where.push(where) }));
 
@@ -62,5 +66,18 @@ describe("clearResizedCopies", () => {
     await clearResizedCopies(Array.from({ length: 17 }, (_, index) => `${index}`));
     expect(vercel.calls).toHaveLength(4);
     expect(alerts.where).toEqual(["clearing resized photos failed"]);
+  });
+});
+
+describe("closePhotosLater", () => {
+  it("clears the buyers' addresses after the answer, and alerts when it can't find them", async () => {
+    closePhotosLater(() => ["a/b/c.webp"]);
+    closePhotosLater(async () => {
+      throw new Error("gone");
+    });
+    expect(vercel.calls).toEqual([]);
+    for (const job of later.jobs) await job();
+    expect(vercel.calls).toEqual([["/images/a/b/c.webp"]]);
+    expect(alerts.where).toEqual(["finding photos to clear failed"]);
   });
 });

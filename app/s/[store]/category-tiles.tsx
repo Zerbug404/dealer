@@ -1,8 +1,7 @@
 import { Shapes } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
-import { productImageUrl } from "@/lib/storage";
 import { storePath } from "@/lib/store-path";
+import { ProductPhoto } from "@/ui/product-photo";
 import { Skeleton } from "@/ui/skeleton";
 import { productCountLabel, storeProductSearch } from "@/modules/storefront/rules";
 import type { StoreCategoryTile } from "@/modules/catalog/store";
@@ -12,7 +11,6 @@ export function CategoryTiles({ slug, tiles }: { slug: string; tiles: StoreCateg
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
       {tiles.map((tile) => {
-        const image = productImageUrl(tile.imagePath);
         return (
           <li key={tile.slug} className="flex">
             <Link
@@ -20,8 +18,14 @@ export function CategoryTiles({ slug, tiles }: { slug: string; tiles: StoreCateg
               className="flex w-full flex-col items-start gap-2 rounded-lg border border-border bg-surface p-3 hover:border-border-strong sm:flex-row sm:items-center sm:gap-3"
             >
               <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-accent-tint text-accent">
-                {image ? (
-                  <Image src={image} alt="" fill sizes="48px" className="object-cover" />
+                {tile.imagePath ? (
+                  <ProductPhoto
+                    path={tile.imagePath}
+                    alt=""
+                    fill
+                    sizes="48px"
+                    className="object-cover"
+                  />
                 ) : (
                   <Shapes aria-hidden className="size-5.5" strokeWidth={1.5} />
                 )}

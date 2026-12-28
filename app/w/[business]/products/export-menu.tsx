@@ -52,6 +52,7 @@ export function ExportMenu({
         let headers: string[] = [];
         const rows: string[][] = [];
         let products = 0;
+        let closedPhotoLinks = false;
         let offset: number | null = 0;
         while (offset !== null) {
           const page = await exportProductsAction(slug, filters, offset);
@@ -71,6 +72,7 @@ export function ExportMenu({
           headers = page.headers;
           if (page.totals) products = page.totals.products;
           rows.push(...page.rows);
+          closedPhotoLinks ||= page.closedPhotoLinks;
           offset = page.nextOffset;
         }
         const date = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
@@ -85,7 +87,13 @@ export function ExportMenu({
           products === rows.length
             ? `Exported ${plural(products, "product", "products")}`
             : `Exported ${plural(products, "product", "products")} (${plural(rows.length, "row", "rows")})`;
-        toast({ tone: "success", title });
+        toast({
+          tone: "success",
+          title,
+          description: closedPhotoLinks
+            ? "Photo links open only while a product is active and your store is open."
+            : undefined,
+        });
       } catch {
         toast({ tone: "error", title: failed });
       }

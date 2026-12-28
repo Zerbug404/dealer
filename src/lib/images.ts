@@ -124,6 +124,14 @@ export async function toLogoWebp(bytes: Uint8Array): Promise<Buffer> {
   }
 }
 
+/** A stored photo at a smaller width, as WebP. It is never enlarged. */
+export async function resizeStoredPhoto(bytes: Uint8Array, width: number): Promise<Buffer> {
+  return sharp(bytes, { limitInputPixels: maxInputPixels })
+    .resize(width, undefined, { withoutEnlargement: true })
+    .webp({ quality: 75, effort: 2 })
+    .toBuffer();
+}
+
 /** Size of link preview images (Open Graph), the size WhatsApp and others crop to. */
 export const linkPreviewSize = { width: 1200, height: 630 };
 

@@ -160,7 +160,7 @@ export function applyBulkChange(
   selection: BulkSelection,
   change: BulkChange,
   limit = maxBulkProducts,
-): Promise<{ products: number; prices?: number }> {
+): Promise<{ products: number; prices?: number; hiddenPhotos?: string[] }> {
   return withBusiness(businessId, userId, async ({ tx }) => {
     const ids = await selectedProducts(tx, businessId, selection, limit, true);
     if (ids.length === 0) {
@@ -186,9 +186,15 @@ export function applyBulkChange(
         await tx.update(products).set({ categoryId: change.categoryId }).where(mine);
         break;
       }
-      case "status":
-        await tx.update(products).set({ status: change.status }).where(mine);
-        break;
+      case "status": {
+        const changed = await tx
+          .update(products)
+          .set({ status: change.status })
+          .where(mine)
+          .returning({ images: products.images });
+        if (change.status === "active") break;
+        return { products: ids.length, hiddenPhotos: changed.flatMap((row) => row.images) };
+      }
       case "featured":
         await tx.update(products).set({ featured: change.featured }).where(mine);
         break;
@@ -248,9 +254,10 @@ export function applyBulkChange(
         await writeListPrices(tx, businessId, change.listId, planned);
         return { products: ids.length, prices: planned.length };
       }
-      case "delete":
-        await tx.delete(products).where(mine);
-        break;
+      case "delete": {
+        const gone = await tx.delete(products).where(mine).returning({ images: products.images });
+        return { products: ids.length, hiddenPhotos: gone.flatMap((row) => row.images) };
+      }
     }
     return { products: ids.length };
   });

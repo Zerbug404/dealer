@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { closePhotosLater } from "@/lib/photo-cache";
 import { logFailure } from "@/lib/log-failure";
 import { NotFoundError } from "@/lib/tenancy";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
@@ -88,7 +89,13 @@ export async function saveImportBatchAction(
   if (!input.success)
     return { ok: false, error: "Some rows could not be read. Upload the file again." };
   try {
-    const result = await saveImportBatch(business.id, user.id, job.data, input.data);
+    const { hiddenPhotos, ...result } = await saveImportBatch(
+      business.id,
+      user.id,
+      job.data,
+      input.data,
+    );
+    if (hiddenPhotos.length > 0) closePhotosLater(() => hiddenPhotos);
     revalidatePath(`/w/${business.slug}/products`, "layout");
     return { ok: true, ...result };
   } catch (error) {

@@ -1,5 +1,7 @@
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { admin, createBusiness } from "@/test/tenancy";
+import { businesses } from "@/modules/accounts/schema";
+import { addProductPhoto, admin, createBusiness } from "@/test/tenancy";
 import { exportProductsAction } from "./export-actions";
 import { exportCsv } from "./export-file";
 import { previewImportAction } from "./import-actions";
@@ -11,6 +13,7 @@ import { categories, products, productVariants } from "./schema";
 const session = vi.hoisted(() => ({ userId: null as string | null }));
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/site-origin", () => ({ siteOrigin: async () => "https://www.dealer.test" }));
 vi.mock("@/lib/auth", () => ({
   requireUser: async () => {
     if (!session.userId) throw new Error("redirect:/sign-in");
@@ -140,6 +143,31 @@ describe("export", () => {
       if (preview.ok) expect(preview.rows.every((row) => row.outcome === "unchanged")).toBe(true);
     }
     expect(exportCsv(headers, rows).split("\r\n")[0]).toContain('"Group ID","Product name","SKU"');
+  });
+
+  it("links to photos on DEALER, and says when some do not open", async () => {
+    const seller = await createBusiness();
+    await seed(seller);
+    const productOf = async (status: "active" | "hidden") => {
+      const mine = and(eq(products.businessId, seller.businessId), eq(products.status, status));
+      return (await admin().select().from(products).where(mine))[0]!.id;
+    };
+    const exported = () => exportProductsAction(seller.slug, {});
+    session.userId = seller.userId;
+    expect(await exported()).toMatchObject({ closedPhotoLinks: false });
+    const photo = await addProductPhoto(seller.businessId, await productOf("active"));
+    const open = await exported();
+    expect(open).toMatchObject({ closedPhotoLinks: false });
+    expect(open.ok && open.rows.flat()).toContain(`https://www.dealer.test/images/${photo}`);
+    const hidden = await productOf("hidden");
+    await addProductPhoto(seller.businessId, hidden);
+    expect(await exported()).toMatchObject({ closedPhotoLinks: true });
+    await admin().update(products).set({ images: [] }).where(eq(products.id, hidden));
+    await admin()
+      .update(businesses)
+      .set({ storeState: "closed" })
+      .where(eq(businesses.id, seller.businessId));
+    expect(await exported()).toMatchObject({ closedPhotoLinks: true });
   });
 
   it("follows the list filters", async () => {

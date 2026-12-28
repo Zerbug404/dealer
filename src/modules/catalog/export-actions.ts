@@ -3,6 +3,8 @@
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { logFailure } from "@/lib/log-failure";
+import { siteOrigin } from "@/lib/site-origin";
+import { productImageUrl } from "@/lib/storage";
 import { listMyBusinesses } from "@/modules/accounts/businesses";
 import { importFields, priceListHeader } from "./import-rules";
 import { listPriceLists } from "@/modules/pricing/price-lists";
@@ -18,6 +20,8 @@ export type ExportResult =
       rows: string[][];
       nextOffset: number | null;
       totals: { rows: number; products: number } | null;
+      /** The file has photo links that do not open, because buyers can't see the photos. */
+      closedPhotoLinks: boolean;
     }
   | { ok: false; error: string };
 
@@ -34,11 +38,6 @@ const filterInput = z
   .strict()
   .optional();
 const offsetInput = z.number().int().min(0).max(exportLimits.maxRows);
-
-function imageUrl(path: string) {
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  return `${base}/storage/v1/object/public/product-images/${path}`;
-}
 
 /**
  * One page of the products matching the list filters, as rows of text, one per variant.
@@ -63,6 +62,7 @@ export async function exportProductsAction(
   }
   const query = { ...parseProductListQuery(parsedFilters.data ?? {}), page: 1 };
   try {
+    const origin = await siteOrigin();
     const lists = (await listPriceLists(business.id, user.id))
       .filter((list) => !list.isRetail)
       .map((list) => ({ id: list.id, name: list.name }));
@@ -70,7 +70,7 @@ export async function exportProductsAction(
       business.id,
       user.id,
       query,
-      imageUrl,
+      (path) => `${origin}${productImageUrl(path)}`,
       lists,
       parsedOffset.data,
     );
@@ -89,6 +89,7 @@ export async function exportProductsAction(
       rows: page.rows,
       nextOffset: page.nextOffset,
       totals: page.totals,
+      closedPhotoLinks: page.hiddenPhotos || (page.photos && business.storeState !== "open"),
     };
   } catch (error) {
     logFailure("exportProductsAction failed", error);

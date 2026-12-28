@@ -5,6 +5,9 @@ import { z } from "zod";
 import { TooManyPixelsError, toProductWebp, UnreadableImageError } from "@/lib/images";
 import { logFailure } from "@/lib/log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
+import { readPublicPhoto } from "@/lib/photo-files";
+import { photoPathOf } from "@/lib/photo-path";
+import { siteOrigin } from "@/lib/site-origin";
 import { fetchRemoteImage, isFetchableUrl, RemoteImageError } from "@/lib/remote-image";
 import { imageBusiness, productNotFound, storeProductImage, tooManyImages } from "./image-storage";
 import { countProductImages } from "./images";
@@ -67,10 +70,14 @@ type Converted = { ok: true; webp: Buffer } | { ok: false; error: string };
 const couldNotAdd = { ok: false as const, error: "The image could not be added. Try again." };
 
 /** Never rejects: what went wrong with a link is its result. */
-async function download(href: string, callStarted: number): Promise<Converted> {
+async function download(href: string, origin: string, callStarted: number): Promise<Converted> {
   if (Date.now() > callStarted + downloadWithinMs) return couldNotAdd;
   try {
-    const webp = await convert(await fetchRemoteImage(href), callStarted + convertWithinMs);
+    // A link from a product export: read from our own storage, if anyone may see the photo.
+    const own = photoPathOf(href, origin);
+    const bytes = own ? await readPublicPhoto(own) : await fetchRemoteImage(href);
+    if (!bytes) return { ok: false, error: "No image was found at this link." };
+    const webp = await convert(bytes, callStarted + convertWithinMs);
     return webp ? { ok: true, webp } : couldNotAdd;
   } catch (error) {
     if (error instanceof RemoteImageError) return { ok: false, error: error.message };
@@ -115,6 +122,7 @@ async function addPhotos(found: Found, photos: LinkedPhoto[]): Promise<PhotoResu
   const stored = new Map<string, Promise<unknown>>();
   const slot = inTurn(downloadsAtOnce);
   const callStarted = Date.now();
+  const origin = await siteOrigin();
   return Promise.all(
     photos.map(async ({ productId, link }): Promise<PhotoResult> => {
       const count = counts.get(productId);
@@ -123,7 +131,7 @@ async function addPhotos(found: Found, photos: LinkedPhoto[]): Promise<PhotoResu
       if (!href) return { ok: false, error: "Image links must be full https:// web addresses." };
       if (count >= maxImagesPerProduct) return tooManyImages;
       counts.set(productId, count + 1);
-      const downloading = slot(() => download(href, callStarted));
+      const downloading = slot(() => download(href, origin, callStarted));
       const before = stored.get(productId);
       const storing = (async (): Promise<PhotoResult> => {
         const [image] = await Promise.all([downloading, before]);

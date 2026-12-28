@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allEmailsKey } from "@/lib/email-allowance";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { shareEmailCounts } from "@/test/email-counts";
-import { addMember, admin, createBusiness, createUser, makeAdmin } from "@/test/tenancy";
+import {
+  addMember,
+  admin,
+  createBusiness,
+  createUser,
+  makeAdmin,
+  addProductPhoto,
+} from "@/test/tenancy";
 import { writeEmail } from "@/ui/email/layout";
 import {
   decideStoreAction,
@@ -33,6 +40,12 @@ vi.mock("next/server", () => ({
   after: (work: () => Promise<unknown>) => {
     later.push(work());
   },
+}));
+// The photos whose resized copies would be cleared.
+const closed = vi.hoisted(() => [] as string[]);
+vi.mock("@/lib/photo-cache", () => ({
+  closePhotosLater: async (find: () => Promise<string[]> | string[]) =>
+    void closed.push(...(await find())),
 }));
 vi.mock("@/lib/site-origin", () => ({ siteOrigin: async () => "https://www.dealer.test" }));
 
@@ -167,8 +180,11 @@ describe("DEALER's answer", () => {
     const [opened] = await emails();
     expect(opened).toMatchObject({ to: [owner], subject: "Asha Imports is open" });
     expect(opened!.text).toContain(`https://www.dealer.test/${store.slug}`);
+    const photo = await addProductPhoto(store.businessId);
+    expect(closed).toEqual([]);
     expect(await decide("closed", "Paused")).toEqual({ ok: true, changed: true });
     expect((await emails())[0]).toMatchObject({ to: [owner], subject: "Asha Imports was closed" });
+    await vi.waitFor(() => expect(closed).toEqual([photo]));
   });
 
   it("is refused for owners, restricted admins and sessions without a code", async () => {
