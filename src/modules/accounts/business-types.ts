@@ -27,3 +27,8 @@ export function typeAndCity(type: string, city: string): string {
   const label = type === "other" ? null : businessTypeLabels[type as BusinessType];
   return [label, city].filter(Boolean).join(" · ");
 }
+
+/** "Wholesaler in Kandy", or only the city for "Other". */
+export function typeInCity(type: BusinessType, city: string): string {
+  return type === "other" ? city : `${businessTypeLabels[type]} in ${city}`;
+}

@@ -2,36 +2,50 @@
 
 import { SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { cn } from "@/lib/cn";
 import { buttonClasses } from "@/ui/button";
 import { Select } from "@/ui/select";
 
-/** The filter panel: always shown on desktop, opened with a button on phones. */
-export function FilterPanel({
-  activeCount,
-  children,
-}: {
-  activeCount: number;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
+const FiltersOpen = createContext<{ open: boolean; toggle: () => void; id: string } | null>(null);
+
+function useFiltersOpen() {
+  const state = useContext(FiltersOpen);
+  if (!state) throw new Error("Filters must be inside <ProductsForm>");
+  return state;
+}
+
+/** Opens the filter panel on phones and tablets. */
+export function FilterButton({ activeCount }: { activeCount: number }) {
+  const { open, toggle, id } = useFiltersOpen();
   return (
-    <div className="flex flex-col gap-3">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-        className={buttonClasses({ variant: "secondary", className: "w-full lg:hidden" })}
-      >
-        <SlidersHorizontal aria-hidden strokeWidth={1.5} />
-        {activeCount > 0 ? `Filters (${activeCount})` : "Filters"}
-      </button>
-      <div id={id} className={cn(open ? "block" : "hidden", "lg:block")}>
-        {children}
-      </div>
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={id}
+      onClick={toggle}
+      className={buttonClasses({ variant: "secondary", className: "grow lg:hidden" })}
+    >
+      <SlidersHorizontal aria-hidden strokeWidth={1.5} />
+      {activeCount > 0 ? `Filters (${activeCount})` : "Filters"}
+    </button>
+  );
+}
+
+/** The filter panel: always shown on computers, opened with the button before that. */
+export function FilterPanel({ children }: { children: ReactNode }) {
+  const { open, id } = useFiltersOpen();
+  return (
+    <div id={id} className={cn(open ? "block" : "hidden", "lg:block")}>
+      {children}
     </div>
   );
 }
@@ -42,7 +56,7 @@ export function SubmitOnChangeSelect(props: React.ComponentProps<typeof Select>)
 }
 
 /**
- * The search and filter form. A plain GET form without JavaScript; with it, empty
+ * The filter form. The store's search and the open category travel along as hidden fields. A plain GET form without JavaScript; with it, empty
  * fields are left out of the address and the page changes without a full load.
  * When the address changes some other way (Clear filters, the browser's Back), the
  * fields follow it, so an old search or filter is never sent again.
@@ -63,6 +77,8 @@ export function ProductsForm({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const id = useId();
+  const [open, setOpen] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const mounted = useRef(false);
   const sent = useRef<string | null>(null);
@@ -105,7 +121,7 @@ export function ProductsForm({
         router.push(`${action}${query}`);
       }}
     >
-      {children}
+      <FiltersOpen value={{ open, toggle: () => setOpen(!open), id }}>{children}</FiltersOpen>
     </form>
   );
 }

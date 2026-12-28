@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
 import { seedProducts, storeOrders } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
-import { createBusiness, uniqueSlug } from "./support/workspace";
+import { cartLink, createBusiness, uniqueSlug } from "./support/workspace";
 
 // A checkout whose answer is lost (decision 0028): the order reaches the server, then the
 // connection drops. The buyer is told what happened, and one checkout leaves one order.
@@ -66,7 +66,7 @@ async function dropConnection(
 async function addLamp(page: Page, slug: string) {
   await page.goto(`/${slug}/products`);
   await page.getByRole("button", { name: "Add Desk lamp to cart" }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: /^Cart, [1-9]/ })).toBeVisible();
+  await expect(cartLink(page, /^Cart, [1-9]/)).toBeVisible();
 }
 
 async function review(page: Page, slug: string) {
@@ -122,9 +122,8 @@ for (const [label, viewport] of Object.entries(viewports)) {
       await back.goto(`/${slug}/checkout`);
       await expect(savedHeading(back, 2)).toBeVisible();
       await expect(back.getByRole("link", { name: "Open WhatsApp" })).toBeVisible();
-      await expect(
-        back.getByRole("banner").getByRole("link", { name: /^Cart, 0 products/ }),
-      ).toBeVisible();
+      await back.goto(`/${slug}/cart`);
+      await expect(back.getByRole("heading", { name: "Your cart is empty" })).toBeVisible();
       expect(await storeOrders(slug)).toHaveLength(2);
       await context.close();
     });

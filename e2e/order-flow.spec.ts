@@ -7,7 +7,7 @@ import {
   storeOrderPricing,
 } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
-import { createBusiness, uniqueSlug } from "./support/workspace";
+import { cartLink, createBusiness, uniqueSlug } from "./support/workspace";
 
 // The whole M4 flow (docs/specs/M4-orders.md, ticket 10): a guest and an approved
 // buyer order, the seller edits, confirms and shares, and the store's analytics count
@@ -62,10 +62,7 @@ async function placeOrder(
   await expect.poll(async () => (await countStoreEvents(store)).product_view).toBe(visits);
   await page.goto(`/${store}/products`);
   await page.getByRole("button", { name: "Add Desk lamp to cart" }).click();
-  await page
-    .getByRole("banner")
-    .getByRole("link", { name: /^Cart, 1 product/ })
-    .click();
+  await cartLink(page, /^Cart, 1 product/).click();
   await page.getByRole("link", { name: "Check out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your details" })).toBeVisible();
   if (orderingFor) {

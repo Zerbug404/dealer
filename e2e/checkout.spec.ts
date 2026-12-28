@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
 import { seedProducts, storeOrders } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
-import { createBusiness, uniqueSlug } from "./support/workspace";
+import { cartLink, createBusiness, uniqueSlug } from "./support/workspace";
 
 // Checkout (docs/specs/M4-orders.md, ticket 5): the order is saved before WhatsApp
 // opens, with the number, total and link in the message.
@@ -30,10 +30,7 @@ for (const [label, viewport] of [
     const guest = await guestContext.newPage();
     await guest.goto(`/${slug}/products`);
     await guest.getByRole("button", { name: "Add Desk lamp to cart" }).click();
-    await guest
-      .getByRole("banner")
-      .getByRole("link", { name: /^Cart, 1 product/ })
-      .click();
+    await cartLink(guest, /^Cart, 1 product/).click();
     await guest.getByRole("link", { name: "Check out", exact: true }).click();
 
     await expect(guest.getByRole("heading", { name: "Your details" })).toBeVisible();
@@ -66,11 +63,10 @@ for (const [label, viewport] of [
     expect(await storeOrders(slug)).toEqual([
       { number: 1, customer_name: "Nimal Perera", total: 99_000, status: "pending" },
     ]);
-    // The cart is empty once the order is saved.
-    await expect(
-      guest.getByRole("banner").getByRole("link", { name: /^Cart, 0 products/ }),
-    ).toBeVisible();
     await expectAccessible(guest);
+    // The cart is empty once the order is saved.
+    await guest.goto(`/${slug}/cart`);
+    await expect(guest.getByRole("heading", { name: "Your cart is empty" })).toBeVisible();
 
     // The link in the message opens the buyer's order page, never indexed or cached.
     const orderLink = message.match(/\/o\/[A-Za-z0-9_-]{43}$/)![0];

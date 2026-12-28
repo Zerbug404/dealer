@@ -7,16 +7,15 @@ import {
   countStoreProducts,
   getStoreProduct,
   listStoreBrands,
-  listStoreCategories,
   listStoreCategoryTiles,
   listStoreProductCards,
   listStoreProducts,
   listStoreVariantIds,
-  type StoreCategory,
   type StoreCategoryTile,
   type StoreProductCard,
   type StoreProductDetail,
 } from "@/modules/catalog/store";
+import { getStoreCheckout, type StoreCheckout } from "@/modules/orders/checkout";
 import { smallestQuantity } from "@/modules/orders/rules";
 import { storeOffersTrade } from "@/modules/pricing/store";
 import {
@@ -31,6 +30,9 @@ import { viewStore } from "./viewing";
 
 export type StoreSummary = StoreProfile & {
   productCount: number;
+  /** Categories with products to show, in the store's order. */
+  categories: StoreCategoryTile[];
+  checkout: Pick<StoreCheckout, "pickup" | "delivery" | "deliveryFee" | "freeDeliveryOver">;
   /** The store has a price list besides Retail, so buyers can ask for trade prices. */
   offersTrade: boolean;
   /** The store is not open: only its team, or an admin asked to open it, sees this. */
@@ -47,10 +49,13 @@ export const loadStore = cache(async (slug: string): Promise<StoreSummary | null
     return await viewStore(slug, async (context, preview) => {
       const profile = await getStoreProfile(context);
       if (!profile) return null;
+      const { pickup, delivery, deliveryFee, freeDeliveryOver } = await getStoreCheckout(context);
       return {
         ...profile,
         preview,
         productCount: await countStoreProducts(context),
+        categories: await listStoreCategoryTiles(context),
+        checkout: { pickup, delivery, deliveryFee, freeDeliveryOver },
         offersTrade: await storeOffersTrade(context),
       };
     });
@@ -171,7 +176,6 @@ async function tradeSearchCards(
 export type StoreProductsPage = {
   rows: StoreCard[];
   total: number;
-  categories: StoreCategory[];
   brands: string[];
 };
 
@@ -187,7 +191,7 @@ export async function loadStoreProducts(
 ): Promise<StoreProductsPage | null> {
   try {
     if (buyer) {
-      const [list, choices] = await Promise.all([
+      const [list, brands] = await Promise.all([
         tradeCards(slug, buyer, {
           search: query.search,
           categorySlug: query.category,
@@ -200,15 +204,12 @@ export async function loadStoreProducts(
           limit: storePageSize,
           offset: (query.page - 1) * storePageSize,
         }),
-        viewStore(slug, async (context) => ({
-          categories: await listStoreCategories(context),
-          brands: await listStoreBrands(context),
-        })),
+        viewStore(slug, listStoreBrands),
       ]);
-      return { ...list, ...choices };
+      return { ...list, brands };
     }
     return await viewStore(slug, async (context) => {
-      const [list, categories, brands] = [
+      const [list, brands] = [
         await listStoreProducts(context, {
           search: query.search,
           categorySlug: query.category,
@@ -220,10 +221,9 @@ export async function loadStoreProducts(
           limit: storePageSize,
           offset: (query.page - 1) * storePageSize,
         }),
-        await listStoreCategories(context),
         await listStoreBrands(context),
       ];
-      return { ...list, rows: list.rows.map(retailCard), categories, brands };
+      return { ...list, rows: list.rows.map(retailCard), brands };
     });
   } catch (error) {
     if (error instanceof NotFoundError) return null;
@@ -297,13 +297,12 @@ export async function loadTradeVariantPrices(
 }
 
 export type StoreHome = {
-  categories: StoreCategoryTile[];
   featured: StoreCard[];
   newArrivals: StoreCard[];
 };
 
-/** How many products the Featured and New arrivals sections show. */
-export const homeSectionSize = 6;
+/** The most products the Featured and New arrivals sections show: two rows of the widest screen. */
+export const homeSectionSize = 10;
 
 const homeList = {
   search: "",
@@ -336,15 +335,13 @@ export async function loadStoreHome(
             sort: "newest",
           })
         ).rows;
-      const [categories, featured, newArrivals] = await Promise.all([
-        wants.has("categories") ? viewStore(slug, listStoreCategoryTiles) : [],
+      const [featured, newArrivals] = await Promise.all([
         wants.has("featured") ? section(true) : [],
         wants.has("new_arrivals") ? section(false) : [],
       ]);
-      return { categories, featured, newArrivals };
+      return { featured, newArrivals };
     }
     return await viewStore(slug, async (context) => ({
-      categories: wants.has("categories") ? await listStoreCategoryTiles(context) : [],
       featured: wants.has("featured")
         ? (
             await listStoreProducts(context, { ...homeList, sort: "newest", featuredOnly: true })
@@ -354,16 +351,6 @@ export async function loadStoreHome(
         ? (await listStoreProducts(context, { ...homeList, sort: "newest" })).rows.map(retailCard)
         : [],
     }));
-  } catch (error) {
-    if (error instanceof NotFoundError) return null;
-    throw error;
-  }
-}
-
-/** All category tiles of the store. Null when the store is not available. */
-export async function loadStoreCategories(slug: string): Promise<StoreCategoryTile[] | null> {
-  try {
-    return await viewStore(slug, listStoreCategoryTiles);
   } catch (error) {
     if (error instanceof NotFoundError) return null;
     throw error;
