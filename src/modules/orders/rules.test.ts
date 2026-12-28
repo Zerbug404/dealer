@@ -16,6 +16,7 @@ import {
   isValidTemplate,
   needsReason,
   orderActions,
+  orderContents,
   orderPhone,
   orderTotals,
   shareMessage,
@@ -180,18 +181,33 @@ describe("phone numbers", () => {
   });
 });
 
+describe("orderContents", () => {
+  it("adds the quantity only when every line has the same unit", () => {
+    const pieces = { quantity: 10, unit: "piece" };
+    expect(orderContents(1, [pieces])).toBe("1 product, 10 pieces");
+    expect(orderContents(1, [{ quantity: 6, unit: "box" }])).toBe("1 product, 6 boxes");
+    expect(orderContents(2, [pieces, { quantity: 1400, unit: "Piece" }])).toBe(
+      "2 products, 1,410 pieces",
+    );
+    expect(orderContents(2, [pieces, { quantity: 6, unit: "box" }])).toBe("2 products");
+    expect(orderContents(2, [pieces, { quantity: 6 }])).toBe("2 products");
+    expect(orderContents(1, [{ quantity: 6, unit: null }])).toBe("1 product");
+    expect(orderContents(3)).toBe("3 products");
+  });
+});
+
 describe("WhatsApp messages", () => {
   const values = {
     store: "Haction Lanka",
     number: "HA-00042",
-    items: 3,
+    items: "3 products",
     total: 12_990_50,
     link: "https://www.dealer.lk/o/abc",
   };
 
-  it("carry the number, item count, total and link", () => {
+  it("carry the number, contents, total and link", () => {
     expect(checkoutMessage(defaultMessageTemplate, values)).toBe(
-      "Hello Haction Lanka, I'd like to place order HA-00042: 3 items, total Rs 12,990.50. Order details: https://www.dealer.lk/o/abc",
+      "Hello Haction Lanka, I'd like to place order HA-00042: 3 products, total Rs 12,990.50. Order details: https://www.dealer.lk/o/abc",
     );
   });
 
@@ -200,11 +216,14 @@ describe("WhatsApp messages", () => {
     expect(checkoutMessage("Order {number} {total}", values)).toBe(
       checkoutMessage(defaultMessageTemplate, values),
     );
-    expect(checkoutMessage("{items}: {number} {total} {link}", { ...values, items: 1 })).toMatch(
-      /^1 item: /,
-    );
+    expect(
+      checkoutMessage("{items}: {number} {total} {link}", {
+        ...values,
+        items: "1 product, 10 pieces",
+      }),
+    ).toMatch(/^1 product, 10 pieces: /);
     expect(checkoutMessage("Ayubowan! {number} / {items} / {total} / {link}", values)).toBe(
-      "Ayubowan! HA-00042 / 3 items / Rs 12,990.50 / https://www.dealer.lk/o/abc",
+      "Ayubowan! HA-00042 / 3 products / Rs 12,990.50 / https://www.dealer.lk/o/abc",
     );
   });
 

@@ -20,9 +20,9 @@ for (const width of [360, 1440]) {
     };
     await openMenu();
     for (const [group, items] of [
-      ["Selling", ["Orders", "Bills", "Customers", "Trade requests"]],
+      ["Selling", ["Orders", "Bills", "Customers"]],
       ["Catalogue", ["Products", "Price lists"]],
-      ["Online store", ["Storefront", "Checkout", "Analytics", "View store"]],
+      ["Online store", ["Storefront", "Analytics", "View store"]],
       ["Buying", ["Purchases"]],
     ] as const) {
       const list = menu.getByRole("list", { name: group });
@@ -36,14 +36,11 @@ for (const width of [360, 1440]) {
       "Orders",
       "Bills",
       "Customers",
-      "Trade requests",
       "Products",
       "Price lists",
       "Storefront",
-      "Checkout",
       "Analytics",
       "Purchases",
-      "Team",
       "Settings",
     ]) {
       await openMenu();
@@ -54,6 +51,34 @@ for (const width of [360, 1440]) {
         await expect(menu.locator('[aria-current="page"]')).toHaveText(item);
       } else {
         await expect(menu).toHaveCount(0);
+      }
+    }
+
+    // Pages that moved into tabs, each at the address it always had.
+    for (const [item, tabs, pages] of [
+      [
+        "Customers",
+        "Customers to show",
+        { Requests: "trade-requests", Guests: "customers?show=guests" },
+      ],
+      ["Storefront", "Storefront pages", { Checkout: "checkout", Design: "storefront" }],
+      [
+        "Settings",
+        "Settings pages",
+        { Bills: "settings/bills", Team: "team", Business: "settings" },
+      ],
+    ] as const) {
+      await openMenu();
+      await menu.getByRole("link", { name: item, exact: true }).click();
+      const nav = page.getByRole("navigation", { name: tabs });
+      for (const [tab, path] of Object.entries(pages)) {
+        await nav.getByRole("link", { name: tab }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(`/w/${slug}/${path}`);
+        await expect(nav.locator('[aria-current="page"]')).toContainText(tab);
+        await expect(page.getByRole("heading", { name: item, level: 1 })).toBeVisible();
+        if (width >= 1024) await expect(menu.locator('[aria-current="page"]')).toHaveText(item);
+        await expectAccessible(page);
       }
     }
 

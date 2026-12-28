@@ -32,11 +32,11 @@ describe("workspaceMenu", () => {
   it("groups every page for an owner who sells", () => {
     expect(shown()).toEqual([
       ["", "Overview"],
-      ["Selling", "Orders", "Bills", "Customers", "Trade requests"],
+      ["Selling", "Orders", "Bills", "Customers"],
       ["Catalogue", "Products", "Price lists"],
-      ["Online store", "Storefront", "Checkout", "Analytics", "View store"],
+      ["Online store", "Storefront", "Analytics", "View store"],
       ["Buying", "Purchases"],
-      ["Team", "Settings", "Help and feedback"],
+      ["Settings", "Help and feedback"],
     ]);
   });
 
@@ -68,14 +68,19 @@ describe("workspaceMenu", () => {
   });
 
   it("has no help item without an address to write to", () => {
-    expect(shown({ helpEmail: null }).at(-1)).toEqual(["Team", "Settings"]);
+    expect(shown({ helpEmail: null }).at(-1)).toEqual(["Settings"]);
   });
 
   it("marks one item, also on the pages below it", () => {
     expect(active("/w/acme")).toEqual(["Overview"]);
     expect(active("/w/acme/products/import")).toEqual(["Products"]);
     expect(active("/w/acme/bills/1")).toEqual(["Bills"]);
-    expect(active("/w/acme/settings")).toEqual(["Settings"]);
+    expect(active("/w/acme/settings/bills")).toEqual(["Settings"]);
+    expect(active("/w/acme/bills")).toEqual(["Bills"]);
+    // Tabs that keep an older address.
+    expect(active("/w/acme/team")).toEqual(["Settings"]);
+    expect(active("/w/acme/trade-requests")).toEqual(["Customers"]);
+    expect(active("/w/acme/checkout")).toEqual(["Storefront"]);
   });
 
   it("says what each count means", () => {

@@ -12,9 +12,11 @@ import { formatWhatsapp } from "@/modules/accounts/rules";
 import { switchAccount } from "@/modules/accounts/auth-actions";
 import { openOrderBill } from "@/modules/billing/bill-link";
 import { billLabelWords, paymentStatusLabels } from "@/modules/billing/rules";
+import { savedQuantity } from "@/modules/catalog/units";
 import { openOrder, type OrderLinkView, type WayIn } from "@/modules/orders/order-link";
 import { currentOrderVisitor } from "@/modules/orders/order-visitor";
 import { buyerMessage } from "@/modules/orders/rules";
+import { productCountLabel } from "@/modules/storefront/rules";
 import { Badge } from "@/ui/badge";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
@@ -281,9 +283,7 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
 
           <Card>
             <CardBody className="flex flex-col gap-4">
-              <h2 className="text-title-sm font-semibold text-text">
-                {items === 1 ? "1 item" : `${items} items`}
-              </h2>
+              <h2 className="text-title-sm font-semibold text-text">{productCountLabel(items)}</h2>
               <ul className="flex flex-col divide-y divide-border">
                 {order.lines.map((line, index) => (
                   <li
@@ -299,8 +299,8 @@ async function Order({ params }: { params: PageProps<"/o/[token]">["params"] }) 
                       ) : null}
                       <span className="text-small text-text-secondary tabular-nums">
                         {line.unitPrice === null
-                          ? `Quantity ${line.quantity}`
-                          : `${line.quantity} × ${formatMoney(line.unitPrice)}`}
+                          ? `Quantity ${savedQuantity(line.quantity, line.unit)}`
+                          : `${savedQuantity(line.quantity, line.unit)} × ${formatMoney(line.unitPrice)}`}
                       </span>
                     </div>
                     {line.lineTotal === null ? null : (

@@ -196,13 +196,6 @@ export function TradeRequestList({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-title font-semibold text-text">Trade requests</h1>
-        <p className="max-w-prose text-body text-text-secondary">
-          Businesses that ask your store for trade prices. Approve them with a price list, or
-          decline.
-        </p>
-      </div>
       {lists.length === 0 && requests.length > 0 ? (
         <p className="max-w-3xl rounded-lg bg-warning-bg px-4 py-3 text-body text-warning">
           Add a price list besides Retail before you approve a request.{" "}

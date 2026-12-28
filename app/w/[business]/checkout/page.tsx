@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { getCheckoutSettings } from "@/modules/orders/checkout";
 import { defaultOrderPrefix } from "@/modules/orders/rules";
 import { Skeleton } from "@/ui/skeleton";
+import { StorefrontHeader } from "../storefront/storefront-header";
 import { loadSellerWorkspace } from "../workspace";
 import { CheckoutForm } from "./checkout-form";
 
@@ -18,12 +19,9 @@ async function Checkout({ params }: { params: PageProps<"/w/[business]/checkout"
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex max-w-3xl flex-col gap-1">
-        <h1 className="text-title font-semibold text-text">Checkout</h1>
-        <p className="text-body text-text-secondary">
-          How buyers receive their orders and what the order message says.
-        </p>
-      </div>
+      <StorefrontHeader slug={business.slug} tab="checkout">
+        How buyers receive their orders and what the order message says.
+      </StorefrontHeader>
       <CheckoutForm
         slug={business.slug}
         storeName={business.name}
@@ -46,6 +44,7 @@ function CheckoutSkeleton() {
         <Skeleton className="h-9 w-40" />
         <Skeleton className="h-5 w-80 max-w-full" />
       </div>
+      <Skeleton className="h-touch w-52 rounded-md" />
       <Skeleton className="h-40 w-full max-w-3xl rounded-lg" />
       <Skeleton className="h-56 w-full max-w-3xl rounded-lg" />
       <Skeleton className="h-64 w-full max-w-3xl rounded-lg" />

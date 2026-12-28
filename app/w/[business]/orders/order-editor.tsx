@@ -11,6 +11,8 @@ import {
   maxLineQuantity,
   smallestQuantity,
 } from "@/modules/orders/rules";
+import { isContainer, pluralUnit } from "@/modules/catalog/units";
+import { perUnit } from "@/modules/storefront/price-lines";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
@@ -20,6 +22,11 @@ import type { PanelLine } from "./order-panel";
 /** A whole number typed in a quantity field, or null. */
 function readQuantity(text: string): number | null {
   return /^\d{1,6}$/.test(text.trim()) ? Number(text.trim()) : null;
+}
+
+/** "packs of 12", or "6s" for a unit that is itself a pack or box. */
+function packWords({ packSize, unit }: PanelLine): string {
+  return unit !== null && isContainer(unit) ? `${packSize}s` : `packs of ${packSize}`;
 }
 
 /** An untouched line keeps its quantity whatever the product's rules are now. */
@@ -37,8 +44,8 @@ function quantityProblem(line: PanelLine, quantity: number | null): string | nul
   const smallest = smallestQuantity(line);
   if (line.packSize > 1) {
     return smallest > line.packSize
-      ? `Order in packs of ${line.packSize}, at least ${smallest}.`
-      : `Order in packs of ${line.packSize}.`;
+      ? `Order in ${packWords(line)}, at least ${smallest}.`
+      : `Order in ${packWords(line)}.`;
   }
   return `Order at least ${smallest}.`;
 }
@@ -138,7 +145,7 @@ export function OrderEditor({
   const save = () => {
     if (saving) return;
     if (removed.size === lines.length) {
-      return fail("An order needs at least one item. Decline it instead.");
+      return fail("An order needs at least one product. Decline it instead.");
     }
     const firstProblem = lines.find((line) => problems.has(line.id));
     if (firstProblem) return fail(`Check the quantity of ${firstProblem.productName}.`);
@@ -197,8 +204,8 @@ export function OrderEditor({
                     {[line.variantLabel, line.sku].filter(Boolean).join(" · ")}
                   </span>
                   <span className="text-small text-text-secondary tabular-nums">
-                    {formatMoney(line.unitPrice)} each
-                    {line.packSize > 1 ? ` · packs of ${line.packSize}` : null}
+                    {formatMoney(line.unitPrice)} {line.unit === null ? "each" : perUnit(line.unit)}
+                    {line.packSize > 1 ? ` · sold in ${packWords(line)}` : null}
                   </span>
                 </div>
                 <span className="shrink-0 text-body font-medium text-text tabular-nums">
@@ -214,6 +221,7 @@ export function OrderEditor({
                   <div className="flex flex-col gap-1">
                     <label htmlFor={quantityId} className="sr-only">
                       Quantity of {line.productName}
+                      {line.unit === null ? null : `, in ${pluralUnit(line.unit, 2)}`}
                     </label>
                     <div className="w-28">
                       <Input

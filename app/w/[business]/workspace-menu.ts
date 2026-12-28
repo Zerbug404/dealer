@@ -5,13 +5,11 @@ import {
   CircleHelp,
   ClipboardList,
   ExternalLink,
-  Handshake,
   House,
   Package,
   ReceiptText,
   Settings,
   ShoppingBag,
-  ShoppingCart,
   Store,
   Users,
   type LucideIcon,
@@ -55,18 +53,21 @@ export function workspaceMenu(input: WorkspaceMenuInput): {
     input;
   const base = `/w/${slug}`;
   const owner = role === "owner";
-  const page = (path: string, icon: LucideIcon, label: string): SidebarItem => ({
+  // `also` names pages that are tabs of this one at an address of their own.
+  const page = (
+    path: string,
+    icon: LucideIcon,
+    label: string,
+    also: string[] = [],
+  ): SidebarItem => ({
     href: `${base}/${path}`,
     icon,
     label,
-    active: pathname === `${base}/${path}` || pathname.startsWith(`${base}/${path}/`),
+    active: [path, ...also].some((name) => `${pathname}/`.startsWith(`${base}/${name}/`)),
   });
 
   const purchases = page("purchases", ShoppingBag, "Purchases");
-  const setup = [
-    page("team", Users, "Team"),
-    ...(owner ? [page("settings", Settings, "Settings")] : []),
-  ];
+  const team = page("team", Users, "Team");
   const help = helpEmail
     ? [
         {
@@ -76,7 +77,10 @@ export function workspaceMenu(input: WorkspaceMenuInput): {
         },
       ]
     : [];
-  if (!sells) return { groups: [{ items: [purchases, ...setup] }], footer: help };
+  if (!sells) {
+    const settings = owner ? [page("settings", Settings, "Settings")] : [];
+    return { groups: [{ items: [purchases, team, ...settings] }], footer: help };
+  }
 
   return {
     groups: [
@@ -92,9 +96,8 @@ export function workspaceMenu(input: WorkspaceMenuInput): {
           page("bills", ReceiptText, "Bills"),
           ...(owner
             ? [
-                page("customers", Building2, "Customers"),
                 {
-                  ...page("trade-requests", Handshake, "Trade requests"),
+                  ...page("customers", Building2, "Customers", ["trade-requests"]),
                   count: openTradeRequests,
                   countLabel: requestsLabel(openTradeRequests),
                 },
@@ -112,9 +115,7 @@ export function workspaceMenu(input: WorkspaceMenuInput): {
       {
         label: "Online store",
         items: [
-          ...(owner
-            ? [page("storefront", Store, "Storefront"), page("checkout", ShoppingCart, "Checkout")]
-            : []),
+          ...(owner ? [page("storefront", Store, "Storefront", ["checkout"])] : []),
           page("analytics", ChartColumn, "Analytics"),
           {
             href: storePath(slug),
@@ -126,6 +127,7 @@ export function workspaceMenu(input: WorkspaceMenuInput): {
       },
       { label: "Buying", items: [purchases] },
     ],
-    footer: [...setup, ...help],
+    // Team is a tab of Settings, which staff do not have.
+    footer: [owner ? page("settings", Settings, "Settings", ["team"]) : team, ...help],
   };
 }

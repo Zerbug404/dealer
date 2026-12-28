@@ -16,6 +16,7 @@ import { Input, PrefixInput, Textarea } from "@/ui/input";
 import { Logo } from "@/ui/logo";
 import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
+import { TabNav } from "@/ui/tab-nav";
 import { StatCard } from "@/ui/stat-card";
 import { UserMenu } from "@/ui/user-menu";
 import { OverlayDemo } from "./overlay-demo";
@@ -206,6 +207,16 @@ export default function ComponentCatalogue() {
           role="Owner"
           links={[{ href: "/account/purchases", label: "Your purchases" }]}
           signOut={signOut}
+        />
+      </Section>
+
+      <Section title="Tabs">
+        <TabNav
+          label="Example tabs"
+          tabs={[
+            { label: "Active tab", href: "/dev/ui", active: true, count: 3 },
+            { label: "Other tab", href: "/dev/ui#other", active: false },
+          ]}
         />
       </Section>
 

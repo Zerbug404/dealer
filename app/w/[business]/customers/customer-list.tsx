@@ -227,10 +227,10 @@ export function CustomerList({
             <EmptyState
               icon={Building2}
               title="No customers yet"
-              description="Businesses you approve on Trade requests show here with their price list."
+              description="Businesses you approve under Requests show here with their price list."
               action={
                 <Link href={`/w/${slug}/trade-requests`} className={buttonClasses()}>
-                  Go to trade requests
+                  Go to requests
                 </Link>
               }
             />

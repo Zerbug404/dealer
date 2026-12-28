@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { operator } from "@/lib/site";
 import { LegalList, LegalPage, LegalSection } from "../legal";
 
 export const metadata: Metadata = {
@@ -9,17 +10,21 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of use" updated="22 Dec 2026">
+    <LegalPage title="Terms of use" updated="28 Dec 2026">
       <LegalSection title="What DEALER is">
         <p>
-          DEALER is an online service that businesses use to sell to other businesses. Each business
-          gets a workspace for its team and a store where buyers place orders. These terms apply to
-          everyone who signs in or orders from a store.
+          DEALER is an online service that businesses use to sell to and buy from other businesses.
+          Each business gets a workspace for its team. A business that sells also has a store where
+          buyers place orders. These terms apply to everyone who signs in or orders from a store.
         </p>
         <p>
-          DEALER is in a pilot. Features change often and some are not built yet. We may change or
-          stop parts of the service, and we will tell businesses before a change that affects their
-          data.
+          DEALER is in a free beta. Features change often and some are not built yet. We may change
+          or stop parts of the service, and we will tell businesses before a change that affects
+          their data.
+        </p>
+        <p>
+          During the beta we choose which businesses can sell, and when a new store opens to buyers.
+          We may close a store. Its existing orders and bills stay available.
         </p>
       </LegalSection>
 
@@ -54,6 +59,34 @@ export default function TermsPage() {
             its buyers. DEALER is not a party to those sales.
           </li>
         </LegalList>
+      </LegalSection>
+
+      <LegalSection title="Customer details in your store">
+        <p>
+          Your business decides how it uses the details its buyers give, and is responsible for that
+          under Sri Lanka&apos;s Personal Data Protection Act. We handle those details for your
+          business, for as long as it uses DEALER. They are names, WhatsApp numbers, shop names,
+          delivery addresses, notes and orders. We will:
+        </p>
+        <LegalList>
+          <li>use them only to run your store and as your business instructs us;</li>
+          <li>keep them confidential and protect them;</li>
+          <li>
+            use the providers named in the privacy policy, and stay responsible to you for how they
+            handle these details;
+          </li>
+          <li>help you answer a buyer who asks about their details;</li>
+          <li>tell you without delay if we learn that they were leaked or lost;</li>
+          <li>
+            give your business a copy if it asks when it leaves, then delete them, except what the
+            law makes us keep and the purchase history of buyers with their own DEALER account;
+          </li>
+          <li>give you the information you need to check that we do this.</li>
+        </LegalList>
+        <p>
+          Use buyers&apos; details only to handle their orders and stay in touch about them, unless
+          they agree to more.
+        </p>
       </LegalSection>
 
       <LegalSection title="Orders">
@@ -97,17 +130,30 @@ export default function TermsPage() {
 
       <LegalSection title="Fees">
         <p>
-          The pilot is free. Before any fee applies, we will publish the price and ask each business
-          to agree to it. Nothing is charged without that agreement.
+          The beta is free. Before any fee applies, we will tell each business the price and ask it
+          to agree. Nothing is charged without that agreement.
         </p>
       </LegalSection>
 
       <LegalSection title="Liability">
         <p>
-          We work to keep DEALER available and your data safe, but during the pilot the service is
+          We work to keep DEALER available and your data safe, but during the beta the service is
           provided as it is, without guarantees of availability. To the extent the law allows, we
           are not liable for lost sales or profits caused by the service being unavailable. Nothing
           in these terms limits rights you have under Sri Lankan law that cannot be limited.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="When DEALER becomes a company">
+        <p>
+          We plan to move DEALER to a private limited company owned by {operator.name}. You agree
+          that we may transfer these terms, your account and your data to that company so that it
+          can keep running DEALER for you. We will email account holders its name and the date at
+          least 14 days before.
+        </p>
+        <p>
+          Your sign-in, store, orders and links stay the same. If you do not want to move, you can
+          ask us to close your account or business before that date. Moving does not start any fee.
         </p>
       </LegalSection>
 
