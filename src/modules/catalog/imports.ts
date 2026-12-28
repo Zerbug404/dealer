@@ -311,7 +311,10 @@ export async function planImportBatch(
         write.categoryChanged = true;
       }
     } else {
-      write.changes = { ...product.fields };
+      write.changes = {
+        ...(batch.newProductUnit ? { unit: batch.newProductUnit } : {}),
+        ...product.fields,
+      };
       delete (write.changes as Record<string, unknown>).category;
       if (product.fields.category) {
         write.category = product.fields.category;

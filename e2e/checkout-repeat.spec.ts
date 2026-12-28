@@ -123,7 +123,7 @@ for (const [label, viewport] of Object.entries(viewports)) {
       await expect(savedHeading(back, 2)).toBeVisible();
       await expect(back.getByRole("link", { name: "Open WhatsApp" })).toBeVisible();
       await expect(
-        back.getByRole("banner").getByRole("link", { name: /^Cart, 0 items/ }),
+        back.getByRole("banner").getByRole("link", { name: /^Cart, 0 products/ }),
       ).toBeVisible();
       expect(await storeOrders(slug)).toHaveLength(2);
       await context.close();

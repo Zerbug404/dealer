@@ -66,6 +66,24 @@ it(
     // About 0.3 s; the slow plan took over 20 s.
     expect(performance.now() - started).toBeLessThan(3_000);
 
+    const searched = performance.now();
+    await withStore(a.slug, async (store) => {
+      const page = await listStoreProducts(store, {
+        search: "2 range item brand",
+        categorySlug: null,
+        brand: null,
+        minPrice: null,
+        maxPrice: null,
+        inStock: false,
+        sort: "featured",
+        limit: 24,
+        offset: 0,
+      });
+      expect(page.total).toBeGreaterThan(600);
+    });
+    const searchTime = performance.now() - searched;
+    expect(searchTime).toBeLessThan(1_000);
+
     const everything = {
       search: "",
       category: null,

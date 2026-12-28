@@ -171,6 +171,27 @@ describe("app.issue_bill", () => {
     expect(after).toEqual({ ...before, updated_at: after.updated_at });
   });
 
+  it("copies each line's unit from the order, and none from an order without one", async () => {
+    const a = await createBusiness({ name: "Lanka Lighting" });
+    const b = await createBusiness({ name: "Matara Traders" });
+    const units = async (id: string) =>
+      (
+        await withBusiness(a.businessId, a.userId, ({ tx }) =>
+          tx.execute<{ unit: string | null }>(
+            sql`select unit from bill_items where bill_id = ${id} order by position`,
+          ),
+        )
+      ).map((row) => row.unit);
+    const sold = await order(a, { units: ["piece", "box"] });
+    const issued = await issue(a, sold.id);
+    expect(await units(issued.id)).toEqual(["piece", "box"]);
+    expect(await units((await issue(a, (await order(a)).id)).id)).toEqual([null, null]);
+    const seenByB = await withBusiness(b.businessId, b.userId, ({ tx }) =>
+      tx.execute(sql`select unit from bill_items where bill_id = ${issued.id}`),
+    );
+    expect(seenByB).toEqual([]);
+  });
+
   it("voids the bill when its order is cancelled, keeping the number", async () => {
     const a = await createBusiness();
     const { id } = await order(a);

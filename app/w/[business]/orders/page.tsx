@@ -283,7 +283,7 @@ function OrderTable({
               Placed
             </th>
             <th scope="col" className="px-3 py-3 text-right font-medium">
-              Items
+              Products
             </th>
             <th scope="col" className="px-3 py-3 text-right font-medium">
               Total

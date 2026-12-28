@@ -9,6 +9,15 @@ export const publicOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.de
   "",
 );
 
+// Who runs DEALER today, named on the terms and privacy pages. An individual, not a company:
+// never add "registered" or "(Pvt) Ltd" before a certificate exists. Replace this when the
+// DEALER company takes over.
+export const operator = {
+  name: "Mohamed Amanullah",
+  tradingAs: "HACTION Business Solutions",
+  place: "Kattankudy, Sri Lanka",
+} as const;
+
 // Where people write to DEALER about their account and their data (terms and privacy
 // pages). Set NEXT_PUBLIC_CONTACT_EMAIL before anyone outside the pilot signs in.
 export function contactEmail(): string | null {

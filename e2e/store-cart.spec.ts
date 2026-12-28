@@ -49,7 +49,7 @@ for (const [label, viewport] of [
     const products = guest.locator("main").filter({ visible: true });
     await products.getByRole("button", { name: "Add Desk lamp to cart" }).click();
     await expect(
-      guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 item/ }),
+      guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 product/ }),
     ).toBeVisible();
 
     // A product with options opens its page to choose.
@@ -61,14 +61,14 @@ for (const [label, viewport] of [
     await guest.getByRole("button", { name: "Add to cart" }).click();
     await expect(guest.getByText("3 × Polo shirt, Size: M added to your cart.")).toBeVisible();
     await expect(
-      guest.getByRole("banner").getByRole("link", { name: /^Cart, 2 items/ }),
+      guest.getByRole("banner").getByRole("link", { name: /^Cart, 2 products/ }),
     ).toBeVisible();
     await guest.getByRole("link", { name: "View cart" }).click();
 
     const cart = guest.locator("main").filter({ visible: true });
     await expect(cart.getByText("Rs 5,790", { exact: true })).toBeVisible();
     await expect(cart.getByText("Rs 4,800", { exact: true })).toBeVisible();
-    await expect(cart.getByText("Rs 1,600 each")).toBeVisible();
+    await expect(cart.getByText("3 pieces × Rs 1,600")).toBeVisible();
     await expectAccessible(guest);
 
     // Fewer stops at the minimum order and keeps focus there.
@@ -109,7 +109,7 @@ test("the cart drops products the store stopped selling", async ({
   await guest.goto(`/${slug}/products`);
   await guest.getByRole("button", { name: "Add Old lamp to cart" }).click();
   await expect(
-    guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 item/ }),
+    guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 product/ }),
   ).toBeVisible();
 
   // The seller hides it; the next cart view leaves it out and says so.
@@ -117,7 +117,7 @@ test("the cart drops products the store stopped selling", async ({
 
   await guest.goto(`/${slug}/cart`);
   await expect(
-    guest.getByText("1 item was removed because it is no longer available."),
+    guest.getByText("1 product was removed because it is no longer available."),
   ).toBeVisible();
   await expect(guest.getByRole("heading", { name: "Your cart is empty" })).toBeVisible();
   await guestContext.close();
@@ -142,7 +142,7 @@ test("a full cart says so instead of claiming the item was added", async ({
   const products = guest.locator("main").filter({ visible: true });
   await products.getByRole("button", { name: "Add First lamp to cart" }).click();
   await expect(
-    guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 item/ }),
+    guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 product/ }),
   ).toBeVisible();
 
   // Fill the rest of the cart in the browser, then try one more product.
@@ -154,7 +154,7 @@ test("a full cart says so instead of claiming the item was added", async ({
   });
   await guest.reload();
   await products.getByRole("button", { name: "Add Second lamp to cart" }).click();
-  await expect(products.getByText("Not added. Your cart is full (100 items).")).toBeVisible();
+  await expect(products.getByText("Not added. Your cart is full (100 products).")).toBeVisible();
   await expect(products.getByRole("button", { name: "Add Second lamp to cart" })).toBeVisible();
   await expectAccessible(guest);
 
@@ -162,13 +162,13 @@ test("a full cart says so instead of claiming the item was added", async ({
   await guest.getByRole("button", { name: "Add to cart", exact: true }).click();
   // The list the buyer came from stays in the page, hidden, so only visible text counts.
   const problem = guest
-    .getByText("Not added. Your cart is full (100 items).")
+    .getByText("Not added. Your cart is full (100 products).")
     .filter({ visible: true });
   await expect(problem).toBeVisible();
 
-  // The cart drops the items the store does not sell, so the old message must not come back.
+  // The cart drops the products the store does not sell, so the old message must not come back.
   await guest.getByRole("link", { name: "View cart", exact: true }).click();
-  await expect(guest.getByText("99 items were removed")).toBeVisible();
+  await expect(guest.getByText("99 products were removed")).toBeVisible();
   await guest.goBack();
   await expect(guest.getByRole("button", { name: "Add to cart", exact: true })).toBeVisible();
   await expect(problem).toHaveCount(0);
@@ -190,7 +190,7 @@ test("the cart and checkout say when the store's rules change a quantity", async
   await guest.goto(`/${slug}/products`);
   await guest.getByRole("button", { name: "Add Cable to cart" }).click();
   await expect(
-    guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 item/ }),
+    guest.getByRole("banner").getByRole("link", { name: /^Cart, 1 product/ }),
   ).toBeVisible();
 
   // The seller now sells it in packs of 12, from 24.
