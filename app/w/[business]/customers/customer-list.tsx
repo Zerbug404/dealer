@@ -221,7 +221,7 @@ export function CustomerList({
           </Link>
         </div>
       ) : null}
-      <Card className="max-w-3xl">
+      <Card>
         {customers.length === 0 ? (
           filter === "approved" ? (
             <EmptyState
@@ -229,7 +229,10 @@ export function CustomerList({
               title="No customers yet"
               description="Businesses you approve under Requests show here with their price list."
               action={
-                <Link href={`/w/${slug}/trade-requests`} className={buttonClasses()}>
+                <Link
+                  href={`/w/${slug}/trade-requests`}
+                  className={buttonClasses({ variant: "secondary" })}
+                >
                   Go to requests
                 </Link>
               }

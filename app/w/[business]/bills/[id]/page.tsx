@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
 import { formatDate, isoDate } from "@/lib/time";
 import { listMembers } from "@/modules/accounts/team";
 import { listPayments } from "@/modules/billing/payments";
@@ -12,7 +10,7 @@ import { billLabelWords, balanceOf, paymentStatusLabels } from "@/modules/billin
 import { getOrderSummary } from "@/modules/orders/order-detail";
 import { orderActions } from "@/modules/orders/rules";
 import { Badge, type BadgeTone } from "@/ui/badge";
-
+import { Page, PageHeader, PageSkeleton } from "@/ui/page";
 import { Skeleton } from "@/ui/skeleton";
 import { loadSellerWorkspace } from "../../workspace";
 import { BillSheet } from "../../../../bill-sheet";
@@ -63,37 +61,44 @@ async function BillView({ params }: { params: PageProps<"/w/[business]/bills/[id
   const canShare = !bill.voided && order !== null && orderActions(order.status).includes("share");
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex max-w-4xl flex-col gap-4 print:hidden">
-        {order ? (
-          <Link
-            href={`/w/${business.slug}/orders?order=${order.id}`}
-            className="inline-flex min-h-touch items-center gap-2 self-start text-body text-text-secondary hover:text-text sm:min-h-0"
-          >
-            <ArrowLeft aria-hidden className="size-4" strokeWidth={1.5} />
-            Order <span className="font-mono">{order.number}</span>
-          </Link>
-        ) : null}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-title font-semibold text-text">
+    <Page>
+      <div className="flex flex-col gap-4 print:hidden">
+        <PageHeader
+          back={
+            order
+              ? {
+                  href: `/w/${business.slug}/orders?order=${order.id}`,
+                  label: (
+                    <span>
+                      Order <span className="font-mono">{order.number}</span>
+                    </span>
+                  ),
+                }
+              : undefined
+          }
+          title={
+            <>
               {name.title} <span className="font-mono">{bill.number}</span>
-            </h1>
-            {bill.voided ? (
+            </>
+          }
+          badge={
+            bill.voided ? (
               <Badge tone="outline">Void</Badge>
             ) : (
               <Badge tone={statusTones[bill.paymentStatus]}>
                 {paymentStatusLabels[bill.paymentStatus]}
               </Badge>
-            )}
-          </div>
-          <BillActions
-            slug={business.slug}
-            billId={bill.id}
-            orderId={bill.orderId}
-            canShare={canShare}
-          />
-        </div>
+            )
+          }
+          actions={
+            <BillActions
+              slug={business.slug}
+              billId={bill.id}
+              orderId={bill.orderId}
+              canShare={canShare}
+            />
+          }
+        />
         {bill.voided ? (
           <p className="max-w-4xl rounded-md bg-muted px-4 py-3 text-body text-text">
             This {name.word} is void because its order was cancelled. It keeps its number.
@@ -113,20 +118,15 @@ async function BillView({ params }: { params: PageProps<"/w/[business]/bills/[id
         payments={shown}
         open={!bill.voided}
       />
-    </div>
+    </Page>
   );
 }
 
 function BillSkeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true">
-      <Skeleton className="h-5 w-32" />
-      <div className="flex flex-col gap-4 sm:flex-row sm:justify-between">
-        <Skeleton className="h-9 w-64" />
-        <Skeleton className="h-11 w-56" />
-      </div>
+    <PageSkeleton label="Loading bill" action>
       <Skeleton className="h-160 w-full max-w-4xl rounded-lg" />
-    </div>
+    </PageSkeleton>
   );
 }
 

@@ -16,7 +16,7 @@ import {
   listCustomers,
   type CustomerFilter,
 } from "@/modules/pricing/trade-customers";
-import { Skeleton } from "@/ui/skeleton";
+import { Page, PageSkeleton } from "@/ui/page";
 import { loadSellerWorkspace, loadWaiting } from "../workspace";
 import { CustomerList } from "./customer-list";
 import { CustomersHeader } from "./customers-header";
@@ -57,7 +57,7 @@ async function Customers({
       limit: guestPageSize,
     });
     return (
-      <div className="flex flex-col gap-6">
+      <Page>
         {header("guests")}
         <GuestList
           slug={business.slug}
@@ -72,7 +72,7 @@ async function Customers({
             lastOrderAt: formatDateTime(guest.lastOrderAt, business.timeZone),
           }))}
         />
-      </div>
+      </Page>
     );
   }
   const filter: CustomerFilter = show === "ended" ? "ended" : "approved";
@@ -86,7 +86,7 @@ async function Customers({
   const shown = only.length > 0 ? only : customers;
   const now = new Date();
   return (
-    <div className="flex flex-col gap-6">
+    <Page>
       {header(filter)}
       <CustomerList
         slug={business.slug}
@@ -109,31 +109,12 @@ async function Customers({
           };
         })}
       />
-    </div>
+    </Page>
   );
 }
 
 function CustomersSkeleton() {
-  return (
-    <div
-      className="flex flex-col gap-6"
-      role="status"
-      aria-busy="true"
-      aria-label="Loading customers"
-    >
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-5 w-96 max-w-full" />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Skeleton className="h-touch w-28 rounded-md" />
-        <Skeleton className="h-touch w-28 rounded-md" />
-        <Skeleton className="h-touch w-24 rounded-md" />
-        <Skeleton className="h-touch w-48 rounded-md" />
-      </div>
-      <Skeleton className="h-72 w-full max-w-3xl rounded-lg" />
-    </div>
-  );
+  return <PageSkeleton label="Loading customers" action tabs />;
 }
 
 export default function CustomersPage(props: PageProps<"/w/[business]/customers">) {

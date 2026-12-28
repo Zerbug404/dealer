@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getCheckoutSettings } from "@/modules/orders/checkout";
 import { defaultOrderPrefix } from "@/modules/orders/rules";
+import { Page, PageColumn, PageSkeleton } from "@/ui/page";
 import { Skeleton } from "@/ui/skeleton";
 import { StorefrontHeader } from "../storefront/storefront-header";
 import { loadSellerWorkspace } from "../workspace";
@@ -18,7 +19,7 @@ async function Checkout({ params }: { params: PageProps<"/w/[business]/checkout"
   const { settings } = await getCheckoutSettings(business.id, user.id);
 
   return (
-    <div className="flex flex-col gap-6">
+    <Page>
       <StorefrontHeader slug={business.slug} tab="checkout">
         How buyers receive their orders and what the order message says.
       </StorefrontHeader>
@@ -28,27 +29,18 @@ async function Checkout({ params }: { params: PageProps<"/w/[business]/checkout"
         defaultPrefix={defaultOrderPrefix(business.name)}
         initial={settings}
       />
-    </div>
+    </Page>
   );
 }
 
 function CheckoutSkeleton() {
   return (
-    <div
-      className="flex flex-col gap-6"
-      role="status"
-      aria-busy="true"
-      aria-label="Loading checkout"
-    >
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-5 w-80 max-w-full" />
-      </div>
-      <Skeleton className="h-touch w-52 rounded-md" />
-      <Skeleton className="h-40 w-full max-w-3xl rounded-lg" />
-      <Skeleton className="h-56 w-full max-w-3xl rounded-lg" />
-      <Skeleton className="h-64 w-full max-w-3xl rounded-lg" />
-    </div>
+    <PageSkeleton label="Loading checkout" action tabs>
+      <PageColumn>
+        <Skeleton className="h-48 w-full rounded-lg" />
+        <Skeleton className="h-64 w-full rounded-lg" />
+      </PageColumn>
+    </PageSkeleton>
   );
 }
 

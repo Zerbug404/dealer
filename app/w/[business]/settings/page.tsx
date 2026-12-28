@@ -6,6 +6,7 @@ import { logoUrl } from "@/lib/storage";
 import { formatWhatsapp, suggestSlug } from "@/modules/accounts/rules";
 import { maySetUpStore } from "@/modules/accounts/businesses";
 import { Card, CardBody, CardHeader } from "@/ui/card";
+import { Page, PageColumn, PageHeader } from "@/ui/page";
 import { loadWorkspace } from "../workspace";
 import { DetailsForm } from "./details-form";
 import { LogoForm } from "./logo-form";
@@ -32,54 +33,58 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
   if (business.storeState === "none") {
     const invited = await maySetUpStore(user.id);
     return (
-      <div className="flex flex-col gap-6">
-        <h1 className="text-title font-semibold text-text">Settings</h1>
-        {invited ? (
-          <Card className="max-w-3xl">
+      <Page>
+        <PageHeader title="Settings" description="Your business details." />
+        <PageColumn>
+          {invited ? (
+            <Card>
+              <CardHeader
+                title="Add your store"
+                description="DEALER invited you to sell. Your purchases and team stay, and your store opens after DEALER checks it."
+              />
+              <CardBody>
+                <StartSellingForm slug={business.slug} suggestion={suggestSlug(business.name)} />
+              </CardBody>
+            </Card>
+          ) : null}
+          <Card>
             <CardHeader
-              title="Add your store"
-              description="DEALER invited you to sell. Your purchases and team stay, and your store opens after DEALER checks it."
+              title="Business details"
+              description="Stores you ask for trade prices see your business name, city and WhatsApp number."
             />
             <CardBody>
-              <StartSellingForm slug={business.slug} suggestion={suggestSlug(business.name)} />
+              <DetailsForm slug={business.slug} initial={initial} sells={false} quiet={invited} />
             </CardBody>
           </Card>
-        ) : null}
-        <Card className="max-w-3xl">
-          <CardHeader
-            title="Business details"
-            description="Stores you ask for trade prices see your business name, city and WhatsApp number."
-          />
-          <CardBody>
-            <DetailsForm slug={business.slug} initial={initial} sells={false} quiet={invited} />
-          </CardBody>
-        </Card>
-      </div>
+        </PageColumn>
+      </Page>
     );
   }
   return (
-    <div className="flex flex-col gap-6">
+    <Page>
       <SettingsHeader slug={business.slug} tab="business" />
-      <Card className="max-w-3xl">
-        <CardHeader title="Logo" description="Shown in your workspace." />
-        <CardBody>
-          <LogoForm
-            slug={business.slug}
-            businessName={business.name}
-            initialUrl={logoUrl(business.logoPath)}
+      <PageColumn>
+        <Card>
+          <CardHeader title="Logo" description="Shown in your workspace." />
+          <CardBody>
+            <LogoForm
+              slug={business.slug}
+              businessName={business.name}
+              initialUrl={logoUrl(business.logoPath)}
+            />
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader
+            title="Business details"
+            description={`Your store link is ${storeDomain}/${business.slug}. It cannot be changed.`}
           />
-        </CardBody>
-      </Card>
-      <Card className="max-w-3xl">
-        <CardHeader
-          title="Business details"
-          description={`Your store link is ${storeDomain}/${business.slug}. It cannot be changed.`}
-        />
-        <CardBody>
-          <DetailsForm slug={business.slug} initial={initial} sells />
-        </CardBody>
-      </Card>
-    </div>
+          <CardBody>
+            <DetailsForm slug={business.slug} initial={initial} sells />
+          </CardBody>
+        </Card>
+      </PageColumn>
+    </Page>
   );
 }
 

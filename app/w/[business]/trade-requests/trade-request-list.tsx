@@ -197,7 +197,7 @@ export function TradeRequestList({
   return (
     <div className="flex flex-col gap-6">
       {lists.length === 0 && requests.length > 0 ? (
-        <p className="max-w-3xl rounded-lg bg-warning-bg px-4 py-3 text-body text-warning">
+        <p className="rounded-lg bg-warning-bg px-4 py-3 text-body text-warning">
           Add a price list besides Retail before you approve a request.{" "}
           <Link
             href={`/w/${slug}/price-lists`}
@@ -207,7 +207,7 @@ export function TradeRequestList({
           </Link>
         </p>
       ) : null}
-      <Card className="max-w-3xl">
+      <Card>
         {requests.length === 0 ? (
           <EmptyState
             icon={Handshake}
@@ -219,7 +219,10 @@ export function TradeRequestList({
             }
             action={
               lists.length > 0 ? undefined : (
-                <Link href={`/w/${slug}/price-lists`} className={buttonClasses()}>
+                <Link
+                  href={`/w/${slug}/price-lists`}
+                  className={buttonClasses({ variant: "secondary" })}
+                >
                   Add a price list
                 </Link>
               )

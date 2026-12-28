@@ -1,8 +1,7 @@
-import { ChevronLeft, ChevronRight, ReceiptText, Search } from "lucide-react";
+import { ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import { formatDate } from "@/lib/time";
 import { listBills, type BillListRow } from "@/modules/billing/bills-list";
@@ -12,7 +11,6 @@ import {
   billTabs,
   maxBillSearch,
   parseBillListQuery,
-  type BillListQuery,
   type BillTab,
 } from "@/modules/billing/list-query";
 import { paymentStatusLabels } from "@/modules/billing/rules";
@@ -20,8 +18,11 @@ import { Badge, type BadgeTone } from "@/ui/badge";
 import { buttonClasses } from "@/ui/button";
 import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
-import { Input } from "@/ui/input";
-import { Skeleton } from "@/ui/skeleton";
+import { Page, PageHeader, PageSkeleton } from "@/ui/page";
+import { Pager } from "@/ui/pager";
+import { ListSearch } from "@/ui/list-search";
+import { TabNav } from "@/ui/tab-nav";
+import { RowList, rowLinkClasses, Table, TableBody, TableHead, TableRow, Td, Th } from "@/ui/table";
 import { loadSellerWorkspace } from "../workspace";
 
 // Bills (docs/specs/M5-billing.md, ticket 6): every bill the business issued, by
@@ -41,7 +42,6 @@ const tones: Record<BillListRow["status"], BadgeTone> = {
   part_paid: "neutral",
   paid: "brand",
 };
-const count = new Intl.NumberFormat("en-US");
 
 function Status({ row }: { row: BillListRow }) {
   return row.voided ? (
@@ -64,37 +64,20 @@ function BillTable({
 }) {
   return (
     <>
-      <table className="hidden w-full text-left lg:table">
-        <caption className="sr-only">Bills</caption>
-        <thead className="border-b border-border bg-surface text-small font-medium text-text-secondary">
-          <tr>
-            <th scope="col" className="py-3 pr-3 pl-5 font-medium">
-              Bill
-            </th>
-            <th scope="col" className="px-3 py-3 font-medium">
-              Order
-            </th>
-            <th scope="col" className="px-3 py-3 font-medium">
-              Customer
-            </th>
-            <th scope="col" className="px-3 py-3 font-medium">
-              Issued
-            </th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">
-              Total
-            </th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">
-              Balance
-            </th>
-            <th scope="col" className="py-3 pr-5 pl-3 font-medium">
-              Status
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border text-body">
+      <Table caption="Bills">
+        <TableHead>
+          <Th>Bill</Th>
+          <Th>Order</Th>
+          <Th>Customer</Th>
+          <Th>Issued</Th>
+          <Th numeric>Total</Th>
+          <Th numeric>Balance</Th>
+          <Th>Status</Th>
+        </TableHead>
+        <TableBody>
           {rows.map((row) => (
-            <tr key={row.id} className="h-16">
-              <td className="py-2 pr-3 pl-5">
+            <TableRow key={row.id}>
+              <Td>
                 <Link
                   href={`${base}/${row.id}`}
                   aria-label={`Open bill ${row.number}`}
@@ -102,8 +85,8 @@ function BillTable({
                 >
                   {row.number}
                 </Link>
-              </td>
-              <td className="px-3 py-2">
+              </Td>
+              <Td>
                 <Link
                   href={`${ordersBase}?order=${row.orderId}`}
                   aria-label={`Open order ${row.orderNumber}`}
@@ -111,38 +94,33 @@ function BillTable({
                 >
                   {row.orderNumber}
                 </Link>
-              </td>
-              <td className="max-w-xs px-3 py-2">
+              </Td>
+              <Td className="max-w-xs">
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-text">{row.customerName}</span>
                   {row.shopName ? (
                     <span className="truncate text-small text-text-secondary">{row.shopName}</span>
                   ) : null}
                 </span>
-              </td>
-              <td className="px-3 py-2 whitespace-nowrap text-text-secondary">
+              </Td>
+              <Td className="whitespace-nowrap text-text-secondary">
                 {formatDate(row.issuedAt, timeZone)}
-              </td>
-              <td className="px-3 py-2 text-right font-medium text-text tabular-nums">
+              </Td>
+              <Td numeric className="font-medium">
                 {formatMoney(row.total)}
-              </td>
-              <td className="px-3 py-2 text-right text-text tabular-nums">
-                {formatMoney(row.balance)}
-              </td>
-              <td className="py-2 pr-5 pl-3">
+              </Td>
+              <Td numeric>{formatMoney(row.balance)}</Td>
+              <Td>
                 <Status row={row} />
-              </td>
-            </tr>
+              </Td>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-      <ul className="divide-y divide-border lg:hidden">
+        </TableBody>
+      </Table>
+      <RowList>
         {rows.map((row) => (
           <li key={row.id}>
-            <Link
-              href={`${base}/${row.id}`}
-              className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-bg"
-            >
+            <Link href={`${base}/${row.id}`} className={rowLinkClasses}>
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="truncate text-body text-text">{row.customerName}</span>
                 <span className="flex flex-wrap gap-x-1 text-small text-text-secondary">
@@ -164,30 +142,8 @@ function BillTable({
             </Link>
           </li>
         ))}
-      </ul>
+      </RowList>
     </>
-  );
-}
-
-function PageLink({
-  base,
-  query,
-  direction,
-}: {
-  base: string;
-  query: BillListQuery;
-  direction: "previous" | "next";
-}) {
-  const Icon = direction === "next" ? ChevronRight : ChevronLeft;
-  const page = query.page + (direction === "next" ? 1 : -1);
-  return (
-    <Link
-      href={`${base}${billListHref({ ...query, page })}`}
-      aria-label={direction === "next" ? "Next page" : "Previous page"}
-      className={buttonClasses({ variant: "secondary", className: "w-touch px-0 sm:w-10" })}
-    >
-      <Icon aria-hidden strokeWidth={1.5} />
-    </Link>
   );
 }
 
@@ -203,83 +159,31 @@ async function Bills({
   const query = parseBillListQuery(raw);
   const { rows, total, counts } = await listBills(business.id, user.id, query);
   const base = `/w/${business.slug}/bills`;
-  const pages = Math.max(1, Math.ceil(total / billsPerPage));
-  const first = (query.page - 1) * billsPerPage + 1;
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-title font-semibold text-text">Bills</h1>
-        <p className="max-w-prose text-body text-text-secondary">
-          Bills you issued from orders, newest first.
-        </p>
-      </div>
-      <nav aria-label="Payment status">
-        <ul className="-m-1 flex gap-2 overflow-x-auto p-1">
-          {billTabs.map((tab) => {
-            const active = tab === query.tab;
-            return (
-              <li key={tab} className="shrink-0">
-                <Link
-                  href={`${base}${billListHref({ ...query, tab, page: 1 })}`}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "inline-flex h-touch items-center gap-2 rounded-md border px-4 text-body font-medium",
-                    active
-                      ? "border-brand-600 bg-brand-50 text-brand-700"
-                      : "border-border bg-surface text-text hover:bg-bg",
-                  )}
-                >
-                  {tabLabels[tab]}
-                  <span
-                    className={cn(
-                      "tabular-nums",
-                      active ? "text-brand-700" : "text-text-secondary",
-                    )}
-                  >
-                    {count.format(counts[tab])}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      <form
+    <Page>
+      <PageHeader title="Bills" description="Bills you issued from orders, newest first." />
+      <TabNav
+        label="Payment status"
+        tabs={billTabs.map((tab) => ({
+          label: tabLabels[tab],
+          href: `${base}${billListHref({ ...query, tab, page: 1 })}`,
+          active: tab === query.tab,
+          count: counts[tab],
+        }))}
+      />
+      <ListSearch
+        label="Search bills"
         action={base}
-        method="get"
-        role="search"
-        aria-label="Search bills"
-        className="flex flex-col gap-3 sm:flex-row sm:items-end"
-      >
-        {query.tab !== "unpaid" ? <input type="hidden" name="status" value={query.tab} /> : null}
-        <div className="flex flex-col gap-2 sm:w-80">
-          <label htmlFor="bills-q" className="text-body font-medium text-text">
-            Search
-          </label>
-          <Input
-            id="bills-q"
-            name="q"
-            type="search"
-            defaultValue={query.search}
-            maxLength={maxBillSearch}
-            placeholder="Bill number, order number or customer"
-          />
-        </div>
-        <div className="flex gap-2">
-          <button type="submit" className={buttonClasses({ variant: "secondary" })}>
-            <Search aria-hidden strokeWidth={1.5} />
-            Search
-          </button>
-          {query.search && rows.length > 0 ? (
-            <Link
-              href={`${base}${billListHref({ ...query, search: "", page: 1 })}`}
-              className={buttonClasses({ variant: "ghost" })}
-            >
-              Clear
-            </Link>
-          ) : null}
-        </div>
-      </form>
+        hidden={query.tab !== "unpaid" ? { status: query.tab } : undefined}
+        defaultValue={query.search}
+        maxLength={maxBillSearch}
+        placeholder="Bill, order number or customer"
+        clearHref={
+          query.search && rows.length > 0
+            ? `${base}${billListHref({ ...query, search: "", page: 1 })}`
+            : null
+        }
+      />
       <Card className="overflow-hidden">
         {rows.length === 0 ? (
           query.search ? (
@@ -329,41 +233,24 @@ async function Bills({
               ordersBase={`/w/${business.slug}/orders`}
               timeZone={business.timeZone}
             />
-            <div className="flex min-h-touch items-center justify-end gap-2 border-t border-border px-4 py-3 sm:px-5">
-              <span className="mr-auto text-body text-text-secondary tabular-nums">
-                Showing {count.format(first)}–{count.format(first + rows.length - 1)} of{" "}
-                {count.format(total)} {total === 1 ? "bill" : "bills"}
-              </span>
-              {query.page > 1 ? <PageLink base={base} query={query} direction="previous" /> : null}
-              {query.page < pages ? <PageLink base={base} query={query} direction="next" /> : null}
-            </div>
+            <Pager
+              page={query.page}
+              pageSize={billsPerPage}
+              shown={rows.length}
+              total={total}
+              one="bill"
+              many="bills"
+              hrefFor={(page) => `${base}${billListHref({ ...query, page })}`}
+            />
           </>
         )}
       </Card>
-    </div>
+    </Page>
   );
 }
 
 function BillsSkeleton() {
-  return (
-    <div className="flex flex-col gap-6" role="status" aria-busy="true" aria-label="Loading bills">
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-32" />
-        <Skeleton className="h-5 w-80 max-w-full" />
-      </div>
-      <div className="-m-1 flex gap-2 overflow-hidden p-1">
-        {billTabs.map((tab) => (
-          <Skeleton key={tab} className="h-touch w-28 rounded-md" />
-        ))}
-      </div>
-      <Skeleton className="h-touch w-full max-w-md rounded-md" />
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-12 w-full rounded-lg" />
-        <Skeleton className="h-16 w-full rounded-lg" />
-        <Skeleton className="h-16 w-full rounded-lg" />
-      </div>
-    </div>
-  );
+  return <PageSkeleton label="Loading bills" tabs filters />;
 }
 
 export default function BillsPage(props: PageProps<"/w/[business]/bills">) {

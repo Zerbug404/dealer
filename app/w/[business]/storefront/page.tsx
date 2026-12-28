@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getStorefrontSettings } from "@/modules/accounts/businesses";
+import { Page, PageColumn, PageSkeleton } from "@/ui/page";
 import { Skeleton } from "@/ui/skeleton";
 import { loadSellerWorkspace } from "../workspace";
 import { StorefrontForm } from "./storefront-form";
@@ -18,7 +19,7 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
   const { settings } = await getStorefrontSettings(business.id, user.id);
 
   return (
-    <div className="flex flex-col gap-6">
+    <Page>
       <StorefrontHeader slug={business.slug} tab="design">
         How your store looks to buyers. The store description is in{" "}
         <Link
@@ -30,30 +31,18 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
         .
       </StorefrontHeader>
       <StorefrontForm slug={business.slug} initial={settings} />
-    </div>
+    </Page>
   );
 }
 
 function StorefrontSkeleton() {
   return (
-    <div
-      className="flex flex-col gap-6"
-      role="status"
-      aria-busy="true"
-      aria-label="Loading storefront"
-    >
-      <div className="flex max-w-3xl flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-9 w-48" />
-          <Skeleton className="h-5 w-80 max-w-full" />
-        </div>
-        <Skeleton className="h-10 w-36 rounded-md" />
-      </div>
-      <Skeleton className="h-touch w-52 rounded-md" />
-      <Skeleton className="h-56 w-full max-w-3xl rounded-lg" />
-      <Skeleton className="h-40 w-full max-w-3xl rounded-lg" />
-      <Skeleton className="h-64 w-full max-w-3xl rounded-lg" />
-    </div>
+    <PageSkeleton label="Loading storefront" action tabs>
+      <PageColumn>
+        <Skeleton className="h-48 w-full rounded-lg" />
+        <Skeleton className="h-64 w-full rounded-lg" />
+      </PageColumn>
+    </PageSkeleton>
   );
 }
 

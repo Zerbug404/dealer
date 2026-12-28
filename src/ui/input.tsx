@@ -1,9 +1,24 @@
+import { Search } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/cn";
 import { controlClasses } from "./field";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(controlClasses, "h-touch sm:h-10", className)} {...props} />;
+}
+
+/** A search box with its icon inside. Give it an `aria-label`. `className` goes on the wrapper. */
+export function SearchInput({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
+  return (
+    <div className={cn("relative", className)}>
+      <Search
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-text-secondary"
+        strokeWidth={1.5}
+      />
+      <Input type="search" className="pl-10" {...props} />
+    </div>
+  );
 }
 
 type PrefixInputProps = ComponentProps<"input"> & { prefix: string };

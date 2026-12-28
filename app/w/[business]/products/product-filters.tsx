@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -22,7 +22,7 @@ import {
 } from "@/modules/catalog/rules";
 import type { CategoryOption } from "@/modules/catalog/queries";
 import { buttonClasses } from "@/ui/button";
-import { Input } from "@/ui/input";
+import { SearchInput } from "@/ui/input";
 import { Select } from "@/ui/select";
 
 type FilterProps = {
@@ -139,25 +139,18 @@ export function ProductFilters({ query, categories, priceLists }: FilterProps) {
     >
       <form
         role="search"
-        className="relative sm:col-span-2"
+        className="sm:col-span-2"
         onSubmit={(event) => {
           event.preventDefault();
           latest.current = search.trim();
           go({ search: latest.current });
         }}
       >
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-text-secondary"
-          strokeWidth={1.5}
-        />
-        <Input
-          type="search"
+        <SearchInput
           aria-label="Search products"
           placeholder="Name, brand, SKU or barcode"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="pl-10"
         />
       </form>
       <Select
