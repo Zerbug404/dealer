@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
+import { maySetUpStore } from "@/modules/accounts/businesses";
 import { listPurchases } from "@/modules/orders/order-link";
+import { buttonClasses } from "@/ui/button";
+import { Card, CardBody, CardHeader } from "@/ui/card";
 import { Skeleton } from "@/ui/skeleton";
 import { PurchaseList, purchasesPageParam } from "../../../purchase-list";
 import { loadWorkspace } from "../workspace";
@@ -18,9 +22,13 @@ async function Purchases({
   searchParams: PageProps<"/w/[business]/purchases">["searchParams"];
 }) {
   const [{ business: slug }, query] = await Promise.all([params, searchParams]);
-  const { business, user } = await loadWorkspace(slug);
+  const { business, user, role } = await loadWorkspace(slug);
   const page = purchasesPageParam(query.page);
-  const { purchases, total } = await listPurchases(user.id, business.id, page);
+  const [{ purchases, total }, invited] = await Promise.all([
+    listPurchases(user.id, business.id, page),
+    // An owner DEALER invited can turn a business that only buys into one that sells.
+    role === "owner" && business.storeState === "none" ? maySetUpStore(user.id) : false,
+  ]);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -29,6 +37,22 @@ async function Purchases({
           Orders {business.name} placed with other stores on DEALER.
         </p>
       </div>
+      {invited ? (
+        <Card className="max-w-2xl">
+          <CardHeader
+            title="DEALER invited you to sell"
+            description="Add a store to this business. Your purchases and team stay."
+          />
+          <CardBody>
+            <Link
+              href={`/w/${business.slug}/settings`}
+              className={buttonClasses({ variant: "secondary" })}
+            >
+              Add your store
+            </Link>
+          </CardBody>
+        </Card>
+      ) : null}
       <PurchaseList
         purchases={purchases}
         total={total}

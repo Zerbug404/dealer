@@ -14,7 +14,7 @@ import { orderActions } from "@/modules/orders/rules";
 import { Badge, type BadgeTone } from "@/ui/badge";
 
 import { Skeleton } from "@/ui/skeleton";
-import { loadWorkspace } from "../../workspace";
+import { loadSellerWorkspace } from "../../workspace";
 import { BillSheet } from "../../../../bill-sheet";
 import { BillActions } from "./bill-actions";
 import { Payments, type ShownPayment } from "./payments";
@@ -29,7 +29,7 @@ const statusTones: Record<Bill["paymentStatus"], BadgeTone> = {
 
 async function BillView({ params }: { params: PageProps<"/w/[business]/bills/[id]">["params"] }) {
   const { business: slug, id } = await params;
-  const { user, business } = await loadWorkspace(slug);
+  const { user, business } = await loadSellerWorkspace(slug);
   const bill = await getBill(business.id, user.id, id);
   if (!bill) notFound();
   const [order, payments, members] = await Promise.all([

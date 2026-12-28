@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
+import { withdrawInvitations } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
 import { createBusiness, uniqueSlug } from "./support/workspace";
 
@@ -46,20 +47,24 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   // A signed-in person with no business adds one and returns to the store.
   const buyerContext = await browser.newContext();
   const page = await buyerContext.newPage();
-  await signIn(buyerContext, await createUser("Trade Buyer"), baseURL!);
+  const buyer = await createUser("Trade Buyer");
+  // createUser invites everyone to sell; this person only buys.
+  await withdrawInvitations(buyer.email);
+  await signIn(buyerContext, buyer, baseURL!);
   await page.goto(`/${store}/trade`);
   await page.getByRole("link", { name: "Add your business" }).click();
   await expect(page).toHaveURL(/\/w\/new\?next=/);
+  await expect(page.getByLabel("Store link")).toHaveCount(0);
+  await expectAccessible(page);
   await page.getByLabel("Business name").fill("Kandy Resellers");
-  await page.getByLabel("Store link").fill(uniqueSlug("buyer"));
   await page.getByLabel("WhatsApp number").fill("077 765 4321");
-  await page.getByLabel("Business type").selectOption("wholesaler");
   await page.getByLabel("City").fill("Kandy");
-  await page.getByRole("button", { name: "Create business" }).click();
+  await page.getByRole("button", { name: "Add business" }).click();
   await expect(page).toHaveURL(new RegExp(`/${store}/trade$`));
 
   // The request.
   await expect(page.getByText("Buying as Kandy Resellers")).toBeVisible();
+  await expect(page.getByText(/sees your business name, city and WhatsApp number/)).toBeVisible();
   await page.getByLabel("Message (optional)").fill("We sell hardware in Kandy.");
   await expectAccessible(page);
   await page.getByRole("button", { name: "Ask for trade prices" }).click();
@@ -82,7 +87,11 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   const requests = seller.getByRole("list", { name: "Open requests" });
   await expect(requests.getByRole("heading", { name: "Kandy Resellers" })).toBeVisible();
   await expect(requests.getByText("We sell hardware in Kandy.")).toBeVisible();
-  await expect(requests.getByText("Wholesaler · Kandy")).toBeVisible();
+  await expect(requests.getByText("Kandy", { exact: true })).toBeVisible();
+  await expect(requests.getByRole("link", { name: /\+94 77 765 4321/ })).toHaveAttribute(
+    "href",
+    "https://wa.me/94777654321",
+  );
   await expectAccessible(seller);
   await requests.getByLabel("Price list").selectOption({ label: "Reseller" });
   await requests.getByRole("button", { name: "Approve Kandy Resellers" }).click();

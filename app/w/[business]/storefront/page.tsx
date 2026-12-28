@@ -7,14 +7,14 @@ import { storePath } from "@/lib/store-path";
 import { getStorefrontSettings } from "@/modules/accounts/businesses";
 import { buttonClasses } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
-import { loadWorkspace } from "../workspace";
+import { loadSellerWorkspace } from "../workspace";
 import { StorefrontForm } from "./storefront-form";
 
 export const metadata: Metadata = { title: "Storefront · DEALER" };
 
 async function Storefront({ params }: { params: PageProps<"/w/[business]/storefront">["params"] }) {
   const { business: slug } = await params;
-  const { role, business, user } = await loadWorkspace(slug);
+  const { role, business, user } = await loadSellerWorkspace(slug);
   // Storefront settings are owner work (docs/glossary.md); the page does not exist for staff.
   if (role !== "owner") notFound();
   const { settings } = await getStorefrontSettings(business.id, user.id);

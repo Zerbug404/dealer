@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
 import { revokeTradeAccess, seedProducts, seedTradeAccess } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
+import { plainText } from "./support/text";
 import { createBusiness, uniqueSlug } from "./support/workspace";
 
 // Trade prices reach only the approved buyer, on every store page, and never a guest
@@ -44,7 +45,7 @@ test("an approved buyer sees their prices on the store and a guest sees Retail",
   const desk = buyer.getByRole("article").filter({ hasText: "Desk lamp" });
   await expect(desk.getByText("Rs 800", { exact: true })).toBeVisible();
   await expect(desk.getByText("Wholesale price")).toBeVisible();
-  await expect(desk.locator("s")).toHaveText(/Rs 1,000/);
+  await expect(desk.locator("s")).toHaveText(/Rs\s1,000/);
   // The quiet "Trade prices available" link is for people without access.
   await expect(buyer.getByRole("link", { name: "Trade prices available" })).toHaveCount(0);
   await expectAccessible(buyer);
@@ -86,7 +87,7 @@ test("an approved buyer sees their prices on the store and a guest sees Retail",
   const guest = await guestContext.newPage();
   for (const path of [`/${store}`, `/${store}/products`, productHref!]) {
     const page = await guest.goto(path);
-    const html = await page!.text();
+    const html = plainText(await page!.text());
     expect(html).not.toContain("Wholesale price");
     expect(html).not.toContain("Rs 800");
     expect(html).not.toMatch(tradeData);
@@ -129,7 +130,7 @@ test("trade prices stay with one store and end when access does", async ({ brows
 
   // At a store that has not approved them, the same buyer gets Retail and no trade data.
   const elsewhere = await buyer.goto(`/${otherStore}/products`);
-  const elsewhereHtml = await elsewhere!.text();
+  const elsewhereHtml = plainText(await elsewhere!.text());
   expect(elsewhereHtml).not.toContain("Reseller price");
   expect(elsewhereHtml).not.toMatch(tradeData);
   await expect(buyer.getByText("Rs 1,000", { exact: true })).toBeVisible();
@@ -139,7 +140,7 @@ test("trade prices stay with one store and end when access does", async ({ brows
   const stranger = await strangerContext.newPage();
   await signIn(strangerContext, await createUser("No Access"), baseURL!);
   await createBusiness(stranger, "Jaffna Traders", uniqueSlug("noaccess"));
-  const strangerHtml = await (await stranger.goto(`/${store}/products`))!.text();
+  const strangerHtml = plainText(await (await stranger.goto(`/${store}/products`))!.text());
   expect(strangerHtml).not.toContain("Reseller price");
   expect(strangerHtml).not.toMatch(tradeData);
   await expect(stranger.getByRole("link", { name: "Trade prices available" })).toBeVisible();
@@ -148,7 +149,7 @@ test("trade prices stay with one store and end when access does", async ({ brows
   // Once the seller revokes access, the next page view is Retail.
   await revokeTradeAccess(store, buyerSlug);
   const revoked = await buyer.goto(`/${store}/products`);
-  const revokedHtml = await revoked!.text();
+  const revokedHtml = plainText(await revoked!.text());
   expect(revokedHtml).not.toContain("Reseller price");
   expect(revokedHtml).not.toMatch(tradeData);
   await expect(lamp.getByText("Rs 1,000", { exact: true })).toBeVisible();

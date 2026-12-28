@@ -18,7 +18,7 @@ import { DailyChart } from "@/ui/chart";
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { RangePicker } from "../range-picker";
-import { loadWorkspace } from "../workspace";
+import { loadSellerWorkspace } from "../workspace";
 
 // Analytics (docs/specs/M5-billing.md, ticket 9): the storefront funnel, top products
 // and visits per day for the range, in the business's time zone. Events hold no
@@ -80,7 +80,7 @@ async function Analytics({
   searchParams: PageProps<"/w/[business]/analytics">["searchParams"];
 }) {
   const [{ business: slug }, raw] = await Promise.all([params, searchParams]);
-  const { user, business } = await loadWorkspace(slug);
+  const { user, business } = await loadSellerWorkspace(slug);
   const days = parseRangeDays(raw.range);
   const range = { days, timeZone: business.timeZone };
   const [funnel, visits, views, adds, sold] = await Promise.all([

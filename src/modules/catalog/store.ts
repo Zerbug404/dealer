@@ -64,6 +64,8 @@ export type StoreProductCard = {
   outOfStock: boolean;
   /** The variant, when the product has only one, so the card can add it to the cart. */
   onlyVariantId: string | null;
+  /** What one price buys; the minimum and pack size count it. */
+  unit: string;
   minOrderQty: number;
   packSize: number;
 };
@@ -78,6 +80,7 @@ type CardRecord = {
   max_price: string | number;
   out_of_stock: boolean;
   only_variant_id: string | null;
+  unit: string;
   min_order_qty: number;
   pack_size: number;
   total: string | number;
@@ -124,8 +127,8 @@ export async function listStoreProducts(
   const records = await tx.execute<CardRecord>(sql`
     with cards as (
       select p.id, p.name, p.brand, p.tag, p.images[1] as cover_path, p.featured, p.created_at,
-        v.min_price, v.max_price, v.out_of_stock, v.only_variant_id, p.min_order_qty, p.pack_size,
-        ${search?.rank ?? sql`0`} as search_rank
+        v.min_price, v.max_price, v.out_of_stock, v.only_variant_id, p.unit, p.min_order_qty,
+        p.pack_size, ${search?.rank ?? sql`0`} as search_rank
       from products p
       cross join lateral (
         select min(pv.retail_price) as min_price, max(pv.retail_price) as max_price,
@@ -140,7 +143,7 @@ export async function listStoreProducts(
       where ${sql.join(where, sql` and `)} and v.min_price is not null
     )
     select id, name, brand, tag, cover_path, min_price, max_price, out_of_stock, only_variant_id,
-      min_order_qty, pack_size, count(*) over () as total
+      unit, min_order_qty, pack_size, count(*) over () as total
     from cards
     where ${sql.join(having, sql` and `)}
     order by ${storeOrder[filter.sort]}
@@ -159,6 +162,7 @@ export async function listStoreProducts(
       maxPrice: Number(record.max_price),
       outOfStock: record.out_of_stock,
       onlyVariantId: record.only_variant_id,
+      unit: record.unit,
       minOrderQty: record.min_order_qty,
       packSize: record.pack_size,
     })),

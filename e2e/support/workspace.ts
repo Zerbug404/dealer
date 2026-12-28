@@ -12,6 +12,9 @@ export async function fillBusinessForm(page: Page, name: string, slug: string) {
   await page.goto("/w");
   await expect(page).toHaveURL(/\/w\/new$/);
   await page.getByLabel("Business name").fill(name);
+  // The page suggests a link from the name once its scripts are ready. Playwright selects and
+  // types in two steps, so a suggestion between them would end up in front of the text.
+  await expect(page.getByLabel("Store link")).not.toHaveValue("");
   await page.getByLabel("Store link").fill(slug);
   await page.getByLabel("WhatsApp number").fill("077 123 4567");
   await page.getByLabel("Business type").selectOption("wholesaler");

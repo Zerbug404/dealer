@@ -230,6 +230,7 @@ describe("store catalog reads", () => {
         "outOfStock",
         "packSize",
         "tag",
+        "unit",
       ].sort(),
     );
   });

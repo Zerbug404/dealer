@@ -18,6 +18,7 @@ export type BillLine = {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  unit: string | null;
 };
 
 export type Bill = {
@@ -132,6 +133,7 @@ export async function getBill(
         unitPrice: billItems.unitPrice,
         quantity: billItems.quantity,
         lineTotal: billItems.lineTotal,
+        unit: billItems.unit,
       })
       .from(billItems)
       .where(and(eq(billItems.businessId, businessId), eq(billItems.billId, billId)))

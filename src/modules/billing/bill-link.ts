@@ -72,6 +72,7 @@ export async function openOrderBill(
       sku: line.sku,
       unitPrice: Number(line.unitPrice),
       quantity: Number(line.quantity),
+      unit: line.unit ?? null,
       lineTotal: Number(line.lineTotal),
     })),
   };

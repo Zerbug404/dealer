@@ -9,6 +9,8 @@ export type BillDocumentLine = {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  /** Null for a bill from before units were kept. */
+  unit: string | null;
 };
 
 export type BillDocument = {
@@ -72,6 +74,7 @@ export function billDocument(
       unitPrice: line.unitPrice,
       quantity: line.quantity,
       lineTotal: line.lineTotal,
+      unit: line.unit,
     })),
   };
 }

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
 import { seedProducts, seedProductWithOptions, seedTradeAccess } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
+import { plainText } from "./support/text";
 import { createBusiness, uniqueSlug } from "./support/workspace";
 
 // Store search (docs/decisions/0035-store-search-matching.md): words in any order, SKUs
@@ -57,8 +58,10 @@ test("a buyer finds products however they type the words or the SKU", async ({
   await buyerContext.close();
 
   // The same search as a guest carries no trade price or label, not even in page data.
-  const html = await (await guest.goto(`/${slug}/products?q=clock+wall`))!.text();
+  const html = plainText(await (await guest.goto(`/${slug}/products?q=clock+wall`))!.text());
   expect(html).toContain("Wall clock");
+  expect(html).toContain("Rs 1,000");
+  expect(html).not.toContain("Rs 800");
   expect(html).not.toContain("Wholesale price");
   expect(html).not.toMatch(/\\?"trade\\?":\{/);
   await guestContext.close();

@@ -36,6 +36,7 @@ function bill(lines: number): BillDocument {
       sku: `BTH-${index + 1}`,
       unitPrice: 129_900,
       quantity: 1,
+      unit: "piece",
       lineTotal: 129_900,
     })),
   };
