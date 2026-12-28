@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import {
   addMember,
   admin,
@@ -11,7 +12,9 @@ import {
 import {
   checkSlugAction,
   createBusinessAction,
+  createBuyingBusinessAction,
   removeLogoAction,
+  startSellingAction,
   updateBusinessDetailsAction,
   uploadLogoAction,
 } from "./actions";
@@ -192,6 +195,15 @@ describe("checkSlugAction", () => {
     expect(await checkSlugAction(`free-${randomUUID().slice(0, 8)}`)).toMatchObject({
       available: true,
     });
+  });
+
+  it("stops answering after too many checks in an hour", async () => {
+    session.userId = (await createUser()).id;
+    const key = rateLimitKey("check-slug", "user", session.userId);
+    for (let hit = 0; hit < rateLimits.checkSlug.max; hit += 1) {
+      await hitRateLimit(key, rateLimits.checkSlug);
+    }
+    expect(await checkSlugAction("any-shop")).toBeNull();
   });
 });
 
@@ -387,5 +399,89 @@ describe("logo actions", () => {
     expect(await uploadLogoAction(a.slug, logoForm(webp()))).toMatchObject({ ok: false });
     expect(await storedLogo(a.businessId)).toBe(before);
     expect([...storage.files]).toEqual([before]);
+  });
+});
+
+const buying = (values: Record<string, string> = {}) =>
+  form({ name: "Kandy Shop", whatsapp: "077 765 4321", city: "Kandy", ...values });
+
+async function newBuyingBusiness() {
+  const { id } = await createUser();
+  session.userId = id;
+  const digest = await redirectOf(createBuyingBusinessAction({}, buying()));
+  const slug = /\/w\/(buyer-\w{16})\/purchases/.exec(digest ?? "")?.[1];
+  if (!slug) throw new Error(`No buying business: ${digest}`);
+  return { userId: id, slug };
+}
+
+const stored = async (slug: string) =>
+  (await admin().select().from(businesses).where(eq(businesses.slug, slug)))[0];
+
+describe("createBuyingBusinessAction", () => {
+  it("needs a sign-in", async () => {
+    expect(await redirectOf(createBuyingBusinessAction({}, buying()))).toBe("redirect:/sign-in");
+  });
+
+  it("makes a business without a store for anyone, and opens its purchases", async () => {
+    const { slug } = await newBuyingBusiness();
+    expect(await stored(slug)).toMatchObject({
+      name: "Kandy Shop",
+      whatsapp: "+94777654321",
+      city: "Kandy",
+      storeState: "none",
+    });
+  });
+
+  it("returns to the store the person came from, and to no other site", async () => {
+    session.userId = (await createUser()).id;
+    const back = await redirectOf(createBuyingBusinessAction({}, buying({ next: "/shop/trade" })));
+    expect(back).toContain("/shop/trade");
+    const away = await redirectOf(
+      createBuyingBusinessAction({}, buying({ next: "//evil.example/trade" })),
+    );
+    expect(away).toMatch(/\/w\/buyer-/);
+  });
+
+  it("says what is missing and keeps what was typed", async () => {
+    session.userId = (await createUser()).id;
+    const state = await createBuyingBusinessAction({}, buying({ city: " ", whatsapp: "12" }));
+    expect(Object.keys(state.errors ?? {}).sort()).toEqual(["city", "whatsapp"]);
+    expect(state.values?.name).toBe("Kandy Shop");
+  });
+});
+
+describe("startSellingAction", () => {
+  const store = (slug: string) => form({ slug, businessType: "importer" });
+  const newStore = () => `sell-${randomUUID().slice(0, 8)}`;
+
+  it("adds a store for an invited owner, once", async () => {
+    const { userId, slug } = await newBuyingBusiness();
+    const address = newStore();
+    expect((await startSellingAction(slug, {}, store(address))).formError).toMatch(/invitation/);
+    await inviteSeller(userId);
+    expect((await startSellingAction(slug, {}, store("admin"))).errors?.slug).toMatch(/reserved/);
+    expect(await redirectOf(startSellingAction(slug, {}, store(address)))).toContain(
+      `/w/${address}`,
+    );
+    expect(await stored(address)).toMatchObject({ storeState: "closed", businessType: "importer" });
+    await inviteSeller(userId);
+    expect((await startSellingAction(address, {}, store(newStore()))).formError).toMatch(/once/);
+  });
+
+  it("refuses staff, other businesses and a taken link", async () => {
+    const { userId, slug } = await newBuyingBusiness();
+    const business = (await stored(slug))!;
+    const staff = await addMember(business.id, "staff");
+    await inviteSeller(staff);
+    const stranger = await invitedUser();
+    for (const person of [staff, stranger]) {
+      session.userId = person;
+      expect((await startSellingAction(slug, {}, store(newStore()))).formError).toMatch(/owner/);
+    }
+    const taken = await createTestBusiness();
+    session.userId = userId;
+    await inviteSeller(userId);
+    expect((await startSellingAction(slug, {}, store(taken.slug))).errors?.slug).toMatch(/taken/);
+    expect(await stored(slug)).toMatchObject({ storeState: "none" });
   });
 });

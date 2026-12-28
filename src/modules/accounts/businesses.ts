@@ -4,7 +4,9 @@ import {
   isLogoPathFor,
   slugProblem,
   type BusinessDetailsInput,
+  type BuyingBusinessInput,
   type CreateBusinessInput,
+  type StartSellingInput,
 } from "./rules";
 import { businesses, users, type Role, type StoreState } from "./schema";
 import {
@@ -46,6 +48,15 @@ function databaseError(error: unknown): { code?: string; constraint_name?: strin
   return typeof cause === "object" && cause !== null ? cause : {};
 }
 
+/** The refusals of the functions that make a business, as errors the forms can explain. */
+function refusal(error: unknown): unknown {
+  const { code, constraint_name } = databaseError(error);
+  if (code === "23505" && constraint_name === "businesses_slug_key") return new SlugTakenError();
+  if (code === "DL001") return new BusinessLimitError();
+  if (code === "DL004") return new NotInvitedError();
+  return error;
+}
+
 /** Whether the store address is valid, not reserved and not used by any business. */
 export async function isSlugAvailable(userId: string, slug: string): Promise<boolean> {
   if (slugProblem(slug)) return false;
@@ -73,11 +84,49 @@ export async function createBusiness(userId: string, input: CreateBusinessInput)
       return { businessId: row!.id, slug: input.slug };
     });
   } catch (error) {
-    const { code, constraint_name } = databaseError(error);
-    if (code === "23505" && constraint_name === "businesses_slug_key") throw new SlugTakenError();
-    if (code === "DL001") throw new BusinessLimitError();
-    if (code === "DL004") throw new NotInvitedError();
-    throw error;
+    throw refusal(error);
+  }
+}
+
+/** Whether DEALER invited the person's Google account to set up a store (decision 0032). */
+export function maySetUpStore(userId: string): Promise<boolean> {
+  return withUser(userId, async ({ tx }) => {
+    const [row] = await tx.execute<{ may: boolean }>(sql`select app.may_set_up_store() as may`);
+    return row?.may ?? false;
+  });
+}
+
+/**
+ * Creates a business that only buys, owned by the user. It has no store; its address is an
+ * internal one, made by the database. `input` must come from `buyingBusinessInput`.
+ */
+export async function createBuyingBusiness(userId: string, input: BuyingBusinessInput) {
+  try {
+    return await withUser(userId, async ({ tx }) => {
+      const [row] = await tx.execute<{ id: string; slug: string }>(
+        sql`select id, slug from app.create_buying_business(${input.name}, ${input.city}, ${input.whatsapp})`,
+      );
+      return { businessId: row!.id, slug: row!.slug };
+    });
+  } catch (error) {
+    throw refusal(error);
+  }
+}
+
+/**
+ * Gives a buying-only business a store, which starts closed, and uses up its owner's
+ * invitation. Purchases and team stay. `input` must come from `startSellingInput`.
+ */
+export async function startSelling(businessId: string, userId: string, input: StartSellingInput) {
+  try {
+    await withBusiness(
+      businessId,
+      userId,
+      ({ tx }) => tx.execute(sql`select app.start_selling(${input.slug}, ${input.businessType})`),
+      { requireRole: "owner" },
+    );
+  } catch (error) {
+    throw refusal(error);
   }
 }
 

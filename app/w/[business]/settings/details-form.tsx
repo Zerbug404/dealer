@@ -22,9 +22,16 @@ const fieldOrder: DetailsField[] = [
   "description",
 ];
 
-type DetailsFormProps = { slug: string; initial: Record<DetailsField, string> };
+type DetailsFormProps = {
+  slug: string;
+  initial: Record<DetailsField, string>;
+  /** False for a business that only buys: details that only a store or a bill shows stay out. */
+  sells: boolean;
+  /** Another form on the page has the primary button. */
+  quiet?: boolean;
+};
 
-export function DetailsForm({ slug, initial }: DetailsFormProps) {
+export function DetailsForm({ slug, initial, sells, quiet }: DetailsFormProps) {
   const [state, formAction, saving] = useActionState<DetailsState, FormData>(
     updateBusinessDetailsAction.bind(null, slug),
     {},
@@ -75,23 +82,29 @@ export function DetailsForm({ slug, initial }: DetailsFormProps) {
             autoComplete="organization"
           />
         </Field>
-        <Field
-          id="legalName"
-          label="Legal name (optional)"
-          hint="Shown on bills, for example Perera Traders (Pvt) Ltd."
-          error={error("legalName")}
-        >
-          <Input name="legalName" maxLength={160} defaultValue={value("legalName")} />
-        </Field>
-        <Field id="businessType" label="Business type" error={error("businessType")}>
-          <Select name="businessType" defaultValue={value("businessType")}>
-            {businessTypes.map((type) => (
-              <option key={type} value={type}>
-                {businessTypeLabels[type]}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {sells ? (
+          <>
+            <Field
+              id="legalName"
+              label="Legal name (optional)"
+              hint="Shown on bills, for example Perera Traders (Pvt) Ltd."
+              error={error("legalName")}
+            >
+              <Input name="legalName" maxLength={160} defaultValue={value("legalName")} />
+            </Field>
+            <Field id="businessType" label="Business type" error={error("businessType")}>
+              <Select name="businessType" defaultValue={value("businessType")}>
+                {businessTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {businessTypeLabels[type]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </>
+        ) : (
+          <input type="hidden" name="businessType" value={initial.businessType} />
+        )}
         <Field id="city" label="City" error={error("city")}>
           <Input
             name="city"
@@ -103,7 +116,7 @@ export function DetailsForm({ slug, initial }: DetailsFormProps) {
         <Field
           id="whatsapp"
           label="WhatsApp number"
-          hint="Orders from your store open on this number."
+          hint={sells ? "Orders from your store open on this number." : undefined}
           error={error("whatsapp")}
         >
           <Input
@@ -116,17 +129,21 @@ export function DetailsForm({ slug, initial }: DetailsFormProps) {
         </Field>
       </div>
 
-      <Field id="address" label="Address (optional)" error={error("address")}>
-        <Textarea name="address" rows={2} maxLength={300} defaultValue={value("address")} />
-      </Field>
-      <Field
-        id="description"
-        label="About the business (optional)"
-        hint="A few lines for your store page. Up to 500 characters."
-        error={error("description")}
-      >
-        <Textarea name="description" maxLength={500} defaultValue={value("description")} />
-      </Field>
+      {sells ? (
+        <>
+          <Field id="address" label="Address (optional)" error={error("address")}>
+            <Textarea name="address" rows={2} maxLength={300} defaultValue={value("address")} />
+          </Field>
+          <Field
+            id="description"
+            label="About the business (optional)"
+            hint="A few lines for your store page. Up to 500 characters."
+            error={error("description")}
+          >
+            <Textarea name="description" maxLength={500} defaultValue={value("description")} />
+          </Field>
+        </>
+      ) : null}
 
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
         {state.saved && changedFields.length === 0 ? (
@@ -134,7 +151,7 @@ export function DetailsForm({ slug, initial }: DetailsFormProps) {
             Details saved.
           </p>
         ) : null}
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" variant={quiet ? "secondary" : "primary"} disabled={saving}>
           {saving ? "Saving" : "Save details"}
         </Button>
       </div>

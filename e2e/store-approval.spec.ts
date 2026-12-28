@@ -29,8 +29,10 @@ for (const width of [360, 1440]) {
     const sellerContext = await browser.newContext({ viewport });
     const sellerPage = await sellerContext.newPage();
     await signIn(sellerContext, seller, baseURL!);
-    await fillBusinessForm(sellerPage, name, slug);
+    await sellerPage.goto("/w/new");
+    await expect(sellerPage.getByRole("heading", { name: "Add your business" })).toBeVisible();
     await expect(sellerPage.getByText(/by invitation/)).toBeVisible();
+    await expect(sellerPage.getByLabel("Store link")).toHaveCount(0);
 
     // An admin invites the seller.
     const adminContext = await browser.newContext({ viewport });

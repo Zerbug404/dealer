@@ -299,7 +299,7 @@ export async function openStore(slug: string) {
   }
 }
 
-/** Gives a test user the Google identity a real person has, and invites it to sell. */
+/** Gives a test user the Google identity a real person has, once, and invites it to sell. */
 export async function inviteSeller(user: { id: string; email: string }) {
   const url = process.env.DATABASE_ADMIN_URL;
   if (!url) throw new Error("DATABASE_ADMIN_URL must be set to invite a seller.");
@@ -308,7 +308,8 @@ export async function inviteSeller(user: { id: string; email: string }) {
     await sql`insert into auth.identities
         (provider_id, user_id, identity_data, provider, created_at, updated_at)
       values (${user.id}, ${user.id},
-        ${sql.json({ sub: user.id, email: user.email, email_verified: true })}, 'google', now(), now())`;
+        ${sql.json({ sub: user.id, email: user.email, email_verified: true })}, 'google', now(), now())
+      on conflict do nothing`;
     await sql`insert into seller_invitations (email, invited_by) values (${user.email}, ${user.id})`;
   } finally {
     await sql.end();

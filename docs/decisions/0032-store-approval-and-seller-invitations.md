@@ -23,6 +23,16 @@ During the invite-only beta DEALER decides who sells. Until now anyone who could
 - **Preview:** store pages read through `viewStore` (`src/modules/storefront/viewing.ts`), which tries the open store first and asks for a preview only when there is none. The person and the session come from the verified sign-in. Checkout, price requests, visits and link preview pictures use the open store only.
 - **Emails** (`src/modules/accounts/store-opening.ts`): to DEALER when a store asks and when an open store changes its name; to the owners with the answer. A store that is open or waiting can change its name three times a day, so DEALER hears of each one.
 
+## Joining (release 3)
+
+- **`/w/new`** shows the store form to someone with an unused invitation, and a short form (name, WhatsApp number, city) to everyone else. Both return to the store the person came from.
+- **A buying-only business** has Purchases, Team and Settings. Every page about selling uses `loadSellerWorkspace`, which answers "not found" for it, and so does the workspace search. Its Settings leave out what only a store or a bill shows.
+- **Starting to sell:** an invited owner sees "Add your store" on Purchases and in Settings. The internal address is replaced by the store link, so old links to that workspace stop working.
+- **WhatsApp number:** the seller sees it on open trade requests; the buyer is told on the form and before asking.
+- **Settings actions** about selling still accept a direct call from the owner of a buying-only business. Nothing shows those settings until it starts to sell, so they are left as they are.
+- **Text typed early:** the store form forgot a name or type entered before the page's scripts were ready, so the business was not created. This was the cause of the "Create business" test failures. The fields now keep it.
+- **Sign-in wording:** `newAccounts` in `app/(auth)/words.ts` stays `closed` until sign-ups reopen in Supabase, after all three releases are live and checked.
+
 ## Consequences
 
 - Public seller registration later means changing `app.may_set_up_store` and `app.use_seller_invitation`; nothing else depends on invitations.

@@ -78,6 +78,7 @@ describe("listTradeRequests", () => {
       buyerName: `Buyer of ${s.slug}`,
       buyerType: "wholesaler",
       buyerCity: "",
+      buyerWhatsapp: "",
     });
     expect(await countOpenTradeRequests(s.businessId, s.userId)).toBe(2);
   });

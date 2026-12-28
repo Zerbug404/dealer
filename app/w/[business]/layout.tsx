@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { logoUrl } from "@/lib/storage";
-import { businessTypeLabels } from "@/modules/accounts/business-types";
+import { typeAndCity } from "@/modules/accounts/business-types";
 import { Skeleton } from "@/ui/skeleton";
 import { SuspendedNotice } from "./suspended-notice";
 import { loadSuspension, loadWaiting, loadWorkspace } from "./workspace";
@@ -18,9 +18,6 @@ async function Frame({
   if (suspension) return <SuspendedNotice {...suspension} />;
   const { user, role, business, businesses } = await loadWorkspace(slug);
   const waiting = await loadWaiting(slug);
-  const subtitle = [businessTypeLabels[business.businessType], business.city]
-    .filter(Boolean)
-    .join(" · ");
   return (
     <WorkspaceShell
       user={user}
@@ -28,7 +25,8 @@ async function Frame({
       business={{
         slug: business.slug,
         name: business.name,
-        subtitle,
+        subtitle: typeAndCity(business.businessType, business.city),
+        sells: business.storeState !== "none",
         logoUrl: logoUrl(business.logoPath),
       }}
       businesses={businesses}
