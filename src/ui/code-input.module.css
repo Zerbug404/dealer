@@ -1,0 +1,72 @@
+/* One real input lies over six drawn boxes. Its own text is invisible, and spaced so that a
+   click on a box lands on that digit. */
+.code {
+  --gap: 0.5rem;
+  --box: calc((100cqw - 5 * var(--gap)) / 6);
+  position: relative;
+  container-type: inline-size;
+}
+.input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  padding: 0 0 0 calc((var(--box) - 1ch) / 2);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-family: var(--font-mono);
+  font-size: var(--text-value);
+  letter-spacing: calc(var(--box) + var(--gap) - 1ch);
+  outline: none;
+  forced-color-adjust: none;
+}
+.input::selection {
+  background: transparent;
+  color: transparent;
+}
+/* A browser paints its own colours on a field it filled in. The delay never ends. */
+.input:autofill {
+  -webkit-text-fill-color: transparent;
+  transition: background-color 0s 100000s;
+}
+.boxes {
+  display: flex;
+  gap: var(--gap);
+}
+.box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--box);
+  height: max(3.5rem, calc(var(--box) * 0.9));
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-value);
+  font-weight: var(--font-weight-medium);
+  transition: border-color var(--default-transition-duration);
+}
+.input[aria-invalid="true"] ~ .boxes .box {
+  border-color: var(--color-danger);
+}
+.input:focus ~ .boxes .box[data-current] {
+  border-color: var(--color-brand-600);
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: 1px;
+}
+.input[aria-invalid="true"]:focus ~ .boxes .box[data-current] {
+  border-color: var(--color-danger);
+}
+.caret {
+  display: none;
+  width: 2px;
+  height: 1.5rem;
+  background: var(--color-brand-600);
+}
+.input:focus ~ .boxes .box[data-current] .caret {
+  display: block;
+}

@@ -1,10 +1,12 @@
 import { User } from "lucide-react";
 import Link from "next/link";
 import { buttonClasses } from "@/ui/button";
-import { Card, CardBody } from "@/ui/card";
+import { Card } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
+import { RowList, Table, TableBody, TableHead, TableRow, Td, Th } from "@/ui/table";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { DeleteDetails } from "../delete-details";
+import { FigureCells, FigureHeads, FigureLines, type CustomerFigures } from "./figures";
 
 export type GuestItem = {
   name: string;
@@ -14,9 +16,57 @@ export type GuestItem = {
   whatsapp: string;
   orders: number;
   openOrders: number;
-  /** Formatted in the business's time zone. */
-  lastOrderAt: string;
+  figures: CustomerFigures;
 };
+
+function Name({ guest }: { guest: GuestItem }) {
+  return (
+    <>
+      <span className="font-medium break-words text-text">{guest.name}</span>
+      {guest.shopName ? (
+        <span className="text-small break-words text-text-secondary">{guest.shopName}</span>
+      ) : null}
+    </>
+  );
+}
+
+function Contact({ guest }: { guest: GuestItem }) {
+  return (
+    <a
+      href={`https://wa.me/${guest.phone}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`WhatsApp ${guest.name}, ${guest.whatsapp}`}
+      className="inline-flex min-h-touch items-center gap-2 self-start whitespace-nowrap text-accent tabular-nums underline-offset-4 hover:underline lg:min-h-6"
+    >
+      <WhatsAppMark className="size-4" />
+      {guest.whatsapp}
+    </a>
+  );
+}
+
+function Actions({ slug, guest }: { slug: string; guest: GuestItem }) {
+  return (
+    <>
+      <Link
+        href={`/w/${slug}/orders?status=all&q=${guest.phone}`}
+        aria-label={`View orders from ${guest.name}`}
+        className={buttonClasses({ variant: "secondary" })}
+      >
+        View orders
+      </Link>
+      <DeleteDetails
+        slug={slug}
+        name={guest.name}
+        phone={guest.phone}
+        whatsapp={guest.whatsapp}
+        orders={guest.orders}
+        openOrders={guest.openOrders}
+        focusId="customers-title"
+      />
+    </>
+  );
+}
 
 /** People who ordered without a business account, newest order first. */
 export function GuestList({
@@ -29,7 +79,7 @@ export function GuestList({
   guests: GuestItem[];
 }) {
   return (
-    <Card>
+    <Card className="overflow-hidden">
       {guests.length === 0 ? (
         <EmptyState
           icon={User}
@@ -37,61 +87,55 @@ export function GuestList({
           description="People who order from your store without a business account show here."
         />
       ) : (
-        <CardBody>
-          <ul aria-label="Guests" className="flex flex-col divide-y divide-border">
+        <>
+          <Table caption="Guests">
+            <TableHead>
+              <Th>Guest</Th>
+              <FigureHeads />
+              <Th>
+                <span className="sr-only">Actions</span>
+              </Th>
+            </TableHead>
+            <TableBody>
+              {guests.map((guest) => (
+                <TableRow key={guest.phone}>
+                  <Td>
+                    <span className="flex min-w-0 flex-col">
+                      <Name guest={guest} />
+                      <Contact guest={guest} />
+                    </span>
+                  </Td>
+                  <FigureCells figures={guest.figures} />
+                  <Td>
+                    <span className="flex flex-wrap justify-end gap-2">
+                      <Actions slug={slug} guest={guest} />
+                    </span>
+                  </Td>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <RowList>
             {guests.map((guest) => (
-              <li
-                key={guest.phone}
-                className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-              >
-                <div className="flex min-w-0 flex-col gap-1">
-                  <h2 className="text-body-lg font-semibold break-words text-text">{guest.name}</h2>
-                  {guest.shopName ? (
-                    <p className="text-body break-words text-text-secondary">{guest.shopName}</p>
-                  ) : null}
-                  <a
-                    href={`https://wa.me/${guest.phone}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`WhatsApp ${guest.name}, ${guest.whatsapp}`}
-                    className="inline-flex min-h-touch items-center gap-2 self-start text-body text-accent tabular-nums underline-offset-4 hover:underline sm:min-h-0"
-                  >
-                    <WhatsAppMark className="size-4" />
-                    {guest.whatsapp}
-                  </a>
-                  <p className="text-small text-text-secondary tabular-nums">
-                    {guest.orders === 1 ? "1 order" : `${guest.orders} orders`} · Last order{" "}
-                    {guest.lastOrderAt}
-                  </p>
+              <li key={guest.phone} className="flex flex-col gap-3 px-4 py-4">
+                <div className="flex min-w-0 flex-col text-body">
+                  <Name guest={guest} />
+                  <Contact guest={guest} />
                 </div>
-                <div className="flex flex-col gap-2 sm:shrink-0 sm:flex-row">
-                  <Link
-                    href={`/w/${slug}/orders?status=all&q=${guest.phone}`}
-                    aria-label={`View orders from ${guest.name}`}
-                    className={buttonClasses({ variant: "secondary" })}
-                  >
-                    View orders
-                  </Link>
-                  <DeleteDetails
-                    slug={slug}
-                    name={guest.name}
-                    phone={guest.phone}
-                    whatsapp={guest.whatsapp}
-                    orders={guest.orders}
-                    openOrders={guest.openOrders}
-                    focusId="customers-title"
-                  />
+                <FigureLines figures={guest.figures} />
+                <div className="flex flex-wrap gap-2">
+                  <Actions slug={slug} guest={guest} />
                 </div>
               </li>
             ))}
-          </ul>
+          </RowList>
           {total > guests.length ? (
-            <p className="mt-5 border-t border-border pt-4 text-small text-text-secondary">
+            <p className="border-t border-border px-4 py-4 text-small text-text-secondary sm:px-5">
               Showing the {guests.length} guests with the newest orders, of{" "}
               {total.toLocaleString("en-US")}. Search finds the others by name or phone.
             </p>
           ) : null}
-        </CardBody>
+        </>
       )}
     </Card>
   );

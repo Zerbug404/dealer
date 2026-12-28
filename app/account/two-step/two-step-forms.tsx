@@ -9,18 +9,20 @@ import {
   type TwoStepSetup,
 } from "@/modules/accounts/two-step-actions";
 import { Button } from "@/ui/button";
+import { CodeInput } from "@/ui/code-input";
 import { Field } from "@/ui/field";
-import { Input } from "@/ui/input";
 
 const offline = "Could not reach DEALER. Check your connection and try again.";
 
 function CodeEntry({
   next,
   button,
+  autoFocus,
   check,
 }: {
   next: string;
   button: string;
+  autoFocus?: boolean;
   check: (code: string) => Promise<TwoStepResult>;
 }) {
   const [error, setError] = useState<string>();
@@ -28,7 +30,7 @@ function CodeEntry({
   const [pending, startTransition] = useTransition();
   const busy = pending || leaving;
 
-  // Focus on the code reads the error out and lets the person type over it.
+  // The field announces the error; selecting the code lets the person type over it.
   function fail(message: string) {
     setError(message);
     requestAnimationFrame(() => {
@@ -59,17 +61,10 @@ function CodeEntry({
         });
       }}
     >
-      <Field id="code" label="6-digit code" error={error}>
-        <Input
-          name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={20}
-          required
-          className="font-mono tabular-nums"
-        />
+      <Field id="code" label="6-digit code" error={error} live>
+        <CodeInput name="code" required autoFocus={autoFocus} />
       </Field>
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" size="lg" disabled={busy}>
         {busy ? "Checking" : button}
       </Button>
     </form>
@@ -78,7 +73,7 @@ function CodeEntry({
 
 /** The code for this session, for someone who has set up their app. */
 export function CodeForm({ next }: { next: string }) {
-  return <CodeEntry next={next} button="Continue" check={enterCodeAction} />;
+  return <CodeEntry next={next} button="Continue" autoFocus check={enterCodeAction} />;
 }
 
 /** Shows a new key as a QR code, then takes the first code from the app. */
@@ -98,6 +93,7 @@ export function SetUpAuthenticator({ next }: { next: string }) {
     return (
       <div className="flex flex-col gap-3">
         <Button
+          size="lg"
           disabled={busy}
           onClick={() => {
             setError(undefined);
@@ -123,7 +119,7 @@ export function SetUpAuthenticator({ next }: { next: string }) {
     );
   }
   return (
-    <>
+    <div className="flex flex-col gap-6">
       <ol className="flex list-decimal flex-col gap-4 pl-5 text-body text-text">
         <li>
           <p ref={firstStep} tabIndex={-1} className="outline-none">
@@ -164,6 +160,6 @@ export function SetUpAuthenticator({ next }: { next: string }) {
         button="Turn on two-step sign-in"
         check={(code) => finishTwoStepAction(setup.factorId, code)}
       />
-    </>
+    </div>
   );
 }

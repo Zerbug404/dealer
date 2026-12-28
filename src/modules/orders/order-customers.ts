@@ -17,9 +17,15 @@ export type OrderCustomer = {
   orders: number;
   /** Pending and confirmed orders. */
   openOrders: number;
+  /** Cents, confirmed and completed orders only: what the Overview calls sales. */
+  confirmedTotal: number;
   firstOrderAt: Date;
   lastOrderAt: Date;
 };
+
+/** Declined, cancelled and unanswered orders bring no money, so they are left out. */
+const confirmedTotal = sql`coalesce(sum(o.total)
+  filter (where o.status in ('confirmed', 'completed')), 0)`;
 
 /** The most guests the Customers page shows at once. */
 export const guestPageSize = 200;
@@ -47,6 +53,7 @@ export function listOrderCustomers(
         address: string | null;
         orders: number;
         open_orders: number;
+        confirmed_total: string;
         first_order_at: string | Date;
         last_order_at: string | Date;
       }>(sql`
@@ -58,6 +65,7 @@ export function listOrderCustomers(
             filter (where o.delivery_address is not null))[1] as address,
           count(*)::int as orders,
           count(*) filter (where o.status in ('pending', 'confirmed'))::int as open_orders,
+          ${confirmedTotal} as confirmed_total,
           min(o.submitted_at) as first_order_at, max(o.submitted_at) as last_order_at
         from orders o
         where o.business_id = ${businessId} and o.customer_phone <> ''
@@ -76,6 +84,7 @@ export function listOrderCustomers(
         address: row.address,
         orders: Number(row.orders),
         openOrders: Number(row.open_orders),
+        confirmedTotal: Number(row.confirmed_total),
         firstOrderAt: new Date(row.first_order_at),
         lastOrderAt: new Date(row.last_order_at),
       }));
@@ -101,5 +110,52 @@ export function countOrderCustomers(
       return { guests: Number(row?.guests ?? 0), any: row?.any === true };
     },
     { requireRole: "owner" },
+  );
+}
+
+export type BuyerFigures = {
+  /** Every order they sent, whatever became of it. */
+  orders: number;
+  /** Cents, as in OrderCustomer. */
+  confirmedTotal: number;
+  lastOrderAt: Date;
+};
+
+/**
+ * What each of these buying businesses ordered from this one, by buyer business id.
+ * A buyer without orders is not in the map. Owners only.
+ */
+export async function figuresByBuyer(
+  businessId: string,
+  userId: string,
+  buyerBusinessIds: string[],
+): Promise<Map<string, BuyerFigures>> {
+  if (buyerBusinessIds.length === 0) return new Map();
+  const rows = await withBusiness(
+    businessId,
+    userId,
+    ({ tx }) =>
+      tx.execute<{
+        buyer_business_id: string;
+        orders: number;
+        confirmed_total: string;
+        last_order_at: string | Date;
+      }>(sql`
+        select o.buyer_business_id, count(*)::int as orders, ${confirmedTotal} as confirmed_total,
+          max(o.submitted_at) as last_order_at
+        from orders o
+        where o.business_id = ${businessId} and o.buyer_business_id in ${buyerBusinessIds}
+        group by o.buyer_business_id`),
+    { requireRole: "owner" },
+  );
+  return new Map(
+    rows.map((row) => [
+      row.buyer_business_id,
+      {
+        orders: Number(row.orders),
+        confirmedTotal: Number(row.confirmed_total),
+        lastOrderAt: new Date(row.last_order_at),
+      },
+    ]),
   );
 }
