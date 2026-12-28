@@ -8,18 +8,22 @@ export function codeKey(text: string): string {
   return text.toLowerCase().replace(/[-_./\s]/g, "");
 }
 
-/** The words of a search. A lone hyphen or dot between words is not one of them. */
+/** Words past this are ignored, so a long search cannot make the database work harder. */
+const maxWords = 12;
+
+/** The words of a search, in lower case and once each. A lone hyphen or dot between words is not one of them. */
 export function searchWords(search: string): string[] {
   const words = [
     ...new Set(
       search
         .normalize("NFC")
+        .toLowerCase()
         .split(/\s+/)
         .filter((word) => word !== ""),
     ),
   ];
   const meaningful = words.filter((word) => codeKey(word) !== "");
-  return meaningful.length > 0 ? meaningful : words;
+  return (meaningful.length > 0 ? meaningful : words).slice(0, maxWords);
 }
 
 /** Shorter words match a SKU only as it is written, so "12" does not find "A1-20". */

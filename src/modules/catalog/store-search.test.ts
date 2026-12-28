@@ -7,11 +7,12 @@ import { codeKey, searchWords } from "./store-search";
 
 describe("searchWords", () => {
   it("splits on any spaces, once per word, and ignores lone marks", () => {
-    expect(searchWords("  wall \u00a0 clock  wall ")).toEqual(["wall", "clock"]);
+    expect(searchWords("  wall \u00a0 clock  Wall ")).toEqual(["wall", "clock"]);
     expect(searchWords("wall - clock")).toEqual(["wall", "clock"]);
     expect(searchWords("-")).toEqual(["-"]);
     expect(searchWords("")).toEqual([]);
-    expect(searchWords("Cafe\u0301")).toEqual(["Caf\u00e9"]);
+    expect(searchWords("a b c d e f g h i j k l m n")).toHaveLength(12);
+    expect(searchWords("Cafe\u0301")).toEqual(["caf\u00e9"]);
   });
   it("reads a code without its marks", () => {
     expect(codeKey("CLK-01/b 2.x_y")).toBe("clk01b2xy");

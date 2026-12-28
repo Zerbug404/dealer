@@ -8,7 +8,7 @@ A store search matched the typed text as one piece, so "clock wall" did not find
 
 ## Decision
 
-1. **Every typed word must match, in any order.** Each may be in the name, brand, category, SKU or an option value (Navy, XL). The words may belong to different variants of one product.
+1. **Every typed word must match, in any order.** Each may be in the name, brand, category, SKU or an option value (Navy, XL). The words may belong to different variants of one product. Only the first 12 different words count.
 2. **SKUs match without their marks** (hyphen, underscore, dot, slash, space), from three characters. Shorter pieces match a SKU only as it is written.
 3. **A barcode matches only when complete**, so a store cannot be searched for partial barcodes.
 4. **Best match first.** An exact SKU or barcode comes first, then products with every word in the name, then the rest. This applies to the default order, which is named "Best match" during a search. Newest and price orders stay as chosen.
