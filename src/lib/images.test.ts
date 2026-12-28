@@ -1,6 +1,12 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { toLinkPreviewJpeg, toProductWebp, UnreadableImageError } from "./images";
+import {
+  toLinkPreviewJpeg,
+  toLogoWebp,
+  TooManyPixelsError,
+  toProductWebp,
+  UnreadableImageError,
+} from "./images";
 
 function photo(width: number, height: number, format: "jpeg" | "png" | "gif") {
   return sharp({
@@ -56,8 +62,13 @@ describe("toProductWebp", () => {
     const large = await photo(4000, 3000, "jpeg");
     await expect(toProductWebp(large)).rejects.toThrow(UnreadableImageError);
     expect((await sharp(await toProductWebp(large, "link")).metadata()).width).toBe(1600);
-    await expect(toProductWebp(await photo(8000, 8000, "png"), "link")).rejects.toThrow(
-      UnreadableImageError,
+  });
+
+  it("takes linked photos up to 25 megapixels and says when one is larger", async () => {
+    const most = await photo(5000, 5000, "jpeg");
+    expect((await sharp(await toProductWebp(most, "link")).metadata()).width).toBe(1600);
+    await expect(toProductWebp(await photo(5001, 5000, "jpeg"), "link")).rejects.toThrow(
+      TooManyPixelsError,
     );
   });
 
@@ -72,6 +83,36 @@ describe("toProductWebp", () => {
       .toBuffer();
     expect((await sharp(animated).metadata()).pages).toBe(2);
     await expect(toProductWebp(animated, "link")).rejects.toThrow(UnreadableImageError);
+  });
+});
+
+describe("toLogoWebp", () => {
+  it("keeps the whole logo and its transparency, within 512 px", async () => {
+    const wide = await sharp({
+      create: { width: 1200, height: 300, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .png()
+      .toBuffer();
+    const meta = await sharp(await toLogoWebp(wide)).metadata();
+    expect([meta.format, meta.width, meta.height, meta.hasAlpha]).toEqual(["webp", 512, 128, true]);
+  });
+
+  it("does not enlarge a small logo, and drops metadata", async () => {
+    const small = await sharp(await photo(90, 40, "jpeg"))
+      .withExif({ IFD0: { Copyright: "secret" } })
+      .toBuffer();
+    const meta = await sharp(await toLogoWebp(small)).metadata();
+    expect([meta.width, meta.height, meta.exif]).toEqual([90, 40, undefined]);
+  });
+
+  it("refuses GIF, SVG and images over 2,048 x 2,048 pixels", async () => {
+    for (const bytes of [
+      await photo(10, 10, "gif"),
+      new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'></svg>"),
+      await photo(5000, 5000, "png"),
+    ]) {
+      await expect(toLogoWebp(bytes)).rejects.toThrow(UnreadableImageError);
+    }
   });
 });
 

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { productImageUrl } from "@/lib/storage";
 import { addMember, admin, createBusiness } from "@/test/tenancy";
 import {
   removeProductImageAction,
@@ -17,6 +18,12 @@ const storage = vi.hoisted(() => ({
   lastBody: null as Uint8Array | null,
 }));
 
+// The resized copies that would be cleared, by address.
+const cleared = vi.hoisted(() => [] as (string | null)[]);
+vi.mock("@/lib/photo-cache", () => ({
+  storedFileCacheSeconds: "60",
+  clearResizedCopies: async (urls: (string | null)[]) => void cleared.push(...urls),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
@@ -74,6 +81,8 @@ async function storedImages(productId: string) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+  cleared.length = 0;
   session.userId = null;
   storage.files.clear();
   storage.failUpload = false;
@@ -104,6 +113,7 @@ describe("product image actions", () => {
       images: [one],
     });
     expect(storage.files).toEqual(new Set([one]));
+    expect(cleared).toEqual([productImageUrl(two)]);
   });
 
   it("refuses files that are not WebP, too large, or past the limit", async () => {

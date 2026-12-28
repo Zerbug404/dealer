@@ -265,6 +265,21 @@ describe("addPhotosFromLinksAction", () => {
     expect(storage.files.size).toBe(1);
   });
 
+  it("says when a photo has too many pixels", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    const large = await sharp({
+      create: { width: 6000, height: 5000, channels: 3, background: { r: 8, g: 127, b: 79 } },
+    })
+      .jpeg()
+      .toBuffer();
+    remote.answer = async () => large;
+    expect(await add(a.slug, await productOf(a.businessId), link)).toEqual([
+      { ok: false, error: "This photo is larger than 25 megapixels. Use a smaller one." },
+    ]);
+    expect(storage.files.size).toBe(0);
+  });
+
   it("stops at 8 images without downloading more, and takes at most 24 links", async () => {
     const a = await createBusiness();
     session.userId = a.userId;

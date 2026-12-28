@@ -10,7 +10,7 @@ import {
   expectDatabaseError,
 } from "@/test/tenancy";
 import { setBusinessLogo } from "./businesses";
-import { isLogoPathFor, logoImageType } from "./rules";
+import { isLogoPathFor } from "./rules";
 import { businesses } from "./schema";
 
 const logoPath = (businessId: string, extension = "webp") =>
@@ -20,31 +20,6 @@ async function storedLogo(businessId: string) {
   const [row] = await admin().select().from(businesses).where(eq(businesses.id, businessId));
   return row?.logoPath ?? null;
 }
-
-describe("logoImageType", () => {
-  const bytes = (...values: number[]) => new Uint8Array([...values, ...new Array(16).fill(0)]);
-
-  it("recognises PNG, JPG and WebP by their first bytes", () => {
-    expect(logoImageType(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a))?.extension).toBe(
-      "png",
-    );
-    expect(logoImageType(bytes(0xff, 0xd8, 0xff, 0xe0))?.extension).toBe("jpg");
-    expect(
-      logoImageType(bytes(0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50))?.contentType,
-    ).toBe("image/webp");
-  });
-
-  it("refuses anything else, including SVG, GIF, other RIFF files and empty files", () => {
-    expect(
-      logoImageType(new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'>")),
-    ).toBe(null);
-    expect(logoImageType(bytes(0x47, 0x49, 0x46, 0x38))).toBe(null);
-    expect(logoImageType(bytes(0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x41, 0x56, 0x45))).toBe(
-      null,
-    );
-    expect(logoImageType(new Uint8Array())).toBe(null);
-  });
-});
 
 describe("isLogoPathFor", () => {
   const id = randomUUID();

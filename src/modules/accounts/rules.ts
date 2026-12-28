@@ -134,23 +134,6 @@ export type BusinessDetailsInput = z.infer<typeof businessDetailsInput>;
 /** Logos: PNG, JPG or WebP up to 2 MB (docs/specs/M0-foundation.md). */
 export const maxLogoBytes = 2 * 1024 * 1024;
 
-export type LogoType = { extension: "png" | "jpg" | "webp"; contentType: string };
-
-/** The image type from the file's first bytes, or null. The name and stated type are not trusted. */
-export function logoImageType(bytes: Uint8Array): LogoType | null {
-  const starts = (offset: number, ...values: number[]) =>
-    values.every((value, index) => bytes[offset + index] === value);
-  if (starts(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) {
-    return { extension: "png", contentType: "image/png" };
-  }
-  if (starts(0, 0xff, 0xd8, 0xff)) return { extension: "jpg", contentType: "image/jpeg" };
-  // RIFF....WEBP
-  if (starts(0, 0x52, 0x49, 0x46, 0x46) && starts(8, 0x57, 0x45, 0x42, 0x50)) {
-    return { extension: "webp", contentType: "image/webp" };
-  }
-  return null;
-}
-
 const logoPathPattern =
   /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
 
