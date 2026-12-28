@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { demoKind } from "@/lib/demo";
 
 // Demo businesses (decision 0045). A master is a prepared example that nobody can change. Each
 // invited person works in their own copy of it. The database does the copying and the checks.
@@ -12,7 +13,7 @@ export const openDemoInput = z.object({
   view: z.enum(["seller", "store"]),
 });
 
-export const demoSlugInput = z.string().regex(/^demo-[0-9a-f]{16}$/);
+export const demoSlugInput = z.string().refine((slug) => demoKind(slug) === "copy");
 
 /** How long access can be given for, in days. */
 export const accessDays = [7, 14, 30, 90] as const;

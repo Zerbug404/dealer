@@ -70,7 +70,7 @@ export async function loadDemos(sql, now) {
   });
 }
 
-if (process.argv[1]?.endsWith("demo/load.mjs")) {
+async function main() {
   const file = process.argv[2] === "--sql" ? process.argv[3] : null;
   if (file) {
     writeFileSync(file, `begin;\n${demoStatements().join(";\n")};\ncommit;\n`);
@@ -90,4 +90,11 @@ if (process.argv[1]?.endsWith("demo/load.mjs")) {
       await sql.end();
     }
   }
+}
+
+if (process.argv[1]?.endsWith("demo/load.mjs")) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : "The demos were not loaded.");
+    process.exitCode = 1;
+  });
 }

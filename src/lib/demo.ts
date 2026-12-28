@@ -7,7 +7,7 @@ export type DemoKind = "master" | "copy";
 /** Only a demo's address starts with "demo-": the database keeps it that way. */
 export function demoKind(slug: string): DemoKind | null {
   if (!slug.startsWith("demo-")) return null;
-  return /^demo-[0-9a-f]{16}$/.test(slug) ? "copy" : "master";
+  return /^demo-(?:[0-9a-f]{16})$/.test(slug) ? "copy" : "master";
 }
 
 /** A demo's picture: a file of the app itself, in public/demo. */

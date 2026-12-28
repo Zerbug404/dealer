@@ -607,11 +607,11 @@ create function app.admin_give_demo_access(person_email text, days integer) retu
 create function app.admin_clear_demos(target_access uuid, ending boolean) returns boolean
   language plpgsql security definer set search_path = '' as $$
   declare
-    address text;
+    person_email text;
     copy uuid;
   begin
     perform app.require_super_admin();
-    select a.email into address from public.demo_access a
+    select a.email into person_email from public.demo_access a
       where a.id = target_access and a.ended_at is null for update;
     if not found then return false; end if;
     if ending then
@@ -619,7 +619,7 @@ create function app.admin_clear_demos(target_access uuid, ending boolean) return
         where a.id = target_access;
     end if;
     for copy in select b.id from public.businesses b join public.users u on u.id = b.demo_owner
-      where b.demo = 'copy' and lower(u.email) = address
+      where b.demo = 'copy' and lower(u.email) = person_email
       order by b.store_state = 'none'
     loop
       perform app.delete_demo(copy);

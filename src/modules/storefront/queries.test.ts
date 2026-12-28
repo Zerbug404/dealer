@@ -62,6 +62,7 @@ describe("loadStore", () => {
       checkout: { pickup: true, delivery: false, deliveryFee: 0, freeDeliveryOver: null },
       offersTrade: false,
       preview: false,
+      demo: null,
     });
     // Private fields never reach a store page.
     expect(JSON.stringify(store)).not.toContain("Pvt");
