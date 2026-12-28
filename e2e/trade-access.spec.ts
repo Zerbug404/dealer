@@ -16,7 +16,7 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   await createBusiness(seller, "Seller Traders", store);
   // Without a list besides Retail the store offers no trade prices.
   await seller.goto(`/${store}`);
-  await expect(seller.getByRole("navigation", { name: "Store" })).toBeVisible();
+  await expect(seller.getByRole("navigation", { name: "Store", exact: true })).toBeVisible();
   await expect(seller.getByRole("link", { name: "Trade prices" })).toHaveCount(0);
   await seller.goto(`/w/${store}/price-lists`);
   await seller.getByRole("button", { name: "New price list" }).click();
