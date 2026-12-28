@@ -54,17 +54,21 @@ async function asSuperAdmin<T>(
   }
 }
 
-/** Clears the resized photos of a store that buyers may no longer see (decision 0041). */
-async function clearStorePhotos(tx: AdminContext["tx"], businessId: string) {
-  // This version goes live before migration 0032 does. Remove the check once it has.
-  const [found] = await tx.execute<{ ready: boolean }>(
-    sql`select to_regprocedure('app.admin_business_photos(uuid)') is not null as ready`,
+/**
+ * Clears the resized photos of a store that buyers may no longer see (decision 0041). Runs on
+ * its own after the change is saved, so it can never undo a suspension.
+ */
+async function clearStorePhotos(businessId: string) {
+  const session = await getAdminSession();
+  if (!session) return;
+  closePhotosLater(() =>
+    withAdmin(session, async ({ tx }) => {
+      const rows = await tx.execute<{ path: string }>(
+        sql`select path from app.admin_business_photos(${businessId})`,
+      );
+      return rows.map((row) => row.path);
+    }),
   );
-  if (!found?.ready) return;
-  const rows = await tx.execute<{ path: string }>(
-    sql`select path from app.admin_business_photos(${businessId})`,
-  );
-  closePhotosLater(() => [...rows].map((row) => row.path));
 }
 
 const businessMissing = "This business was not found.";
@@ -85,9 +89,6 @@ export async function setBusinessStatusAction(
       const [row] = await tx.execute<{ outcome: "changed" | "unchanged" | "missing" }>(
         sql`select app.admin_set_business_status(${businessId}, ${status}, ${reason}) as outcome`,
       );
-      if (row?.outcome === "changed" && status === "suspended") {
-        await clearStorePhotos(tx, businessId);
-      }
       return row?.outcome;
     },
   );
@@ -95,6 +96,7 @@ export async function setBusinessStatusAction(
   if (result.value !== "changed" && result.value !== "unchanged") {
     return { ok: false, error: businessMissing };
   }
+  if (result.value === "changed" && status === "suspended") await clearStorePhotos(businessId);
   revalidatePath("/admin", "layout");
   return { ok: true, changed: result.value === "changed" };
 }
@@ -117,7 +119,6 @@ export async function decideStoreAction(input: StoreDecisionInput): Promise<Admi
         sql`select app.admin_decide_store(${businessId}, ${decision}, ${message}) as outcome`,
       );
       if (row?.outcome !== "changed") return { outcome: row?.outcome, store: null };
-      if (decision === "closed") await clearStorePhotos(tx, businessId);
       const [store] = await tx.execute<{ slug: string; name: string }>(
         sql`select slug, name from app.admin_business(${businessId})`,
       );
@@ -136,6 +137,7 @@ export async function decideStoreAction(input: StoreDecisionInput): Promise<Admi
     return { ok: false, error: businessMissing };
   }
   if (store) {
+    if (decision === "closed") await clearStorePhotos(businessId);
     after(() => sendStoreDecisionEmail(store, decision, message, origin));
   }
   revalidatePath("/admin", "layout");

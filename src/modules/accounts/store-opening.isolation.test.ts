@@ -184,7 +184,7 @@ describe("DEALER's answer", () => {
     expect(closed).toEqual([]);
     expect(await decide("closed", "Paused")).toEqual({ ok: true, changed: true });
     expect((await emails())[0]).toMatchObject({ to: [owner], subject: "Asha Imports was closed" });
-    expect(closed).toEqual([photo]);
+    await vi.waitFor(() => expect(closed).toEqual([photo]));
   });
 
   it("is refused for owners, restricted admins and sessions without a code", async () => {

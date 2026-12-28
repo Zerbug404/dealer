@@ -20,7 +20,11 @@ Product photos were in a public bucket. Anyone who had a photo's address could o
 
 1. The app version with these addresses. It works with the bucket public or not.
 2. Migration 0032 on the live database, after a tested backup.
-3. Later, a small clean-up: `readWhilePublic` in `src/lib/photo-files.ts` and the check in `clearStorePhotos`.
+   Keep the time between 1 and 2 short.
+3. Clear all of the project's resized images on Vercel, right after step 2 and again a day later. Until step 2, a hidden photo can still open and leave a resized copy for 31 days, and Supabase's own copies of older files last up to a day.
+4. Later, a small clean-up: `readWhilePublic` in `src/lib/photo-files.ts`.
+
+Suspending or closing a store between steps 1 and 2 raises an alert, because the list of its photos comes with migration 0032. Step 3 covers those photos.
 
 To undo step 2: `update storage.buckets set public = true where id = 'product-images'`. The app keeps working and photos are public again.
 
@@ -30,4 +34,5 @@ Never roll the app back to a version from before step 1 while the bucket is clos
 
 - A phone or computer that already showed a photo may keep its copy, for up to 31 days for resized copies (decision 0040). A photo someone saved is theirs.
 - A photo being resized at the very moment its product is hidden can leave one copy behind. Hiding the product again clears it.
+- `/images/...` has no request limit. Someone who asks for the same photo again and again costs traffic, as they could at the old public address. If it happens, limit it in the Vercel firewall.
 - Old photo addresses in link previews and in files exported before this change stop opening. Importing such a file still works while the product is public.

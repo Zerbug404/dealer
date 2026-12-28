@@ -45,6 +45,14 @@ it("clears photos when products are hidden in bulk, and not when they are shown"
   expect(closed.sort()).toEqual(mine.map((product) => product.photo).sort());
 });
 
+it("clears the photos of products deleted in bulk", async () => {
+  const other = await addProduct((await createBusiness()).businessId);
+  const mine = await addProduct(shop.businessId);
+  const selection = { kind: "ids", ids: [mine.id, other.id] } as const;
+  await bulkProductsAction(shop.slug, selection, { kind: "delete" });
+  expect(closed).toEqual([mine.photo]);
+});
+
 it("clears the photos of a deleted product, never another business's", async () => {
   const other = await addProduct((await createBusiness()).businessId);
   await deleteProductAction(shop.slug, other.id);

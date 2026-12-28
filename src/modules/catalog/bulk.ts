@@ -254,9 +254,10 @@ export function applyBulkChange(
         await writeListPrices(tx, businessId, change.listId, planned);
         return { products: ids.length, prices: planned.length };
       }
-      case "delete":
-        await tx.delete(products).where(mine);
-        break;
+      case "delete": {
+        const gone = await tx.delete(products).where(mine).returning({ images: products.images });
+        return { products: ids.length, hiddenPhotos: gone.flatMap((row) => row.images) };
+      }
     }
     return { products: ids.length };
   });

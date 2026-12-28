@@ -352,7 +352,7 @@ describe("setBusinessStatusAction", () => {
     closed.length = 0;
     const input = { businessId: a.businessId, status: "suspended", reason: "Test" };
     await setStatus(input);
-    expect(closed).toEqual([photo]);
+    await vi.waitFor(() => expect(closed).toEqual([photo]));
     await setStatus(input);
     await setStatus({ ...input, status: "active" });
     expect(closed).toHaveLength(1);

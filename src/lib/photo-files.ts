@@ -50,11 +50,12 @@ async function read(client: Pick<SupabaseClient, "storage">, path: string) {
 
 /**
  * Until migration 0032 is applied, the bucket is public and has no rule for everyone. After
- * it, this address answers nobody. Remove this once the live database has the migration.
+ * it, this address answers nobody; the nonce avoids copies kept from before. Remove this once
+ * the live database has the migration.
  */
 async function readWhilePublic(path: string) {
   const response = await fetch(
-    `${supabaseEnv().url.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/${path}`,
+    `${supabaseEnv().url.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/${path}?cacheNonce=${randomUUID()}`,
     { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) },
   ).catch(() => null);
   return response?.ok ? new Uint8Array(await response.arrayBuffer()) : null;
