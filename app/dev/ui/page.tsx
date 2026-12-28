@@ -133,6 +133,7 @@ export default function ComponentCatalogue() {
             <Upload aria-hidden strokeWidth={1.5} />
             Import products
           </Button>
+          <Button variant="tint">Add 24</Button>
           <Button variant="ghost">Cancel</Button>
           <Button variant="danger">Decline order</Button>
           <Button disabled>Disabled</Button>

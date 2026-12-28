@@ -7,6 +7,8 @@ import {
   findVariant,
   isFiltered,
   isOptionAvailable,
+  isValueSoldOut,
+  pricingOffer,
   optionValues,
   stockStatus,
   whatsappShareLink,
@@ -183,6 +185,29 @@ describe("variant picking", () => {
     expect(isOptionAvailable(names, variants, small, "Colour", "Black")).toBe(true);
   });
 
+  it("calls a value sold out only when nothing behind it is left", () => {
+    const stocked = [
+      { options: { Colour: "Black", Size: "S" }, stock: "out_of_stock" as const },
+      { options: { Colour: "Black", Size: "M" }, stock: "low_stock" as const },
+      { options: { Colour: "Red", Size: "S" }, stock: "out_of_stock" as const },
+      { options: { Colour: "Red", Size: "M" }, stock: "out_of_stock" as const },
+      { options: { Colour: "Blue", Size: "S" }, stock: null },
+    ];
+    const order = ["Colour", "Size"];
+    const out = (selection: Record<string, string>, option: string, value: string) =>
+      isValueSoldOut(order, stocked, selection, option, value);
+    const black = { Colour: "Black", Size: "S" };
+    // A colour looks at every size, whichever size is chosen now.
+    expect(out(black, "Colour", "Black")).toBe(false);
+    expect(out(black, "Colour", "Red")).toBe(true);
+    // A size looks only at the chosen colour.
+    expect(out(black, "Size", "S")).toBe(true);
+    expect(out(black, "Size", "M")).toBe(false);
+    // Stock that is not tracked is never sold out, nor is a value no variant has.
+    expect(out({ Colour: "Blue", Size: "S" }, "Size", "S")).toBe(false);
+    expect(out(black, "Size", "XL")).toBe(false);
+  });
+
   it("moves other choices to a real variant when needed", () => {
     expect(
       chooseOption(names, variants, { Size: "M", Colour: "Black" }, "Colour", "White"),
@@ -196,6 +221,22 @@ describe("variant picking", () => {
       Size: "M",
       Colour: "White",
     });
+  });
+});
+
+describe("pricingOffer", () => {
+  const on = { offersTrade: true, asks: true };
+  it("invites only while there is a list to offer and the owner asks", () => {
+    expect(pricingOffer(on, null)).toBe("invite");
+    expect(pricingOffer({ ...on, offersTrade: false }, null)).toBeNull();
+    expect(pricingOffer({ ...on, asks: false }, null)).toBeNull();
+    expect(pricingOffer(on, "declined")).toBe("invite");
+    expect(pricingOffer({ ...on, asks: false }, "revoked")).toBeNull();
+  });
+  it("always tells waiting and approved buyers where they stand", () => {
+    const off = { offersTrade: true, asks: false };
+    expect(pricingOffer(off, "requested")).toBe("requested");
+    expect(pricingOffer(off, "approved")).toBe("approved");
   });
 });
 

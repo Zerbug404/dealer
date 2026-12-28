@@ -171,7 +171,7 @@ test("the pricing button tells an approved buyer their list, and a guest nothing
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
   const html = await (await guest.goto(`/${store}`))!.text();
-  await expect(guest.getByRole("link", { name: "Trade prices", exact: true })).toBeVisible();
+  await expect(guest.getByRole("link", { name: "Business pricing", exact: true })).toBeVisible();
   expect(html).not.toContain("Wholesale price");
   expect(html).not.toContain("Pricing Buyer Shop");
   await guestContext.close();

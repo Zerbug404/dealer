@@ -13,7 +13,7 @@ import {
   storeSorts,
   type StoreProductQuery,
 } from "@/modules/storefront/rules";
-import { loadStoreBuyer } from "@/modules/storefront/buyer";
+import { loadPricingOffer, loadStoreBuyer } from "@/modules/storefront/buyer";
 import {
   loadStore,
   loadStoreProducts,
@@ -21,7 +21,7 @@ import {
   type StoreSummary,
 } from "@/modules/storefront/queries";
 import { cn } from "@/lib/cn";
-import { TradePricesLink } from "../trade-prices-link";
+import { PricingRow } from "../pricing-row";
 import { Button, buttonClasses } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { EmptyState } from "@/ui/empty-state";
@@ -151,6 +151,7 @@ async function StoreProducts({
   const store = await loadStore(slug);
   if (!store) return null;
   const buyer = await loadStoreBuyer(store.slug, store.id);
+  const offer = await loadPricingOffer(store);
   const page = await loadStoreProducts(slug, query, buyer);
   if (!page) return null;
   const base = storePath(slug, "/products");
@@ -266,7 +267,7 @@ async function StoreProducts({
           className={cn(styles.list, "flex min-w-0 flex-col gap-3 lg:gap-4")}
           aria-labelledby="store-products-title"
         >
-          {store.offersTrade && !buyer ? <TradePricesLink slug={store.slug} /> : null}
+          <PricingRow slug={store.slug} offer={offer} />
           {page.rows.length > 0 ? (
             <ul className="grid gap-3 xs:grid-cols-2 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
               {page.rows.map((product, index) => (
