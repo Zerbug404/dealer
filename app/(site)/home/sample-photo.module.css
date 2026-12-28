@@ -1,0 +1,5 @@
+/* The photos have a white ground. Multiplied, it takes the colour of the card behind it. */
+.photo {
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}

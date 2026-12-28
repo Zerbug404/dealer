@@ -107,6 +107,11 @@
   text-underline-offset: 0.3em;
   text-decoration-thickness: 1px;
 }
+.sample a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
 .sample,
 .copyright {
   color: var(--color-site-text);

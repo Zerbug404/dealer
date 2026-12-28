@@ -1,5 +1,5 @@
 import { hero, join, site } from "../content";
-import { JoinLink } from "../join-link";
+import { JoinLink, WhatsAppLink } from "../join-link";
 import styles from "../site.module.css";
 import { Deal } from "./deal";
 
@@ -27,6 +27,7 @@ export function Hero() {
           <p className={styles.heroLine}>{hero.line}</p>
           <div className={styles.cta}>
             <JoinLink className={styles.button} />
+            <WhatsAppLink className={`${styles.button} ${styles.outline}`} />
             <span>{join[site.access].note}</span>
           </div>
         </div>
