@@ -11,6 +11,7 @@ import {
   listStoreCategoryTiles,
   listStoreProductCards,
   listStoreProducts,
+  listStoreVariantIds,
   type StoreCategory,
   type StoreCategoryTile,
   type StoreProductCard,
@@ -83,6 +84,7 @@ async function tradeCards(
   buyer: StoreBuyer,
   filter: TradeCatalogFilter,
 ): Promise<{ rows: StoreCard[]; total: number }> {
+  if (filter.search) return tradeSearchCards(slug, buyer, filter);
   if (filter.offset > tradeCatalogMaxOffset) {
     // Past the last page the database serves: no cards, but keep the real total
     // so the pager can lead back.
@@ -105,17 +107,65 @@ async function tradeCards(
     total: page.total,
     rows: cards.map((card) => {
       const price = prices.get(card.id)!;
-      return {
-        ...card,
-        trade: {
-          low: price.lowPrice,
-          high: price.highPrice,
-          label: buyer.label,
-          strikeRetail: buyer.showRetailStrike && price.lowPrice < card.minPrice,
-        },
-      };
+      return tradeCard(card, buyer, price.lowPrice, price.highPrice);
     }),
   };
+}
+
+function tradeCard(card: StoreProductCard, buyer: StoreBuyer, low: number, high: number) {
+  const strikeRetail = buyer.showRetailStrike && low < card.minPrice;
+  return { ...card, trade: { low, high, label: buyer.label, strikeRetail } };
+}
+
+/** More products than a store can hold, for a search whose every match is priced. */
+const allMatches = 1_000_000;
+
+/**
+ * A search by an approved buyer. The products are found exactly as for a guest, then
+ * priced for the buyer (storePrices, which gives nothing without approved access). Only
+ * a price filter or price order needs the prices of every match.
+ */
+async function tradeSearchCards(
+  slug: string,
+  buyer: StoreBuyer,
+  filter: TradeCatalogFilter,
+): Promise<{ rows: StoreCard[]; total: number }> {
+  const { minPrice, maxPrice, sort, limit, offset } = filter;
+  const byPrice = sort === "price_asc" || sort === "price_desc";
+  const priceAll = byPrice || minPrice !== null || maxPrice !== null;
+  const { found, variants } = await viewStore(slug, async (context) => {
+    const found = await listStoreProducts(context, {
+      ...filter,
+      minPrice: null,
+      maxPrice: null,
+      // Equal prices keep the newest first, as in the catalog.
+      sort: byPrice ? "newest" : sort,
+      ...(priceAll ? { limit: allMatches, offset: 0 } : {}),
+    });
+    const ids = found.rows.map((card) => card.id);
+    return { found, variants: await listStoreVariantIds(context, ids) };
+  });
+  const prices = await storePrices(
+    buyer.userId,
+    slug,
+    buyer.buyerId,
+    [...variants.values()].flat(),
+  );
+  if (!prices) return { rows: [], total: 0 };
+  const cards = found.rows.flatMap((card) => {
+    const own = (variants.get(card.id) ?? []).flatMap((id) => prices.get(id)?.price ?? []);
+    return own.length > 0 ? [tradeCard(card, buyer, Math.min(...own), Math.max(...own))] : [];
+  });
+  if (!priceAll) return { rows: cards, total: found.total };
+  const matching = cards.filter(
+    ({ trade }) =>
+      (minPrice === null || trade.low >= minPrice) && (maxPrice === null || trade.low <= maxPrice),
+  );
+  if (byPrice) {
+    const direction = sort === "price_asc" ? 1 : -1;
+    matching.sort((a, b) => direction * (a.trade.low - b.trade.low));
+  }
+  return { rows: matching.slice(offset, offset + limit), total: matching.length };
 }
 
 export type StoreProductsPage = {

@@ -3,8 +3,9 @@
 // that so the intent is plain and a policy mistake cannot widen a result.
 import { and, asc, count, eq, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { StoreContext } from "@/lib/tenancy";
-import { likePattern, variantLabel } from "./rules";
+import { variantLabel } from "./rules";
 import { categories, products, productVariants } from "./schema";
+import { storeSearch } from "./store-search";
 
 /**
  * True for a product (its business and id columns) that has a variant. `offset 0` makes
@@ -86,7 +87,7 @@ type CardRecord = {
 };
 
 const storeOrder = {
-  featured: sql`featured desc, created_at desc, id`,
+  featured: sql`search_rank, featured desc, created_at desc, id`,
   newest: sql`created_at desc, id`,
   price_asc: sql`min_price asc, created_at desc, id`,
   price_desc: sql`min_price desc, created_at desc, id`,
@@ -94,19 +95,20 @@ const storeOrder = {
 
 /**
  * One page of the store's active products with at least one variant, with the
- * matching total. Search matches name, brand or SKU; price bounds apply to a
- * product's lowest Retail price.
+ * matching total. Every word of a search must match (storeSearch), and the "featured"
+ * order puts the best matches first; price bounds apply to a product's lowest Retail price.
  */
 export async function listStoreProducts(
   { tx, storeId }: StoreContext,
   filter: StoreProductFilter,
 ): Promise<{ rows: StoreProductCard[]; total: number }> {
   const where: SQL[] = [sql`p.business_id = ${storeId}`, sql`p.status = 'active'`];
-  if (filter.search) {
-    const pattern = likePattern(filter.search);
-    where.push(sql`(p.name ilike ${pattern} or p.brand ilike ${pattern} or exists (
-      select 1 from product_variants s
-      where s.business_id = p.business_id and s.product_id = p.id and s.sku ilike ${pattern}))`);
+  const search = storeSearch(filter.search);
+  if (search) {
+    where.push(search.where);
+    // Compiling this query takes Postgres longer than running it: at 5,000 products a
+    // search took 0.9 s with it and 0.25 s without. For this transaction only.
+    await tx.execute(sql`select set_config('jit', 'off', true)`);
   }
   if (filter.categorySlug) {
     where.push(sql`p.category_id = (
@@ -126,7 +128,7 @@ export async function listStoreProducts(
     with cards as (
       select p.id, p.name, p.brand, p.tag, p.images[1] as cover_path, p.featured, p.created_at,
         v.min_price, v.max_price, v.out_of_stock, v.only_variant_id, p.unit, p.min_order_qty,
-        p.pack_size
+        p.pack_size, ${search?.rank ?? sql`0`} as search_rank
       from products p
       cross join lateral (
         select min(pv.retail_price) as min_price, max(pv.retail_price) as max_price,
@@ -137,6 +139,7 @@ export async function listStoreProducts(
         from product_variants pv
         where pv.business_id = p.business_id and pv.product_id = p.id
       ) v
+      ${search?.join ?? sql``}
       where ${sql.join(where, sql` and `)} and v.min_price is not null
     )
     select id, name, brand, tag, cover_path, min_price, max_price, out_of_stock, only_variant_id,
@@ -189,6 +192,23 @@ export async function listStoreProductCards(
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
   return productIds.flatMap((id) => byId.get(id) ?? []);
+}
+
+/** Variant ids by product, for the given active products of the store. */
+export async function listStoreVariantIds(
+  { tx, storeId }: StoreContext,
+  productIds: string[],
+): Promise<Map<string, string[]>> {
+  const ids = productIds.filter((id) => uuidPattern.test(id));
+  if (ids.length === 0) return new Map();
+  const rows = await tx.execute<{ product_id: string; variant_ids: string[] }>(sql`
+    select v.product_id, array_agg(v.id::text) as variant_ids
+    from product_variants v
+    join products p on p.business_id = v.business_id and p.id = v.product_id
+    where v.business_id = ${storeId} and p.status = 'active'
+      and v.product_id = any (${`{${ids.join(",")}}`}::uuid[])
+    group by v.product_id`);
+  return new Map(rows.map((row) => [row.product_id, row.variant_ids]));
 }
 
 export type StoreCategory = { name: string; slug: string };
