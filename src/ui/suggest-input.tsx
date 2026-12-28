@@ -128,7 +128,7 @@ export function SuggestInput({
         <div
           // Keeps the focus, and so the list, while the mouse is used on it.
           onMouseDown={(event) => event.preventDefault()}
-          className="absolute inset-x-0 top-full z-50 mt-1 max-h-60 animate-fade-in overflow-y-auto overscroll-contain rounded-md border border-border bg-surface p-1 shadow-overlay"
+          className="absolute inset-x-0 top-full z-20 mt-1 max-h-60 animate-fade-in overflow-y-auto overscroll-contain rounded-md border border-border bg-surface p-1 shadow-overlay"
         >
           {suggestions.length === 0 ? (
             <p aria-hidden className="px-3 py-2 text-body text-text-secondary">
@@ -146,7 +146,8 @@ export function SuggestInput({
                   onMouseMove={() => (index === active ? null : setActive(index))}
                   className={cn(
                     "flex min-h-touch cursor-pointer flex-col justify-center rounded-sm px-3 py-1",
-                    index === active && "bg-brand-50",
+                    index === active &&
+                      "bg-brand-50 outline-2 -outline-offset-2 outline-brand-600 outline-solid",
                   )}
                 >
                   <span className="text-body wrap-anywhere text-text">{value}</span>{" "}
