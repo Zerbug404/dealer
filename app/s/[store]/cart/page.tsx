@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { buyingChoice } from "@/modules/pricing/buying-as";
-import { loadBuying } from "@/modules/storefront/buyer";
+import { loadBuying, loadPricingOffer } from "@/modules/storefront/buyer";
 import { loadStore } from "@/modules/storefront/queries";
 import { CartSkeleton, CartView } from "./cart-view";
 
@@ -17,12 +17,13 @@ async function Cart({ params }: { params: PageProps<"/s/[store]/cart">["params"]
   // The layout shows the unavailable page.
   if (!store) return null;
   // Members of the store can't order from it, so there is nobody to name.
-  const buying = await loadBuying(store.id);
+  const [buying, offer] = await Promise.all([loadBuying(store.id), loadPricingOffer(store)]);
   return (
     <CartView
       slug={store.slug}
       storeId={store.id}
       storeName={store.name}
+      offer={offer}
       buying={buying && !buying.ownStore ? buyingChoice(buying) : null}
     />
   );

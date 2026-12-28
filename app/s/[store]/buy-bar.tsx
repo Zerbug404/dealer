@@ -1,18 +1,20 @@
 "use client";
 
-import { ShoppingCart } from "lucide-react";
+import { ChevronRight, ShoppingCart } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   createContext,
   useContext,
   useLayoutEffect,
   useState,
+  useSyncExternalStore,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
 } from "react";
 import { formatMoney } from "@/lib/money";
-import { storePath } from "@/lib/store-path";
+import { publicStorePath, storePath } from "@/lib/store-path";
 import { cartItemCount } from "@/modules/storefront/cart-store";
 import { productCountLabel } from "@/modules/storefront/rules";
 import { useCartTotal } from "@/modules/storefront/use-cart-total";
@@ -44,15 +46,73 @@ const SetItem = createContext<Dispatch<SetStateAction<BuyItem | null>>>(() => {}
 export function BuyBarProvider({ children }: { children: ReactNode }) {
   const [item, setItem] = useState<BuyItem | null>(null);
   const { lines, ready, slug } = useStoreCart();
-  // Read here once for both "View cart" buttons, the bar's and the page's.
+  const strip = useCartStripShown(item !== null);
+  // Read here once for the cart strip and both "View cart" buttons, the bar's and the page's.
   const inCart = ready && lines.some((line) => line.variantId === item?.variantId);
-  const total = useCartTotal(slug, lines, inCart);
+  const total = useCartTotal(slug, lines, strip || inCart);
   return (
     <SetItem.Provider value={setItem}>
       <CartTotal.Provider value={total}>
         <Item.Provider value={item}>{children}</Item.Provider>
       </CartTotal.Provider>
     </SetItem.Provider>
+  );
+}
+
+const narrow = "(width < 64rem)";
+function subscribeToWidth(callback: () => void) {
+  const media = window.matchMedia(narrow);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+/**
+ * Whether the cart strip is above the store's menu: on phones and tablets, with something in
+ * the cart, on pages that don't have a bar of their own. Computers have the cart in the store
+ * bar, so there the server is not asked for a total nobody sees.
+ */
+function useCartStripShown(ownBar: boolean): boolean {
+  const { lines, ready, slug } = useStoreCart();
+  const page = publicStorePath(usePathname()).slice(storePath(slug).length);
+  const phone = useSyncExternalStore(
+    subscribeToWidth,
+    () => window.matchMedia(narrow).matches,
+    () => false,
+  );
+  return phone && !ownBar && ready && lines.length > 0 && !/^\/(cart|checkout)(\/|$)/.test(page);
+}
+
+/** "2 products, Rs 5,790 · View cart" above the store's menu while the buyer shops. */
+export function CartStrip() {
+  const { lines, slug } = useStoreCart();
+  const total = useContext(CartTotal);
+  if (!useCartStripShown(false)) return null;
+  const count = productCountLabel(cartItemCount(lines));
+  return (
+    <Link
+      href={storePath(slug, "/cart")}
+      data-cart-strip
+      className="pointer-events-auto mx-3 my-2 flex min-h-13 max-w-2xl flex-wrap items-center justify-between gap-x-4 rounded-lg bg-text px-4 py-1.5 text-body text-text-on-brand shadow-overlay sm:mx-auto sm:w-full"
+    >
+      <span className="sr-only">
+        {`View cart, ${total === null ? count : `${count}, ${formatMoney(total)}`}`}
+      </span>
+      <span aria-hidden className="tabular-nums">
+        {count}
+        {total === null ? null : (
+          <>
+            {", "}
+            <span className="text-body-lg font-semibold whitespace-nowrap">
+              {formatMoney(total)}
+            </span>
+          </>
+        )}
+      </span>
+      <span aria-hidden className="flex items-center gap-1 font-semibold whitespace-nowrap">
+        View cart
+        <ChevronRight className="size-4" strokeWidth={1.5} />
+      </span>
+    </Link>
   );
 }
 

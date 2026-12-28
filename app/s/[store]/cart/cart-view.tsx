@@ -3,7 +3,7 @@
 import { Package, ShoppingCart, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/money";
 import { storePath } from "@/lib/store-path";
 import { freeDeliveryShortfall } from "@/modules/orders/rules";
@@ -18,15 +18,18 @@ import {
   type QuantityChange,
 } from "@/modules/storefront/cart-store";
 import { orderSizes, quantityLabel } from "@/modules/storefront/price-lines";
-import { stockStatusLabels } from "@/modules/storefront/rules";
+import { stockStatusLabels, type PricingOffer } from "@/modules/storefront/rules";
 import { useCart } from "@/modules/storefront/use-cart";
 import { Badge } from "@/ui/badge";
 import { ProductPhoto } from "@/ui/product-photo";
 import { Button, buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
+import { ActionBar } from "../action-bar";
 import { BuyerChoice, useBuyerChoice, type PriceNote } from "../buyer-choice";
 import { CartNotes } from "../cart-notes";
+import { useCheckoutDraft } from "../checkout-draft";
+import { PricingRow } from "../pricing-row";
 import { QuantityStepper } from "../quantity-stepper";
 import { Skeleton } from "@/ui/skeleton";
 
@@ -51,12 +54,15 @@ export function CartView({
   storeId,
   storeName,
   buying,
+  offer,
 }: {
   slug: string;
   storeId: string;
   storeName: string;
   /** Who the order would be for; null for guests and members of the store. */
   buying: BuyingChoice | null;
+  /** What the store says about business pricing to this person. */
+  offer: PricingOffer | null;
 }) {
   const router = useRouter();
   const choice = useBuyerChoice(slug, buying);
@@ -65,6 +71,7 @@ export function CartView({
   const priced = useRef<Cart | null>(null);
   const [priceNote, setPriceNote] = useState<PriceNote | null>(null);
   const { lines, ready, update } = useCart(storeId);
+  const checkoutOpen = useCheckoutDraft().draft !== null;
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [removed, setRemoved] = useState(0);
   const [changes, setChanges] = useState<QuantityChange[]>([]);
@@ -232,41 +239,95 @@ export function CartView({
     });
     const subtotal = cartSubtotal(view);
     const order = view.map((line) => line.variantId);
+    const { checkout } = cart;
+    const rule = { fee: checkout.deliveryFee, freeOver: checkout.freeDeliveryOver };
+    const label = checkout.delivery ? "Total before delivery" : "Total";
+    const action = (size: "lg" | "snug") => (
+      <Link
+        href={storePath(slug, "/checkout")}
+        className={buttonClasses({ size, className: "w-full" })}
+      >
+        {checkoutOpen ? "Back to checkout" : "Check out"}
+      </Link>
+    );
     return (
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <section aria-labelledby="cart-lines" className="flex flex-col gap-3 lg:col-span-2">
-          <h3 id="cart-lines" className="sr-only">
-            Products
-          </h3>
-          {cart.label ? (
-            <p className="flex flex-wrap items-center gap-2 text-body text-text-secondary">
-              Your prices
-              <Badge tone="neutral">{cart.label}</Badge>
-            </p>
-          ) : null}
-          <ul className="flex flex-col gap-3">
-            {view.map((line) => (
-              <li key={line.variantId}>
-                <CartLineRow
-                  slug={slug}
-                  line={line}
-                  removeRef={(element) => {
-                    if (element) removeButtons.current.set(line.variantId, element);
-                    else removeButtons.current.delete(line.variantId);
-                  }}
-                  onRemove={() => removeLine(line, order)}
-                  onQuantity={(quantity) =>
-                    update((current) => setLine(current, line.variantId, quantity))
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-        <Summary cart={cart} subtotal={subtotal} storeName={storeName} slug={slug} />
-      </div>
+      <>
+        <div className="grid items-start gap-6 lg:grid-cols-3">
+          <section aria-labelledby="cart-lines" className="flex flex-col gap-3 lg:col-span-2">
+            <h3 id="cart-lines" className="sr-only">
+              Products
+            </h3>
+            {cart.label ? (
+              <p className="flex flex-wrap items-center gap-2 text-body text-text-secondary">
+                Your prices
+                <Badge tone="neutral">{cart.label}</Badge>
+              </p>
+            ) : null}
+            {checkout.delivery && checkout.deliveryFee > 0 && checkout.freeDeliveryOver !== null ? (
+              <FreeDelivery
+                shortfall={freeDeliveryShortfall(subtotal, rule)}
+                from={checkout.freeDeliveryOver}
+              />
+            ) : null}
+            <ul className="flex flex-col gap-3">
+              {view.map((line) => (
+                <li key={line.variantId}>
+                  <CartLineRow
+                    slug={slug}
+                    line={line}
+                    removeRef={(element) => {
+                      if (element) removeButtons.current.set(line.variantId, element);
+                      else removeButtons.current.delete(line.variantId);
+                    }}
+                    onRemove={() => removeLine(line, order)}
+                    onQuantity={(quantity) =>
+                      update((current) => setLine(current, line.variantId, quantity))
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+            <Link
+              href={storePath(slug, "/products")}
+              className="inline-flex min-h-touch items-center self-start text-body font-medium text-accent underline-offset-4 hover:underline"
+            >
+              Add more products
+            </Link>
+            <PricingRow slug={slug} offer={offer} invitation="Buying for a business?" />
+          </section>
+          <Summary
+            cart={cart}
+            label={label}
+            subtotal={subtotal}
+            storeName={storeName}
+            action={<div className="hidden lg:block">{action("lg")}</div>}
+          />
+        </div>
+        <ActionBar label={label} amount={subtotal}>
+          {action("snug")}
+        </ActionBar>
+      </>
     );
   }
+}
+
+/** How far the cart is from free delivery, in words and as a bar. */
+function FreeDelivery({ shortfall, from }: { shortfall: number | null; from: number }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-body font-medium text-text tabular-nums">
+        {shortfall === null
+          ? "Delivery is free for this order."
+          : `Add ${formatMoney(shortfall)} more for free delivery.`}
+      </p>
+      <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full bg-accent"
+          style={{ width: `${shortfall === null ? 100 : (1 - shortfall / from) * 100}%` }}
+        />
+      </div>
+    </div>
+  );
 }
 
 /** The line's name with its variant, so two variants of one product read apart. */
@@ -292,7 +353,7 @@ function CartLineRow({
     .map((size) => size.label)
     .join(" · ");
   return (
-    <article className="flex gap-3 rounded-lg border border-border bg-surface p-3 sm:gap-4 sm:p-4">
+    <article className="flex flex-wrap gap-3 rounded-lg border border-border bg-surface p-3 sm:gap-x-4 sm:p-4">
       <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted sm:size-20">
         {line.image ? (
           <ProductPhoto path={line.image} alt="" fill sizes="80px" className="object-cover" />
@@ -302,61 +363,60 @@ function CartLineRow({
           </div>
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex items-start gap-2">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h4 className="text-body-lg font-medium text-text">
-              <Link
-                href={storePath(slug, `/products/${line.productId}`)}
-                className="underline-offset-4 hover:underline"
-              >
-                {line.productName}
-              </Link>
-            </h4>
-            {line.variantLabel ? (
-              <p className="text-small text-text-secondary">{line.variantLabel}</p>
-            ) : null}
-            {sizes ? <p className="text-small text-text-secondary">{sizes}</p> : null}
-            {line.stock === "low_stock" ? (
-              <Badge tone="warning" className="self-start">
-                {stockStatusLabels.low_stock}
-              </Badge>
-            ) : null}
-          </div>
-          <Button
-            ref={removeRef}
-            variant="ghost"
-            size="lg"
-            className="-mt-2 -mr-2 px-3"
-            aria-label={`Remove ${name}`}
-            onClick={onRemove}
-          >
-            <Trash2 aria-hidden strokeWidth={1.5} />
-          </Button>
+      <div className="flex min-w-0 flex-1 items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h4 className="text-body-lg font-medium wrap-anywhere text-text">
+            <Link
+              href={storePath(slug, `/products/${line.productId}`)}
+              className="underline-offset-4 hover:underline"
+            >
+              {line.productName}
+            </Link>
+          </h4>
+          {line.variantLabel ? (
+            <p className="text-small text-text-secondary">{line.variantLabel}</p>
+          ) : null}
+          {sizes ? <p className="text-small text-text-secondary">{sizes}</p> : null}
+          {line.stock === "low_stock" ? (
+            <Badge tone="warning" className="self-start">
+              {stockStatusLabels.low_stock}
+            </Badge>
+          ) : null}
         </div>
-        <div className="flex flex-col-reverse items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <QuantityStepper
-            id={`cart-quantity-${line.variantId}`}
-            name={name}
-            quantity={line.quantity}
-            rule={line}
-            onChange={onQuantity}
-          />
-          <div className="flex flex-col tabular-nums sm:items-end">
-            <p className="text-body-lg font-semibold text-text">{formatMoney(line.lineTotal)}</p>
-            <p className="text-small text-text-secondary">
-              {quantityLabel(line, line.quantity)} × {formatMoney(line.unitPrice)}
-              {line.strikeRetail ? (
-                <>
-                  {" "}
-                  <s>
-                    <span className="sr-only">Retail </span>
-                    {formatMoney(line.retailPrice)}
-                  </s>
-                </>
-              ) : null}
-            </p>
-          </div>
+        <Button
+          ref={removeRef}
+          variant="ghost"
+          size="icon"
+          className="-mt-2 -mr-2 shrink-0"
+          aria-label={`Remove ${name}`}
+          onClick={onRemove}
+        >
+          <Trash2 aria-hidden strokeWidth={1.5} />
+        </Button>
+      </div>
+      {/* Under the photo too, so the quantity fits a narrow phone and large text. */}
+      <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-2 sm:pl-24">
+        <QuantityStepper
+          id={`cart-quantity-${line.variantId}`}
+          name={name}
+          quantity={line.quantity}
+          rule={line}
+          onChange={onQuantity}
+        />
+        <div className="ml-auto flex flex-col text-right tabular-nums">
+          <p className="text-body-lg font-semibold text-text">{formatMoney(line.lineTotal)}</p>
+          <p className="text-small text-text-secondary">
+            {quantityLabel(line, line.quantity)} × {formatMoney(line.unitPrice)}
+            {line.strikeRetail ? (
+              <>
+                {" "}
+                <s>
+                  <span className="sr-only">Retail </span>
+                  {formatMoney(line.retailPrice)}
+                </s>
+              </>
+            ) : null}
+          </p>
         </div>
       </div>
     </article>
@@ -365,18 +425,19 @@ function CartLineRow({
 
 function Summary({
   cart,
+  label,
   subtotal,
   storeName,
-  slug,
+  action,
 }: {
   cart: Cart;
+  label: string;
   subtotal: number;
   storeName: string;
-  slug: string;
+  /** The way to checkout: in a bar at the bottom on phones and tablets. */
+  action: ReactNode;
 }) {
   const { checkout } = cart;
-  const rule = { fee: checkout.deliveryFee, freeOver: checkout.freeDeliveryOver };
-  const shortfall = checkout.delivery ? freeDeliveryShortfall(subtotal, rule) : null;
   return (
     <section
       aria-labelledby="cart-summary"
@@ -387,7 +448,7 @@ function Summary({
       </h3>
       <dl className="flex flex-col gap-2 text-body">
         <div className="flex justify-between gap-4">
-          <dt className="text-text-secondary">Subtotal</dt>
+          <dt className="text-text-secondary">{label}</dt>
           <dd aria-live="polite" className="font-semibold text-text tabular-nums">
             {formatMoney(subtotal)}
           </dd>
@@ -404,18 +465,8 @@ function Summary({
                 : `Delivery costs ${formatMoney(checkout.deliveryFee)}, free from ${formatMoney(checkout.freeDeliveryOver)}.`}
           </p>
         ) : null}
-        {shortfall !== null && checkout.deliveryFee > 0 ? (
-          <p className="font-medium text-accent-strong">
-            Add {formatMoney(shortfall)} more for free delivery.
-          </p>
-        ) : null}
       </div>
-      <Link
-        href={storePath(slug, "/checkout")}
-        className={buttonClasses({ size: "lg", className: "w-full" })}
-      >
-        Check out
-      </Link>
+      {action}
     </section>
   );
 }
