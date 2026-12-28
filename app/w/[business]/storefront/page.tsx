@@ -6,11 +6,12 @@ import { formatWhatsapp } from "@/modules/accounts/rules";
 import { homeSectionKinds } from "@/modules/accounts/settings";
 import { countFeaturedProducts, listCategoryOptions } from "@/modules/catalog/queries";
 import { listPriceLists } from "@/modules/pricing/price-lists";
-import { homeSectionSize, loadStore, loadStoreHome } from "@/modules/storefront/queries";
+import { loadStore, loadStoreHome } from "@/modules/storefront/queries";
 import { deliveryLabel } from "@/modules/storefront/rules";
-import { Page, PageColumn, PageSkeleton } from "@/ui/page";
+import { Page, PageSkeleton } from "@/ui/page";
 import { Skeleton } from "@/ui/skeleton";
 import { ContactOnWhatsApp } from "../../../s/[store]/contact-whatsapp";
+import { homeSectionAlways } from "../../../s/[store]/home-content";
 import { PricingLink } from "../../../s/[store]/store-account";
 import { loadSellerWorkspace } from "../workspace";
 import type { PreviewStore } from "./store-preview";
@@ -80,8 +81,8 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
     {
       title: "Featured products",
       now:
-        featured > homeSectionSize
-          ? `${plural(featured, "product", "products")} marked. Buyers see the newest ${homeSectionSize}`
+        featured > homeSectionAlways
+          ? `${featured.toLocaleString("en-US")} marked. Phones show the newest ${homeSectionAlways}`
           : featured > 0
             ? `${plural(featured, "product", "products")} marked`
             : "None yet. Mark them in Products",
@@ -116,10 +117,13 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
 function StorefrontSkeleton() {
   return (
     <PageSkeleton label="Loading storefront" action tabs>
-      <PageColumn>
-        <Skeleton className="h-64 w-full rounded-lg" />
-        <Skeleton className="h-48 w-full rounded-lg" />
-      </PageColumn>
+      <div className="flex items-start gap-6">
+        <div className="flex max-w-3xl min-w-0 flex-1 flex-col gap-6">
+          <Skeleton className="h-64 w-full rounded-lg" />
+          <Skeleton className="h-48 w-full rounded-lg" />
+        </div>
+        <Skeleton className="hidden h-128 w-80 shrink-0 rounded-lg xl:block" />
+      </div>
     </PageSkeleton>
   );
 }

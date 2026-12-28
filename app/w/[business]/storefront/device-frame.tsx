@@ -43,6 +43,11 @@ export function DeviceFrame({
     // The fonts are variables on these two.
     inside.documentElement.className = document.documentElement.className;
     inside.body.className = document.body.className;
+    // Keys pressed in the frame stay in it; Escape must still close a dialog around it.
+    inside.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
     setBody(inside.body);
   }
 
@@ -50,7 +55,7 @@ export function DeviceFrame({
   return (
     <div
       ref={box}
-      className="w-full overflow-hidden rounded-lg border border-border-strong bg-bg"
+      className="w-full overflow-hidden rounded-lg border border-border-strong bg-bg has-focus:outline-2 has-focus:outline-offset-2 has-focus:outline-brand-600"
       style={{ height: height * scale }}
     >
       {/* Not in the server's HTML: it would load before React listens for it. */}
@@ -60,7 +65,7 @@ export function DeviceFrame({
           tabIndex={0}
           srcDoc={page}
           onLoad={(event) => onLoad(event.currentTarget)}
-          className="origin-top-left"
+          className="origin-top-left outline-none"
           style={{ width, height, transform: `scale(${scale})` }}
         />
       ) : null}

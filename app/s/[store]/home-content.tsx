@@ -43,12 +43,15 @@ function Section({
   );
 }
 
+/** The products a home section shows on every screen; wider ones show more. */
+export const homeSectionAlways = 6;
+
 /**
  * Full rows at every width: six products in two or three columns, eight in four, and ten
  * in the five columns of a wide screen without a category column.
  */
 function gridItem(index: number, column: boolean): string {
-  if (index < 6) return "flex";
+  if (index < homeSectionAlways) return "flex";
   if (index < 8) return column ? "hidden md:flex lg:hidden xl:flex" : "hidden md:flex";
   return column ? "hidden" : "hidden xl:flex";
 }

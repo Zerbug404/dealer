@@ -11,8 +11,8 @@ import { StoreIdentity } from "../../../s/[store]/store-header";
 import { DeviceFrame } from "./device-frame";
 
 const screens = {
-  phone: { label: "Phone", width: 360, height: 640 },
-  computer: { label: "Computer", width: 1280, height: 960 },
+  phone: { label: "Phone", width: 360, height: 560 },
+  computer: { label: "Computer", width: 1024, height: 860 },
 } as const;
 type Screen = keyof typeof screens;
 

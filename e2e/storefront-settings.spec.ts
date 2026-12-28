@@ -246,6 +246,9 @@ test("the storefront page leads to every store setting and previews unsaved chan
   const panel = page.getByRole("dialog", { name: "Preview" });
   await expect(panel.frameLocator("iframe").getByText("Closed for Vesak")).toBeVisible();
   await expectAccessible(page);
-  await panel.getByRole("button", { name: "Close" }).click();
+  // Escape closes it from inside the preview too.
+  await panel.locator("iframe").focus();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
   await expect(page.getByLabel("Announcement text")).toHaveValue("Closed for Vesak");
 });

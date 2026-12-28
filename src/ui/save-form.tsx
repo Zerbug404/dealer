@@ -95,7 +95,7 @@ export function SaveForm({
                   </span>
                 )}
               </p>
-              {unsaved ? action : null}
+              {action}
             </div>
             <div className="flex gap-3 max-sm:*:flex-1">
               {unsaved ? (
