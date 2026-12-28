@@ -17,6 +17,7 @@ export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key from supabase status>
 export E2E_SUPABASE_SECRET_KEY=<secret key from supabase status>
 export NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3100
+export NEXT_PUBLIC_CONTACT_WHATSAPP=+94000000000
 
 pnpm e2e
 supabase stop

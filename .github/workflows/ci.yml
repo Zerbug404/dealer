@@ -59,6 +59,8 @@ jobs:
     timeout-minutes: 25
     env:
       NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3100
+      # A made-up number, so the WhatsApp button shows. Tests never reach WhatsApp.
+      NEXT_PUBLIC_CONTACT_WHATSAPP: "+94000000000"
       # Cloudflare's published Turnstile test keys (always pass); not secrets.
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
       TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA

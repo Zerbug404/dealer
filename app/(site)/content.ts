@@ -51,19 +51,28 @@ export const join = {
     label: "Request access",
     short: "Request access",
     whatsapp: "Chat on WhatsApp",
-    /** Opens in WhatsApp ready to fill in. Stars make the labels bold there. */
-    message: [
-      "Hello DEALER team,",
-      "",
-      "I would like to request access for my business.",
-      "",
-      "*Business name:* ",
-      "*My name:* ",
-      "*City:* ",
-      "*What we sell or buy:* ",
-      "",
-      "Thank you.",
-    ].join("\n"),
+    /** The short form behind the WhatsApp button (access-panel.tsx). */
+    panel: {
+      title: "Request access",
+      line: "Tell us who you are. WhatsApp then opens with your message, and you press send.",
+      submit: "Continue in WhatsApp",
+      readyTitle: "Press send in WhatsApp",
+      readyLine: "Your message is ready. We get your request once you send it there.",
+      again: "Open WhatsApp",
+      done: "Close",
+    },
+    /** What arrives on DEALER's WhatsApp (access-request.ts). */
+    message: {
+      greeting: "Hello DEALER team,",
+      request: "I would like to request access for my business.",
+      labels: {
+        person: "Name",
+        business: "Business name",
+        city: "City",
+        phone: "Phone number",
+      },
+      thanks: "Thank you.",
+    },
     note: "Free invite-only beta. Buying is always free.",
     subject: "Request access to DEALER",
     how: "Request access on this page and tell us about your business. We reply with the next steps. You sign in with Google and bring your products from Excel.",

@@ -65,11 +65,15 @@ export function SuggestInput({
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     onKeyDown?.(event);
-    if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing) return;
+    // First, because a dialog around the field has already kept itself open for this press.
     if (event.key === "Escape" && open) {
       event.preventDefault();
       setText(null);
-    } else if (event.key === "Enter" && suggestions[active]) {
+      return;
+    }
+    if (event.defaultPrevented) return;
+    if (event.key === "Enter" && suggestions[active]) {
       event.preventDefault();
       choose(suggestions[active].value);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -96,6 +100,7 @@ export function SuggestInput({
         {...props}
         ref={input}
         role="combobox"
+        data-list-open={open || undefined}
         aria-autocomplete="list"
         aria-expanded={suggestions.length > 0}
         aria-controls={suggestions.length > 0 ? listId : undefined}

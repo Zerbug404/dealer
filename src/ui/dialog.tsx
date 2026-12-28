@@ -20,11 +20,11 @@ type ContentProps = {
   titleAction?: ReactNode;
   /** Called as the dialog opens; prevent the default to focus something else. */
   onOpenAutoFocus?: (event: Event) => void;
+  /** Called as the dialog closes. One without a trigger must say where focus goes. */
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 type DialogContentProps = ContentProps & {
-  /** Called as the dialog closes. One without a trigger must say where focus goes. */
-  onCloseAutoFocus?: (event: Event) => void;
   /** Where it sits on phones. "top" keeps results above the on-screen keyboard. */
   phoneEdge?: "top" | "bottom";
 };
@@ -73,6 +73,11 @@ function Header({
   );
 }
 
+/** Escape closes an open list of suggestions first, and the dialog only after that. */
+function closeListFirst(event: KeyboardEvent) {
+  if (document.activeElement?.hasAttribute("data-list-open")) event.preventDefault();
+}
+
 /** Same layer as the panels, so a question asked from a panel dims that panel too. */
 function Overlay() {
   return <DialogPrimitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim" />;
@@ -95,6 +100,7 @@ export function DialogContent({
       <DialogPrimitive.Content
         onCloseAutoFocus={onCloseAutoFocus}
         onOpenAutoFocus={onOpenAutoFocus}
+        onEscapeKeyDown={closeListFirst}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
           "fixed top-1/2 left-1/2 z-50 flex max-h-dvh w-full max-w-lg -translate-x-1/2 -translate-y-1/2 animate-pop-in flex-col rounded-lg border border-border bg-surface shadow-overlay",
@@ -128,12 +134,15 @@ export function SidePanelContent({
   className,
   titleAction,
   onOpenAutoFocus,
+  onCloseAutoFocus,
 }: ContentProps) {
   return (
     <DialogPrimitive.Portal>
       <Overlay />
       <DialogPrimitive.Content
         onOpenAutoFocus={onOpenAutoFocus}
+        onEscapeKeyDown={closeListFirst}
+        onCloseAutoFocus={onCloseAutoFocus}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
           "fixed inset-y-0 right-0 z-50 flex w-full animate-slide-in-right flex-col bg-surface pb-safe-bottom shadow-overlay sm:max-w-xl sm:border-l sm:border-border",

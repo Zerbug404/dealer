@@ -1,10 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { accessMessage } from "./access-request";
 import { buy, footer, join, sample, site, trades } from "./content";
 import { orderLines, purchases, total } from "./home/samples";
-import { joinHref, WhatsAppLink } from "./join-link";
+import { joinHref } from "./join-link";
 import { structuredData } from "./structured-data";
+import { WhatsAppButton } from "./whatsapp-button";
 import { yearInColombo } from "./year";
 
 describe("website content", () => {
@@ -23,12 +25,25 @@ describe("website content", () => {
 
   it("offers WhatsApp only when there is a number", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_WHATSAPP", "");
-    expect(renderToStaticMarkup(createElement(WhatsAppLink))).toBe("");
+    expect(renderToStaticMarkup(createElement(WhatsAppButton))).toBe("");
     vi.stubEnv("NEXT_PUBLIC_CONTACT_WHATSAPP", "+94 00 000 0000");
-    const link = renderToStaticMarkup(createElement(WhatsAppLink));
-    expect(link).toContain('href="https://wa.me/94000000000?text=Hello%20DEALER%20team%2C%0A%0A');
-    expect(link).toContain("*Business%20name%3A*%20%0A*My%20name%3A*");
-    expect(link).toContain(join.pilot.whatsapp);
+    const button = renderToStaticMarkup(createElement(WhatsAppButton));
+    expect(button).toContain(join.pilot.whatsapp);
+  });
+
+  it("puts the visitor's details in one message, or leaves them to fill in", () => {
+    const details = {
+      person: "Nimal",
+      business: "Example Traders",
+      city: "Kandy",
+      phone: "+94 77 123 4567",
+    };
+    expect(accessMessage(details)).toBe(
+      "Hello DEALER team,\n\nI would like to request access for my business.\n\n" +
+        "*Name:* Nimal\n*Business name:* Example Traders\n*City:* Kandy\n" +
+        "*Phone number:* +94 77 123 4567\n\nThank you.",
+    );
+    expect(accessMessage()).toContain("*City:* \n*Phone number:* \n");
   });
 
   it("credits the photos, as their licence asks", () => {
