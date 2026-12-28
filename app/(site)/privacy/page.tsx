@@ -112,14 +112,17 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="Who else handles it">
-        <p>We use these providers to run DEALER. They process data only on our instructions:</p>
+        <p>
+          We use these providers to run DEALER. They handle personal data to provide their service
+          to us. Google and Cloudflare also handle some of it under their own privacy policies:
+        </p>
         <LegalList>
           <li>Supabase, for the database, sign-in and file storage, in Singapore;</li>
           <li>Google, for sign-in;</li>
           <li>Vercel, for hosting the website;</li>
           <li>
             Cloudflare, to check at checkout that a guest is a person. It sees your internet address
-            and details of your browser;
+            and details of your browser, and also uses them to improve that check;
           </li>
           <li>
             Resend, for emails to a store&apos;s team about new orders, which include the
