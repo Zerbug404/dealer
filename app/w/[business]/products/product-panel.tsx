@@ -2,7 +2,15 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition, type Ref } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+  type Ref,
+} from "react";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { saveProductAction } from "@/modules/catalog/actions";
 import {
@@ -53,15 +61,14 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
   const [formError, setFormError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  // A new object each time, so the same message takes focus again.
+  const [focusOn, setFocusOn] = useState<{ message: "error" | "notice" } | null>(null);
 
   /** Shows errors and moves focus to the first field that has one. */
   function showErrors(next: Record<string, string>, message: string) {
     setErrors(next);
     setFormError(message);
-    requestAnimationFrame(() => {
-      const field = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-      (field ?? errorRef.current)?.focus();
-    });
+    setFocusOn({ message: "error" });
   }
 
   // The version the form was opened with. The product prop moves on whenever the
@@ -83,7 +90,18 @@ export function ProductPanel({ slug, product, categories, priceLists, closeHref 
   const [merged, setMerged] = useState<MergedDraft | null>(null);
   const notes = merged?.notes ?? {};
   const noticeRef = useRef<HTMLDivElement>(null);
-  const focusNotice = () => requestAnimationFrame(() => noticeRef.current?.focus());
+  const focusNotice = () => setFocusOn({ message: "notice" });
+
+  // Set together with the message it points to, so focus moves once that message is on the
+  // page. The next frame can be too early on a slow phone.
+  useLayoutEffect(() => {
+    if (!focusOn) return;
+    const field =
+      focusOn.message === "error"
+        ? formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        : null;
+    (field ?? (focusOn.message === "error" ? errorRef : noticeRef).current)?.focus();
+  }, [focusOn]);
 
   const names: Names = {
     // A category or list deleted meanwhile keeps its name for the message.
