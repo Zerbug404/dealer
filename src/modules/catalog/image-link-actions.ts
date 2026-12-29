@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { demoKind, demoNoFiles } from "@/lib/demo";
 import { TooManyPixelsError, toProductWebp, UnreadableImageError } from "@/lib/images";
 import { logFailure } from "@/lib/log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
@@ -158,6 +159,8 @@ export async function addPhotosFromLinksAction(
 ): Promise<PhotosResult> {
   const found = await imageBusiness(slug);
   if (!found) return { ok: false, error: "This business was not found. Reload the page." };
+  // A demo fetches nothing from other sites.
+  if (demoKind(found.business.slug)) return { ok: false, error: demoNoFiles };
   const parsed = photosInput.safeParse(photos);
   if (!parsed.success) return { ok: false, error: "The photos were not added. Try again." };
   const businessId = found.business.id;

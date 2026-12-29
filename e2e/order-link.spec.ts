@@ -39,6 +39,10 @@ for (const width of [360, 1440]) {
     await expect(guest.getByRole("heading", { level: 1, name: /^Order .+-00001$/ })).toBeVisible();
     await expect(guest.getByText("Desk lamp")).toBeVisible();
     await expect(guest.getByText("No account needed.", { exact: false })).toBeVisible();
+    await expect(
+      guest.getByRole("banner").getByRole("link", { name: "Link Traders" }),
+    ).toBeVisible();
+    await expect(guest.getByRole("contentinfo")).toContainText("Link Traders runs this store");
     await expectNothingPersonal(guest);
     await expectAccessible(guest);
     await expect(guest.locator('meta[property="og:title"]')).toHaveAttribute(
@@ -115,6 +119,7 @@ for (const width of [360, 1440]) {
     await expect(
       guest.getByRole("heading", { name: "This order link is not valid" }),
     ).toBeVisible();
+    await expect(guest.getByText("Link Traders")).toHaveCount(0);
     await guest.goto(newLink);
     await expect(guest.getByLabel("WhatsApp number")).toBeVisible();
     await expectNothingPersonal(guest);

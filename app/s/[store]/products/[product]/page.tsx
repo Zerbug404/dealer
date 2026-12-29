@@ -139,12 +139,12 @@ async function StoreProduct({ params }: { params: Params }) {
             pricing={<PricingRow slug={store.slug} offer={offer} />}
           />
           <a
-            href={whatsappShareLink(product.name, link)}
+            href={whatsappShareLink(product.name, link, store.demo !== null)}
             target="_blank"
             rel="noopener noreferrer"
             className={buttonClasses({ variant: "secondary", className: "sm:self-start" })}
           >
-            <WhatsAppMark className="text-accent" />
+            <WhatsAppMark className="text-brand-600" />
             Share on WhatsApp
           </a>
           {product.description ? (

@@ -11,6 +11,7 @@ export const light = {
   text: "#17212b",
   "text-secondary": "#5b6672",
   "text-on-brand": "#ffffff",
+  "brand-900": "#103b32",
   "brand-600": "#087f4f",
   "brand-700": "#06683f",
   "brand-50": "#e8f4ee",
@@ -24,7 +25,7 @@ export const light = {
 
 export type EmailColour = keyof typeof light;
 
-/** For mail apps that follow the reader's dark setting. Buttons keep the brand green. */
+/** For mail apps that follow the reader's dark setting. Buttons and the header band keep the brand greens. */
 export const dark: Record<EmailColour, string> = {
   bg: "#10161c",
   surface: "#1a222b",
@@ -33,6 +34,7 @@ export const dark: Record<EmailColour, string> = {
   text: "#edf0f3",
   "text-secondary": "#a9b4bf",
   "text-on-brand": "#ffffff",
+  "brand-900": "#103b32",
   "brand-600": "#087f4f",
   "brand-700": "#6fd3a5",
   "brand-50": "#17382c",

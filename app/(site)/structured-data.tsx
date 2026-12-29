@@ -23,6 +23,8 @@ export function structuredData() {
         "@type": "WebSite",
         "@id": `${url}#website`,
         name: "DEALER",
+        // What Google may show when it finds the name too general (its own advice for site names).
+        alternateName: ["Dealer.lk", "dealer.lk"],
         url,
         inLanguage: "en",
         publisher: organization,

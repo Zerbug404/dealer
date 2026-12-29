@@ -8,10 +8,12 @@ import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { siteOrigin } from "@/lib/site-origin";
 import { maxTurnstileTokenLength, verifyTurnstile } from "@/lib/turnstile";
 import { storeSlugPattern } from "@/lib/store-path";
-import { NotFoundError, withStore } from "@/lib/tenancy";
+import { demoKind, demoPhone } from "@/lib/demo";
+import { NotFoundError } from "@/lib/tenancy";
 import { buyingAt } from "@/modules/pricing/buying-as";
 import { loadStore } from "@/modules/storefront/queries";
 import { readStoreSession, storeSessionCookie, whatsappChatLink } from "@/modules/storefront/rules";
+import { viewStore } from "@/modules/storefront/viewing";
 import { getStoreCheckout } from "./checkout";
 import { sendNewOrderEmail } from "./notifications";
 import { newBrowserSecret, orderBrowserDays, rememberOrderBrowser } from "./order-visitor";
@@ -171,7 +173,7 @@ export async function checkOrderAction(input: CheckOrderInput): Promise<CheckOrd
     submissionId,
     buyerBusinessId: buyingFor,
     lines,
-    details: details && storedDetails(details),
+    details: details && storedDetails(details, slug),
     browserHash: browser.hash,
   });
   if (found.outcome === "refused") return { status: "unknown" };
@@ -202,8 +204,8 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
   const { slug, submissionId, lines, details, expectedTotal, buyingFor, turnstileToken } =
     parsed.data;
   const store = await loadStore(slug);
-  // A preview takes no orders. The database refuses them too.
-  if (!store || store.preview) return { ok: false, reason: "refused" };
+  // A preview and a public example take no orders. The database refuses them too.
+  if (!store || store.preview || store.demo === "master") return { ok: false, reason: "refused" };
 
   const user = await getCurrentUser();
   // A guest's order opens in full in the browser that placed it (decision 0030).
@@ -217,7 +219,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
       submissionId,
       buyerBusinessId: buyingFor ?? null,
       lines,
-      details: storedDetails(details),
+      details: storedDetails(details, slug),
       browserHash: browser.hash,
     });
     if (found.outcome === "saved") {
@@ -266,7 +268,7 @@ export async function placeOrderAction(input: PlaceOrderInput): Promise<PlaceOrd
       storeSlug: store.slug,
       sessionId,
       lines,
-      details: storedDetails(details),
+      details: storedDetails(details, slug),
       expectedTotal,
       submissionId: submissionId ?? null,
       browserHash: browser.hash,
@@ -297,15 +299,20 @@ async function rememberBrowser(
 }
 
 /** The details as the database takes them. */
-function storedDetails(details: z.output<typeof placeOrderInput>["details"]): OrderDetails {
-  return { ...details, phone: orderPhone(details.phone)! };
+function storedDetails(
+  details: z.output<typeof placeOrderInput>["details"],
+  slug: string,
+): OrderDetails {
+  const phone = orderPhone(details.phone)!;
+  // A demo never keeps a number that could be someone's. The database refuses one too.
+  return { ...details, phone: demoKind(slug) ? demoPhone(phone) : phone };
 }
 
 /** The site's address and the store's own message, for the answer about an order. */
 async function answerParts(slug: string) {
   const [origin, template] = await Promise.all([
     siteOrigin(),
-    withStore(slug, getStoreCheckout)
+    viewStore(slug, getStoreCheckout)
       .then((checkout) => checkout.messageTemplate)
       .catch((error) => {
         if (error instanceof NotFoundError) return null;

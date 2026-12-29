@@ -75,3 +75,11 @@ export function parseAccessQuery(params: Params): { page: number } {
 export function accessHref(page: number): string {
   return page > 1 ? `/admin/access?page=${page}` : "/admin/access";
 }
+
+export function parseDemoQuery(params: Params): { page: number } {
+  return { page: pageParam.parse(params.page) };
+}
+
+export function demosHref(page: number): string {
+  return page > 1 ? `/admin/demos?page=${page}` : "/admin/demos";
+}

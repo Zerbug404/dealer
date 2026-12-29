@@ -7,8 +7,10 @@ import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
 import { closePhotosLater } from "@/lib/photo-cache";
 import { siteOrigin } from "@/lib/site-origin";
-import { ForbiddenError, NotFoundError, withAdmin, type AdminContext } from "@/lib/tenancy";
+import { withAdmin, type AdminContext } from "@/lib/tenancy";
 import { sendStoreDecisionEmail } from "@/modules/accounts/store-opening";
+import { sendDemoInvitation, type InvitationOutcome } from "@/modules/demo/invitation-email";
+import { demoAccessInput } from "@/modules/demo/rules";
 import {
   invitationInput,
   statusChangeInput,
@@ -16,43 +18,11 @@ import {
   type StatusChangeInput,
   type StoreDecisionInput,
 } from "./rules";
+import { asSuperAdmin, problem, type AdminRefusal } from "./super-admin";
 
-export type AdminRefusal = { ok: false; error: string; needsCode?: true };
+export type { AdminRefusal };
+
 export type AdminChangeResult = { ok: true; changed: boolean } | AdminRefusal;
-
-const problem = (error: z.ZodError): AdminRefusal => ({
-  ok: false,
-  error: error.issues[0]?.message ?? "Check the form.",
-});
-
-/**
- * Runs one change for a super admin; the database checks the person again. `missing` is said
- * both when the thing does not exist and when the person is not an admin.
- */
-async function asSuperAdmin<T>(
-  words: { missing: string; restricted: string },
-  fn: (context: AdminContext) => Promise<T>,
-): Promise<{ value: T } | AdminRefusal> {
-  const session = await getAdminSession();
-  if (!session) return { ok: false, error: "Sign in again to continue." };
-  try {
-    return await withAdmin(session, async (context) =>
-      context.level === "super"
-        ? { value: await fn(context) }
-        : { ok: false as const, error: words.restricted },
-    );
-  } catch (error) {
-    if (error instanceof ForbiddenError) {
-      return {
-        ok: false,
-        needsCode: true,
-        error: "Enter your authenticator code again to continue.",
-      };
-    }
-    if (error instanceof NotFoundError) return { ok: false, error: words.missing };
-    throw error;
-  }
-}
 
 /**
  * Clears the resized photos of a store that buyers may no longer see (decision 0041). Runs on
@@ -186,4 +156,109 @@ export async function withdrawInvitationAction(input: {
   if (!("value" in result)) return result;
   revalidatePath("/admin/invitations");
   return { ok: true, changed: result.value };
+}
+
+const demoWords = {
+  missing: "This was not found. Reload the page.",
+  restricted: "Only a super admin can manage demos.",
+};
+
+/** The person whose access is on now, by id or email. The list puts those first. */
+async function liveAccess(tx: AdminContext["tx"], find: { id: string } | { email: string }) {
+  const match = "id" in find ? sql`a.id = ${find.id}` : sql`a.email = ${find.email}`;
+  const [row] = await tx.execute<{ id: string; email: string; until: string | Date }>(sql`
+    select a.id, a.email, a.expires_at as until
+    from generate_series(0, 900, 100) page, app.admin_demo_access(100, page) a
+    where ${match} and a.ended_at is null and a.expires_at > now()`);
+  return row && { id: row.id, email: row.email, until: new Date(row.until) };
+}
+
+/**
+ * Lets a Google email use the demo businesses for some days, or moves the end date of access
+ * they already have. It gives nothing else: no store, no admin rights (decision 0045).
+ * `invite` also emails them, after the access is saved, and says how that went.
+ */
+export async function giveDemoAccessAction(input: {
+  email: string;
+  days: string;
+  invite?: boolean;
+}): Promise<
+  { ok: true; email: string; changed: boolean; invitation?: InvitationOutcome } | AdminRefusal
+> {
+  const parsed = demoAccessInput.safeParse(input);
+  if (!parsed.success) return problem(parsed.error);
+  const { email, days, invite } = parsed.data;
+  const result = await asSuperAdmin(demoWords, async ({ tx }) => {
+    const [row] = await tx.execute<{ outcome: "given" | "changed" | "invalid" }>(
+      sql`select app.admin_give_demo_access(${email}, ${days}) as outcome`,
+    );
+    return { outcome: row?.outcome, person: invite ? await liveAccess(tx, { email }) : undefined };
+  });
+  if (!("value" in result)) return result;
+  const { outcome, person } = result.value;
+  if (outcome !== "given" && outcome !== "changed") {
+    return { ok: false, error: "This email cannot be used." };
+  }
+  revalidatePath("/admin/demos");
+  return {
+    ok: true,
+    email,
+    changed: outcome === "changed",
+    ...(person ? { invitation: await sendDemoInvitation(person, await siteOrigin()) } : {}),
+  };
+}
+
+/** Emails the invitation again to someone whose access is still on. */
+export async function sendDemoInvitationAction(input: {
+  accessId: string;
+}): Promise<{ ok: true; invitation: InvitationOutcome } | AdminRefusal> {
+  const parsed = z.object({ accessId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: demoWords.missing };
+  const result = await asSuperAdmin(demoWords, ({ tx }) =>
+    liveAccess(tx, { id: parsed.data.accessId }),
+  );
+  if (!("value" in result)) return result;
+  if (!result.value) return { ok: false, error: "This access has ended. Give it again first." };
+  return { ok: true, invitation: await sendDemoInvitation(result.value, await siteOrigin()) };
+}
+
+/** Deletes a person's demo copies. `end` also takes their access away, at once. */
+export async function clearDemosAction(input: {
+  accessId: string;
+  end: boolean;
+}): Promise<AdminChangeResult> {
+  const parsed = z.object({ accessId: z.uuid(), end: z.boolean() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: demoWords.missing };
+  const result = await asSuperAdmin(demoWords, async ({ tx }) => {
+    const [row] = await tx.execute<{ done: boolean }>(
+      sql`select app.admin_clear_demos(${parsed.data.accessId}, ${parsed.data.end}) as done`,
+    );
+    return row?.done === true;
+  });
+  if (!("value" in result)) return result;
+  revalidatePath("/admin/demos");
+  return { ok: true, changed: result.value };
+}
+
+/** Whether people can open new copies of a demo, and whether everyone may look at its store. */
+export async function setDemoAction(input: {
+  demoId: string;
+  available: boolean;
+  isPublic: boolean;
+}): Promise<AdminChangeResult> {
+  const parsed = z
+    .object({ demoId: z.uuid(), available: z.boolean(), isPublic: z.boolean() })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: demoWords.missing };
+  const { demoId, available, isPublic } = parsed.data;
+  const result = await asSuperAdmin(demoWords, async ({ tx }) => {
+    const [row] = await tx.execute<{ done: boolean }>(
+      sql`select app.admin_set_demo(${demoId}, ${available}, ${isPublic}) as done`,
+    );
+    return row?.done === true;
+  });
+  if (!("value" in result)) return result;
+  if (!result.value) return { ok: false, error: demoWords.missing };
+  revalidatePath("/admin/demos");
+  return { ok: true, changed: true };
 }

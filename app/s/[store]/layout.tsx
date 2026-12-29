@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
+import { logoUrl } from "@/lib/storage";
+import { typeInCity } from "@/modules/accounts/business-types";
 import { loadStore } from "@/modules/storefront/queries";
 import { Skeleton } from "@/ui/skeleton";
+import { CopyrightYear } from "../../(site)/copyright-year";
 import { BuyBarProvider } from "./buy-bar";
 import { ContactOnWhatsApp } from "./contact-whatsapp";
+import { DemoStrip } from "./demo-strip";
 import { PreviewStrip } from "./preview-strip";
 import { StoreBeacon } from "./store-beacon";
 import { StoreBottomBar } from "./store-bottom-bar";
@@ -12,6 +15,7 @@ import { StoreCartProvider } from "./store-cart";
 import { OwnPhotos } from "@/ui/product-photo";
 import { PricingLink, StoreAccount, StorePricing } from "./store-account";
 import { headerStore } from "./header-store";
+import { StoreFooter } from "./store-footer";
 import { StoreHeader } from "./store-header";
 
 export async function generateMetadata({ params }: LayoutProps<"/s/[store]">): Promise<Metadata> {
@@ -20,7 +24,7 @@ export async function generateMetadata({ params }: LayoutProps<"/s/[store]">): P
   if (!store) return { title: "Store not available · DEALER", robots: { index: false } };
   return {
     title: { default: store.name, template: `%s · ${store.name}` },
-    ...(store.preview ? { robots: { index: false, follow: false } } : {}),
+    ...(store.preview || store.demo ? { robots: { index: false, follow: false } } : {}),
     description: store.description ?? `${store.name} on DEALER`,
   };
 }
@@ -34,42 +38,6 @@ function StoreUnavailable() {
         <p className="text-body-lg text-text-secondary">Check the link with the business.</p>
       </div>
     </main>
-  );
-}
-
-function LegalLink({ href, children }: { href: "/terms" | "/privacy"; children: string }) {
-  return (
-    <Link
-      href={href}
-      target="_blank"
-      className="inline-flex min-h-touch min-w-touch items-center justify-center underline-offset-4 hover:text-text hover:underline"
-    >
-      {children}
-      <span className="sr-only">(opens in a new tab)</span>
-    </Link>
-  );
-}
-
-function StoreFooter() {
-  return (
-    <footer className="border-t border-border bg-surface">
-      <div className="mx-auto flex w-full max-w-content flex-wrap items-center justify-between gap-x-4 px-4 py-2 text-small text-text-secondary lg:px-6">
-        <p>
-          Store on{" "}
-          <Link
-            href="/"
-            className="inline-flex min-h-touch items-center font-medium text-accent underline-offset-4 hover:underline"
-          >
-            DEALER
-          </Link>
-        </p>
-        {/* Guests give their details at checkout. A new tab keeps what they typed there. */}
-        <p className="flex gap-4">
-          <LegalLink href="/terms">Terms</LegalLink>
-          <LegalLink href="/privacy">Privacy</LegalLink>
-        </p>
-      </div>
-    </footer>
   );
 }
 
@@ -88,6 +56,7 @@ async function StoreFrame({
       <BuyBarProvider>
         <div data-accent={store.storefront.accent} className="flex flex-1 flex-col bg-bg">
           {store.preview ? <PreviewStrip store={store} /> : <StoreBeacon slug={store.slug} />}
+          {store.demo ? <DemoStrip store={store} /> : null}
           <StoreHeader
             store={headerStore(store)}
             account={
@@ -113,7 +82,16 @@ async function StoreFrame({
           <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 pt-3 pb-8 lg:px-6 lg:pt-5 lg:pb-12">
             <OwnPhotos on={store.preview}>{children}</OwnPhotos>
           </main>
-          <StoreFooter />
+          <StoreFooter
+            store={{
+              slug: store.slug,
+              name: store.name,
+              logo: logoUrl(store.logoPath),
+              about: typeInCity(store.businessType, store.city),
+              whatsapp: store.whatsapp,
+            }}
+            year={<CopyrightYear />}
+          />
           <StoreBottomBar />
         </div>
       </BuyBarProvider>
@@ -133,7 +111,7 @@ function StoreSkeleton() {
       <div className="border-b border-border bg-surface">
         <div className="mx-auto flex w-full max-w-content items-center gap-3 px-4 py-3 lg:px-6">
           <Skeleton className="size-14 rounded-md" />
-          <div className="flex flex-1 flex-col gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
             <Skeleton className="h-6 w-56 max-w-full" />
             <Skeleton className="h-4 w-32" />
           </div>

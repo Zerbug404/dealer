@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { demoKind, demoNoFiles, isDemoFile } from "@/lib/demo";
 import { toBannerWebp, UnreadableImageError } from "@/lib/images";
 import { logFailure } from "@/lib/log-failure";
 import { clearResizedCopies, storedFileCacheSeconds } from "@/lib/photo-cache";
@@ -50,7 +51,7 @@ async function ownedBusiness(slug: unknown) {
 
 /** Deletes files, only ever from this business's own folder. */
 async function removeFile(businessId: string, ...paths: string[]) {
-  const files = paths.filter((path) => path && isBannerPath(businessId, path));
+  const files = paths.filter((path) => path && !isDemoFile(path) && isBannerPath(businessId, path));
   if (files.length === 0) return;
   try {
     const supabase = await createSupabaseServerClient();
@@ -149,6 +150,7 @@ export async function uploadStoreBannerAction(
   const found = await ownedBusiness(slug);
   if (!found) return ownerOnly;
   const { user, business } = found;
+  if (demoKind(business.slug)) return { ok: false, error: demoNoFiles };
   // Checked again under lock when the slide is recorded; this only saves the work.
   const stored = (await getStorefrontSettings(business.id, user.id)).settings.banners;
   if (stored.slides.length >= maxStoreBanners) {
@@ -227,6 +229,7 @@ export async function uploadStoreBannerPhoneAction(
   const found = await ownedBusiness(slug);
   if (!found) return ownerOnly;
   const { user, business } = found;
+  if (demoKind(business.slug)) return { ok: false, error: demoNoFiles };
   const notFound = { ok: false as const, error: "This banner was not found. Reload the page." };
   if (!bannerPathInput.safeParse(bannerPath).success) return notFound;
   const stored = (await getStorefrontSettings(business.id, user.id)).settings.banners;

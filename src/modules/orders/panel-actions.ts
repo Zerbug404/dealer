@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { whatsappUrl } from "@/lib/demo";
 import { logFailure } from "@/lib/log-failure";
 import { siteOrigin } from "@/lib/site-origin";
 import { NotFoundError } from "@/lib/tenancy";
@@ -223,7 +224,7 @@ export async function shareOrderAction(slug: unknown, orderId: unknown): Promise
           : null,
     });
     refresh(business.slug);
-    return { ok: true, url: `https://wa.me/${order.phone}?text=${encodeURIComponent(text)}` };
+    return { ok: true, url: whatsappUrl(order.phone, text) };
   } catch (error) {
     if (error instanceof OrderNotShareableError) return conflict;
     const result = failed(error, "shareOrderAction");
@@ -266,7 +267,7 @@ export async function shareNewLinkAction(slug: unknown, orderId: unknown): Promi
       link: `${origin}/o/${order.token}`,
     });
     refresh(business.slug);
-    return { ok: true, url: `https://wa.me/${order.phone}?text=${encodeURIComponent(text)}` };
+    return { ok: true, url: whatsappUrl(order.phone, text) };
   } catch (error) {
     if (error instanceof OrderNotShareableError) return conflict;
     const result = failed(error, "shareNewLinkAction");
