@@ -16,7 +16,7 @@ async function Checkout({ params }: { params: PageProps<"/w/[business]/checkout"
   const { role, business, user } = await loadSellerWorkspace(slug);
   // Checkout settings are owner work (docs/glossary.md); the page does not exist for staff.
   if (role !== "owner") notFound();
-  const { settings } = await getCheckoutSettings(business.id, user.id);
+  const { settings, saved } = await getCheckoutSettings(business.id, user.id);
 
   return (
     <Page>
@@ -28,6 +28,7 @@ async function Checkout({ params }: { params: PageProps<"/w/[business]/checkout"
         storeName={business.name}
         defaultPrefix={defaultOrderPrefix(business.name)}
         initial={settings}
+        everSaved={saved}
       />
     </Page>
   );
