@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { contactEmail, contactWhatsApp } from "@/lib/site";
+import { contactEmail } from "@/lib/site";
 import { hactionPath } from "@/ui/brand-paths";
 import { Logo } from "@/ui/logo";
 import { footer, site } from "./content";
 import { CopyrightYear } from "./copyright-year";
-import { JoinLink, WhatsAppLink } from "./join-link";
+import { JoinLink, whatsappHref } from "./join-link";
 import styles from "./site-footer.module.css";
 
 export function SiteFooter() {
   const email = contactEmail();
-  const hasWhatsApp = site.access === "pilot" && contactWhatsApp();
+  const whatsapp = whatsappHref();
   return (
     <footer className={styles.footer}>
       <div className={styles.wrap}>
@@ -39,19 +39,19 @@ export function SiteFooter() {
                 <li>
                   <Link href="/sign-in">Sign in</Link>
                 </li>
+                <li>
+                  <JoinLink short />
+                </li>
                 {email ? (
-                  <>
-                    <li>
-                      <JoinLink short />
-                    </li>
-                    <li>
-                      <a href={`mailto:${email}`}>{email}</a>
-                    </li>
-                  </>
-                ) : null}
-                {hasWhatsApp ? (
                   <li>
-                    <WhatsAppLink short />
+                    <a href={`mailto:${email}`}>{email}</a>
+                  </li>
+                ) : null}
+                {whatsapp ? (
+                  <li>
+                    <a href={whatsapp} target="_blank" rel="noopener noreferrer">
+                      WhatsApp<span className="sr-only"> (opens in a new tab)</span>
+                    </a>
                   </li>
                 ) : null}
               </ul>

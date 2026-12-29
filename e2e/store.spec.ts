@@ -88,7 +88,10 @@ test("a guest searches, filters and sorts the store's products", async ({
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
   await guest.goto(`/${slug}`);
-  await guest.getByRole("link", { name: "Products", exact: true }).click();
+  await guest
+    .getByRole("navigation", { name: "Store", exact: true })
+    .getByRole("link", { name: "Products", exact: true })
+    .click();
   await expect(guest.getByRole("heading", { name: "All products" })).toBeVisible();
   await expect(guest.getByText("Showing 1–3 of 3")).toBeVisible();
   await expect(guest.getByText("Secret item")).toHaveCount(0);

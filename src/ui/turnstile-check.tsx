@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
+import type { TurnstileAction } from "@/lib/turnstile";
 
 type Turnstile = {
   render: (
@@ -27,18 +28,21 @@ declare global {
 }
 
 /**
- * Cloudflare's check that a guest is a person (docs/specs/M4-orders.md, ticket 9).
+ * Cloudflare's check that a visitor is a person (docs/specs/M4-orders.md, ticket 9).
  * Reports each token, or null when it expires, fails or goes away; a new `round` asks
- * for a fresh token, since each one is good for a single order. A new `nudge` (the guest
- * pressed Send too early) brings the check into view with a line saying what to do.
+ * for a fresh token, since each one is good for sending once. A new `nudge` (the visitor
+ * pressed the button too early) brings the check into view with a line saying what to do.
  */
 export function TurnstileCheck({
   siteKey,
+  action,
   round,
   nudge,
   onToken,
 }: {
   siteKey: string;
+  /** The form it is on. The server refuses a token from another one. */
+  action: TurnstileAction;
   round: number;
   nudge: number;
   onToken: (token: string | null) => void;
@@ -60,7 +64,7 @@ export function TurnstileCheck({
     const turnstile = window.turnstile;
     const id = turnstile.render(box.current, {
       sitekey: siteKey,
-      action: "checkout",
+      action,
       size: "flexible",
       theme: "light",
       callback: (token) => {
@@ -84,7 +88,7 @@ export function TurnstileCheck({
       turnstile.remove(id);
       report.current(null);
     };
-  }, [loaded, siteKey]);
+  }, [loaded, siteKey, action]);
 
   useEffect(() => {
     if (round === handledRound.current) return;
@@ -101,7 +105,7 @@ export function TurnstileCheck({
   const message = failed
     ? "The security check could not load. Reload the page to try again."
     : nudge > 0 && !passed
-      ? "Wait for the security check to finish, then send."
+      ? "Wait for the security check to finish, then try again."
       : null;
 
   return (

@@ -9,6 +9,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { DemoKind } from "@/lib/demo";
 import type { BusinessType } from "./business-types";
 
 // Mirrors db/migrations/0001_tenancy_foundation.sql. The SQL file is the source of
@@ -48,6 +49,8 @@ export const businesses = pgTable("businesses", {
   status: text("status").$type<"active" | "suspended">().notNull().default("active"),
   // Whether buyers can use the store; "none" only buys (migration 0030). Changed by functions only.
   storeState: text("store_state").$type<StoreState>().notNull().default("closed"),
+  // Set for demo businesses (migration 0034): a prepared example, or one person's copy of it.
+  demo: text("demo").$type<DemoKind>(),
   storeRequestedAt: timestamp("store_requested_at", { withTimezone: true }),
   storeMessage: text("store_message"),
   nextOrderNo: bigint("next_order_no", { mode: "bigint" }).notNull().default(1n),
