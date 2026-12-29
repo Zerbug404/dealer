@@ -161,6 +161,14 @@
     html:has([data-bottom-bar]) {
       scroll-padding-bottom: calc(var(--spacing-bottom-bar) + var(--spacing-safe-bottom) + 1rem);
     }
+    /* The cart's and checkout's bar takes two rows with large text. */
+    html:has([data-action-bar]) {
+      scroll-padding-bottom: calc(var(--spacing-bottom-bar) + var(--spacing-safe-bottom) + 3.75rem);
+    }
+    /* A store's menu with the cart strip above it. */
+    html:has([data-cart-strip]) {
+      scroll-padding-bottom: calc(var(--spacing-bottom-bar) + var(--spacing-safe-bottom) + 5.25rem);
+    }
   }
   /* The same for the store bar, when focus moves up a page. */
   html:has([data-store-bar]) {

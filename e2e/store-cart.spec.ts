@@ -51,18 +51,25 @@ for (const [label, viewport] of [
     await expect(cartLink(guest, /^Cart, 1 product/)).toBeVisible();
 
     // A product with options opens its page to choose.
-    await products.getByRole("link", { name: "Choose options for Polo shirt" }).click();
+    await products.getByRole("link", { name: "Select options for Polo shirt" }).click();
     await expect(guest).toHaveURL(new RegExp(`/${slug}/products/${shirt}$`));
     await guest.getByRole("button", { name: "M", exact: true }).click();
-    await guest.getByRole("button", { name: "More Polo shirt, Size: M" }).click();
-    await expect(guest.getByText("Quantity 3")).toBeVisible();
-    await guest.getByRole("button", { name: "Add to cart" }).click();
-    await expect(guest.getByText("3 × Polo shirt, Size: M added to your cart.")).toBeVisible();
-    await expect(cartLink(guest, /^Cart, 2 products/)).toBeVisible();
-    await guest.getByRole("link", { name: "View cart" }).click();
+    // The button says how many it adds, then becomes the quantity in the cart.
+    await guest.getByRole("button", { name: "Add 2 to cart" }).click();
+    await expect(guest.getByText("2 × Polo shirt, Size: M added to your cart.")).toBeAttached();
+    const more = guest.getByRole("button", { name: "More Polo shirt, Size: M" });
+    await expect(more).toBeFocused();
+    await more.click();
+    await expect(
+      guest.getByLabel("Quantity of Polo shirt, Size: M").filter({ visible: true }),
+    ).toHaveValue("3");
+    // Rs 990 for the lamp and 3 at Rs 1,600, priced by the server.
+    await guest.getByRole("link", { name: "View cart, 2 products, Rs 5,790" }).click();
 
     const cart = guest.locator("main").filter({ visible: true });
-    await expect(cart.getByText("Rs 5,790", { exact: true })).toBeVisible();
+    // The summary's total; on phones the bar at the bottom repeats it.
+    const total = cart.getByRole("definition");
+    await expect(total).toHaveText("Rs 5,790");
     await expect(cart.getByText("Rs 4,800", { exact: true })).toBeVisible();
     await expect(cart.getByText("3 pieces × Rs 1,600")).toBeVisible();
     await expectAccessible(guest);
@@ -70,12 +77,12 @@ for (const [label, viewport] of [
     // Fewer stops at the minimum order and keeps focus there.
     const fewer = cart.getByRole("button", { name: "Fewer Polo shirt, Size: M" });
     await fewer.click();
-    await expect(cart.getByText("Rs 4,190", { exact: true })).toBeVisible();
+    await expect(total).toHaveText("Rs 4,190");
     // At the minimum (2) the button stays focusable but is marked disabled, and
     // Playwright does not click aria-disabled buttons; pressing Enter does nothing.
     await expect(fewer).toHaveAttribute("aria-disabled", "true");
     await fewer.press("Enter");
-    await expect(cart.getByText("Rs 4,190", { exact: true })).toBeVisible();
+    await expect(total).toHaveText("Rs 4,190");
     await expect(fewer).toBeFocused();
 
     // Removing a line moves focus to the next one; the cart survives a reload.
@@ -151,6 +158,9 @@ test("a full cart says so instead of claiming the item was added", async ({
   await expectAccessible(guest);
 
   await products.getByRole("link", { name: "Second lamp", exact: true }).click();
+  // Other products are in the cart, so the phone bar has the way to it beside Add.
+  const viewCart = guest.getByRole("link", { name: /^View cart, 100 products/ });
+  await expect(viewCart).toBeVisible();
   await guest.getByRole("button", { name: "Add to cart", exact: true }).click();
   // The list the buyer came from stays in the page, hidden, so only visible text counts.
   const problem = guest
@@ -159,7 +169,7 @@ test("a full cart says so instead of claiming the item was added", async ({
   await expect(problem).toBeVisible();
 
   // The cart drops the products the store does not sell, so the old message must not come back.
-  await guest.getByRole("link", { name: "View cart", exact: true }).click();
+  await viewCart.click();
   await expect(guest.getByText("99 products were removed")).toBeVisible();
   await guest.goBack();
   await expect(guest.getByRole("button", { name: "Add to cart", exact: true })).toBeVisible();

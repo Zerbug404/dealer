@@ -1,21 +1,18 @@
 "use client";
 
-import { ShoppingCart } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
-import { storePath } from "@/lib/store-path";
 import {
   chooseOption,
   findVariant,
   isOptionAvailable,
+  isValueSoldOut,
   optionValues,
   stockStatusLabels,
   type StockStatus,
 } from "@/modules/storefront/rules";
 import type { StorefrontVariant, TradeVariantPrice } from "@/modules/storefront/queries";
-import { smallestQuantity } from "@/modules/orders/rules";
 import {
   orderSizeLines,
   perUnit,
@@ -23,12 +20,11 @@ import {
   type SellingRule,
 } from "@/modules/storefront/price-lines";
 import { variantLabel } from "@/modules/catalog/rules";
+import { unitName } from "@/modules/catalog/units";
 import { Badge, type BadgeTone } from "@/ui/badge";
-import { Button } from "@/ui/button";
-import { QuantityStepper } from "../../quantity-stepper";
-import { addProblemText } from "@/modules/storefront/cart-store";
+import { useBuyBar, ViewCartButton } from "../../buy-bar";
+import { CartQuantity, useQuantityInCart } from "../../cart-quantity";
 import { OrderSizes } from "../../order-sizes";
-import { useStoreCart } from "../../store-cart";
 
 const stockTones: Record<StockStatus, BadgeTone> = {
   in_stock: "brand",
@@ -45,6 +41,8 @@ type Props = {
   variants: StorefrontVariant[];
   /** An approved buyer's prices by variant id, with their list label; null for Retail. */
   trade: { label: string; prices: Record<string, TradeVariantPrice> } | null;
+  /** The row about business pricing, under the price. */
+  pricing?: ReactNode;
 };
 
 function firstChoice(variants: StorefrontVariant[]): Record<string, string> {
@@ -60,6 +58,7 @@ export function VariantPicker({
   optionNames,
   variants,
   trade,
+  pricing,
 }: Props) {
   const [selection, setSelection] = useState(() => firstChoice(variants));
   const variant = findVariant(optionNames, variants, selection) ?? variants[0]!;
@@ -69,6 +68,26 @@ export function VariantPicker({
   const price = tradePrice?.price ?? variant.retailPrice;
   const sizes = orderSizeLines(rule, price);
   const sizesId = `order-sizes-${productId}`;
+  const label = variantLabel(optionNames, variant.options);
+  const name = label ? `${productName}, ${label}` : productName;
+  const soldOut = status === "out_of_stock";
+  const inCart = useQuantityInCart(variant.id);
+  useBuyBar(
+    // With nothing left to buy, phones keep the store's menu.
+    variants.every((item) => item.stock === "out_of_stock")
+      ? null
+      : {
+          productId,
+          variantId: variant.id,
+          name,
+          options: optionNames.map((option) => variant.options[option]).join(", "),
+          price,
+          unit: unitName(rule.unit),
+          minOrderQty: rule.minOrderQty,
+          packSize: rule.packSize,
+          soldOut,
+        },
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -100,6 +119,7 @@ export function VariantPicker({
           />
         ) : null}
       </div>
+      {pricing}
       {optionNames.map((option, index) => (
         <fieldset key={option} className="flex flex-col gap-2">
           <legend className="mb-2 text-body text-text-secondary">
@@ -109,6 +129,8 @@ export function VariantPicker({
             {values[index]!.map((value) => {
               const chosen = selection[option] === value;
               const available = isOptionAvailable(optionNames, variants, selection, option, value);
+              const none =
+                available && isValueSoldOut(optionNames, variants, selection, option, value);
               return (
                 <button
                   key={value}
@@ -119,131 +141,51 @@ export function VariantPicker({
                     setSelection(chooseOption(optionNames, variants, selection, option, value))
                   }
                   className={cn(
-                    "min-h-touch min-w-touch rounded-md border px-4 text-body-lg font-medium sm:text-body",
+                    "min-h-touch min-w-touch rounded-md border px-4 py-1 text-body-lg font-medium sm:text-body",
                     chosen
                       ? "border-accent bg-accent-tint text-accent-strong"
-                      : "border-border-strong bg-surface text-text hover:border-accent",
+                      : none
+                        ? "border-border bg-muted text-text-secondary hover:border-accent"
+                        : "border-border-strong bg-surface text-text hover:border-accent",
                     "disabled:border-dashed disabled:border-border disabled:text-text-secondary disabled:line-through disabled:hover:border-border",
                   )}
                 >
                   {value}
+                  {none ? <span className="block text-caption font-normal">Sold out</span> : null}
                 </button>
               );
             })}
           </div>
         </fieldset>
       ))}
-      {status !== "out_of_stock" ? (
-        <AddToCart
-          key={variant.id}
-          price={price}
-          describedBy={sizes.length > 0 ? sizesId : undefined}
-          productId={productId}
-          variantId={variant.id}
-          name={
-            variantLabel(optionNames, variant.options)
-              ? `${productName}, ${variantLabel(optionNames, variant.options)}`
-              : productName
-          }
-          rule={rule}
-        />
-      ) : null}
+      {soldOut ? null : (
+        <div className={cn("flex flex-col gap-3", inCart > 0 ? null : "max-lg:hidden")}>
+          {/* Phones and tablets have the same in the bar at the bottom of the screen. */}
+          <div className="hidden flex-wrap items-center gap-3 lg:flex">
+            <CartQuantity
+              key={variant.id}
+              id={`quantity-${productId}`}
+              productId={productId}
+              variantId={variant.id}
+              name={name}
+              rule={rule}
+              size="page"
+              describedBy={sizes.length > 0 ? sizesId : undefined}
+              className="w-44"
+            />
+            {inCart > 0 ? <ViewCartButton variant="secondary" className="min-w-44" /> : null}
+          </div>
+          {/* Under the buttons, so nothing moves away from the pointer after adding. */}
+          {inCart > 0 ? (
+            <p className="text-body-lg font-medium text-text tabular-nums sm:text-body">
+              {quantityTotal(rule, inCart, price)}
+            </p>
+          ) : null}
+        </div>
+      )}
       <p className="text-small text-text-secondary">
         SKU <span className="font-mono text-text">{variant.sku}</span>
       </p>
-    </div>
-  );
-}
-
-/** Quantity in steps of the pack size, and the page's one primary action. */
-function AddToCart({
-  productId,
-  variantId,
-  name,
-  rule,
-  price,
-  describedBy,
-}: {
-  productId: string;
-  variantId: string;
-  name: string;
-  rule: SellingRule;
-  /** What this buyer pays for one unit, in cents. */
-  price: number;
-  /** The pack and minimum lines, which explain the quantity's steps. */
-  describedBy?: string;
-}) {
-  const { add, slug } = useStoreCart();
-  const [quantity, setQuantity] = useState(() => smallestQuantity(rule));
-  // How many times this variant was added here, so a repeat is announced again.
-  const [adds, setAdds] = useState({ count: 0, text: "" });
-  // Counts the failed tries, so the same problem is announced again.
-  const [problem, setProblem] = useState({ count: 0, text: "" });
-  // Next keeps a page the buyer left; clear the line, since the cart may change meanwhile.
-  useEffect(() => () => setProblem({ count: 0, text: "" }), []);
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2">
-        <p aria-hidden className="text-small text-text-secondary">
-          Quantity
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <QuantityStepper
-            id={`quantity-${productId}`}
-            describedBy={describedBy}
-            name={name}
-            quantity={quantity}
-            rule={rule}
-            onChange={setQuantity}
-            className="w-full justify-between sm:w-auto"
-          />
-          <Button
-            size="lg"
-            onClick={() => {
-              const result = add(productId, variantId, quantity);
-              if (result !== "added") {
-                setProblem((previous) => ({
-                  count: previous.count + 1,
-                  text: addProblemText[result],
-                }));
-                setAdds({ count: 0, text: "" });
-                return;
-              }
-              setProblem({ count: 0, text: "" });
-              setAdds((previous) => {
-                const count = previous.count + 1;
-                const times = count > 1 ? ` (${count} times)` : "";
-                return {
-                  count,
-                  text: `${quantity.toLocaleString("en-US")} × ${name} added to your cart${times}.`,
-                };
-              });
-            }}
-          >
-            <ShoppingCart aria-hidden strokeWidth={1.5} />
-            Add to cart
-          </Button>
-        </div>
-      </div>
-      <p className="text-body-lg font-medium text-text tabular-nums sm:text-body">
-        {quantityTotal(rule, quantity, price)}
-      </p>
-      <div className="flex flex-wrap items-center gap-x-2 text-body text-text">
-        <div>
-          <p role="status">{adds.text}</p>
-          <p role="alert" className="text-danger">
-            {problem.text ? <span key={problem.count}>{problem.text}</span> : null}
-          </p>
-        </div>
-        {adds.count > 0 || problem.text ? (
-          <Link
-            href={storePath(slug, "/cart")}
-            className="inline-flex min-h-touch items-center font-medium text-accent underline-offset-4 hover:underline"
-          >
-            View cart
-          </Link>
-        ) : null}
-      </div>
     </div>
   );
 }

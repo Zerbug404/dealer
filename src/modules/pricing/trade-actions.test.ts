@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addMember, admin, createBusiness, createUser } from "@/test/tenancy";
+import { setAskForPricing } from "@/modules/accounts/businesses";
 import { buyingAsCookie } from "./buying-as";
 import { chooseBuyerAction, chooseBuyingAsAction, requestTradeAccessAction } from "./trade-actions";
 import { myTradeAccess } from "./trade-access";
@@ -90,7 +91,7 @@ describe("requestTradeAccessAction", () => {
       {},
       form({ store: store.slug, buyer: buyer.businessId }),
     );
-    expect(state.error).toBe("This business cannot ask this store for trade prices.");
+    expect(state.error).toBe("This business cannot ask this store for business pricing.");
     expect(later.jobs).toBe(0);
     expect(session.cookies.has(buyingAsCookie)).toBe(false);
     const [row] = await admin().execute(
@@ -106,7 +107,7 @@ describe("requestTradeAccessAction", () => {
       {},
       form({ store: store.slug, buyer: store.businessId }),
     );
-    expect(state.error).toBe("This business cannot ask this store for trade prices.");
+    expect(state.error).toBe("This business cannot ask this store for business pricing.");
     expect(session.cookies.has(buyingAsCookie)).toBe(false);
     const [row] = await admin().execute(
       sql`select count(*)::int as n from trade_access where business_id = ${store.businessId}`,
@@ -125,7 +126,26 @@ describe("requestTradeAccessAction", () => {
       {},
       form({ store: store.slug, buyer: buyer.businessId }),
     );
-    expect(state.error).toBe("This business cannot ask this store for trade prices.");
+    expect(state.error).toBe("This business cannot ask this store for business pricing.");
+  });
+
+  it("refuses a new request while the owner has requests turned off, and only there", async () => {
+    const store = await createBusiness();
+    const elsewhere = await createBusiness();
+    const buyer = await createBusiness();
+    await setAskForPricing(store.businessId, store.userId, false);
+    session.userId = buyer.userId;
+    const request = (slug: string) =>
+      requestTradeAccessAction({}, form({ store: slug, buyer: buyer.businessId, message: "Hi" }));
+    expect(await request(store.slug)).toEqual({
+      error: "This store is not taking requests for business pricing now.",
+      message: "Hi",
+    });
+    expect(await myTradeAccess(buyer.userId, store.slug, buyer.businessId)).toBeNull();
+    expect(later.jobs).toBe(0);
+    expect(await request(elsewhere.slug)).toEqual({});
+    await setAskForPricing(store.businessId, store.userId, true);
+    expect(await request(store.slug)).toEqual({});
   });
 
   it("says when to ask again after a recent decline", async () => {
