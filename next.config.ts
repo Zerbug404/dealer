@@ -12,6 +12,8 @@ const bannerPattern = supabaseUrl
   ? [new URL("/storage/v1/object/public/store-banners/**", supabaseUrl)]
   : [];
 
+const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -53,12 +55,20 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
+      // Private pages, also when the answer is only an empty frame on its way to sign-in.
+      ...["/w/:path*", "/admin/:path*", "/account/:path*", "/invite/:path*"].map((source) => ({
+        source,
+        headers: noindex,
+      })),
+      // The plain sign-in page may be listed, never one that says where the person was going.
+      ...["next", "error"].map((key) => ({
+        source: "/sign-in",
+        has: [{ type: "query" as const, key }],
+        headers: noindex,
+      })),
       {
         source: "/o/:token*",
-        headers: [
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-          { key: "Referrer-Policy", value: "same-origin" },
-        ],
+        headers: [...noindex, { key: "Referrer-Policy", value: "same-origin" }],
       },
     ];
   },

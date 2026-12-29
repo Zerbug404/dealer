@@ -65,8 +65,9 @@ describe("website content", () => {
     const facts = JSON.stringify(structuredData());
     expect(facts).toContain("B2B commerce platform");
     expect(facts).not.toMatch(/legalName|address|aggregateRating|offers|marketplace|HACTION/i);
+    expect(facts).toContain('"alternateName":["Dealer.lk","dealer.lk"]');
     expect(site.seo.description.length).toBeLessThanOrEqual(160);
-    expect(site.seo.title).toMatch(/^Dealer /);
+    expect(site.seo.title).toMatch(/^Dealer: /);
     expect(site.seo.title.length).toBeLessThanOrEqual(60);
   });
 });

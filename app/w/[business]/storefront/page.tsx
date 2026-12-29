@@ -16,7 +16,7 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
   const { role, business, user } = await loadSellerWorkspace(slug);
   // Storefront settings are owner work (docs/glossary.md); the page does not exist for staff.
   if (role !== "owner") notFound();
-  const { settings } = await getStorefrontSettings(business.id, user.id);
+  const { settings, saved } = await getStorefrontSettings(business.id, user.id);
 
   return (
     <Page>
@@ -30,7 +30,7 @@ async function Storefront({ params }: { params: PageProps<"/w/[business]/storefr
         </Link>
         .
       </StorefrontHeader>
-      <StorefrontForm slug={business.slug} initial={settings} />
+      <StorefrontForm slug={business.slug} initial={settings} everSaved={saved} />
     </Page>
   );
 }

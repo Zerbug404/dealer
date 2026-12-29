@@ -26,6 +26,7 @@ import { StatCard } from "@/ui/stat-card";
 import { UserMenu } from "@/ui/user-menu";
 import { CityField } from "../../w/city-field";
 import { OverlayDemo } from "./overlay-demo";
+import { SaveFormDemo } from "./save-form-demo";
 import { SwitchDemo } from "./switch-demo";
 
 export const metadata: Metadata = { title: "Component catalogue", robots: { index: false } };
@@ -332,6 +333,10 @@ export default function ComponentCatalogue() {
 
       <Section title="Dialog, side panel, toast and menu">
         <OverlayDemo />
+      </Section>
+
+      <Section title="Form with a save bar">
+        <SaveFormDemo />
       </Section>
 
       <Section title="Empty state">

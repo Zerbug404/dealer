@@ -139,7 +139,8 @@ export default function PrivacyPage() {
           <li>
             Resend, for emails to a store&apos;s team about new orders, which include the
             customer&apos;s name and the order total, and to its owners about trade price requests,
-            which include the business&apos;s name. It also sends emails about opening a store;
+            which include the business&apos;s name. It also sends emails about opening a store, and
+            invitations to our demo;
           </li>
           <li>
             Sentry, for reports when something breaks. We remove personal details from them before

@@ -50,6 +50,8 @@ type Props = {
   slug: string;
   banners: StoreBanners;
   onChange: (banners: StoreBanners) => void;
+  /** What the store has after a picture was added or removed, which saves at once. */
+  onStored: (banners: StoreBanners) => void;
   /** Show every link problem, after a save was refused for one. */
   showErrors?: boolean;
 };
@@ -59,7 +61,7 @@ type Props = {
  * them off keeps the slides. Adding and removing a picture saves at once; order,
  * descriptions and on/off save with the rest of the page.
  */
-export function BannersCard({ slug, banners, onChange, showErrors = false }: Props) {
+export function BannersCard({ slug, banners, onChange, onStored, showErrors = false }: Props) {
   const [message, setMessage] = useState<{ kind: "error" | "status"; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [moved, setMoved] = useState("");
@@ -125,6 +127,7 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
         (slide) => !slides.some((kept) => kept.path === slide.path),
       );
       onChange({ ...banners, slides: [...slides, ...added] });
+      onStored(result.banners);
       setMessage({
         kind: "status",
         text: "Banner added. Describe it, then save the storefront.",
@@ -149,6 +152,7 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
       const index = slides.findIndex((slide) => slide.path === path);
       const left = slides.filter((slide) => slide.path !== path);
       onChange({ ...banners, slides: left });
+      onStored(result.banners);
       setMessage({ kind: "status", text: "Banner removed." });
       const next = left[Math.min(index, left.length - 1)];
       focusLater(() => (next ? altInputs.current.get(next.path) : input.current));
@@ -180,6 +184,7 @@ export function BannersCard({ slug, banners, onChange, showErrors = false }: Pro
 
   /** Keeps unsaved descriptions, links and order; takes phone pictures from the server. */
   function takePhones(saved: StoreBanners) {
+    onStored(saved);
     onChange({
       ...banners,
       slides: slides.map((slide) => ({

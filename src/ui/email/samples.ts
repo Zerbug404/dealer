@@ -1,5 +1,5 @@
-// Example emails for the development preview (/dev/emails) and the tests. Only `new-order` and
-// `trade-request` match emails DEALER sends today; the others show what the blocks are for, and each
+// Example emails for the development preview (/dev/emails) and the tests. Only `new-order`,
+// `trade-request` and `demo-invitation` match emails DEALER sends today; the others show what the blocks are for, and each
 // real one is written in its own module when its feature is built (docs/email.md).
 import type { EmailContent } from "./layout";
 
@@ -47,6 +47,33 @@ export const samples = {
     ],
     reason:
       "You got this email because you are an owner of UniTech Imports on DEALER. You can turn these emails off in Settings.",
+  },
+  "demo-invitation": {
+    subject: "Your private DEALER demo is ready",
+    preview: "Try made-up stores as a seller and as a buyer, until 12 Jan 2027.",
+    heading: "Your private demo is ready",
+    blocks: [
+      {
+        type: "text",
+        text: "DEALER invited you to try its demo businesses. Run a store as the seller, then order from it as a retail or trade buyer. You work in your own copy, and nothing you do there reaches a real business.",
+      },
+      {
+        type: "summary",
+        rows: [
+          { label: "Google account", value: "nimal@example.com" },
+          { label: "Time left", value: "14 days" },
+          { label: "Access ends", value: "12 Jan 2027" },
+        ],
+      },
+      { type: "button", label: "Explore your private demo", href: "https://www.dealer.lk/demo" },
+      {
+        type: "section",
+        title: "How to sign in",
+        text: "Open the link and choose Sign in with Google. Use nimal@example.com: the demos open only for this account. Then pick a business and open its dashboard or its storefront.",
+      },
+    ],
+    reason: "You got this email because DEALER gave this address access to its demo.",
+    security: "If you did not expect this, ignore this email. Nothing happens unless you sign in.",
   },
   "verification-code": {
     subject: "Your DEALER code",

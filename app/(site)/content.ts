@@ -16,11 +16,11 @@ export const site = {
   access: "pilot" as "pilot" | "open",
   motion: { opening: true, heroPlaysOnce: true },
   seo: {
-    title: "Dealer — B2B Commerce Platform",
+    title: "Dealer: B2B Commerce Platform for Importers & Wholesalers",
     /** Link previews show the headline; the picture and the description say the rest. */
     shareTitle: "A better way to deal.",
     description:
-      "The B2B commerce platform connecting importers, manufacturers, wholesalers, distributors and retailers. Products, prices, orders and bills in one account.",
+      "The B2B commerce platform for importers, wholesalers and distributors in Sri Lanka and beyond. Your store, business prices, orders and bills in one account.",
   },
   sections: [
     { id: "sell", on: true },

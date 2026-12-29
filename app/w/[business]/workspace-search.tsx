@@ -14,6 +14,7 @@ import { Button } from "@/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/ui/dialog";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
+import { mayLeavePage } from "@/ui/unsaved-guard";
 
 const typingPauseMs = 200;
 
@@ -128,7 +129,7 @@ function SearchPanel({
   function choose(result: SearchResult | undefined) {
     if (!result) return;
     onDone();
-    router.push(result.href);
+    if (mayLeavePage(result.href)) router.push(result.href);
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
