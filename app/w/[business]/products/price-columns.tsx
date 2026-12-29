@@ -137,13 +137,15 @@ export function PriceColumnsMenu() {
 
 function rangeText(range: PriceRange | undefined): ReactNode {
   if (!range) return "No price";
-  if (range.min === range.max) return formatMoney(range.min);
+  if (range.min === range.max) {
+    return <span className="whitespace-nowrap">{formatMoney(range.min)}</span>;
+  }
   // Each amount stays whole; a range may wrap between them in narrow columns.
   return (
-    <>
+    <span className="whitespace-normal">
       <span className="whitespace-nowrap">{formatMoney(range.min)} –</span>{" "}
       <span className="whitespace-nowrap">{formatMoney(range.max)}</span>
-    </>
+    </span>
   );
 }
 

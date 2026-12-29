@@ -144,7 +144,7 @@ async function StoreProduct({ params }: { params: Params }) {
             rel="noopener noreferrer"
             className={buttonClasses({ variant: "secondary", className: "sm:self-start" })}
           >
-            <WhatsAppMark className="text-accent" />
+            <WhatsAppMark className="text-brand-600" />
             Share on WhatsApp
           </a>
           {product.description ? (
