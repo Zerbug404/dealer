@@ -125,6 +125,11 @@ function Rows({ rows, canChange }: { rows: BetaRegistration[]; canChange: boolea
                 <span className="block truncate text-small text-text-secondary">
                   <bdi>{row.businessName}</bdi>
                 </span>
+                {row.email ? (
+                  <span className="block text-small wrap-anywhere text-text-secondary">
+                    {row.email}
+                  </span>
+                ) : null}
               </Td>
               <Td>
                 <Chat row={row} />
@@ -161,6 +166,9 @@ function Rows({ rows, canChange }: { rows: BetaRegistration[]; canChange: boolea
               <span className="text-small wrap-anywhere text-text-secondary">
                 <bdi>{row.businessName}</bdi>
               </span>
+              {row.email ? (
+                <span className="text-small wrap-anywhere text-text-secondary">{row.email}</span>
+              ) : null}
               <span className="text-small wrap-anywhere text-text-secondary">
                 {[row.city, betaWantsLabels[row.wants], kind(row)].filter(Boolean).join(" · ")}
               </span>
@@ -202,7 +210,7 @@ function Filters({ query, cities }: { query: BetaListQuery; cities: string[] }) 
       hidden={query.tab === "all" ? undefined : { status: query.tab }}
       defaultValue={query.search}
       maxLength={100}
-      placeholder="Name, business, number or city"
+      placeholder="Name, business, email, number or city"
       clearHref={hasBetaFilters(query) ? cleared : null}
     >
       <Select name="city" aria-label="City" defaultValue={query.city} className="sm:w-44">

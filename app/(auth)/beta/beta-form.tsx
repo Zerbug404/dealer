@@ -124,6 +124,21 @@ export function BetaForm({ text, whatsapp, email, siteKey }: BetaFormProps) {
             defaultValue={values?.person}
           />
         </Field>
+        <Field
+          id="email"
+          label="Google email"
+          hint="Use the Google email address you will sign in to DEALER with."
+          error={errors.email}
+        >
+          <Input
+            name="email"
+            type="email"
+            autoComplete="email"
+            maxLength={254}
+            required
+            defaultValue={values?.email}
+          />
+        </Field>
         <Field id="name" label="Business name" error={errors.name}>
           <Input
             name="name"

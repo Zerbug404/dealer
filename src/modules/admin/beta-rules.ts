@@ -53,6 +53,14 @@ export const betaRegistrationInput = z.object({
     .min(1, "Enter your name.")
     .max(80, "Use 80 characters or fewer.")
     .refine(visible, hiddenMessage),
+  /** The Google account they will sign in with. Only typed, so nothing trusts that it is theirs. */
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, "Enter your Google email.")
+    .max(254, "Use 254 characters or fewer.")
+    .pipe(z.email("Enter an email address like name@gmail.com.")),
   ...buyingBusinessInput.shape,
   wants: z.enum(betaWants, "Choose what you want to do."),
   businessType: z
@@ -61,6 +69,7 @@ export const betaRegistrationInput = z.object({
 });
 export const betaFields = [
   "person",
+  "email",
   "name",
   "whatsapp",
   "city",

@@ -38,6 +38,7 @@ const form = (change: Record<string, string> = {}) => {
   const data = new FormData();
   const fields = {
     person: "Nimal Perera",
+    email: "nimal@example.com",
     name: "Example Traders",
     whatsapp: number(),
     city: "Kandy",
@@ -53,8 +54,14 @@ const register = async (change?: Record<string, string>) =>
   (await actions()).registerForBetaAction(form(change));
 const saved = async (whatsapp: string) =>
   (
-    await admin().execute<{ id: string; name: string; status: string; times_sent: number }>(
-      sql`select id, name, status, times_sent from beta_registrations where whatsapp = ${whatsapp}`,
+    await admin().execute<{
+      id: string;
+      name: string;
+      email: string | null;
+      status: string;
+      times_sent: number;
+    }>(
+      sql`select id, name, email, status, times_sent from beta_registrations where whatsapp = ${whatsapp}`,
     )
   )[0];
 const query = (params = {}) => parseBetaListQuery(params);
@@ -85,8 +92,14 @@ describe("registering", () => {
     // A name of its own: other test files add people at the same time.
     const person = `Nimal ${randomUUID()}`;
     const whatsapp = number();
-    expect(await register({ whatsapp, person })).toEqual({ registered: true });
-    expect(await saved(whatsapp)).toMatchObject({ name: person, status: "new" });
+    expect(await register({ whatsapp, person, email: " Nimal@Example.com" })).toEqual({
+      registered: true,
+    });
+    expect(await saved(whatsapp)).toMatchObject({
+      name: person,
+      email: "nimal@example.com",
+      status: "new",
+    });
     const [made] = await admin().execute(sql`
       select (select count(*)::int from auth.users u where u::text like ${`%${person}%`}) as accounts,
         (select count(*)::int from users u where u::text like ${`%${person}%`}) as people,
@@ -100,6 +113,18 @@ describe("registering", () => {
     const first = await register({ whatsapp });
     expect(await register({ whatsapp, person: "Someone Else" })).toEqual(first);
     expect(await saved(whatsapp)).toMatchObject({ name: "Nimal Perera", times_sent: 2 });
+  });
+
+  it("keeps registrations without an email, and never adds one sent later", async () => {
+    // As the version before 0035 sends it, while that version is still live.
+    const whatsapp = number();
+    const old = sql`select app.register_for_beta('Old', 'Old Shop', ${whatsapp}, 'Kandy', 'sell', null) as outcome`;
+    expect([...(await asGuest((tx) => tx.execute(old)))]).toEqual([{ outcome: "registered" }]);
+    // Anyone can type any number: their email must not land in someone else's registration.
+    expect(await register({ whatsapp, email: "other@example.com" })).toEqual({ registered: true });
+    expect(await saved(whatsapp)).toMatchObject({ name: "Old", email: null, times_sent: 2 });
+    const { rows } = await listBetaRegistrations(staff, query());
+    expect(rows).toMatchObject([{ name: "Old", email: null }]);
   });
 
   it("saves nothing for wrong details or without the check for people", async () => {
@@ -138,6 +163,18 @@ describe("registering", () => {
       ),
       /beta_registrations_whatsapp_check/,
     );
+    for (const [email, problem] of [
+      ["nimal", /beta_registrations_email_check/],
+      [null, /email is required/],
+    ] as const)
+      await expectDatabaseError(
+        asGuest((tx) =>
+          tx.execute(
+            sql`select app.register_for_beta('A', 'B', ${number()}, 'Kandy', 'sell', null, ${email})`,
+          ),
+        ),
+        problem,
+      );
   });
 });
 
@@ -243,7 +280,13 @@ describe("the admin's list", () => {
 
   it("searches, filters and counts", async () => {
     await register({ person: "Asha", whatsapp: "077 123 4567", businessType: "importer" });
-    await register({ person: "Banu", name: "Banu Stores", city: "Jaffna", wants: "buy" });
+    await register({
+      person: "Banu",
+      email: "stores@example.com",
+      name: "Banu Stores",
+      city: "Jaffna",
+      wants: "buy",
+    });
     await register({ person: "Chen", city: "kandy", wants: "both" });
     await admin().execute(
       sql`update beta_registrations set created_at = '2026-12-01T18:30:00Z' where name = 'Banu'`,
@@ -251,6 +294,7 @@ describe("the admin's list", () => {
     expect(await names({})).toEqual(["Asha", "Banu", "Chen"]);
     expect(await names({ q: "077 1234" })).toEqual(["Asha"]);
     expect(await names({ q: "banu st" })).toEqual(["Banu"]);
+    expect(await names({ q: "Stores@Example" })).toEqual(["Banu"]);
     expect(await names({ q: "%" })).toEqual([]);
     expect(await names({ city: "Kandy" })).toEqual(["Asha", "Chen"]);
     expect(await names({ type: "importer" })).toEqual(["Asha"]);
@@ -285,7 +329,17 @@ describe("the admin's list", () => {
     expect(await act.exportBetaRegistrationsAction({ status: "contacted" })).toMatchObject({
       ok: true,
       rows: [
-        [expect.any(String), "Contacted", "Nimal Perera", "=1+1", whatsapp, "Kandy", "Sell", ""],
+        [
+          expect.any(String),
+          "Contacted",
+          "Nimal Perera",
+          "=1+1",
+          whatsapp,
+          "nimal@example.com",
+          "Kandy",
+          "Sell",
+          "",
+        ],
       ],
     });
     expect(await act.removeBetaRegistrationAction({ id })).toEqual({ ok: true, changed: true });

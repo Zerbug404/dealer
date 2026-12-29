@@ -51,12 +51,12 @@ export async function registerForBetaAction(formData: FormData): Promise<BetaFor
   if (check !== "passed") {
     return { formError: "The security check did not finish. Try again.", values };
   }
-  const { person, name, whatsapp, city, wants, businessType } = parsed.data;
+  const { person, email, name, whatsapp, city, wants, businessType } = parsed.data;
   try {
     const outcome = await withGuest(async ({ tx }) => {
       const [row] = await tx.execute<{ outcome: "registered" | "closed" | "limited" }>(
         sql`select app.register_for_beta(${person}, ${name}, ${whatsapp}, ${city}, ${wants},
-          ${businessType}) as outcome`,
+          ${businessType}, ${email}) as outcome`,
       );
       return row?.outcome;
     });
@@ -161,6 +161,7 @@ const headers = [
   "Name",
   "Business",
   "WhatsApp",
+  "Google email",
   "City",
   "Wants to",
   "Business type",
@@ -185,6 +186,7 @@ export async function exportBetaRegistrationsAction(
       row.name,
       row.businessName,
       row.whatsapp,
+      row.email ?? "",
       row.city,
       betaWantsLabels[row.wants],
       row.businessType ? businessTypeLabels[row.businessType] : "",

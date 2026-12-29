@@ -19,6 +19,7 @@ async function send(page: Page) {
 
 async function fill(page: Page, person: string, phone: string) {
   await page.getByLabel("Full name").fill(person);
+  await page.getByLabel("Google email").fill("nimal@example.com");
   await page.getByLabel("Business name").fill("Example Traders");
   await page.getByLabel("WhatsApp number").fill(phone);
   await chooseCity(page, "Kandy");
@@ -90,6 +91,7 @@ for (const width of sizes) {
     await expect(main.getByText("Showing 1–1 of 1 registration")).toBeVisible();
     await expect(main.getByText(person).filter({ visible: true })).toBeVisible();
     await expect(main.getByText(/Sent again/).filter({ visible: true })).toBeVisible();
+    await expect(main.getByText("nimal@example.com").filter({ visible: true })).toBeVisible();
     await expect(main.getByText("Someone Else")).toHaveCount(0);
     await expectAccessible(adminPage);
 
