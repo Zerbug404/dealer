@@ -65,7 +65,7 @@ function RequestRow({
     <li className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="text-body-lg font-semibold break-words text-text">{request.buyerName}</h3>
+          <h2 className="text-body-lg font-semibold break-words text-text">{request.buyerName}</h2>
           <p className="text-small text-text-secondary tabular-nums">{request.requestedAt}</p>
         </div>
         {request.buyerDetails ? (

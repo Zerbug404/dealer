@@ -316,9 +316,11 @@ function OrderTable({
               <span className="flex min-w-0 flex-col gap-1">
                 <Customer row={row} />
                 <span className="flex flex-wrap gap-x-1 text-small text-text-secondary">
-                  <span className="font-mono">{row.number}</span>
+                  <span>
+                    <span className="font-mono">{row.number}</span> ·
+                  </span>
                   <span className="whitespace-nowrap">
-                    · {formatDateTime(row.submittedAt, timeZone)}
+                    {formatDateTime(row.submittedAt, timeZone)}
                   </span>
                 </span>
               </span>

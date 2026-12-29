@@ -23,12 +23,12 @@ export function TableHead({ children }: { children: ReactNode }) {
 }
 
 type CellProps = {
-  /** Numbers and money: right-aligned, in tabular figures. */
+  /** Numbers and money: right-aligned, in tabular figures, "Rs" never apart from its number. */
   numeric?: boolean;
 };
 
 const cellClasses = (numeric?: boolean) =>
-  cn("px-3 first:pl-5 last:pr-5", numeric && "text-right tabular-nums");
+  cn("px-3 first:pl-5 last:pr-5", numeric && "text-right whitespace-nowrap tabular-nums");
 
 export function Th({ numeric, className, ...props }: ComponentProps<"th"> & CellProps) {
   return (

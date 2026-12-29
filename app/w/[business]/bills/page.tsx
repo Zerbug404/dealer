@@ -124,8 +124,10 @@ function BillTable({
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="truncate text-body text-text">{row.customerName}</span>
                 <span className="flex flex-wrap gap-x-1 text-small text-text-secondary">
-                  <span className="font-mono">{row.number}</span>
-                  <span className="whitespace-nowrap">· {formatDate(row.issuedAt, timeZone)}</span>
+                  <span>
+                    <span className="font-mono">{row.number}</span> ·
+                  </span>
+                  <span className="whitespace-nowrap">{formatDate(row.issuedAt, timeZone)}</span>
                 </span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">

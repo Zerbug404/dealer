@@ -110,6 +110,7 @@ async function Demos() {
   if (!until) {
     return (
       <Card>
+        <h1 className="sr-only">Demo businesses</h1>
         <EmptyState
           icon={Store}
           title="You have no demo access"
