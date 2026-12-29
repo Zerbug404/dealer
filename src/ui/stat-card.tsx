@@ -79,7 +79,13 @@ export function StatCard({
         >
           {label}
         </span>
-        <span className="text-value font-semibold whitespace-nowrap text-text tabular-nums">
+        {/* Ten million rupees with cents is wider than a card at 1,280 px. */}
+        <span
+          className={cn(
+            "font-semibold whitespace-nowrap text-text tabular-nums",
+            value.length > 15 ? "text-title-sm" : "text-value",
+          )}
+        >
           {value}
         </span>
         {change ? <Change percent={change.percent} against={change.against} /> : null}

@@ -67,7 +67,8 @@ function BillTable({
       <Table caption="Bills">
         <TableHead>
           <Th>Bill</Th>
-          <Th>Order</Th>
+          {/* The bill itself links to its order, so small screens leave this column out. */}
+          <Th className="hidden xl:table-cell">Order</Th>
           <Th>Customer</Th>
           <Th>Issued</Th>
           <Th numeric>Total</Th>
@@ -81,16 +82,16 @@ function BillTable({
                 <Link
                   href={`${base}/${row.id}`}
                   aria-label={`Open bill ${row.number}`}
-                  className="font-mono font-medium text-accent underline-offset-4 hover:underline"
+                  className="font-mono font-medium whitespace-nowrap text-accent underline-offset-4 hover:underline"
                 >
                   {row.number}
                 </Link>
               </Td>
-              <Td>
+              <Td className="hidden xl:table-cell">
                 <Link
                   href={`${ordersBase}?order=${row.orderId}`}
                   aria-label={`Open order ${row.orderNumber}`}
-                  className="font-mono text-text-secondary underline-offset-4 hover:underline"
+                  className="font-mono whitespace-nowrap text-text-secondary underline-offset-4 hover:underline"
                 >
                   {row.orderNumber}
                 </Link>

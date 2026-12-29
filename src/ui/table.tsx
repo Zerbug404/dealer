@@ -28,7 +28,11 @@ type CellProps = {
 };
 
 const cellClasses = (numeric?: boolean) =>
-  cn("px-3 first:pl-5 last:pr-5", numeric && "text-right whitespace-nowrap tabular-nums");
+  cn(
+    // Closer together from 1,024 to 1,280 px, where the sidebar leaves the least room.
+    "px-2 first:pl-5 last:pr-5 xl:px-3 xl:first:pl-5 xl:last:pr-5",
+    numeric && "text-right whitespace-nowrap tabular-nums",
+  );
 
 export function Th({ numeric, className, ...props }: ComponentProps<"th"> & CellProps) {
   return (

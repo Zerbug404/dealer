@@ -7,13 +7,17 @@ import { createUser, signIn } from "./support/supabase";
 
 test.beforeAll(loadDemoStores);
 
-/** Pixels the page is wider than the screen, and amounts that take more than one line. */
+/** Pixels the page is wider than the screen, tables cut off, and amounts on two lines. */
 const measure = (page: Page) =>
   page.evaluate(() => ({
     tooWide: Math.max(
       0,
       document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
+    // A card hides what sticks out of it, so its last columns would silently disappear.
+    cutTables: [...document.querySelectorAll("main table")]
+      .filter((table) => table.checkVisibility())
+      .filter((table) => table.scrollWidth > table.parentElement!.clientWidth + 1).length,
     split: [...document.querySelectorAll("main *")]
       .filter((element) => {
         if (element.children.length > 0 || !element.checkVisibility()) return false;
@@ -39,6 +43,7 @@ test("long names and amounts fit every screen", async ({ page, context, baseURL 
     ["", "Top selling products"],
     ["/orders?status=all", "Orders"],
     ["/bills", "Bills"],
+    ["/customers", "Customers"],
     ["/products", "Products"],
   ] as const) {
     await page.goto(`${base}${path}`);
@@ -47,7 +52,7 @@ test("long names and amounts fit every screen", async ({ page, context, baseURL 
       await page.setViewportSize({ width, height: 800 });
       await expect
         .poll(() => measure(page), { message: `${path || "overview"} at ${width} px` })
-        .toEqual({ tooWide: 0, split: [] });
+        .toEqual({ tooWide: 0, cutTables: 0, split: [] });
     }
   }
 });

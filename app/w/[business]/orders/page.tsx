@@ -287,12 +287,12 @@ function OrderTable({
                   href={open(row.id)}
                   scroll={false}
                   aria-label={`Open order ${row.number}`}
-                  className="inline-flex min-h-touch items-center font-mono font-medium text-accent underline-offset-4 hover:underline sm:min-h-0"
+                  className="inline-flex min-h-touch items-center font-mono font-medium whitespace-nowrap text-accent underline-offset-4 hover:underline sm:min-h-0"
                 >
                   {row.number}
                 </Link>
               </Td>
-              <Td className="max-w-xs">
+              <Td className="max-w-40 xl:max-w-xs">
                 <Customer row={row} />
               </Td>
               <Td className="whitespace-nowrap text-text-secondary">
