@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AskOnWhatsApp } from "../(auth)/beta/ask-on-whatsapp";
 import { buy, footer, join, sample, site, trades } from "./content";
 import { orderLines, purchases, total } from "./home/samples";
 import { JoinLink, whatsappHref } from "./join-link";
@@ -24,6 +25,13 @@ describe("website content", () => {
     expect(whatsappHref()).toBe(
       `https://wa.me/94000000000?text=${encodeURIComponent(join.pilot.message)}`,
     );
+  });
+
+  it("shows the WhatsApp button beside a closed registration only when there is a number", () => {
+    const button = (href: string | null) =>
+      renderToStaticMarkup(createElement(AskOnWhatsApp, { href }));
+    expect(button(null)).toBe("");
+    expect(button("https://wa.me/94000000000")).toContain('href="https://wa.me/94000000000"');
   });
 
   it("credits the photos, as their licence asks", () => {

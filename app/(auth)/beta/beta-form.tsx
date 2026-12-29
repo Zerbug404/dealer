@@ -15,10 +15,10 @@ import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Select } from "@/ui/select";
 import { TurnstileCheck } from "@/ui/turnstile-check";
-import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { CityField } from "../../w/city-field";
 import { FormError } from "../../w/form-error";
 import { useBusinessForm } from "../../w/use-business-form";
+import { AskOnWhatsApp } from "./ask-on-whatsapp";
 
 /** What someone sees after registering. WhatsApp is only an extra here. */
 function Registered({
@@ -62,18 +62,7 @@ function Registered({
         <Link href="/" className={buttonClasses({ size: "lg" })}>
           Back to the website
         </Link>
-        {whatsapp ? (
-          <a
-            href={whatsapp}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonClasses({ variant: "secondary", size: "lg" })}
-          >
-            <WhatsAppMark />
-            Ask on WhatsApp
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        ) : null}
+        <AskOnWhatsApp href={whatsapp} />
       </div>
     </>
   );

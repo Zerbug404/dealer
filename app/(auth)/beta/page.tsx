@@ -10,6 +10,7 @@ import { buttonClasses } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import { join, site } from "../../(site)/content";
 import { whatsappHref } from "../../(site)/join-link";
+import { AskOnWhatsApp } from "./ask-on-whatsapp";
 import { BetaForm } from "./beta-form";
 
 // Registering for the beta (decision 0044). It only saves the details: no account is made.
@@ -40,9 +41,12 @@ async function Registration() {
         We are not taking new registrations right now. If you registered before, we still have your
         details.
       </p>
-      <Link href="/" className={buttonClasses({ variant: "secondary", size: "lg" })}>
-        Back to the website
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/" className={buttonClasses({ variant: "secondary", size: "lg" })}>
+          Back to the website
+        </Link>
+        <AskOnWhatsApp href={whatsappHref()} />
+      </div>
     </>
   );
 }
