@@ -54,7 +54,7 @@ export const join = {
     short: "Get beta access",
     /** Opens in WhatsApp, ready to add a question to. */
     message: "Hello DEALER team, I have a question.",
-    note: "Free invite-only beta. Buying is always free.",
+    note: "Invite-only beta. Buying is always free.",
     how: "Register for the beta with your name, business, WhatsApp number and city. We write to you on WhatsApp with the next steps. Then you sign in with Google and bring your products from Excel.",
   },
   open: {
