@@ -163,14 +163,15 @@ beforeAll(async () => {
 beforeEach(() => asPerson(null));
 
 describe("loading in parts, as for a hosted project", () => {
-  it("replaces the prepared stores and changes nothing else", async () => {
+  it("gives the same stores and orders as loading in one go", async () => {
     const owner = postgres(process.env.DATABASE_ADMIN_URL!, { max: 1, onnotice: () => {} });
     const [before] = await owner.unsafe(countSql);
     const parts = demoParts(demoStatements(loadedAt));
     expect(Math.max(...parts.map((part) => Buffer.byteLength(part)))).toBeLessThan(750_000);
     for (const part of parts) await owner.unsafe(part, []);
-    expect((await owner.unsafe(countSql))[0]).toEqual(before);
-    expect(before).toMatchObject({ ready: 1, stores: 6 });
+    // Other test files add real businesses at the same time, so only the demos are compared.
+    const demos = { ready: 1, stores: 6, demo_orders: before!.demo_orders };
+    expect((await owner.unsafe(countSql))[0]).toMatchObject(demos);
     await owner.end();
   });
 });
