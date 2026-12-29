@@ -7,8 +7,9 @@ import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
 import { closePhotosLater } from "@/lib/photo-cache";
 import { siteOrigin } from "@/lib/site-origin";
-import { withAdmin } from "@/lib/tenancy";
+import { withAdmin, type AdminContext } from "@/lib/tenancy";
 import { sendStoreDecisionEmail } from "@/modules/accounts/store-opening";
+import { sendDemoInvitation, type InvitationOutcome } from "@/modules/demo/invitation-email";
 import { demoAccessInput } from "@/modules/demo/rules";
 import {
   invitationInput,
@@ -162,29 +163,63 @@ const demoWords = {
   restricted: "Only a super admin can manage demos.",
 };
 
+/** The person whose access is on now, by id or email. The list puts those first. */
+async function liveAccess(tx: AdminContext["tx"], find: { id: string } | { email: string }) {
+  const match = "id" in find ? sql`a.id = ${find.id}` : sql`a.email = ${find.email}`;
+  const [row] = await tx.execute<{ id: string; email: string; until: string | Date }>(sql`
+    select a.id, a.email, a.expires_at as until
+    from generate_series(0, 900, 100) page, app.admin_demo_access(100, page) a
+    where ${match} and a.ended_at is null and a.expires_at > now()`);
+  return row && { id: row.id, email: row.email, until: new Date(row.until) };
+}
+
 /**
  * Lets a Google email use the demo businesses for some days, or moves the end date of access
  * they already have. It gives nothing else: no store, no admin rights (decision 0045).
+ * `invite` also emails them, after the access is saved, and says how that went.
  */
 export async function giveDemoAccessAction(input: {
   email: string;
   days: string;
-}): Promise<{ ok: true; email: string; changed: boolean } | AdminRefusal> {
+  invite?: boolean;
+}): Promise<
+  { ok: true; email: string; changed: boolean; invitation?: InvitationOutcome } | AdminRefusal
+> {
   const parsed = demoAccessInput.safeParse(input);
   if (!parsed.success) return problem(parsed.error);
-  const { email, days } = parsed.data;
+  const { email, days, invite } = parsed.data;
   const result = await asSuperAdmin(demoWords, async ({ tx }) => {
     const [row] = await tx.execute<{ outcome: "given" | "changed" | "invalid" }>(
       sql`select app.admin_give_demo_access(${email}, ${days}) as outcome`,
     );
-    return row?.outcome;
+    return { outcome: row?.outcome, person: invite ? await liveAccess(tx, { email }) : undefined };
   });
   if (!("value" in result)) return result;
-  if (result.value !== "given" && result.value !== "changed") {
+  const { outcome, person } = result.value;
+  if (outcome !== "given" && outcome !== "changed") {
     return { ok: false, error: "This email cannot be used." };
   }
   revalidatePath("/admin/demos");
-  return { ok: true, email, changed: result.value === "changed" };
+  return {
+    ok: true,
+    email,
+    changed: outcome === "changed",
+    ...(person ? { invitation: await sendDemoInvitation(person, await siteOrigin()) } : {}),
+  };
+}
+
+/** Emails the invitation again to someone whose access is still on. */
+export async function sendDemoInvitationAction(input: {
+  accessId: string;
+}): Promise<{ ok: true; invitation: InvitationOutcome } | AdminRefusal> {
+  const parsed = z.object({ accessId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: demoWords.missing };
+  const result = await asSuperAdmin(demoWords, ({ tx }) =>
+    liveAccess(tx, { id: parsed.data.accessId }),
+  );
+  if (!("value" in result)) return result;
+  if (!result.value) return { ok: false, error: "This access has ended. Give it again first." };
+  return { ok: true, invitation: await sendDemoInvitation(result.value, await siteOrigin()) };
 }
 
 /** Deletes a person's demo copies. `end` also takes their access away, at once. */

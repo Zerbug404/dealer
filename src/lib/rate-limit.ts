@@ -48,6 +48,8 @@ export const rateLimits = {
   tradeRequestEmail: { max: 1, seconds: 86_400 },
   // Per store that DEALER approved or is checking: each new name sends DEALER an email.
   storeRename: { max: 3, seconds: 86_400 },
+  // Per person, end date and ten minutes: a second press must not send a second invitation.
+  demoInvitation: { max: 1, seconds: 600 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */

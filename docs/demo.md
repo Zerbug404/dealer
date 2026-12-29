@@ -27,7 +27,7 @@ Loading again replaces the masters and leaves people's copies alone.
 
 ## Running it
 
-Admin > Demos: give a Google email access for 7 to 90 days, see how much they use it, delete their copies, end access, switch a demo off, or make its store public. A person with access and no business of their own lands on `/demo` after signing in.
+Admin > Demos: give a Google email access for 7 to 90 days, see how much they use it, delete their copies, end access, switch a demo off, or make its store public. An admin can email the invitation when giving access, and send it again later (once in ten minutes for the same end date). The screen says whether the email service took it; Resend shows what was delivered. A person with access and no business of their own lands on `/demo` after signing in.
 
 ## Changing a demo
 
