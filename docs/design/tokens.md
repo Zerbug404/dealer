@@ -60,7 +60,7 @@ Weights: 400 regular, 500 medium, 600 semibold. No 700+.
 
 - Spacing scale (px): 4, 8, 12, 16, 20, 24, 32, 40, 48, 64.
 - Radius (px): `sm` 6 (inputs, badges) · `md` 8 (buttons) · `lg` 12 (cards, panels) · `xl` 16 (banners) · `full`.
-- Aspect ratios: `banner` 3:1 (store banners on desktop), `banner-phone` 2:1 (store banners on phones).
+- Aspect ratios: `banner` 3:1 (store banners), `banner-phone` 2:1 (the separate phone picture of a banner).
 - Elevation: cards have a 1 px `border`, no shadow. Menus, popovers and the order side panel use `0 8px 24px rgb(16 24 40 / 0.08)`.
 - Layout: sidebar 264 px; phone bottom bar 56 px; content max 1,440 px; gutters 24 px desktop, 16 px phone; breakpoints 320 (`xs`, only for very large text, which leaves a phone fewer pixels), 640, 900 (`md`, four products a row), 1,024, 1,280 px. Store bar 60 px on phones, 64 px on computers.
 - On store pages DEALER's own marks use `site-logo-ink`, and the WhatsApp mark uses `brand-600`, whatever accent the store chose.
@@ -69,7 +69,7 @@ Weights: 400 regular, 500 medium, 600 semibold. No 700+.
 
 ## Website
 
-The public website and the sign-in screens (decision 0027) use tints of the two brand greens and one display font. The workspace and storefronts do not use them.
+The public website and the sign-in screens (decision 0027) use tints of the two brand greens and one display font. The workspace does not use them. In stores only the DEALER part of the footer does (decision 0042).
 
 | Token | Value | Use |
 | --- | --- | --- |

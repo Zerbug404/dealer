@@ -50,17 +50,24 @@ export function AdminShell({
   user,
   level,
   waitingStores,
+  newRegistrations,
   children,
 }: {
   user: MenuUser;
   level: AdminLevel;
   waitingStores: number;
+  newRegistrations: number;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const inBusinesses = pathname.startsWith("/admin/businesses");
   const inInvitations = pathname.startsWith("/admin/invitations");
-  const groups = adminMenu({ pathname, waitingStores, showAccess: level === "super" });
+  const groups = adminMenu({
+    pathname,
+    waitingStores,
+    newRegistrations,
+    showAccess: level === "super",
+  });
   return (
     <AppFrame
       title="Super Admin"

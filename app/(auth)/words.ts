@@ -20,7 +20,7 @@ const errors: Record<string, string> = {
   failed: "Sign-in did not finish. Try again.",
   unavailable: "Google sign-in is not available right now. Try again in a minute.",
   closed:
-    "New accounts are not open yet. Use the Google account you already have with DEALER, or request access.",
+    "New accounts are not open yet. Use the Google account you already have with DEALER, or get beta access.",
 };
 
 /** Why the last try did not sign the person in, by the `error` in the sign-in address. */

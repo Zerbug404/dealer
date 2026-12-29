@@ -7,7 +7,7 @@ import {
   storeOrderPricing,
 } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
-import { cartLink, createBusiness, uniqueSlug } from "./support/workspace";
+import { cartLink, createBusiness, sendAsGuest, uniqueSlug } from "./support/workspace";
 
 // The whole M4 flow (docs/specs/M4-orders.md, ticket 10): a guest and an approved
 // buyer order, the seller edits, confirms and shares, and the store's analytics count
@@ -73,14 +73,13 @@ async function placeOrder(
   await page.getByLabel("Full name").fill(name);
   await page.getByLabel("WhatsApp number").fill(phone);
   await page.getByRole("button", { name: "Review order" }).click();
-  await expect(page.getByRole("heading", { name: "Review your order" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Check and send" })).toBeFocused();
 }
 
 async function send(page: Page, guest = false) {
-  // Guests wait for Cloudflare's check (CI uses its always-pass test keys).
-  if (guest) await expect(page.locator('input[name="cf-turnstile-response"]')).not.toHaveValue("");
   const whatsapp = page.context().waitForEvent("page");
-  await page.getByRole("button", { name: "Send order on WhatsApp" }).click();
+  if (guest) await sendAsGuest(page);
+  else await page.getByRole("button", { name: "Send order on WhatsApp" }).click();
   await whatsapp;
   await expect(
     page.getByRole("heading", { name: /^Order [A-Z]{2}-\d{5} is saved$/ }),

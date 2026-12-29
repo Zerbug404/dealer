@@ -31,7 +31,7 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
     description: business.description ?? "",
   };
   if (business.storeState === "none") {
-    const invited = await maySetUpStore(user.id);
+    const invited = !business.demo && (await maySetUpStore(user.id));
     return (
       <Page>
         <PageHeader title="Settings" description="Your business details." />
@@ -50,10 +50,16 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
           <Card>
             <CardHeader
               title="Business details"
-              description="Stores you ask for trade prices see your business name, city and WhatsApp number."
+              description="Stores you ask for business pricing see your business name, city and WhatsApp number."
             />
             <CardBody>
-              <DetailsForm slug={business.slug} initial={initial} sells={false} quiet={invited} />
+              <DetailsForm
+                slug={business.slug}
+                initial={initial}
+                sells={false}
+                quiet={invited}
+                demo={business.demo}
+              />
             </CardBody>
           </Card>
         </PageColumn>
@@ -80,7 +86,7 @@ async function Settings({ params }: { params: PageProps<"/w/[business]/settings"
             description={`Your store link is ${storeDomain}/${business.slug}. It cannot be changed.`}
           />
           <CardBody>
-            <DetailsForm slug={business.slug} initial={initial} sells />
+            <DetailsForm slug={business.slug} initial={initial} sells demo={business.demo} />
           </CardBody>
         </Card>
       </PageColumn>

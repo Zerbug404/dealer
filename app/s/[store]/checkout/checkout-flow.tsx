@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ShoppingCart } from "lucide-react";
+import { ChevronRight, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -22,7 +22,6 @@ import {
   type OrderAnswer,
 } from "@/modules/orders/submit-actions";
 import { deliveryFee } from "@/modules/orders/rules";
-import type { BuyingChoice } from "@/modules/pricing/buying-as";
 import type { CartView } from "@/modules/storefront/cart";
 import { loadCartAction } from "@/modules/storefront/cart-actions";
 import {
@@ -40,37 +39,27 @@ import { EmptyState } from "@/ui/empty-state";
 import { Field } from "@/ui/field";
 import { Input, Textarea } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
+import { TurnstileCheck } from "@/ui/turnstile-check";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
+import { ActionBar } from "../action-bar";
 import { CartSkeleton } from "../cart/cart-view";
 import { BuyerChoice, mustChoose, useBuyerChoice, type PriceNote } from "../buyer-choice";
 import { CartNotes } from "../cart-notes";
+import {
+  onReviewEntry,
+  reviewMark,
+  useCheckoutDraft,
+  type CheckoutDetails,
+  type CheckoutPrefill,
+} from "../checkout-draft";
 import { useStoreCart } from "../store-cart";
-import { TurnstileCheck } from "./turnstile-check";
 
-export type CheckoutPrefill = {
-  name: string;
-  phone: string;
-  shopName: string;
-  /** Who a signed-in person's order is for: a business of theirs, or themselves without one. */
-  buying: BuyingChoice;
-};
-
-type Details = {
-  name: string;
-  phone: string;
-  shopName: string;
-  method: "pickup" | "delivery";
-  address: string;
-  note: string;
-};
 type FieldName = "buyer" | "name" | "phone" | "shopName" | "address" | "note";
 type Step = "details" | "review" | "sent";
 type Sent = OrderAnswer & {
   /** WhatsApp opened with the message. */
   opened: boolean;
 };
-
-const steps = ["Cart", "Details", "Review", "Submit"] as const;
 
 const refusalText: Record<string, string> = {
   changed: "Prices changed since you opened checkout. Check the new total and send again.",
@@ -93,8 +82,22 @@ const notSaved = "Your order was not saved. Send it again.";
 const cannotCheck =
   "We can’t check yet. Send again when you are back online. It will not be ordered twice.";
 
+const textLink =
+  "inline-flex min-h-touch items-center text-body font-medium text-accent-strong underline-offset-4 hover:underline";
+
 /** How long the server may still be saving an order whose answer was lost. */
 const recheckAfter = 2_000;
+
+function detailsFrom(prefill: CheckoutPrefill | null): CheckoutDetails {
+  return {
+    name: prefill?.name ?? "",
+    phone: prefill?.phone ?? "",
+    shopName: prefill?.shopName ?? "",
+    method: "pickup",
+    address: "",
+    note: "",
+  };
+}
 
 /** Asks whether a checkout saved its order. No answer counts as not known. */
 async function checkOrder(input: CheckOrderInput): Promise<CheckOrderResult> {
@@ -115,6 +118,8 @@ export function CheckoutFlow({
 }) {
   const router = useRouter();
   const { lines, ready, update, storeId } = useStoreCart();
+  // What was typed before the buyer opened the cart or another page of the store.
+  const { draft, keep } = useCheckoutDraft();
   const choice = useBuyerChoice(slug, prefill?.buying ?? null);
   const buyerId = prefill?.buying.current?.id ?? null;
   const [cart, setCart] = useState<CartView | null>(null);
@@ -125,20 +130,19 @@ export function CheckoutFlow({
   const [changes, setChanges] = useState<QuantityChange[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [step, setStep] = useState<Step>("details");
-  const [details, setDetails] = useState<Details>({
-    name: prefill?.name ?? "",
-    phone: prefill?.phone ?? "",
-    shopName: prefill?.shopName ?? "",
-    method: "pickup",
-    address: "",
-    note: "",
-  });
+  const [details, setDetails] = useState(draft?.details ?? detailsFrom(prefill));
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [problem, setProblem] = useState<string | null>(null);
   // When the buyer changes under an open checkout, what was filled in for the old one goes;
   // what they typed stays.
-  const [filledFrom, setFilledFrom] = useState(prefill);
-  if (
+  const [filledFrom, setFilledFrom] = useState(draft ? draft.filledFrom : prefill);
+  if ((prefill === null) !== (filledFrom === null) || prefill?.name !== filledFrom?.name) {
+    // Someone else signed in, or the person signed out: nothing typed before is theirs.
+    setFilledFrom(prefill);
+    setDetails(detailsFrom(prefill));
+    setErrors({});
+    if (step === "review") setStep("details");
+  } else if (
     buyerId !== (filledFrom?.buying.current?.id ?? null) ||
     mustChoose(prefill?.buying ?? null) !== mustChoose(filledFrom?.buying ?? null)
   ) {
@@ -264,6 +268,45 @@ export function CheckoutFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
+  // The store's frame remembers what was typed while the buyer looks at the cart. Only in
+  // memory: a reload or a closed tab forgets it, so nobody finds it on a shared device.
+  const shopping = lines.length > 0;
+  useEffect(() => {
+    if (sent) keep(null);
+    else if (shopping) keep({ details, filledFrom });
+  }, [details, filledFrom, sent, shopping, keep]);
+
+  // Next keeps this page, hidden, when the buyer goes on shopping. A sent order must not be
+  // what they find at their next checkout.
+  useEffect(() => {
+    if (!sent) return;
+    return () => {
+      setSent(null);
+      setStep("details");
+      setDetails(detailsFrom(prefill));
+    };
+    // Only when leaving: `prefill` is new whenever the server rendered the page again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sent]);
+
+  // Back on the review returns to the details, not to the page before checkout.
+  useEffect(() => {
+    const follow = () => {
+      if (!onReviewEntry()) setStep((now) => (now === "review" ? "details" : now));
+    };
+    // Also when the buyer comes back from the cart: "Back to checkout" opens the details.
+    follow();
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
+  // However the review ends, its history entry goes too, or the next Back would do nothing.
+  const lastStep = useRef(step);
+  useEffect(() => {
+    const left = lastStep.current === "review" && step !== "review";
+    lastStep.current = step;
+    if (left && onReviewEntry()) window.history.back();
+  }, [step]);
+
   const key = JSON.stringify(lines);
   useEffect(() => {
     if (!ready || lines.length === 0 || sent) return;
@@ -360,7 +403,7 @@ export function CheckoutFlow({
   }
 
   // Pickup is the default; a store without pickup takes delivery orders only.
-  const method: Details["method"] = cart.checkout.pickup ? details.method : "delivery";
+  const method: CheckoutDetails["method"] = cart.checkout.pickup ? details.method : "delivery";
   const order = { ...details, method };
   const subtotal = cartSubtotal(cart.lines);
   const fee =
@@ -373,7 +416,7 @@ export function CheckoutFlow({
   const total = subtotal + fee;
   // Never the prices of a buyer other than the one named on the page.
   const pricesReady = !choice.busy && cart.pricedFor === buyerId;
-  const set = (field: keyof Details, value: string) => {
+  const set = (field: keyof CheckoutDetails, value: string) => {
     setDetails((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
@@ -398,6 +441,7 @@ export function CheckoutFlow({
       return false;
     }
     setProblem(null);
+    if (!onReviewEntry()) window.history.pushState({ [reviewMark]: true }, "");
     setStep("review");
     return true;
   };
@@ -513,30 +557,28 @@ export function CheckoutFlow({
       Review order
     </Button>
   ) : (
-    <div className="flex flex-col gap-2 pb-4 sm:pb-0">
-      <Button
-        size="lg"
-        className="w-full aria-disabled:opacity-50"
-        onClick={() => void send()}
-        aria-disabled={sending !== null}
-      >
+    <Button
+      size="snug"
+      className="w-full aria-disabled:opacity-50 max-xs:text-body"
+      onClick={() => void send()}
+      aria-disabled={sending !== null}
+    >
+      {/* With large text the words need the whole width. */}
+      <span className="flex max-xs:hidden">
         <WhatsAppMark />
-        {sending === "order"
-          ? "Sending"
-          : sending === "check"
-            ? "Checking your order"
-            : "Send order on WhatsApp"}
-      </Button>
-      <p className="text-small text-text-secondary">
-        Your order is saved in DEALER before WhatsApp opens.
-      </p>
-    </div>
+      </span>
+      {sending === "order"
+        ? "Sending"
+        : sending === "check"
+          ? "Checking your order"
+          : "Send order on WhatsApp"}
+    </Button>
   );
 
   return (
     <div className="flex flex-col gap-6">
       {notes}
-      <Stepper current={step === "details" ? 1 : 2} slug={slug} />
+      <Stepper review={step === "review"} slug={slug} />
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
           {problem ? (
@@ -669,7 +711,6 @@ export function CheckoutFlow({
             <CartSkeleton />
           ) : (
             <Review
-              cart={cart}
               details={order}
               buyer={prefill ? (prefill.buying.current?.name ?? "yourself") : null}
               storeName={storeName}
@@ -680,88 +721,64 @@ export function CheckoutFlow({
           {step === "review" && turnstileSiteKey ? (
             <TurnstileCheck
               siteKey={turnstileSiteKey}
+              action="checkout"
               round={checkRound}
               nudge={checkNudge}
               onToken={setCheckToken}
             />
           ) : null}
         </div>
-        <Totals
+        <OrderSummary
+          slug={slug}
           cart={cart}
           subtotal={subtotal}
           fee={fee}
           total={total}
           ready={pricesReady}
           method={method}
-          action={<div className="hidden sm:block">{action}</div>}
+          action={<div className="hidden lg:block">{action}</div>}
         />
       </div>
-      {/* On phones the action stays in reach at the bottom, above the footer. */}
-      <div
-        data-bottom-bar
-        className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-border bg-surface px-4 pt-4 pb-safe-bottom sm:hidden"
-      >
-        <div
-          aria-hidden
-          className="flex justify-between text-body-lg font-semibold text-text tabular-nums"
-        >
-          <span>Total</span>
-          {pricesReady ? <span>{formatMoney(total)}</span> : <Skeleton className="h-6 w-24" />}
-        </div>
+      <ActionBar label="Total" amount={pricesReady ? total : null}>
         {action}
-      </div>
+      </ActionBar>
     </div>
   );
 }
 
-function Stepper({ current, slug }: { current: number; slug: string }) {
+/** Cart, Details, Review. The cart is a link; what was typed is still here afterwards. */
+function Stepper({ review, slug }: { review: boolean; slug: string }) {
+  const step = "flex min-h-touch items-center gap-2";
+  const next = (
+    <ChevronRight aria-hidden className="size-4 text-text-secondary" strokeWidth={1.5} />
+  );
   return (
     <ol
       aria-label="Checkout steps"
-      className="grid grid-cols-4 gap-2 text-small sm:flex sm:items-center sm:gap-4 sm:text-body"
+      className="-my-2 flex flex-wrap items-center gap-x-2 text-body font-medium text-text-secondary"
     >
-      {steps.map((label, index) => {
-        const done = index < current;
-        const here = index === current;
-        const marker = (
-          <span
-            className={cn(
-              "flex size-6 items-center justify-center rounded-full text-small font-medium tabular-nums",
-              done || here ? "bg-accent text-text-on-brand" : "bg-muted text-text-secondary",
-            )}
-            aria-hidden
-          >
-            {done ? <Check className="size-4" strokeWidth={2} /> : index + 1}
-          </span>
-        );
-        return (
-          <li
-            key={label}
-            aria-current={here ? "step" : undefined}
-            className={cn(
-              "flex flex-col items-center gap-1 text-center sm:flex-row sm:gap-2",
-              here ? "font-medium text-text" : "text-text-secondary",
-            )}
-          >
-            {index === 0 ? (
-              <Link
-                href={storePath(slug, "/cart")}
-                className="inline-flex min-h-touch flex-col items-center gap-1 underline-offset-4 hover:underline sm:flex-row sm:gap-2"
-              >
-                {marker}
-                {label}
-                <span className="sr-only"> (done, edit cart)</span>
-              </Link>
-            ) : (
-              <>
-                {marker}
-                {label}
-                {done ? <span className="sr-only"> (done)</span> : null}
-              </>
-            )}
-          </li>
-        );
-      })}
+      <li className={step}>
+        <Link
+          href={storePath(slug, "/cart")}
+          className="-mr-4 inline-flex min-h-touch min-w-touch items-center text-accent underline-offset-4 hover:underline"
+        >
+          Cart
+        </Link>
+        {next}
+      </li>
+      <li
+        className={cn(step, !review && "font-semibold text-accent")}
+        aria-current={review ? undefined : "step"}
+      >
+        Details
+        {next}
+      </li>
+      <li
+        className={cn(step, review && "font-semibold text-accent")}
+        aria-current={review ? "step" : undefined}
+      >
+        Review
+      </li>
     </ol>
   );
 }
@@ -774,8 +791,8 @@ function MethodChoice({
 }: {
   cart: CartView;
   storeName: string;
-  method: Details["method"];
-  onChange: (method: Details["method"]) => void;
+  method: CheckoutDetails["method"];
+  onChange: (method: CheckoutDetails["method"]) => void;
 }) {
   const { checkout } = cart;
   const options = [
@@ -832,15 +849,13 @@ function MethodChoice({
 }
 
 function Review({
-  cart,
   details,
   buyer,
   storeName,
   heading,
   onEdit,
 }: {
-  cart: CartView;
-  details: Details;
+  details: CheckoutDetails;
   /** Who a signed-in person's order is for; null for a guest. */
   buyer: string | null;
   storeName: string;
@@ -849,45 +864,20 @@ function Review({
 }) {
   return (
     <Card>
-      <CardBody className="flex flex-col gap-5">
-        <h3
-          ref={heading}
-          tabIndex={-1}
-          className="text-title-sm font-semibold text-text outline-none"
-        >
-          Review your order
-        </h3>
-        <p className="text-body text-text-secondary">
-          This is sent to {storeName} as an order request on WhatsApp.
-        </p>
-        <ul className="flex flex-col divide-y divide-border">
-          {cart.lines.map((line) => (
-            <li
-              key={line.variantId}
-              className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
-            >
-              <div className="flex min-w-0 flex-col">
-                <span className="text-body-lg text-text sm:text-body">{line.productName}</span>
-                {line.variantLabel ? (
-                  <span className="text-small text-text-secondary">{line.variantLabel}</span>
-                ) : null}
-                <span className="text-small text-text-secondary tabular-nums">
-                  {quantityLabel(line, line.quantity)} × {formatMoney(line.unitPrice)}
-                </span>
-              </div>
-              <span className="text-body-lg font-medium text-text tabular-nums sm:text-body">
-                {formatMoney(line.lineTotal)}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-col gap-2 border-t border-border pt-4">
-          <div className="flex items-center justify-between gap-4">
-            <h4 className="text-body font-semibold text-text">Your details</h4>
-            <Button variant="ghost" size="lg" className="-mr-5" onClick={onEdit}>
-              Edit details
-            </Button>
-          </div>
+      <CardBody className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            className="text-title-sm font-semibold text-text outline-none"
+          >
+            Check and send
+          </h3>
+          <button type="button" className={textLink} onClick={onEdit}>
+            Edit details
+          </button>
+        </div>
+        <div className="flex flex-col gap-2">
           {buyer ? (
             <p className="text-body wrap-anywhere text-text-secondary">
               Ordering for <span className="font-medium text-text">{buyer}</span>
@@ -903,6 +893,9 @@ function Review({
             {details.note ? <Detail term="Note">{details.note}</Detail> : null}
           </dl>
         </div>
+        <p className="text-body text-text-secondary">
+          Your order is saved first, then WhatsApp opens so you can send it to {storeName}.
+        </p>
       </CardBody>
     </Card>
   );
@@ -912,12 +905,14 @@ function Detail({ term, children }: { term: string; children: React.ReactNode })
   return (
     <div className="flex flex-col sm:flex-row sm:gap-4">
       <dt className="shrink-0 text-text-secondary sm:w-28">{term}</dt>
-      <dd className="whitespace-pre-line text-text">{children}</dd>
+      <dd className="min-w-0 wrap-anywhere whitespace-pre-line text-text">{children}</dd>
     </div>
   );
 }
 
-function Totals({
+/** What is being ordered, with the way back to change it. */
+function OrderSummary({
+  slug,
   cart,
   subtotal,
   fee,
@@ -926,14 +921,15 @@ function Totals({
   method,
   action,
 }: {
+  slug: string;
   cart: CartView;
   subtotal: number;
   fee: number;
   total: number;
   /** False while another buyer's prices are being loaded: no amount is shown. */
   ready: boolean;
-  method: Details["method"];
-  /** The step's one primary action: fixed to the bottom on phones. */
+  method: CheckoutDetails["method"];
+  /** The step's one primary action: in a bar at the bottom on phones and tablets. */
   action: React.ReactNode;
 }) {
   const waiting = <Skeleton className="h-5 w-20" />;
@@ -942,14 +938,41 @@ function Totals({
       aria-labelledby="checkout-summary"
       className="flex flex-col gap-4 rounded-lg border border-border bg-accent-tint p-4 sm:p-5 lg:sticky lg:top-22"
     >
-      <h3 id="checkout-summary" className="text-title-sm font-semibold text-text">
-        Order summary
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h3 id="checkout-summary" className="text-title-sm font-semibold text-text">
+          Your order
+        </h3>
+        <Link href={storePath(slug, "/cart")} className={textLink}>
+          Edit cart
+        </Link>
+      </div>
       {ready && cart.label ? (
         <Badge tone="neutral" className="self-start">
           {cart.label}
         </Badge>
       ) : null}
+      <ul className="flex flex-col divide-y divide-border border-b border-border">
+        {cart.lines.map((line) => (
+          <li
+            key={line.variantId}
+            className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 pb-3 not-first:pt-3"
+          >
+            <div className="min-w-0 flex-1 basis-32">
+              <p className="text-body font-medium wrap-anywhere text-text">{line.productName}</p>
+              {line.variantLabel ? (
+                <p className="text-small text-text-secondary">{line.variantLabel}</p>
+              ) : null}
+              <p className="text-small text-text-secondary tabular-nums">
+                {quantityLabel(line, line.quantity)}
+                {ready ? ` × ${formatMoney(line.unitPrice)}` : null}
+              </p>
+            </div>
+            <p className="ml-auto text-body font-medium whitespace-nowrap text-text tabular-nums">
+              {ready ? formatMoney(line.lineTotal) : waiting}
+            </p>
+          </li>
+        ))}
+      </ul>
       <dl className="flex flex-col gap-2 text-body tabular-nums">
         <div className="flex justify-between gap-4">
           <dt className="text-text-secondary">Subtotal ({productCountLabel(cart.lines.length)})</dt>
@@ -987,7 +1010,6 @@ function SentView({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <Stepper current={3} slug={slug} />
       <Card>
         <CardBody className="flex flex-col items-start gap-4">
           <h3
@@ -1024,14 +1046,16 @@ function SentView({
               </a>
             ) : null}
           </div>
-          {ownPurchase ? (
-            <Link
-              href="/account/purchases"
-              className="inline-flex min-h-touch items-center text-body font-medium text-accent underline-offset-4 hover:underline"
-            >
-              See all your purchases
+          <div className="flex flex-wrap gap-x-5">
+            {ownPurchase ? (
+              <Link href="/account/purchases" className={textLink}>
+                See all your purchases
+              </Link>
+            ) : null}
+            <Link href={storePath(slug)} className={textLink}>
+              Back to the store
             </Link>
-          ) : null}
+          </div>
         </CardBody>
       </Card>
     </div>

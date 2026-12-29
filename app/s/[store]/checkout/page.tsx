@@ -11,7 +11,8 @@ import { buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { CartSkeleton } from "../cart/cart-view";
 import { NotInPreview } from "../preview-strip";
-import { CheckoutFlow, type CheckoutPrefill } from "./checkout-flow";
+import type { CheckoutPrefill } from "../checkout-draft";
+import { CheckoutFlow } from "./checkout-flow";
 
 // Checkout (docs/specs/M4-orders.md, ticket 5): details, review, then the order is
 // saved and WhatsApp opens. Prices come from the server at each step. A signed-in
@@ -40,6 +41,9 @@ async function Checkout({ params }: { params: PageProps<"/s/[store]/checkout">["
   if (!store) return null;
   if (store.preview) {
     return <NotInPreview>Buyers can order here once the store is open.</NotInPreview>;
+  }
+  if (store.demo === "master") {
+    return <NotInPreview>This is a demo store, so it takes no orders.</NotInPreview>;
   }
   const user = await getCurrentUser();
   const result = user ? await prefillFor(user.id, store.id) : null;

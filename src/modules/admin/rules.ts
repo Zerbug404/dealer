@@ -7,6 +7,7 @@ export const auditActions = [
   "business_suspended",
   "business_restored",
   "store_opened",
+  "demo_changed",
   "store_declined",
   "store_closed",
 ] as const;

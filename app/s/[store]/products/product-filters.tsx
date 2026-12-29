@@ -92,6 +92,8 @@ export function ProductsForm({
     const values = new URLSearchParams(applied);
     for (const field of form.current.elements) {
       if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) continue;
+      // The quantities on the product cards are not filters.
+      if (!field.name) continue;
       const value = values.get(field.name) ?? defaults[field.name] ?? "";
       if (field instanceof HTMLInputElement && field.type === "checkbox") {
         field.checked = field.value === value;

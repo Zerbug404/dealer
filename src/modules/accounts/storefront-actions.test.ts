@@ -7,11 +7,12 @@ import {
   getStorefrontSettings,
   discardWaitingBanners,
   removeStoreBanner,
+  setAskForPricing,
   TooManyBannersError,
 } from "./businesses";
 import { businesses } from "./schema";
 import { getStoreProfile } from "./store";
-import { saveStorefrontSettingsAction } from "./storefront-actions";
+import { saveAskForPricingAction, saveStorefrontSettingsAction } from "./storefront-actions";
 
 const session = vi.hoisted(() => ({ userId: null as string | null }));
 
@@ -101,7 +102,13 @@ describe("saveStorefrontSettingsAction", () => {
     });
     expect(result).toEqual({ ok: true });
     const stored = (await storedSettings(a.businessId)).storefront as Record<string, unknown>;
-    expect(Object.keys(stored).sort()).toEqual(["accent", "announcement", "banners", "sections"]);
+    expect(Object.keys(stored).sort()).toEqual([
+      "accent",
+      "announcement",
+      "askForPricing",
+      "banners",
+      "sections",
+    ]);
     for (const section of stored.sections as Record<string, unknown>[]) {
       expect(Object.keys(section).sort()).toEqual(["enabled", "kind"]);
     }
@@ -124,7 +131,6 @@ describe("saveStorefrontSettingsAction", () => {
           alt: "",
           link: "",
           label: "",
-          phoneSide: "middle",
           waiting: true,
         },
       ],
@@ -141,7 +147,6 @@ describe("saveStorefrontSettingsAction", () => {
               alt: "  Summer sale ",
               link: "/s/x/products",
               label: "Shop now",
-              phoneSide: "right",
             },
           ],
         },
@@ -157,7 +162,6 @@ describe("saveStorefrontSettingsAction", () => {
           alt: "Summer sale",
           link: "/s/x/products",
           label: "Shop now",
-          phoneSide: "right",
           waiting: false,
         },
       ],
@@ -249,5 +253,57 @@ describe("saveStorefrontSettingsAction", () => {
 
   it("requires a signed-in user", async () => {
     await expect(saveStorefrontSettingsAction("any", valid)).rejects.toThrow("redirect:/sign-in");
+  });
+});
+
+describe("saveAskForPricingAction", () => {
+  const asks = async (slug: string) =>
+    (await withStore(slug, getStoreProfile))?.storefront.askForPricing;
+
+  it("is on until the owner turns it off, and does not count as styling the store", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    expect(await asks(a.slug)).toBe(true);
+    expect(await saveAskForPricingAction(a.slug, false)).toEqual({ ok: true });
+    expect(await asks(a.slug)).toBe(false);
+    expect((await getStorefrontSettings(a.businessId, a.userId)).saved).toBe(false);
+    expect(await saveAskForPricingAction(a.slug, true)).toEqual({ ok: true });
+    expect(await asks(a.slug)).toBe(true);
+  });
+
+  it("stays as it is when the store's design or banners are saved, and keeps those", async () => {
+    const a = await createBusiness();
+    session.userId = a.userId;
+    await saveAskForPricingAction(a.slug, false);
+    await saveStorefrontSettingsAction(a.slug, { ...valid, askForPricing: true });
+    await addStoreBanner(a.businessId, a.userId, `${a.businessId}/${crypto.randomUUID()}.webp`);
+    expect(await asks(a.slug)).toBe(false);
+    await saveAskForPricingAction(a.slug, true);
+    const { settings } = await getStorefrontSettings(a.businessId, a.userId);
+    expect(settings).toMatchObject({ accent: "blue", askForPricing: true });
+    expect(settings.banners.slides).toHaveLength(1);
+  });
+
+  it("refuses staff, members of another business, suspended businesses and odd input", async () => {
+    const a = await createBusiness({ name: "A" });
+    const b = await createBusiness({ name: "B" });
+    session.userId = await addMember(a.businessId, "staff");
+    expect(await saveAskForPricingAction(a.slug, false)).toEqual({
+      ok: false,
+      error: "Only an owner can change this.",
+    });
+    session.userId = b.userId;
+    expect(await saveAskForPricingAction(a.slug, false)).toMatchObject({ ok: false });
+    await expect(setAskForPricing(a.businessId, b.userId, false)).rejects.toThrow(NotFoundError);
+    session.userId = a.userId;
+    expect(await saveAskForPricingAction(a.slug, "no" as never)).toMatchObject({ ok: false });
+    await admin()
+      .update(businesses)
+      .set({ status: "suspended" })
+      .where(eq(businesses.id, a.businessId));
+    expect(await saveAskForPricingAction(a.slug, false)).toMatchObject({ ok: false });
+    expect((await storedSettings(a.businessId)).storefront).toBeUndefined();
+    session.userId = null;
+    await expect(saveAskForPricingAction(a.slug, false)).rejects.toThrow("redirect:/sign-in");
   });
 });

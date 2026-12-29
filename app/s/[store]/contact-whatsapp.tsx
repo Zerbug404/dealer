@@ -26,7 +26,7 @@ export function ContactOnWhatsApp({
       className={buttonClasses({
         variant: "secondary",
         // Very large text wraps inside the button instead of pushing the page sideways.
-        className: cn("min-h-touch max-xs:h-auto max-xs:whitespace-normal", className),
+        className: cn("min-h-touch max-sm:px-3 max-xs:h-auto max-xs:whitespace-normal", className),
       })}
     >
       {/* WhatsApp keeps one green, whatever the store's colour. */}

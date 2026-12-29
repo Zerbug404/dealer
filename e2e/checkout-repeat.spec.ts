@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
 import { seedProducts, storeOrders } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
-import { cartLink, createBusiness, uniqueSlug } from "./support/workspace";
+import { cartLink, createBusiness, sendAsGuest, uniqueSlug } from "./support/workspace";
 
 // A checkout whose answer is lost (decision 0028): the order reaches the server, then the
 // connection drops. The buyer is told what happened, and one checkout leaves one order.
@@ -77,11 +77,8 @@ async function review(page: Page, slug: string) {
 }
 
 async function send(page: Page, buyer: Buyer) {
-  if (buyer === "guest") {
-    // Guests pass Cloudflare's check first (CI uses its always-pass test keys).
-    await expect(page.locator('input[name="cf-turnstile-response"]')).not.toHaveValue("");
-  }
-  await page.getByRole("button", { name: "Send order on WhatsApp" }).click();
+  if (buyer === "guest") await sendAsGuest(page);
+  else await page.getByRole("button", { name: "Send order on WhatsApp" }).click();
 }
 
 const savedHeading = (page: Page, number: number) =>
@@ -155,7 +152,10 @@ for (const [label, viewport] of Object.entries(viewports)) {
     await send(page, "person");
     await expect(alert).toContainText("We can’t check yet.");
     await page.unrouteAll();
-    await addLamp(page, slug);
+    // The first lamp is still in the cart, so its card shows the quantity.
+    await page.goto(`/${slug}/products`);
+    await page.getByRole("button", { name: "More Desk lamp" }).click();
+    await expect(page.getByLabel("Quantity of Desk lamp")).toHaveValue("2");
     await page.goto(`/${slug}/checkout`);
     await expect(alert).toContainText(
       /Order [A-Z]{2}-00002 was already saved before your changes\./,

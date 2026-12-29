@@ -1,9 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { products, productVariants } from "@/modules/catalog/schema";
 import { admin, createBusiness } from "@/test/tenancy";
 import { readStorefrontSettings } from "@/modules/accounts/settings";
-import { loadStore, loadStoreProduct } from "./queries";
+import { loadStore, loadStoreMark, loadStoreProduct } from "./queries";
 
 // A guest; previews of a store that is not open are in viewing.test.ts.
 vi.mock("@/lib/auth", () => ({ getAdminSession: async () => null }));
@@ -32,6 +33,27 @@ async function addProducts(businessId: string, active: number, hidden: number) {
   // A product without variants is not shown, so it is not counted.
   await admin().insert(products).values({ businessId, name: "No variants" });
 }
+
+describe("loadStoreMark", () => {
+  it("returns only this store's logo and colour, and nothing once buyers can't open the store", async () => {
+    const a = await createBusiness();
+    const b = await createBusiness();
+    const logo = `${a.businessId}/${randomUUID()}.webp`;
+    await admin().execute(
+      sql`update businesses set logo_path = ${logo} where id = ${a.businessId}`,
+    );
+    expect(await loadStoreMark(a.slug)).toEqual({
+      logoPath: logo,
+      accent: readStorefrontSettings({}).accent,
+    });
+    expect((await loadStoreMark(b.slug))?.logoPath).toBeNull();
+    await admin().execute(
+      sql`update businesses set store_state = 'closed' where id = ${a.businessId}`,
+    );
+    expect(await loadStoreMark(a.slug)).toBeNull();
+    expect(await loadStoreMark("no-such-store")).toBeNull();
+  });
+});
 
 describe("loadStore", () => {
   it("returns the store's public profile and counts only its own active products", async () => {
@@ -62,6 +84,7 @@ describe("loadStore", () => {
       checkout: { pickup: true, delivery: false, deliveryFee: 0, freeDeliveryOver: null },
       offersTrade: false,
       preview: false,
+      demo: null,
     });
     // Private fields never reach a store page.
     expect(JSON.stringify(store)).not.toContain("Pvt");

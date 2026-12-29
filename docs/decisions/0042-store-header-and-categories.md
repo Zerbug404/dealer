@@ -20,4 +20,4 @@ The store header took more than a quarter of a phone screen, named DEALER only i
 
 - `StoreSummary` now carries the categories and the pickup and delivery facts for every store page. These are public. No price list, bank or contact detail was added.
 - The words "Trade prices" stay until release 5, which renames them everywhere at once and adds the seller's switch.
-- The store footer is unchanged here. It is its own pull request.
+- The footer (its own pull request) names the store first, with links to products, categories, About and delivery, and WhatsApp, then DEALER with its promise, legal links and the HACTION line. Checkout gets a compact version with only Terms and Privacy as links. DEALER's links open in a new tab, so a cart or typed details stay in view.

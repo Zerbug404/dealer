@@ -4,7 +4,7 @@ import { logFailure } from "@/lib/log-failure";
 import { hitRateLimit, rateLimitKey, rateLimits } from "@/lib/rate-limit";
 import { isStoreSlug, storePath } from "@/lib/store-path";
 import { storeIsOpen } from "@/lib/tenancy";
-import { recordStorePage } from "@/modules/storefront/events";
+import { demoViewer, recordStorePage } from "@/modules/storefront/events";
 import {
   isBotUserAgent,
   parseStoreBeacon,
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest, context: RouteContext<"/s/[stor
 
   const user = await getCurrentUser().catch(() => null);
   try {
-    if (!(await storeIsOpen(slug))) return done();
+    if (!(await storeIsOpen(slug, demoViewer(slug, user?.id ?? null)))) return done();
     if (!(await hitRateLimit(rateLimitKey("store-event", "store", slug), rateLimits.storeEvents))) {
       return done();
     }

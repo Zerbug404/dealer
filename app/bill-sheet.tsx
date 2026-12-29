@@ -150,7 +150,9 @@ export function BillSheet({ bill }: { bill: BillDocument }) {
                     </p>
                     <p className="text-small text-text-secondary tabular-nums sm:hidden">
                       {savedQuantity(line.quantity, line.unit)} ×{" "}
-                      {formatBillMoney(line.unitPrice, bill.currency)}
+                      <span className="whitespace-nowrap">
+                        {formatBillMoney(line.unitPrice, bill.currency)}
+                      </span>
                     </p>
                   </td>
                   <td className="hidden py-3 pr-4 text-right tabular-nums sm:table-cell">
@@ -159,7 +161,7 @@ export function BillSheet({ bill }: { bill: BillDocument }) {
                   <td className="hidden py-3 pr-4 text-right tabular-nums sm:table-cell">
                     {savedQuantity(line.quantity, line.unit)}
                   </td>
-                  <td className="py-3 text-right tabular-nums">
+                  <td className="py-3 text-right whitespace-nowrap tabular-nums">
                     {formatBillMoney(line.lineTotal, bill.currency)}
                   </td>
                 </tr>

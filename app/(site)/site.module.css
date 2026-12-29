@@ -87,25 +87,6 @@
 .white:hover {
   background: var(--color-site-mint);
 }
-.outline {
-  gap: 0.625rem;
-  border: 1px solid currentColor;
-  background: transparent;
-  color: var(--color-brand-900);
-}
-.outline:hover {
-  background: var(--color-site-mint);
-}
-.outline svg {
-  width: 1.375rem;
-  height: 1.375rem;
-}
-.dark .outline {
-  color: var(--color-surface);
-}
-.dark .outline:hover {
-  background: var(--color-site-forest-2);
-}
 
 /* Header */
 .header {

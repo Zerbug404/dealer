@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { getCurrentUser, requireUser } from "@/lib/auth";
+import { demoKind } from "@/lib/demo";
 import { siteOrigin } from "@/lib/site-origin";
+import { getStoreProfile } from "@/modules/accounts/store";
 import { isStoreSlug, storePath } from "@/lib/store-path";
 import { NotFoundError, withStore } from "@/lib/tenancy";
 import { buyerBusinessesFor, rememberBuyer } from "./buying-as";
@@ -51,9 +53,12 @@ export async function requestTradeAccessAction(
   }
   const { store, buyer, message } = parsed.data;
   const origin = await siteOrigin();
+  if (!(await storeAsks(store))) {
+    return { error: "This store is not taking requests for business pricing now.", message };
+  }
   const outcome = await requestTradeAccess(user.id, store, buyer, message || null);
   if (outcome === null) {
-    return { error: "This business cannot ask this store for trade prices.", message };
+    return { error: "This business cannot ask this store for business pricing.", message };
   }
   if (outcome === "limited") {
     return { error: "Too many requests in a short time. Try again later.", message };
@@ -67,9 +72,24 @@ export async function requestTradeAccessAction(
     // Once the buyer has their answer, so email never delays or fails a request.
     after(() => sendTradeRequestEmail(user.id, store, buyer, origin));
   }
-  await rememberBuyer(buyer);
+  // The example shop is never remembered: it would replace the choice for real stores.
+  if (!demoKind(store)) await rememberBuyer(buyer);
   revalidatePath(`/s/${store}/trade`);
   return {};
+}
+
+/**
+ * False only when the owner turned requests off. A store that is not open answers true: the
+ * database refuses those itself, in the same words as for any store that does not exist.
+ */
+async function storeAsks(slug: string): Promise<boolean> {
+  try {
+    const profile = await withStore(slug, getStoreProfile);
+    return profile?.storefront.askForPricing ?? true;
+  } catch (error) {
+    if (error instanceof NotFoundError) return true;
+    throw error;
+  }
 }
 
 const chooseInput = z.object({ store: z.string().refine(isStoreSlug), buyer: z.uuid() });

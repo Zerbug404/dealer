@@ -2,6 +2,7 @@
 // Every field has a default, so a business that never saved settings, or an older
 // shape of settings, still reads as a valid store.
 import { z } from "zod";
+import { isDemoFile } from "@/lib/demo";
 
 export const storeAccents = ["green", "blue", "violet", "teal", "rose", "amber"] as const;
 export type StoreAccent = (typeof storeAccents)[number];
@@ -46,8 +47,11 @@ const bannerPathPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/;
 
 export function isBannerPath(businessId: string, path: string): boolean {
-  return bannerPathPattern.test(path) && path.startsWith(`${businessId}/`);
+  return (bannerPathPattern.test(path) && path.startsWith(`${businessId}/`)) || isDemoFile(path);
 }
+
+/** A stored banner file: the business's own, or a demo's (public/demo). */
+const bannerFile = z.string().refine((path) => bannerPathPattern.test(path) || isDemoFile(path));
 
 const bannerAlt = z
   .string()
@@ -103,13 +107,9 @@ const bannerLabel = z
       .refine((text) => !/[\p{Cc}\p{Cf}]/u.test(text), "Remove special characters."),
   );
 
-/** The part of a wide picture that phones show, when it has no phone picture. */
-export const phoneSides = ["left", "middle", "right"] as const;
-export type PhoneSide = (typeof phoneSides)[number];
-
 /**
  * One slide. `phonePath` is an optional separate picture for phones (empty when
- * phones show one side of the wide one, `phoneSide`). A new slide is `waiting` until the
+ * phones show the wide one). A new slide is `waiting` until the
  * owner saves the Storefront page; buyers don't see it before. `link` and `label` are empty when the
  * banner links nowhere. A link always has button text, shown on the banner.
  */
@@ -119,7 +119,6 @@ export type StoreBanner = {
   alt: string;
   link: string;
   label: string;
-  phoneSide: PhoneSide;
   waiting: boolean;
 };
 /** Banners are off until the owner turns them on; turning them off keeps the slides. */
@@ -136,12 +135,11 @@ function normaliseBanners(value: unknown): StoreBanners {
   for (const entry of parsed.data.slides) {
     const slide = z
       .object({
-        path: z.string().regex(bannerPathPattern),
-        phonePath: z.string().regex(bannerPathPattern).catch(""),
+        path: bannerFile,
+        phonePath: bannerFile.catch(""),
         alt: bannerAlt.catch(""),
         link: bannerLink.catch(""),
         label: bannerLabel.catch(""),
-        phoneSide: z.enum(phoneSides).catch("middle"),
         // Slides from before this field were on the store already.
         waiting: z.boolean().catch(false),
       })
@@ -171,6 +169,12 @@ export const storefrontSettings = z.object({
     .catch(""),
   sections: z.unknown().optional().transform(normaliseSections),
   banners: z.unknown().optional().transform(normaliseBanners),
+  /**
+   * The store invites buyers to ask for business pricing. On unless the owner turned it off,
+   * so stores from before this setting keep their invitation (decision 0044). Changed only by
+   * its own action, never by the Storefront page.
+   */
+  askForPricing: z.boolean().catch(true),
 });
 export type StorefrontSettings = z.infer<typeof storefrontSettings>;
 
@@ -218,9 +222,6 @@ export const storefrontSettingsInput = z.object({
               alt: bannerAlt,
               link: bannerLink.default(""),
               label: bannerLabel.default(""),
-              phoneSide: z
-                .enum(phoneSides, { error: "Choose what phones show." })
-                .default("middle"),
             })
             .superRefine((slide, context) => {
               if (slide.link && !slide.label) {

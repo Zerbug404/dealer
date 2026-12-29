@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./support/axe";
 import { seedProducts, storeOrders } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
-import { cartLink, createBusiness, uniqueSlug } from "./support/workspace";
+import { cartLink, createBusiness, sendAsGuest, uniqueSlug } from "./support/workspace";
 
 // Checkout (docs/specs/M4-orders.md, ticket 5): the order is saved before WhatsApp
 // opens, with the number, total and link in the message.
@@ -42,15 +42,13 @@ for (const [label, viewport] of [
     await expectAccessible(guest);
     await guest.getByRole("button", { name: "Review order" }).click();
 
-    await expect(guest.getByRole("heading", { name: "Review your order" })).toBeFocused();
+    await expect(guest.getByRole("heading", { name: "Check and send" })).toBeFocused();
     await expect(guest.getByText("Rs 990", { exact: true }).first()).toBeVisible();
     await expectAccessible(guest);
     expect(await storeOrders(slug)).toHaveLength(0);
 
-    // Guests pass Cloudflare's check first (CI uses its always-pass test keys).
-    await expect(guest.locator('input[name="cf-turnstile-response"]')).not.toHaveValue("");
     const whatsapp = guestContext.waitForEvent("page");
-    await guest.getByRole("button", { name: "Send order on WhatsApp" }).click();
+    await sendAsGuest(guest);
     const chat = await whatsapp;
     await expect(
       guest.getByRole("heading", { name: /^Order [A-Z]{2}-00001 is saved$/ }),

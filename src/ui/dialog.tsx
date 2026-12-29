@@ -128,7 +128,8 @@ export function SidePanelContent({
   className,
   titleAction,
   onOpenAutoFocus,
-}: ContentProps) {
+  wide = false,
+}: ContentProps & { /** Room for a table on computers. */ wide?: boolean }) {
   return (
     <DialogPrimitive.Portal>
       <Overlay />
@@ -136,7 +137,8 @@ export function SidePanelContent({
         onOpenAutoFocus={onOpenAutoFocus}
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex w-full animate-slide-in-right flex-col bg-surface pb-safe-bottom shadow-overlay sm:max-w-xl sm:border-l sm:border-border",
+          "fixed inset-y-0 right-0 z-50 flex w-full animate-slide-in-right flex-col bg-surface pb-safe-bottom shadow-overlay sm:border-l sm:border-border",
+          wide ? "sm:max-w-2xl" : "sm:max-w-xl",
           className,
         )}
       >

@@ -4,6 +4,7 @@ import { Handshake } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { whatsappUrl } from "@/lib/demo";
 import {
   approveTradeRequestAction,
   declineTradeRequestAction,
@@ -64,7 +65,7 @@ function RequestRow({
     <li className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="text-body-lg font-semibold break-words text-text">{request.buyerName}</h3>
+          <h2 className="text-body-lg font-semibold break-words text-text">{request.buyerName}</h2>
           <p className="text-small text-text-secondary tabular-nums">{request.requestedAt}</p>
         </div>
         {request.buyerDetails ? (
@@ -72,7 +73,7 @@ function RequestRow({
         ) : null}
         {request.whatsapp ? (
           <a
-            href={`https://wa.me/${request.whatsapp.digits}`}
+            href={whatsappUrl(request.whatsapp.digits)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-touch items-center gap-2 self-start text-body text-accent underline-offset-4 hover:underline sm:min-h-0"
@@ -187,10 +188,13 @@ function RequestRow({
 /** Open trade access requests, newest first: approve with a price list or decline. */
 export function TradeRequestList({
   slug,
+  asks,
   lists,
   requests,
 }: {
   slug: string;
+  /** The store takes new requests (the switch above the list). */
+  asks: boolean;
   lists: TradeListOption[];
   requests: TradeRequestItem[];
 }) {
@@ -214,8 +218,10 @@ export function TradeRequestList({
             title="No open requests"
             description={
               lists.length > 0
-                ? "When a business asks your store for trade prices, the request shows here."
-                : "Buyers can ask for trade prices once you add a price list besides Retail."
+                ? asks
+                  ? "When a business asks your store for business pricing, the request shows here."
+                  : "Your store is not taking pricing requests. Turn on the switch above to invite buyers."
+                : "Buyers can ask for business pricing once you add a price list besides Retail."
             }
             action={
               lists.length > 0 ? undefined : (

@@ -1,11 +1,12 @@
 // Pure storefront rules (client-safe).
+import { whatsappUrl } from "@/lib/demo";
 import { formatMoney } from "@/lib/money";
 
 /** A WhatsApp click-to-chat link: https://wa.me/94771234567?text=... */
 export function whatsappChatLink(number: string, message: string): string | null {
   const digits = number.replace(/\D/g, "");
   if (digits.length < 8 || digits.length > 15) return null;
-  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  return whatsappUrl(digits, message);
 }
 
 /** The greeting a buyer sends from the store's Contact on WhatsApp button. */
@@ -42,6 +43,21 @@ export function deliveryLabel({
 /** Computers list the categories beside the products once a store has this many. */
 export function hasCategoryColumn(categoryCount: number): boolean {
   return categoryCount >= 4;
+}
+
+/** What a store page says about business pricing to the person looking; null says nothing. */
+export type PricingOffer = "invite" | "requested" | "approved";
+
+/**
+ * An approved or waiting buyer always sees where they stand. Everyone else is invited only
+ * while the store has a price list besides Retail and its owner keeps the invitation on.
+ */
+export function pricingOffer(
+  store: { offersTrade: boolean; asks: boolean },
+  status: "requested" | "approved" | "declined" | "revoked" | null,
+): PricingOffer | null {
+  if (status === "requested" || status === "approved") return status;
+  return store.offersTrade && store.asks ? "invite" : null;
 }
 
 export const storeSorts = ["featured", "newest", "price_asc", "price_desc"] as const;
@@ -204,6 +220,26 @@ export function isOptionAvailable(
 }
 
 /**
+ * Whether every variant behind `value` is out of stock, given what is chosen in the options
+ * before it: "Red" only when no red one is left, "M" when it is sold out in the chosen colour.
+ */
+export function isValueSoldOut(
+  optionNames: string[],
+  variants: (PickableVariant & { stock: StockStatus | null })[],
+  selection: Record<string, string>,
+  option: string,
+  value: string,
+): boolean {
+  const before = optionNames.slice(0, optionNames.indexOf(option));
+  const behind = variants.filter(
+    (variant) =>
+      variant.options[option] === value &&
+      before.every((name) => !selection[name] || variant.options[name] === selection[name]),
+  );
+  return behind.length > 0 && behind.every((variant) => variant.stock === "out_of_stock");
+}
+
+/**
  * The selection after choosing `value` for `option`. When the other choices no
  * longer fit, they move to the first variant that has this value.
  */
@@ -221,8 +257,8 @@ export function chooseOption<T extends PickableVariant>(
 }
 
 /** A WhatsApp share link (no number) carrying the product name and its link. */
-export function whatsappShareLink(productName: string, url: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(`${productName}\n${url}`)}`;
+export function whatsappShareLink(productName: string, url: string, demo = false): string {
+  return whatsappUrl(null, `${productName}\n${url}`, demo);
 }
 
 // Analytics recording (M2 ticket 8). No personal data: the user agent is only
@@ -272,4 +308,9 @@ export function parseStoreBeacon(body: unknown): StoreBeacon | null {
 /** A session id from the cookie when it is a valid uuid, else null. */
 export function readStoreSession(value: string | undefined): string | null {
   return value && uuid.test(value) ? value.toLowerCase() : null;
+}
+
+/** Keeps a number with the short unit after it, so "1 kg" never breaks over two lines. */
+export function keepMeasures(name: string): string {
+  return name.replace(/(\d) (?=[a-z]{1,3}(?![a-z]))/gi, "$1\u00a0");
 }
