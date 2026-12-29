@@ -5,7 +5,7 @@ import { expectAccessible } from "./support/axe";
 import { addPlatformAdmin, approveAuthenticator, setAdminLevel } from "./support/catalog";
 import { createUser, signIn } from "./support/supabase";
 import { totp } from "./support/totp";
-import { chooseCity } from "./support/workspace";
+import { chooseCity, pressAtRest } from "./support/workspace";
 
 // Registering for the beta (decision 0044).
 
@@ -14,7 +14,7 @@ const sizes = [360, 1440];
 /** Waits for the security check, then registers. */
 async function send(page: Page) {
   await expect(page.locator('input[name="check"]')).not.toHaveValue("");
-  await page.getByRole("button", { name: "Register", exact: true }).click();
+  await pressAtRest(page, "Register");
 }
 
 async function fill(page: Page, person: string, phone: string) {
