@@ -1,5 +1,6 @@
 /* Tile width comes from the screen, so part of the next tile always shows on phones: the
-   row then looks like one that moves. A tile never gets narrower than its text needs. */
+   row then looks like one that moves. A tile never gets narrower than its text needs, so
+   more tiles only show where there is room for a cut one after them. */
 .tiles {
   --shown: 3.6;
   container-type: inline-size;
@@ -9,7 +10,7 @@
   width: max(5.25rem, calc((100cqw - 1rem) / var(--shown) - 0.5rem));
 }
 
-@media (width >= 375px) {
+@media (width >= 425px) {
   .tiles {
     --shown: 4.4;
   }

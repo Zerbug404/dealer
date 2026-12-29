@@ -7,7 +7,7 @@ import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Textarea } from "@/ui/input";
 
-/** The request for trade prices, sent as the business chosen above it. */
+/** The request for business pricing, sent as the business chosen above it. */
 export function TradeRequestForm({
   slug,
   buyerId,
@@ -45,7 +45,7 @@ export function TradeRequestForm({
         </p>
       ) : null}
       <Button type="submit" size="lg" disabled={sending} className="sm:self-start">
-        {sending ? "Sending request" : "Ask for trade prices"}
+        {sending ? "Sending request" : "Request pricing"}
       </Button>
     </form>
   );

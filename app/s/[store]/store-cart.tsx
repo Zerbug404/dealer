@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, type ReactNode } from "react";
 import { storePath } from "@/lib/store-path";
 import { addLine, addOutcome, type AddOutcome } from "@/modules/storefront/cart-store";
 import { useCart } from "@/modules/storefront/use-cart";
+import { CheckoutDraftProvider } from "./checkout-draft";
 
 type StoreCartContext = { slug: string; storeId: string };
 
@@ -15,7 +16,11 @@ export function StoreCartProvider({
   storeId,
   children,
 }: StoreCartContext & { children: ReactNode }) {
-  return <Context.Provider value={{ slug, storeId }}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={{ slug, storeId }}>
+      <CheckoutDraftProvider>{children}</CheckoutDraftProvider>
+    </Context.Provider>
+  );
 }
 
 /** What an add did. Anything but "added" left the cart as it was. */

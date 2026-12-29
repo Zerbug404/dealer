@@ -1,0 +1,52 @@
+/* Cards side by side share their rows: names, prices, order sizes and buttons line up
+   whatever the length of a name, and a row is only as tall as its fullest card needs.
+   Browsers without subgrid keep cards of equal height with the button at the foot. */
+.grid {
+  --gap: calc(var(--spacing) * 3);
+  gap: var(--gap);
+}
+
+@media (width >= 40rem) {
+  .grid {
+    --gap: calc(var(--spacing) * 4);
+  }
+}
+
+/* A card is as wide as its place in the grid, never as wide as what is in it. */
+.grid > li,
+.card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Small phones get a smaller price, so the unit usually stays beside it. */
+.price {
+  font-size: var(--text-body-lg);
+}
+
+@media (width >= 375px) {
+  .price {
+    font-size: var(--text-title-sm);
+  }
+}
+
+@supports (grid-template-rows: subgrid) {
+  .grid {
+    row-gap: 0;
+    /* The last row's margin. */
+    margin-bottom: calc(var(--gap) * -1);
+  }
+
+  .grid > li,
+  .card {
+    grid-row: span 6;
+    grid-template-rows: subgrid;
+  }
+
+  .grid > li {
+    margin-bottom: var(--gap);
+  }
+
+  .card {
+    display: grid;
+  }
+}

@@ -35,8 +35,8 @@ export function CustomersHeader({
         titleId="customers-title"
         description={
           tab === "requests"
-            ? "Businesses that ask your store for trade prices. Approve them with a price list, or decline."
-            : "Businesses that buy at your trade prices, and guests who ordered from your store."
+            ? "Businesses that ask your store for business pricing. Approve them with a price list, or decline."
+            : "Businesses that buy at your business prices, and guests who ordered from your store."
         }
         actions={
           canExport ? (

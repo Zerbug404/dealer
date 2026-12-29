@@ -6,6 +6,7 @@ import { loadStore, type StoreSummary } from "@/modules/storefront/queries";
 import { deliveryLabel, hasCategoryColumn, productCountLabel } from "@/modules/storefront/rules";
 import { Skeleton } from "@/ui/skeleton";
 import { CopyrightYear } from "../../(site)/copyright-year";
+import { BuyBarProvider } from "./buy-bar";
 import { ContactOnWhatsApp } from "./contact-whatsapp";
 import { PreviewStrip } from "./preview-strip";
 import { StoreBeacon } from "./store-beacon";
@@ -68,41 +69,47 @@ async function StoreFrame({
   if (!store) return <StoreUnavailable />;
   return (
     <StoreCartProvider slug={store.slug} storeId={store.id}>
-      <div data-accent={store.storefront.accent} className="flex flex-1 flex-col bg-bg">
-        {store.preview ? <PreviewStrip store={store} /> : <StoreBeacon slug={store.slug} />}
-        <StoreHeader
-          store={headerStore(store)}
-          account={
-            <Suspense fallback={<Skeleton className="h-touch w-28 rounded-md" />}>
-              <StoreAccount store={store} />
-            </Suspense>
-          }
-          actions={
-            <>
-              <ContactOnWhatsApp store={store} label="WhatsApp" className="grow sm:grow-0" />
-              {store.offersTrade ? (
-                <Suspense fallback={<PricingLink slug={store.slug} />}>
+      <BuyBarProvider>
+        <div data-accent={store.storefront.accent} className="flex flex-1 flex-col bg-bg">
+          {store.preview ? <PreviewStrip store={store} /> : <StoreBeacon slug={store.slug} />}
+          <StoreHeader
+            store={headerStore(store)}
+            account={
+              <Suspense fallback={<Skeleton className="h-touch w-28 rounded-md" />}>
+                <StoreAccount store={store} />
+              </Suspense>
+            }
+            actions={
+              <>
+                <ContactOnWhatsApp store={store} label="WhatsApp" className="grow sm:grow-0" />
+                <Suspense
+                  fallback={
+                    store.offersTrade && store.storefront.askForPricing ? (
+                      <PricingLink slug={store.slug} />
+                    ) : null
+                  }
+                >
                   <StorePricing store={store} />
                 </Suspense>
-              ) : null}
-            </>
-          }
-        />
-        <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 pt-3 pb-8 lg:px-6 lg:pt-5 lg:pb-12">
-          <OwnPhotos on={store.preview}>{children}</OwnPhotos>
-        </main>
-        <StoreFooter
-          store={{
-            slug: store.slug,
-            name: store.name,
-            logo: logoUrl(store.logoPath),
-            about: typeInCity(store.businessType, store.city),
-            whatsapp: store.whatsapp,
-          }}
-          year={<CopyrightYear />}
-        />
-        <StoreBottomBar />
-      </div>
+              </>
+            }
+          />
+          <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 pt-3 pb-8 lg:px-6 lg:pt-5 lg:pb-12">
+            <OwnPhotos on={store.preview}>{children}</OwnPhotos>
+          </main>
+          <StoreFooter
+            store={{
+              slug: store.slug,
+              name: store.name,
+              logo: logoUrl(store.logoPath),
+              about: typeInCity(store.businessType, store.city),
+              whatsapp: store.whatsapp,
+            }}
+            year={<CopyrightYear />}
+          />
+          <StoreBottomBar />
+        </div>
+      </BuyBarProvider>
     </StoreCartProvider>
   );
 }
@@ -119,7 +126,7 @@ function StoreSkeleton() {
       <div className="border-b border-border bg-surface">
         <div className="mx-auto flex w-full max-w-content items-center gap-3 px-4 py-3 lg:px-6">
           <Skeleton className="size-14 rounded-md" />
-          <div className="flex flex-1 flex-col gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
             <Skeleton className="h-6 w-56 max-w-full" />
             <Skeleton className="h-4 w-32" />
           </div>

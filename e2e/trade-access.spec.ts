@@ -14,10 +14,10 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   await signIn(sellerContext, await createUser("Trade Seller"), baseURL!);
   const store = uniqueSlug("seller");
   await createBusiness(seller, "Seller Traders", store);
-  // Without a list besides Retail the store offers no trade prices.
+  // Without a list besides Retail the store offers no business pricing.
   await seller.goto(`/${store}`);
   await expect(seller.getByRole("navigation", { name: "Store", exact: true })).toBeVisible();
-  await expect(seller.getByRole("link", { name: "Trade prices" })).toHaveCount(0);
+  await expect(seller.getByRole("link", { name: "Business pricing" })).toHaveCount(0);
   await seller.goto(`/w/${store}/price-lists`);
   await seller.getByRole("button", { name: "New price list" }).click();
   const dialog = seller.getByRole("dialog", { name: "New price list" });
@@ -30,10 +30,10 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();
   await guestPage.goto(`/${store}`);
-  await guestPage.getByRole("link", { name: "Trade prices", exact: true }).click();
+  await guestPage.getByRole("link", { name: "Business pricing", exact: true }).click();
   await expect(guestPage).toHaveURL(new RegExp(`/${store}/trade$`));
-  await expect(guestPage.getByRole("heading", { name: "Trade prices" })).toBeVisible();
-  const signInLink = guestPage.getByRole("link", { name: "Sign in to ask for trade prices" });
+  await expect(guestPage.getByRole("heading", { name: "Business pricing" })).toBeVisible();
+  const signInLink = guestPage.getByRole("link", { name: "Sign in to request pricing" });
   await expect(signInLink).toHaveAttribute(
     "href",
     `/sign-in?next=${encodeURIComponent(`/${store}/trade`)}`,
@@ -64,10 +64,10 @@ test("a buyer signs in, adds their business and asks a store for trade prices", 
   await expect(page.getByText(/sees your business name, city and WhatsApp number/)).toBeVisible();
   await page.getByLabel("Message (optional)").fill("We sell hardware in Kandy.");
   await expectAccessible(page);
-  await page.getByRole("button", { name: "Ask for trade prices" }).click();
+  await page.getByRole("button", { name: "Request pricing" }).click();
   await expect(page.getByRole("status").getByText("Requested")).toBeVisible();
   await expect(page.getByText(/Seller Traders will review your request/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ask for trade prices" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Request pricing" })).toHaveCount(0);
 
   // After a reload the page shows the same status, and nothing about the seller's lists.
   const response = await page.reload();
@@ -128,5 +128,5 @@ test("the store's own owner is told it is their store", async ({ page, context, 
   await createBusiness(page, "Own Store Traders", store);
   await page.goto(`/${store}/trade`);
   await expect(page.getByText("This is your store.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ask for trade prices" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Request pricing" })).toHaveCount(0);
 });
