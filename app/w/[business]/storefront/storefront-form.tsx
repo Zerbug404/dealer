@@ -263,6 +263,7 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
 
         <BannersCard
           slug={slug}
+          accent={accent}
           banners={banners}
           onChange={setBanners}
           stored={saved.banners}
