@@ -1,3 +1,4 @@
+import { cn } from "@/lib/cn";
 import { symbolLayers } from "./brand-paths";
 
 /** The DEALER symbol as three separate layers, back to front, so each can take a colour and move.
@@ -15,5 +16,17 @@ export function LayeredSymbol({
         <path key={index} d={path} className={layerClassNames[index]} />
       ))}
     </svg>
+  );
+}
+
+/** The DEALER symbol in one colour, where a phone's bar has no room for the word. */
+export function DealerSymbol({ className }: { className?: string }) {
+  return (
+    <span role="img" aria-label="DEALER" className={cn("shrink-0", className)}>
+      <LayeredSymbol
+        className="h-6.5 w-auto text-site-logo-ink"
+        layerClassNames={["fill-current", "fill-current", "fill-current"]}
+      />
+    </span>
   );
 }

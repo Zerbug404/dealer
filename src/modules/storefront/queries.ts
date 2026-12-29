@@ -1,5 +1,6 @@
 // What every store page needs: the store's public profile and its product count.
 import { cache } from "react";
+import { demoKind, type DemoKind } from "@/lib/demo";
 import { NotFoundError } from "@/lib/tenancy";
 import type { HomeSectionKind } from "@/modules/accounts/settings";
 import { getStoreProfile, type StoreProfile } from "@/modules/accounts/store";
@@ -37,6 +38,8 @@ export type StoreSummary = StoreProfile & {
   offersTrade: boolean;
   /** The store is not open: only its team, or an admin asked to open it, sees this. */
   preview: boolean;
+  /** Set for a demo store: the person's own copy, or an example that takes no orders. */
+  demo: DemoKind | null;
 };
 
 /**
@@ -53,6 +56,7 @@ export const loadStore = cache(async (slug: string): Promise<StoreSummary | null
       return {
         ...profile,
         preview,
+        demo: demoKind(slug),
         productCount: await countStoreProducts(context),
         categories: await listStoreCategoryTiles(context),
         checkout: { pickup, delivery, deliveryFee, freeDeliveryOver },
@@ -64,6 +68,21 @@ export const loadStore = cache(async (slug: string): Promise<StoreSummary | null
     throw error;
   }
 });
+
+/** What the bar on order pages shows of a store, or null when this person can't open it. */
+export async function loadStoreMark(
+  slug: string,
+): Promise<{ logoPath: string | null; accent: StoreProfile["storefront"]["accent"] } | null> {
+  try {
+    return await viewStore(slug, async (context) => {
+      const profile = await getStoreProfile(context);
+      return profile && { logoPath: profile.logoPath, accent: profile.storefront.accent };
+    });
+  } catch (error) {
+    if (error instanceof NotFoundError) return null;
+    throw error;
+  }
+}
 
 /** An approved buyer's price on a product card: the range of their list's prices. */
 export type TradeCardPrice = {

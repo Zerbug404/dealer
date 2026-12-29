@@ -36,6 +36,8 @@ export const rateLimits = {
   allEmailsPerDay: { max: 95, seconds: 86_400 },
   // The alert that the platform's day is used up.
   emailLimitAlert: { max: 1, seconds: 86_400 },
+  // The alert that beta registrations are being refused (migration 0033 holds that limit).
+  betaLimitAlert: { max: 1, seconds: 86_400 },
   // At most a third of the platform's day goes to trade requests; the rest is for orders.
   tradeEmailsPerDay: { max: 30, seconds: 86_400 },
   // Per person, so one account cannot use up that third.
@@ -46,6 +48,8 @@ export const rateLimits = {
   tradeRequestEmail: { max: 1, seconds: 86_400 },
   // Per store that DEALER approved or is checking: each new name sends DEALER an email.
   storeRename: { max: 3, seconds: 86_400 },
+  // Per person, end date and ten minutes: a second press must not send a second invitation.
+  demoInvitation: { max: 1, seconds: 600 },
 } as const;
 
 /** The key for an action, from fixed words and ids only. */

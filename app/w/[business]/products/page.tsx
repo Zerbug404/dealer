@@ -183,7 +183,7 @@ function ProductTable({
               <td className="py-2 pl-3">
                 <SelectProduct id={row.id} name={row.name} />
               </td>
-              <Td>
+              <Td className="max-w-60 xl:max-w-md">
                 <div className="flex items-center gap-3">
                   <ProductThumb path={row.coverPath} />
                   <div className="flex min-w-0 flex-col">

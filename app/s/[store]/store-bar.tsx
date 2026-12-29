@@ -8,22 +8,10 @@ import { cn } from "@/lib/cn";
 import { storePath } from "@/lib/store-path";
 import { Avatar } from "@/ui/avatar";
 import { Logo } from "@/ui/logo";
-import { LayeredSymbol } from "@/ui/symbol";
+import { DealerSymbol } from "@/ui/symbol";
 import { CartButton } from "./cart-button";
 import { onReviewEntry } from "./checkout-draft";
 import { StoreSearch } from "./store-search";
-
-/** The DEALER symbol, where a phone's bar has no room for the word. */
-function DealerSymbol({ className }: { className?: string }) {
-  return (
-    <span role="img" aria-label="DEALER" className={cn("shrink-0", className)}>
-      <LayeredSymbol
-        className="h-6.5 w-auto text-site-logo-ink"
-        layerClassNames={["fill-current", "fill-current", "fill-current"]}
-      />
-    </span>
-  );
-}
 
 const frame = "sticky top-0 z-30 border-b border-border bg-surface max-xs:static";
 const row = "relative mx-auto flex w-full max-w-content items-center gap-2.5 px-4 py-2 lg:px-6";

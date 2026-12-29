@@ -287,12 +287,12 @@ function OrderTable({
                   href={open(row.id)}
                   scroll={false}
                   aria-label={`Open order ${row.number}`}
-                  className="inline-flex min-h-touch items-center font-mono font-medium text-accent underline-offset-4 hover:underline sm:min-h-0"
+                  className="inline-flex min-h-touch items-center font-mono font-medium whitespace-nowrap text-accent underline-offset-4 hover:underline sm:min-h-0"
                 >
                   {row.number}
                 </Link>
               </Td>
-              <Td className="max-w-xs">
+              <Td className="w-full max-w-0 xl:w-auto xl:max-w-xs">
                 <Customer row={row} />
               </Td>
               <Td className="whitespace-nowrap text-text-secondary">
@@ -316,9 +316,11 @@ function OrderTable({
               <span className="flex min-w-0 flex-col gap-1">
                 <Customer row={row} />
                 <span className="flex flex-wrap gap-x-1 text-small text-text-secondary">
-                  <span className="font-mono">{row.number}</span>
+                  <span>
+                    <span className="font-mono">{row.number}</span> ·
+                  </span>
                   <span className="whitespace-nowrap">
-                    · {formatDateTime(row.submittedAt, timeZone)}
+                    {formatDateTime(row.submittedAt, timeZone)}
                   </span>
                 </span>
               </span>

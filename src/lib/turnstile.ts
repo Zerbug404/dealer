@@ -1,4 +1,5 @@
-// Cloudflare Turnstile on guest checkout (docs/specs/M4-orders.md, ticket 9). The secret
+// Cloudflare Turnstile on guest checkout (docs/specs/M4-orders.md, ticket 9) and on the beta
+// registration (decision 0044). The secret
 // stays on the server: it is read from the environment and only ever sent to Cloudflare.
 
 const siteverifyUrl = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -8,10 +9,11 @@ export const maxTurnstileTokenLength = 2048;
 
 export type TurnstileOutcome = "passed" | "failed" | "missing" | "unavailable";
 
-/** The widget's action on checkout; a token minted for another action fails. */
-export const turnstileAction = "checkout";
+/** Which form the widget is on; a token minted for another form fails. */
+export type TurnstileAction = "checkout" | "beta";
 
 type VerifyOptions = {
+  action?: TurnstileAction;
   secret?: string;
   production?: boolean;
   /** Where a production token must have been solved. */
@@ -43,6 +45,7 @@ export function turnstileHostnames(env: Record<string, string | undefined> = pro
 export async function verifyTurnstile(
   token: string | undefined,
   {
+    action = "checkout",
     secret = process.env.TURNSTILE_SECRET_KEY,
     production = process.env.NODE_ENV === "production",
     hostnames = turnstileHostnames(),
@@ -66,7 +69,7 @@ export async function verifyTurnstile(
     };
     if (body.success !== true) return "failed";
     // Cloudflare's test keys report no action; a real token carries the widget's.
-    if (body.action && body.action !== turnstileAction) return "failed";
+    if (body.action && body.action !== action) return "failed";
     if (production) {
       const host = typeof body.hostname === "string" ? body.hostname.toLowerCase() : "";
       if (!hostnames.includes(host)) return "failed";
