@@ -11,6 +11,7 @@ const senders = {
   orders: { name: "DEALER Orders", mailbox: "orders" },
   trade: { name: "DEALER Trade", mailbox: "trade" },
   stores: { name: "DEALER Stores", mailbox: "stores" },
+  demos: { name: "DEALER", mailbox: "demos" },
 } as const;
 
 type EmailConfig = { apiKey?: string; domain?: string; replyTo?: string | null };
