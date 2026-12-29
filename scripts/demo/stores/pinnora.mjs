@@ -1,14 +1,13 @@
-// HACTION Business Solutions as a demo: services instead of goods, so no stock and no delivery.
-// The real store of the same name is not used or read. Packages and prices are examples only.
+// A made-up service business: services instead of goods, so no stock and no delivery.
 const store = {
-  key: "haction",
-  name: "HACTION Business Solutions",
+  key: "pinnora",
+  name: "Pinnora Business Studio",
   type: "other",
   city: "Colombo",
   address: "Example address, Colombo",
   whatsapp: "+94100100106",
   accent: "violet",
-  prefix: "HB",
+  prefix: "PB",
   industry: "Business services",
   summary:
     "Services instead of goods: no stock and no delivery. The packages and prices are examples.",

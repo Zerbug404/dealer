@@ -9,7 +9,7 @@ Made-up businesses for participants, training and sales. Why it works this way: 
 | Kandy Home Store | A retail shop with one price |
 | Ceylon Tools and Supply | Three trade price lists and VAT invoices |
 | PackRight Packaging | A manufacturer with minimum quantities; a price request that waits |
-| HACTION Business Solutions | Services: no stock, no delivery. Prices are samples |
+| Pinnora Business Studio | Services: no stock, no delivery. Prices are samples |
 
 **The data is synthetic.** Never show it as a real customer, a result or a testimonial. Picture credits: `public/demo/CREDITS.md`.
 

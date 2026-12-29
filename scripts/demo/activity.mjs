@@ -130,7 +130,7 @@ const trade = {
     asked: ["nila", "quickmart"],
     declined: [],
   },
-  haction: {
+  pinnora: {
     orders: 0.55,
     visits: 7,
     share: 0.3,
