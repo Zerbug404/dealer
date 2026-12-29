@@ -4,7 +4,7 @@ One rule: **what the page is, then whose it is**, with a middle dot between them
 
 | Where | Title | State |
 | --- | --- | --- |
-| Home | `Dealer — B2B Commerce Platform` | Done |
+| Home | `Dealer: B2B Commerce Platform for Importers & Wholesalers` | Done |
 | Terms, privacy, not found | `Terms · Dealer` | Done |
 | Sign in, invitation, business setup | `Sign in · Dealer`, `Join a business · Dealer`, `Create your business · Dealer` | Done |
 | Workspace, account and admin pages | `Orders · Dealer`, `Products · Dealer`, `Your purchases · Dealer`, `... · Dealer admin` | Follow-up: they read `· DEALER` today |

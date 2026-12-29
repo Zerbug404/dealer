@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { contactEmail } from "@/lib/site";
+import { contactEmail, publicOrigin } from "@/lib/site";
 import { getBetaPage } from "@/modules/admin/beta-queries";
 import { AuthFrame } from "@/ui/auth-frame";
 import { buttonClasses } from "@/ui/button";
@@ -16,8 +16,10 @@ import { BetaForm } from "./beta-form";
 // Registering for the beta (decision 0044). It only saves the details: no account is made.
 
 export const metadata: Metadata = {
+  metadataBase: new URL(publicOrigin),
   title: `${join.pilot.label} · Dealer`,
-  description: "Register your business for the free, invite-only DEALER beta.",
+  description:
+    "DEALER is in a free, invite-only beta for importers, wholesalers and distributors. See whether registration is open.",
   alternates: { canonical: join.pilot.href },
 };
 
