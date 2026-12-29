@@ -188,10 +188,13 @@ function RequestRow({
 /** Open trade access requests, newest first: approve with a price list or decline. */
 export function TradeRequestList({
   slug,
+  asks,
   lists,
   requests,
 }: {
   slug: string;
+  /** The store takes new requests (the switch above the list). */
+  asks: boolean;
   lists: TradeListOption[];
   requests: TradeRequestItem[];
 }) {
@@ -215,8 +218,10 @@ export function TradeRequestList({
             title="No open requests"
             description={
               lists.length > 0
-                ? "When a business asks your store for trade prices, the request shows here."
-                : "Buyers can ask for trade prices once you add a price list besides Retail."
+                ? asks
+                  ? "When a business asks your store for business pricing, the request shows here."
+                  : "Your store is not taking pricing requests. Turn on the switch above to invite buyers."
+                : "Buyers can ask for business pricing once you add a price list besides Retail."
             }
             action={
               lists.length > 0 ? undefined : (

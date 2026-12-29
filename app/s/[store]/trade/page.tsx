@@ -20,9 +20,10 @@ import { NotInPreview } from "../preview-strip";
 import { TradeRequestForm } from "./trade-request-form";
 
 // The buyer's side of trade access (docs/specs/M3-pricing.md): sign in, choose
-// the business to buy as, ask for trade prices, and see the answer. No prices here.
+// the business to buy as, ask for business pricing, and see the answer. No prices here. A store
+// that turned requests off (decision 0044) still answers the ones it has.
 
-export const metadata: Metadata = { title: "Trade prices", robots: { index: false } };
+export const metadata: Metadata = { title: "Business pricing", robots: { index: false } };
 
 function Panel({
   store,
@@ -37,10 +38,10 @@ function Panel({
     <Card className="w-full max-w-2xl">
       <CardBody className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
-          <h2 className="text-title-sm font-semibold text-text">Trade prices</h2>
+          <h2 className="text-title-sm font-semibold text-text">Business pricing</h2>
           {intro ? (
             <p className="max-w-prose text-body-lg text-text-secondary">
-              Resellers and other businesses can ask {store.name} for trade prices. {store.name}{" "}
+              Resellers and other businesses can ask {store.name} for their own prices. {store.name}{" "}
               reviews each request.
             </p>
           ) : null}
@@ -51,7 +52,27 @@ function Panel({
   );
 }
 
-function Status({ access, store, now }: { access: MyTradeAccess; store: StoreSummary; now: Date }) {
+/** For someone without a request here, at a store that turned requests off. */
+function NotAsking({ store }: { store: StoreSummary }) {
+  return (
+    <p className="text-body-lg text-text">
+      {store.name} is not taking requests for business pricing now.
+    </p>
+  );
+}
+
+function Status({
+  access,
+  store,
+  now,
+  asks,
+}: {
+  access: MyTradeAccess;
+  store: StoreSummary;
+  now: Date;
+  /** The store takes requests, so an ended buyer may ask again. */
+  asks: boolean;
+}) {
   // Buyers on DEALER are in Sri Lanka at launch; dates show in its time zone.
   const date = (value: Date) => (
     <span className="whitespace-nowrap">{formatDate(value, "Asia/Colombo")}</span>
@@ -98,7 +119,11 @@ function Status({ access, store, now }: { access: MyTradeAccess; store: StoreSum
               ? `${store.name} declined your request`
               : `${store.name} ended your trade access`}
             {access.decidedAt ? <> on {date(access.decidedAt)}</> : null}.
-            {again ? <> You can ask again from {date(again)}.</> : " You can ask again below."}
+            {!asks ? null : again ? (
+              <> You can ask again from {date(again)}.</>
+            ) : (
+              " You can ask again below."
+            )}
           </p>
         </div>
       );
@@ -114,7 +139,7 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
 
   if (store.preview) {
     return (
-      <NotInPreview>Buyers can ask for trade prices here once the store is open.</NotInPreview>
+      <NotInPreview>Buyers can ask for business pricing here once the store is open.</NotInPreview>
     );
   }
 
@@ -122,15 +147,17 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
     return <NotInPreview>This is a demo store, so it takes no price requests.</NotInPreview>;
   }
 
+  const asks = store.storefront.askForPricing;
   const user = await getCurrentUser();
   if (!user) {
     return (
-      <Panel store={store}>
+      <Panel store={store} intro={asks}>
+        {asks ? null : <NotAsking store={store} />}
         <Link
           href={signInPath(here)}
           className={buttonClasses({ size: "lg", className: "sm:self-start" })}
         >
-          Sign in to ask for trade prices
+          {asks ? "Sign in to request pricing" : "Sign in to see your prices"}
         </Link>
       </Panel>
     );
@@ -139,20 +166,29 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
   const { candidates, ownStore, buyer } = await buyingAt(user.id, store.id);
   if (candidates.length === 0 && ownStore) {
     return (
-      <Panel store={store}>
+      <Panel store={store} intro={asks}>
         <p className="text-body-lg text-text">
-          This is your store. Buyers from other businesses ask for trade prices here.
+          {asks
+            ? "This is your store. Buyers from other businesses ask for business pricing here."
+            : "This is your store. You turned off requests for business pricing."}
         </p>
       </Panel>
     );
   }
-  if (candidates.length === 0 && store.demo) {
+  if (candidates.length === 0 && store.demo && asks) {
     return (
       <Panel store={store}>
         <p className="text-body-lg text-text">
           You are playing a retail customer. Choose “Trade buyer” at the top of the page to ask for
-          trade prices as Nila Stores.
+          business pricing as Nila Stores.
         </p>
+      </Panel>
+    );
+  }
+  if (candidates.length === 0 && !asks) {
+    return (
+      <Panel store={store} intro={false}>
+        <NotAsking store={store} />
       </Panel>
     );
   }
@@ -160,7 +196,8 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
     return (
       <Panel store={store}>
         <p className="text-body-lg text-text">
-          Trade prices are for businesses. Add your business to DEALER first, then come back to ask.
+          Business pricing is for businesses. Add your business to DEALER first, then come back to
+          ask.
         </p>
         <Link
           href={`/w/new?next=${encodeURIComponent(here)}`}
@@ -175,10 +212,11 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
   const access = buyer ? await myTradeAccess(user.id, store.slug, buyer.id) : null;
   const now = new Date();
   // With several businesses and none chosen yet, the only thing to do is to choose one.
-  const canAsk =
+  const mayAsk =
     !access ||
     ((access.status === "declined" || access.status === "revoked") &&
       (!access.decidedAt || nextTradeRequestAt(access.decidedAt, now) === null));
+  const canAsk = asks && mayAsk;
 
   return (
     <Panel store={store} intro={canAsk}>
@@ -212,8 +250,9 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
         </p>
       )}
       <div role="status" className="empty:hidden">
-        {access ? <Status access={access} store={store} now={now} /> : null}
+        {access ? <Status access={access} store={store} now={now} asks={asks} /> : null}
       </div>
+      {!asks && mayAsk && buyer ? <NotAsking store={store} /> : null}
       {canAsk && buyer ? (
         <TradeRequestForm
           slug={store.slug}

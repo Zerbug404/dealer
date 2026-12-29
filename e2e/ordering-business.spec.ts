@@ -162,7 +162,7 @@ for (const [label, viewport] of Object.entries(viewports)) {
     await expectAccessible(page);
 
     await page.getByRole("button", { name: "Review order" }).click();
-    await expect(page.getByRole("heading", { name: "Review your order" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Check and send" })).toBeFocused();
     await expect(page.getByText("Ordering for Galle Hardware")).toBeVisible();
     await expect(change(page)).toHaveCount(0);
     await expectAccessible(page);

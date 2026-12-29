@@ -165,6 +165,12 @@ export const storefrontSettings = z.object({
     .catch(""),
   sections: z.unknown().optional().transform(normaliseSections),
   banners: z.unknown().optional().transform(normaliseBanners),
+  /**
+   * The store invites buyers to ask for business pricing. On unless the owner turned it off,
+   * so stores from before this setting keep their invitation (decision 0044). Changed only by
+   * its own action, never by the Storefront page.
+   */
+  askForPricing: z.boolean().catch(true),
 });
 export type StorefrontSettings = z.infer<typeof storefrontSettings>;
 

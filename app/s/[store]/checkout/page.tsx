@@ -11,7 +11,8 @@ import { buttonClasses } from "@/ui/button";
 import { Card, CardBody } from "@/ui/card";
 import { CartSkeleton } from "../cart/cart-view";
 import { NotInPreview } from "../preview-strip";
-import { CheckoutFlow, type CheckoutPrefill } from "./checkout-flow";
+import type { CheckoutPrefill } from "../checkout-draft";
+import { CheckoutFlow } from "./checkout-flow";
 
 // Checkout (docs/specs/M4-orders.md, ticket 5): details, review, then the order is
 // saved and WhatsApp opens. Prices come from the server at each step. A signed-in
