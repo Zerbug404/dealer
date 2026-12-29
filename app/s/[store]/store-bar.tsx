@@ -10,6 +10,7 @@ import { Avatar } from "@/ui/avatar";
 import { Logo } from "@/ui/logo";
 import { LayeredSymbol } from "@/ui/symbol";
 import { CartButton } from "./cart-button";
+import { onReviewEntry } from "./checkout-draft";
 import { StoreSearch } from "./store-search";
 
 /** The DEALER symbol, where a phone's bar has no room for the word. */
@@ -40,7 +41,9 @@ export function useStoreTrail(): RefObject<string[]> {
   const moved = useRef(false);
   useEffect(() => {
     const note = () => {
-      moved.current = true;
+      // Back from checkout's review to its details stays on the same page.
+      const { pathname, search } = window.location;
+      moved.current = pathname + search !== trail.current.at(-1);
     };
     window.addEventListener("popstate", note);
     return () => window.removeEventListener("popstate", note);
@@ -64,7 +67,8 @@ function BackLink({ fallback, trail }: { fallback: string; trail: RefObject<stri
       href={fallback}
       aria-label="Back"
       onClick={(event) => {
-        if (trail.current.length < 2 || event.metaKey || event.ctrlKey) return;
+        if (event.metaKey || event.ctrlKey) return;
+        if (trail.current.length < 2 && !onReviewEntry()) return;
         event.preventDefault();
         router.back();
       }}

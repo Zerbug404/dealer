@@ -12,10 +12,13 @@ import type { PricingOffer } from "@/modules/storefront/rules";
 export function PricingRow({
   slug,
   offer,
+  invitation = "Business pricing available",
   className,
 }: {
   slug: string;
   offer: PricingOffer | null;
+  /** What the row says before the link that asks. */
+  invitation?: string;
   className?: string;
 }) {
   if (offer !== "invite" && offer !== "requested") return null;
@@ -30,7 +33,7 @@ export function PricingRow({
     >
       <span className="flex items-center gap-2">
         <Icon aria-hidden className="size-5 shrink-0 text-accent" strokeWidth={1.5} />
-        {waiting ? "Pricing requested" : "Business pricing available"}
+        {waiting ? "Pricing requested" : invitation}
       </span>
       <Link
         href={storePath(slug, "/trade")}

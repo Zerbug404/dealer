@@ -67,7 +67,9 @@ for (const [label, viewport] of [
     await guest.getByRole("link", { name: "View cart, 2 products, Rs 5,790" }).click();
 
     const cart = guest.locator("main").filter({ visible: true });
-    await expect(cart.getByText("Rs 5,790", { exact: true })).toBeVisible();
+    // The summary's total; on phones the bar at the bottom repeats it.
+    const total = cart.getByRole("definition");
+    await expect(total).toHaveText("Rs 5,790");
     await expect(cart.getByText("Rs 4,800", { exact: true })).toBeVisible();
     await expect(cart.getByText("3 pieces × Rs 1,600")).toBeVisible();
     await expectAccessible(guest);
@@ -75,12 +77,12 @@ for (const [label, viewport] of [
     // Fewer stops at the minimum order and keeps focus there.
     const fewer = cart.getByRole("button", { name: "Fewer Polo shirt, Size: M" });
     await fewer.click();
-    await expect(cart.getByText("Rs 4,190", { exact: true })).toBeVisible();
+    await expect(total).toHaveText("Rs 4,190");
     // At the minimum (2) the button stays focusable but is marked disabled, and
     // Playwright does not click aria-disabled buttons; pressing Enter does nothing.
     await expect(fewer).toHaveAttribute("aria-disabled", "true");
     await fewer.press("Enter");
-    await expect(cart.getByText("Rs 4,190", { exact: true })).toBeVisible();
+    await expect(total).toHaveText("Rs 4,190");
     await expect(fewer).toBeFocused();
 
     // Removing a line moves focus to the next one; the cart survives a reload.

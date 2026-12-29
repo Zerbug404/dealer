@@ -42,7 +42,7 @@ for (const [label, viewport] of [
     await expectAccessible(guest);
     await guest.getByRole("button", { name: "Review order" }).click();
 
-    await expect(guest.getByRole("heading", { name: "Review your order" })).toBeFocused();
+    await expect(guest.getByRole("heading", { name: "Check and send" })).toBeFocused();
     await expect(guest.getByText("Rs 990", { exact: true }).first()).toBeVisible();
     await expectAccessible(guest);
     expect(await storeOrders(slug)).toHaveLength(0);
