@@ -2,6 +2,7 @@
 
 import Image, { type ImageProps } from "next/image";
 import { createContext, useContext } from "react";
+import { isDemoFile } from "@/lib/demo";
 import { ownPhotoUrl } from "@/lib/photo-path";
 import { productImageUrl } from "@/lib/storage";
 
@@ -23,7 +24,8 @@ type ProductPhotoProps = Omit<ImageProps, "src" | "loader"> & {
 /** Every product and category photo: resized, and only for those who may see it. */
 export function ProductPhoto({ path, alt, ...props }: ProductPhotoProps) {
   const own = useContext(Own);
-  if (own) {
+  // A demo's pictures are the app's own files, which everyone may see.
+  if (own && !isDemoFile(path)) {
     return (
       <Image {...props} alt={alt} src={path} loader={({ src, width }) => ownPhotoUrl(src, width)} />
     );

@@ -3,6 +3,7 @@ import {
   ClipboardList,
   House,
   MailPlus,
+  Presentation,
   ScrollText,
   UserCog,
   type LucideIcon,
@@ -58,6 +59,7 @@ export function adminMenu({
           countLabel: registrationsLabel(newRegistrations),
         },
         page("/admin/invitations", MailPlus, "Invitations"),
+        page("/admin/demos", Presentation, "Demos"),
       ],
     },
     {

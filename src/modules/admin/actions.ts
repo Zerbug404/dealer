@@ -9,6 +9,7 @@ import { closePhotosLater } from "@/lib/photo-cache";
 import { siteOrigin } from "@/lib/site-origin";
 import { withAdmin } from "@/lib/tenancy";
 import { sendStoreDecisionEmail } from "@/modules/accounts/store-opening";
+import { demoAccessInput } from "@/modules/demo/rules";
 import {
   invitationInput,
   statusChangeInput,
@@ -154,4 +155,75 @@ export async function withdrawInvitationAction(input: {
   if (!("value" in result)) return result;
   revalidatePath("/admin/invitations");
   return { ok: true, changed: result.value };
+}
+
+const demoWords = {
+  missing: "This was not found. Reload the page.",
+  restricted: "Only a super admin can manage demos.",
+};
+
+/**
+ * Lets a Google email use the demo businesses for some days, or moves the end date of access
+ * they already have. It gives nothing else: no store, no admin rights (decision 0045).
+ */
+export async function giveDemoAccessAction(input: {
+  email: string;
+  days: string;
+}): Promise<{ ok: true; email: string; changed: boolean } | AdminRefusal> {
+  const parsed = demoAccessInput.safeParse(input);
+  if (!parsed.success) return problem(parsed.error);
+  const { email, days } = parsed.data;
+  const result = await asSuperAdmin(demoWords, async ({ tx }) => {
+    const [row] = await tx.execute<{ outcome: "given" | "changed" | "invalid" }>(
+      sql`select app.admin_give_demo_access(${email}, ${days}) as outcome`,
+    );
+    return row?.outcome;
+  });
+  if (!("value" in result)) return result;
+  if (result.value !== "given" && result.value !== "changed") {
+    return { ok: false, error: "This email cannot be used." };
+  }
+  revalidatePath("/admin/demos");
+  return { ok: true, email, changed: result.value === "changed" };
+}
+
+/** Deletes a person's demo copies. `end` also takes their access away, at once. */
+export async function clearDemosAction(input: {
+  accessId: string;
+  end: boolean;
+}): Promise<AdminChangeResult> {
+  const parsed = z.object({ accessId: z.uuid(), end: z.boolean() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: demoWords.missing };
+  const result = await asSuperAdmin(demoWords, async ({ tx }) => {
+    const [row] = await tx.execute<{ done: boolean }>(
+      sql`select app.admin_clear_demos(${parsed.data.accessId}, ${parsed.data.end}) as done`,
+    );
+    return row?.done === true;
+  });
+  if (!("value" in result)) return result;
+  revalidatePath("/admin/demos");
+  return { ok: true, changed: result.value };
+}
+
+/** Whether people can open new copies of a demo, and whether everyone may look at its store. */
+export async function setDemoAction(input: {
+  demoId: string;
+  available: boolean;
+  isPublic: boolean;
+}): Promise<AdminChangeResult> {
+  const parsed = z
+    .object({ demoId: z.uuid(), available: z.boolean(), isPublic: z.boolean() })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: demoWords.missing };
+  const { demoId, available, isPublic } = parsed.data;
+  const result = await asSuperAdmin(demoWords, async ({ tx }) => {
+    const [row] = await tx.execute<{ done: boolean }>(
+      sql`select app.admin_set_demo(${demoId}, ${available}, ${isPublic}) as done`,
+    );
+    return row?.done === true;
+  });
+  if (!("value" in result)) return result;
+  if (!result.value) return { ok: false, error: demoWords.missing };
+  revalidatePath("/admin/demos");
+  return { ok: true, changed: true };
 }

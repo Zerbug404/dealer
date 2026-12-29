@@ -146,10 +146,10 @@ async function enterStore(tx: Transaction, slug: string, viewer?: StoreViewer): 
   return storeId;
 }
 
-/** True when the slug names an open store of an active business. Reads nothing else. */
-export async function storeIsOpen(slug: string): Promise<boolean> {
+/** True when the slug names an open store of an active business, or one `viewer` may see. */
+export async function storeIsOpen(slug: string, viewer?: StoreViewer): Promise<boolean> {
   try {
-    return await withStore(slug, async () => true);
+    return await withStore(slug, async () => true, viewer);
   } catch (error) {
     if (error instanceof NotFoundError) return false;
     throw error;
@@ -182,15 +182,20 @@ export type StoreEvent =
 
 /**
  * Records one anonymous analytics event for an active store. The database checks the
- * store and product and picks the id and time. Returns false when it does not qualify.
+ * store and product and picks the id and time. Returns false when it does not qualify. With a
+ * `viewer` only a demo of theirs counts it (decision 0045); a preview never does.
  */
-export async function recordStoreEvent(slug: string, event: StoreEvent): Promise<boolean> {
+export async function recordStoreEvent(
+  slug: string,
+  event: StoreEvent,
+  viewer?: StoreViewer,
+): Promise<boolean> {
   if (slug.length > 60 || !uuidPattern.test(event.sessionId)) return false;
   const productId = "productId" in event ? event.productId : null;
   if (productId !== null && !uuidPattern.test(productId)) return false;
   return inTransaction(async (tx) => {
     try {
-      await enterStore(tx, slug);
+      await enterStore(tx, slug, viewer);
     } catch (error) {
       if (error instanceof NotFoundError) return false;
       throw error;

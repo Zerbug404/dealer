@@ -10,7 +10,10 @@ describe("the Super Admin menu", () => {
   it("lists only the pages that exist, in groups", () => {
     expect(menu("/admin").map(({ label, items }) => [label, items.map((i) => i.href)])).toEqual([
       [undefined, ["/admin"]],
-      ["Sellers", ["/admin/businesses", "/admin/registrations", "/admin/invitations"]],
+      [
+        "Sellers",
+        ["/admin/businesses", "/admin/registrations", "/admin/invitations", "/admin/demos"],
+      ],
       ["Security", ["/admin/audit", "/admin/access"]],
     ]);
   });

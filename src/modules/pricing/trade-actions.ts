@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { getCurrentUser, requireUser } from "@/lib/auth";
+import { demoKind } from "@/lib/demo";
 import { siteOrigin } from "@/lib/site-origin";
 import { getStoreProfile } from "@/modules/accounts/store";
 import { isStoreSlug, storePath } from "@/lib/store-path";
@@ -71,7 +72,8 @@ export async function requestTradeAccessAction(
     // Once the buyer has their answer, so email never delays or fails a request.
     after(() => sendTradeRequestEmail(user.id, store, buyer, origin));
   }
-  await rememberBuyer(buyer);
+  // The example shop is never remembered: it would replace the choice for real stores.
+  if (!demoKind(store)) await rememberBuyer(buyer);
   revalidatePath(`/s/${store}/trade`);
   return {};
 }

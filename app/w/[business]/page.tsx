@@ -335,12 +335,17 @@ async function Overview({
           href: `${base}/price-lists`,
           action: "Add price list",
         },
-        {
-          label: "Invite your team",
-          done: ownerData[0].length > 1,
-          href: `${base}/team`,
-          action: "Invite",
-        },
+        // A demo is one person's alone (decision 0045).
+        ...(business.demo
+          ? []
+          : [
+              {
+                label: "Invite your team",
+                done: ownerData[0].length > 1,
+                href: `${base}/team`,
+                action: "Invite",
+              },
+            ]),
       ]
     : [];
   const stepsLeft = steps.filter((step) => !step.done).length;

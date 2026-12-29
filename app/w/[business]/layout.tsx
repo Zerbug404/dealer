@@ -31,6 +31,7 @@ async function Frame({
         sells: business.storeState !== "none",
         storeOpen: business.storeState === "open",
         logoUrl: logoUrl(business.logoPath),
+        demo: business.demo,
       }}
       businesses={businesses}
       openTradeRequests={waiting.tradeRequests}
