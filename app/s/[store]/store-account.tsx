@@ -40,7 +40,10 @@ export function PricingLink({ slug, label }: { slug: string; label?: string }) {
   return (
     <Link
       href={storePath(slug, "/trade")}
-      className={buttonClasses({ variant: "secondary", className: "min-h-touch grow sm:grow-0" })}
+      className={buttonClasses({
+        variant: "secondary",
+        className: "min-h-touch grow max-sm:px-3 sm:grow-0",
+      })}
     >
       <Tags aria-hidden strokeWidth={1.5} />
       {label ?? "Business pricing"}
