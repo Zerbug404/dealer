@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of use" updated="28 Dec 2026">
+    <LegalPage title="Terms of use" updated="29 Dec 2026">
       <LegalSection title="What DEALER is">
         <p>
           DEALER is an online service that businesses use to sell to and buy from other businesses.
@@ -18,9 +18,9 @@ export default function TermsPage() {
           buyers place orders. These terms apply to everyone who signs in or orders from a store.
         </p>
         <p>
-          DEALER is in a free beta. Features change often and some are not built yet. We may change
-          or stop parts of the service, and we will tell businesses before a change that affects
-          their data.
+          DEALER is in an invite-only beta. Features change often and some are not built yet. We may
+          change or stop parts of the service, and we will tell businesses before a change that
+          affects their data.
         </p>
         <p>
           During the beta we choose which businesses can sell, and when a new store opens to buyers.
@@ -130,8 +130,9 @@ export default function TermsPage() {
 
       <LegalSection title="Fees">
         <p>
-          The beta is free. Before any fee applies, we will tell each business the price and ask it
-          to agree. Nothing is charged without that agreement.
+          Buying and demo access are free. Selling is a paid plan. Before any fee applies, we will
+          tell each business the price and ask it to agree. Nothing is charged without that
+          agreement.
         </p>
       </LegalSection>
 
