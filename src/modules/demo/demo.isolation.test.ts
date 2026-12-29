@@ -147,6 +147,9 @@ const everything = {
   offset: 0,
 };
 
+// Making a copy moves thousands of rows, which can pass the usual 5 seconds on GitHub.
+vi.setConfig({ testTimeout: 30_000 });
+
 const loadedAt = Date.now() - 3 * 86_400_000;
 let sunrise: string;
 let kandy: string;
