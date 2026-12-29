@@ -60,8 +60,8 @@ export function formatWhatsapp(number: string): string {
  * Sinhala and Tamil names need (U+200C and U+200D) are allowed.
  */
 const hiddenCharacters = /[\p{Cc}\p{Bidi_Control}\u200b\u2028\u2029\u2060-\u2064\ufeff]/u;
-const visible = (text: string) => !hiddenCharacters.test(text);
-const hiddenMessage = "Remove hidden characters. Type the text instead of pasting it.";
+export const visible = (text: string) => !hiddenCharacters.test(text);
+export const hiddenMessage = "Remove hidden characters. Type the text instead of pasting it.";
 
 export const createBusinessInput = z.object({
   name: z

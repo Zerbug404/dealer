@@ -177,7 +177,7 @@ describe("who can use the admin functions", () => {
         and (p.proname like 'admin\\_%' or p.proname like '%platform_admin'
             or p.proname in ('keep_audit_log', 'my_admin_level', 'require_super_admin',
               'protect_founder', 'log_admin_access'))`);
-    expect(rows).toHaveLength(25);
+    expect(rows).toHaveLength(33);
     expect(rows.filter((row) => row.api)).toEqual([]);
     expect(
       rows

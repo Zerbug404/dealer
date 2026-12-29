@@ -1,5 +1,6 @@
 // The orders list's URL (client-safe): status tab, search, dates and page
 // (docs/specs/M4-orders.md, ticket 7). Anything malformed falls back to the default.
+import { isDay } from "@/lib/time";
 import { orderStatuses, type OrderStatus } from "./rules";
 
 export type OrderTab = OrderStatus | "all";
@@ -16,14 +17,6 @@ export type OrderListQuery = {
 
 export const ordersPerPage = 50;
 export const maxOrderSearch = 100;
-
-const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
-
-function isDay(value: string): boolean {
-  if (!dayPattern.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
 
 type Params = Record<string, string | string[] | undefined>;
 

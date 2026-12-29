@@ -9,6 +9,7 @@ import {
   invitationsHref,
   parseBusinessListQuery,
 } from "@/modules/admin/list-query";
+import { countNewRegistrations } from "@/modules/admin/beta-queries";
 import { getAdminOverview, type AdminBusinessRow } from "@/modules/admin/queries";
 import { buttonClasses } from "@/ui/button";
 import { Card, CardHeader } from "@/ui/card";
@@ -223,7 +224,10 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
   if (params.status !== undefined || params.q !== undefined || params.page !== undefined) {
     redirect(businessListHref(parseBusinessListQuery(params)));
   }
-  const { waiting, open, unusedInvitations } = await orNotFound(getAdminOverview(session));
+  const [{ waiting, open, unusedInvitations }, newRegistrations] = await Promise.all([
+    orNotFound(getAdminOverview(session)),
+    orNotFound(countNewRegistrations(session)),
+  ]);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -232,6 +236,16 @@ async function Overview({ searchParams }: Pick<PageProps<"/admin">, "searchParam
           What needs you, and how the stores are doing.
         </p>
       </div>
+      <Card className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4 sm:px-6">
+        <p className="text-body text-text tabular-nums">
+          {newRegistrations === 0
+            ? "No new beta registrations"
+            : `${count.format(newRegistrations)} new beta ${newRegistrations === 1 ? "registration" : "registrations"}`}
+        </p>
+        <Link href="/admin/registrations" className={textLink}>
+          View registrations
+        </Link>
+      </Card>
       <WaitingStores {...waiting} />
       <OpenStores {...open} />
       <Card className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4 sm:px-6">

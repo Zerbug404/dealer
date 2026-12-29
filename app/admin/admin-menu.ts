@@ -1,5 +1,6 @@
 import {
   Building2,
+  ClipboardList,
   House,
   MailPlus,
   Presentation,
@@ -13,6 +14,10 @@ export function waitingLabel(count: number): string {
   return count === 1 ? "1 store waiting" : `${count.toLocaleString("en-US")} stores waiting`;
 }
 
+export function registrationsLabel(count: number): string {
+  return count === 1 ? "1 new registration" : `${count.toLocaleString("en-US")} new registrations`;
+}
+
 /**
  * The Super Admin menu: running the platform, never the seller's work. It is not a
  * permission; each page and the database check the person themselves. A new item belongs
@@ -21,11 +26,14 @@ export function waitingLabel(count: number): string {
 export function adminMenu({
   pathname,
   waitingStores,
+  newRegistrations,
   showAccess,
 }: {
   pathname: string;
   /** Stores whose owner asked DEALER to open them. */
   waitingStores: number;
+  /** Beta registrations nobody has looked after yet. */
+  newRegistrations: number;
   /** Only super admins can open the access log. */
   showAccess: boolean;
 }): SidebarGroup[] {
@@ -44,6 +52,11 @@ export function adminMenu({
           ...page("/admin/businesses", Building2, "Businesses"),
           count: waitingStores,
           countLabel: waitingLabel(waitingStores),
+        },
+        {
+          ...page("/admin/registrations", ClipboardList, "Beta registrations"),
+          count: newRegistrations,
+          countLabel: registrationsLabel(newRegistrations),
         },
         page("/admin/invitations", MailPlus, "Invitations"),
         page("/admin/demos", Presentation, "Demos"),

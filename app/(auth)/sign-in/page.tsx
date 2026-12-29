@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { safeNextPath } from "@/lib/auth-paths";
 import { AuthFrame } from "@/ui/auth-frame";
 import Link from "next/link";
-import { joinHref } from "../../(site)/join-link";
+import { join, site } from "../../(site)/content";
 import { GoogleForm } from "../google-form";
 import { newAccounts, signInError, signInWords } from "../words";
 
@@ -26,16 +26,15 @@ async function SignInForm({
   return <GoogleForm next={next} label="Sign in with Google" error={error} />;
 }
 
-/** The website's "Request access" email, while new accounts are closed and there is an address. */
-function RequestAccess() {
-  const href = joinHref();
-  if (newAccounts === "open" || !href.startsWith("mailto:")) return null;
+/** The beta registration, while new accounts are closed. */
+function BetaAccess() {
+  if (newAccounts === "open" || site.access !== "pilot") return null;
   return (
     <>
       {" "}
-      <a href={href} className="text-brand-600 underline underline-offset-2">
-        Request access
-      </a>
+      <Link href={join.pilot.href} className="text-brand-600 underline underline-offset-2">
+        {join.pilot.label}
+      </Link>
     </>
   );
 }
@@ -46,7 +45,7 @@ export default function SignInPage(props: PageProps<"/sign-in">) {
       <h1>Sign in to DEALER</h1>
       <p className="text-text-secondary">
         {signInWords[newAccounts].account}
-        <RequestAccess />
+        <BetaAccess />
       </p>
       <div className="mt-8 flex flex-col gap-4">
         <Suspense fallback={<div className="h-touch rounded-md bg-muted" />}>
