@@ -1,6 +1,6 @@
 # Module rules
 
-The app is one Next.js codebase with eight modules in `src/modules/`:
+The app is one Next.js codebase with nine modules in `src/modules/`:
 
 | Module | Owns tables |
 | --- | --- |
@@ -11,7 +11,8 @@ The app is one Next.js codebase with eight modules in `src/modules/`:
 | orders | orders, order_items, order_activity |
 | billing | bills, payments |
 | analytics | analytics_events |
-| admin | platform_admins, audit_log, admin_access_log, seller_invitations (reached only by definer functions and triggers, decisions 0013, 0014 and 0032) |
+| admin | platform_admins, audit_log, admin_access_log, seller_invitations, beta_page, beta_registrations, beta_log (reached only by definer functions and triggers, decisions 0013, 0014, 0032 and 0044) |
+| demo | demo_templates, demo_access (reached only by definer functions, decision 0045) |
 
 Each module has the same shape:
 

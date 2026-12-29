@@ -34,6 +34,8 @@ describe("verifyTurnstile", () => {
     const ok = (body: object) => ({ secret: "s", fetcher: answer({ success: true, ...body }) });
     expect(await verifyTurnstile("t", ok({ action: "login" }))).toBe("failed");
     expect(await verifyTurnstile("t", ok({ action: "checkout" }))).toBe("passed");
+    const beta = { ...ok({ action: "checkout" }), action: "beta" } as const;
+    expect(await verifyTurnstile("t", beta)).toBe("failed");
     const live = (hostname: string) => ({
       ...ok({ action: "checkout", hostname }),
       production: true,

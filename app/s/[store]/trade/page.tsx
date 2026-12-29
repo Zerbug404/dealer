@@ -143,6 +143,10 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
     );
   }
 
+  if (store.demo === "master") {
+    return <NotInPreview>This is a demo store, so it takes no price requests.</NotInPreview>;
+  }
+
   const asks = store.storefront.askForPricing;
   const user = await getCurrentUser();
   if (!user) {
@@ -167,6 +171,16 @@ async function TradeAccess({ params }: { params: PageProps<"/s/[store]/trade">["
           {asks
             ? "This is your store. Buyers from other businesses ask for business pricing here."
             : "This is your store. You turned off requests for business pricing."}
+        </p>
+      </Panel>
+    );
+  }
+  if (candidates.length === 0 && store.demo && asks) {
+    return (
+      <Panel store={store}>
+        <p className="text-body-lg text-text">
+          You are playing a retail customer. Choose “Trade buyer” at the top of the page to ask for
+          business pricing as Nila Stores.
         </p>
       </Panel>
     );

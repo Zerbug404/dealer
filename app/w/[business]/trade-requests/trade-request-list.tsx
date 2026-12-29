@@ -4,6 +4,7 @@ import { Handshake } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { whatsappUrl } from "@/lib/demo";
 import {
   approveTradeRequestAction,
   declineTradeRequestAction,
@@ -64,7 +65,7 @@ function RequestRow({
     <li className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="text-body-lg font-semibold break-words text-text">{request.buyerName}</h3>
+          <h2 className="text-body-lg font-semibold break-words text-text">{request.buyerName}</h2>
           <p className="text-small text-text-secondary tabular-nums">{request.requestedAt}</p>
         </div>
         {request.buyerDetails ? (
@@ -72,7 +73,7 @@ function RequestRow({
         ) : null}
         {request.whatsapp ? (
           <a
-            href={`https://wa.me/${request.whatsapp.digits}`}
+            href={whatsappUrl(request.whatsapp.digits)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-touch items-center gap-2 self-start text-body text-accent underline-offset-4 hover:underline sm:min-h-0"

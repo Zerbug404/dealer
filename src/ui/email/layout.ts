@@ -40,7 +40,7 @@ const head = `<meta charset="utf-8">
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <!--[if mso]><style>*{font-family:Arial,sans-serif!important}.mono{font-family:Consolas,monospace!important}</style><xml><o:OfficeDocumentSettings xmlns:o="urn:schemas-microsoft-com:office:office"><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->
-<style>body{margin:0;padding:0;-webkit-text-size-adjust:100%}@media (max-width:480px){.card{padding:24px 20px!important}.page{padding:16px 12px!important}}</style>
+<style>body{margin:0;padding:0;-webkit-text-size-adjust:100%}@media (max-width:480px){.card{padding:24px 20px!important}.band{padding:16px 20px!important}.page{padding:16px 12px!important}}</style>
 <style>:root{color-scheme:light dark}@media (prefers-color-scheme:dark){${darkRules({ text: "", fill: "" })}}${darkRules({ text: "[data-ogsc] ", fill: "[data-ogsb] " })}</style>`;
 
 /** Writes an email as HTML and as plain text. `origin` is the site's own address. */
@@ -52,9 +52,8 @@ export function writeEmail(content: EmailContent, origin: string): WrittenEmail 
   const link = (href: string, label: string) =>
     `<a href="${escapeHtml(href)}" ${look({ text: "text-secondary" }, "text-decoration:underline")}>${escapeHtml(label)}</a>`;
 
-  const header = table(
-    `<tr><td width="40"><img src="${escapeHtml(site)}/dealer-mark.png" width="32" height="32" alt="" style="display:block;border:0"></td><td ${look({ text: "text" }, "font-size:18px;line-height:32px;font-weight:600")}>DEALER</td></tr>`,
-  );
+  // White text, so the name still shows on the band when images are blocked.
+  const header = `<img src="${escapeHtml(site)}/dealer-wordmark-white.png" width="111" height="24" alt="DEALER" ${look({ text: "text-on-brand" }, "display:block;border:0;font-size:18px;line-height:24px;font-weight:600")}>`;
   const card = `<h1 ${look({ text: "text" }, "margin:0;font-size:24px;line-height:32px;font-weight:600;overflow-wrap:anywhere")}>${escapeHtml(content.heading)}</h1>${blocks
     .map(({ html }) => table(`<tr><td style="padding-top:24px">${html}</td></tr>`))
     .join("")}${
@@ -88,8 +87,8 @@ ${table(
   `<tr><td align="center" ${look({ fill: "bg" }, "padding:32px 16px", "page")}>
 <!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <div style="max-width:560px;margin:0 auto;text-align:left">
-${table(`<tr><td style="padding:0 0 20px">${header}</td></tr>
-<tr><td ${look({ fill: "surface", line: "border" }, "padding:32px;border-width:1px;border-style:solid;border-radius:12px", "card")}>${card}</td></tr>
+${table(`<tr><td ${look({ fill: "brand-900" }, "padding:20px 32px;border-radius:12px 12px 0 0", "band")}>${header}</td></tr>
+<tr><td ${look({ fill: "surface", line: "border" }, "padding:32px;border-width:0 1px 1px;border-style:solid;border-radius:0 0 12px 12px", "card")}>${card}</td></tr>
 <tr><td style="padding:20px 0 0">${footer}</td></tr>`)}
 </div>
 <!--[if mso]></td></tr></table><![endif]-->

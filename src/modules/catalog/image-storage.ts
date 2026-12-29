@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { demoKind, demoNoFiles, isDemoFile } from "@/lib/demo";
 import { logFailure } from "@/lib/log-failure";
 import { clearResizedCopies, storedFileCacheSeconds } from "@/lib/photo-cache";
 import { productImageUrl } from "@/lib/storage";
@@ -62,6 +63,8 @@ export async function checkImageRoom(found: ImageTarget): Promise<ImagesResult |
 
 /** Deletes a photo and the resized copies made from it. */
 export async function removeImageFile(path: string) {
+  // A demo's pictures are the app's own files, shared by every copy.
+  if (isDemoFile(path)) return;
   try {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.storage.from(bucket).remove([path]);
@@ -74,6 +77,7 @@ export async function removeImageFile(path: string) {
 
 /** Stores a converted WebP at the end of the product's images. */
 export async function storeProductImage(found: ImageTarget, webp: Buffer): Promise<ImagesResult> {
+  if (demoKind(found.business.slug)) return { ok: false, error: demoNoFiles };
   if (webp.length > maxImageBytes) {
     return { ok: false, error: "This image is too large. Try another." };
   }

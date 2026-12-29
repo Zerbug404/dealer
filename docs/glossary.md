@@ -10,6 +10,7 @@
 | Storefront / store | The public pages of a business at `/{slug}`. |
 | Store state | `none` (buying only), `closed`, `waiting` (asked DEALER to open), `open`, `declined`. Buyers can use a store only while it is open. Separate from suspension. |
 | Seller invitation | A Google email a super admin allowed to set up one store. |
+| Beta registration | Someone who asked on `/beta` to join the beta. Not an account and not an invitation (decision 0044). |
 | Buyer | Anyone ordering from a store: a guest, or a signed-in user acting for their own business or, when they have no active one, for themselves. |
 | Guest | A buyer who is not signed in. Identified on an order by name and WhatsApp number. |
 | Product | An item a business sells. Has at least one variant. |
@@ -24,3 +25,5 @@
 | Bill | The numbered document generated from a confirmed order. Called "Invoice" in the interface where the business prefers. |
 | Payment | A manually recorded payment against a bill. |
 | Analytics event | An anonymous record of a storefront action (visit, product view, add to cart, checkout started, order submitted, order confirmed). No personal data. |
+| Demo business | A made-up business for trying DEALER. A *master* is prepared and never changes; a *copy* belongs to one invited person and closes after 14 days. |
+| Demo access | A Google email a super admin allowed to open the demos, with an end date. It gives nothing else. |

@@ -30,6 +30,7 @@ Machines send from `notify.dealer.lk` through Resend. People write from `dealer.
 | --- | --- | --- |
 | New orders (built) | `DEALER Orders <orders@notify.dealer.lk>` | `support@dealer.lk` at Hostinger |
 | Store opening: a store asks, DEALER answers, an open store changes its name (built) | `DEALER Stores <stores@notify.dealer.lk>` | `support@dealer.lk` |
+| Demo invitations (built) | `DEALER <demos@notify.dealer.lk>` | `support@dealer.lk` |
 | Trade requests (built) | `DEALER Trade <trade@notify.dealer.lk>` | `support@dealer.lk` |
 | Account security (later) | `DEALER Security <security@notify.dealer.lk>` | The contact address |
 | Bills and subscriptions (later) | `DEALER Billing <billing@notify.dealer.lk>` | The contact address, or the seller for a seller's bill |
@@ -70,21 +71,19 @@ Copy the exact values from each service's own screen; the ones below show what t
 | Outlook on Windows | Tables and Arial, square corners. Dark: the app changes the colours itself |
 | Gmail | Light as designed. Dark: the app changes the colours itself and gives senders no control |
 
-The logo sits on its own dark green tile, so it stays readable whatever an app does to the background. Images may be blocked: nothing depends on them, and the name DEALER is text.
+The logo sits on its own dark green band, so it stays readable whatever an app does to the background. Nothing depends on images.
 
 These are checked in a browser and by tests. Real Gmail, Outlook and Apple Mail need one test send each once Resend is connected.
 
-The logo is served from `/dealer-mark.png`. Sent emails keep pointing there, so never move or delete that file. It is the official symbol, exported from `assets/brand/icon-favicon.svg`; `assets/brand/README.md` lists the other logo files.
+## Header
 
-## Planned header, after MVP acceptance
+Chosen by the founder on 23 December 2026. A dark green (`brand-900`) band across the full width of the card, with the official white wordmark on it. `writeEmail()` holds the one header, so every email changes together.
 
-Chosen by the founder on 23 December 2026; not built yet. A dark green (`brand-900`) band across the full width of the card, with the official white wordmark on it, replaces the icon and the typed name DEALER. `writeEmail()` holds the one header, so every email changes together.
-
-- Export the wordmark from `assets/brand/wordmark-white.svg`, shapes unchanged, as a transparent PNG shown 24 px high. Give the file a new address: Gmail may keep showing its saved copy of an old one.
-- Set `alt="DEALER"` in white text, so the name still shows on the band when images are blocked.
-- In the same update, the new-order email says "1 product · 2 units" instead of "Items: 1", in the summary and the inbox preview line. Two sizes of one product count as one product. The lines from `app.order_by_token` hold what this needs, so no migration.
-- `/dealer-mark.png` stays for emails already sent, and the symbol stays for the browser tab and app icon.
-- Some apps change colours in dark mode, the band included. Check one real email in Gmail, light and dark, before calling it done.
+- `/dealer-wordmark-white.png` is `assets/brand/wordmark-white.svg`, shapes unchanged, three times its shown height of 24 px. Never move, change or delete the file: sent emails keep pointing there, and Gmail may keep its saved copy of an old one. A new picture gets a new address.
+- `alt="DEALER"` in white text shows the name when images are blocked.
+- `/dealer-mark.png` stays for emails already sent.
+- Some apps change colours in dark mode, the band included. Check one real email in Gmail, light and dark.
+- Agreed for a later update: the new-order email says "1 product · 2 units" instead of "Items: 1". The lines from `app.order_by_token` hold what this needs.
 
 ## What is sent, and what comes later
 
