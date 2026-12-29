@@ -17,6 +17,7 @@ const defaults = {
     { kind: "new_arrivals", enabled: true },
   ],
   banners: { enabled: false, slides: [] },
+  askForPricing: true,
 };
 
 describe("readStorefrontSettings", () => {

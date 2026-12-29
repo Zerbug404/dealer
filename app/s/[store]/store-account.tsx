@@ -1,7 +1,7 @@
 import { Tags } from "lucide-react";
 import Link from "next/link";
 import { storePath } from "@/lib/store-path";
-import { loadBuying, loadStoreBuyer } from "@/modules/storefront/buyer";
+import { loadBuying, loadPricingOffer, loadStoreBuyer } from "@/modules/storefront/buyer";
 import type { StoreSummary } from "@/modules/storefront/queries";
 import { buttonClasses } from "@/ui/button";
 import { AccountLink } from "./account-link";
@@ -18,12 +18,22 @@ export async function StoreAccount({ store }: { store: StoreSummary }) {
 }
 
 /**
- * The way to a store's trade prices, beside its WhatsApp button. An approved buyer reads
- * which prices they see. Only for stores with a price list besides Retail.
+ * The way to a store's business pricing, beside its WhatsApp button: an invitation, a request
+ * that waits, or which prices an approved buyer sees. Nothing when the store does not ask.
  */
 export async function StorePricing({ store }: { store: StoreSummary }) {
-  const buyer = await loadStoreBuyer(store.slug, store.id);
-  return <PricingLink slug={store.slug} label={buyer ? `You see: ${buyer.label}` : undefined} />;
+  const [offer, buyer] = await Promise.all([
+    loadPricingOffer(store),
+    loadStoreBuyer(store.slug, store.id),
+  ]);
+  if (buyer) return <PricingLink slug={store.slug} label={`You see: ${buyer.label}`} />;
+  if (!offer) return null;
+  return (
+    <PricingLink
+      slug={store.slug}
+      label={offer === "requested" ? "Pricing requested" : undefined}
+    />
+  );
 }
 
 export function PricingLink({ slug, label }: { slug: string; label?: string }) {
@@ -33,7 +43,7 @@ export function PricingLink({ slug, label }: { slug: string; label?: string }) {
       className={buttonClasses({ variant: "secondary", className: "min-h-touch grow sm:grow-0" })}
     >
       <Tags aria-hidden strokeWidth={1.5} />
-      {label ?? "Trade prices"}
+      {label ?? "Business pricing"}
     </Link>
   );
 }

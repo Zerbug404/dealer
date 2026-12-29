@@ -109,13 +109,9 @@ export function ProductCard({
           </Link>
         </h3>
         {product.brand ? <p className="text-small text-text-secondary">{product.brand}</p> : null}
-        <div className="mt-auto flex flex-wrap items-end gap-2 pt-2">
-          {/* A price too long for a phone card sends the button to the next row. */}
-          <div className="flex max-w-full flex-1 flex-wrap items-center gap-2">
-            <CardPrice product={product} />
-            {product.outOfStock ? <Badge tone="danger">Out of stock</Badge> : null}
-          </div>
-          <CardCartButton product={product} href={href} />
+        <div className="flex max-w-full flex-wrap items-center gap-2 pt-1">
+          <CardPrice product={product} />
+          {product.outOfStock ? <Badge tone="danger">Out of stock</Badge> : null}
         </div>
         {product.trade ? (
           <Badge tone="neutral" className="self-start">
@@ -125,6 +121,10 @@ export function ProductCard({
         {sizes.length > 0 ? (
           <OrderSizes sizes={sizes} className="text-small text-text-secondary" />
         ) : null}
+        {/* At the foot of every card, so the buttons of a row stand in one line. */}
+        <div className="-mx-1 mt-auto flex flex-wrap gap-2 pt-2 empty:hidden">
+          <CardCartButton product={product} href={href} />
+        </div>
       </div>
     </article>
   );
