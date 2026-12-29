@@ -61,7 +61,14 @@ export function StorefrontForm({ slug, initial, everSaved }: Props) {
   const [pending, startTransition] = useTransition();
   const [moved, setMoved] = useState("");
   const toast = useToast();
-  const values: StorefrontSettings = { accent, announcement, sections, banners };
+  const values: StorefrontSettings = {
+    accent,
+    announcement,
+    sections,
+    banners,
+    // Set on Customers > Requests; saving this page leaves it as it is.
+    askForPricing: initial.askForPricing,
+  };
   const unsaved = !sameSettings(values, saved);
   const moveButtons = useRef(new Map<string, HTMLButtonElement | null>());
 
