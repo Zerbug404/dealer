@@ -178,7 +178,9 @@ for (const [label, viewport] of [
     // Page data carries a stock status, never stock numbers.
     expect(await guest.content()).not.toMatch(/stockQty|lowStockLevel/);
     // The first variant in stock is chosen: M, Black, low stock.
-    await expect(guest.getByText("Rs 1,600", { exact: true })).toBeVisible();
+    // Phones repeat the price in the bar at the bottom.
+    const article = guest.getByRole("article").filter({ visible: true });
+    await expect(article.getByText("Rs 1,600", { exact: true })).toBeVisible();
     await expect(guest.getByText("Low stock")).toBeVisible();
     await expect(
       guest.getByRole("listitem").filter({ hasText: "Min 6 pieces: Rs 9,600" }),
@@ -189,14 +191,12 @@ for (const [label, viewport] of [
     await expectAccessible(guest);
 
     await guest.getByRole("button", { name: "White", exact: true }).click();
-    await expect(guest.getByText("Rs 1,700", { exact: true })).toBeVisible();
+    await expect(article.getByText("Rs 1,700", { exact: true })).toBeVisible();
     await expect(guest.getByText("In stock", { exact: true })).toBeVisible();
     await expect(guest.getByRole("button", { name: "S", exact: true })).toBeDisabled();
     await guest.getByRole("button", { name: "Black", exact: true }).click();
-    await guest.getByRole("button", { name: "S", exact: true }).click();
-    await expect(
-      guest.getByText("Rs 1,500", { exact: true }).filter({ visible: true }),
-    ).toBeVisible();
+    await guest.getByRole("button", { name: "S Sold out" }).click();
+    await expect(article.getByText("Rs 1,500", { exact: true })).toBeVisible();
     await expect(guest.getByText("Out of stock")).toBeVisible();
 
     const share = guest.getByRole("link", { name: "Share on WhatsApp" });

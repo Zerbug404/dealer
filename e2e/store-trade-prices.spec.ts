@@ -46,8 +46,8 @@ test("an approved buyer sees their prices on the store and a guest sees Retail",
   await expect(desk.getByText("Rs 800", { exact: true })).toBeVisible();
   await expect(desk.getByText("Wholesale price")).toBeVisible();
   await expect(desk.locator("s")).toHaveText(/Rs\s1,000/);
-  // The quiet "Trade prices available" link is for people without access.
-  await expect(buyer.getByRole("link", { name: "Trade prices available" })).toHaveCount(0);
+  // The row that invites to ask is for people without access.
+  await expect(buyer.getByRole("link", { name: "Request pricing" })).toHaveCount(0);
   await expectAccessible(buyer);
 
   // Price filters and sort use the buyer's prices: Rs 800 to Rs 900 finds the desk lamp only.
@@ -72,7 +72,9 @@ test("an approved buyer sees their prices on the store and a guest sees Retail",
   expectPrivate((await rsc).headers());
   await expect(buyer.getByRole("heading", { level: 2, name: "Desk lamp" })).toBeVisible();
   // Next keeps the previous page mounted but hidden after a client navigation.
-  await expect(buyer.getByText("Rs 800", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(
+    buyer.getByRole("article").filter({ visible: true }).getByText("Rs 800", { exact: true }),
+  ).toBeVisible();
   await expect(buyer.getByText("Wholesale price").filter({ visible: true })).toBeVisible();
 
   expectPrivate((await buyer.request.get(productHref!)).headers());
@@ -143,7 +145,7 @@ test("trade prices stay with one store and end when access does", async ({ brows
   const strangerHtml = plainText(await (await stranger.goto(`/${store}/products`))!.text());
   expect(strangerHtml).not.toContain("Reseller price");
   expect(strangerHtml).not.toMatch(tradeData);
-  await expect(stranger.getByRole("link", { name: "Trade prices available" })).toBeVisible();
+  await expect(stranger.getByRole("link", { name: "Request pricing" })).toBeVisible();
   await strangerContext.close();
 
   // Once the seller revokes access, the next page view is Retail.

@@ -6,17 +6,20 @@ import { publicStorePath, storePath } from "@/lib/store-path";
 import { cartItemCount } from "@/modules/storefront/cart-store";
 import { productCountLabel } from "@/modules/storefront/rules";
 import { BottomBar, BottomBarLink } from "@/ui/bottom-bar";
+import { BuyBar, useBuyItem } from "./buy-bar";
 import { useStoreCart } from "./store-cart";
 
 /**
  * The store's main pages, within thumb reach on phones and tablets. Checkout leaves it out:
- * its own step button sits there.
+ * its own step button sits there. A product that can be bought shows its own bar instead.
  */
 export function StoreBottomBar() {
   const { lines, ready, slug } = useStoreCart();
+  const item = useBuyItem();
   const pathname = publicStorePath(usePathname());
   const base = storePath(slug);
   if (pathname.startsWith(`${base}/checkout`)) return null;
+  if (item) return <BuyBar item={item} />;
   const count = ready ? cartItemCount(lines) : 0;
   return (
     <BottomBar label="Store shortcuts">
