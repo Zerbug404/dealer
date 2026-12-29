@@ -96,7 +96,7 @@ function BillTable({
                   {row.orderNumber}
                 </Link>
               </Td>
-              <Td className="max-w-xs">
+              <Td className="w-full max-w-0 xl:w-auto xl:max-w-xs">
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-text">{row.customerName}</span>
                   {row.shopName ? (

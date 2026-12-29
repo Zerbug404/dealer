@@ -292,7 +292,7 @@ function OrderTable({
                   {row.number}
                 </Link>
               </Td>
-              <Td className="max-w-40 xl:max-w-xs">
+              <Td className="w-full max-w-0 xl:w-auto xl:max-w-xs">
                 <Customer row={row} />
               </Td>
               <Td className="whitespace-nowrap text-text-secondary">
