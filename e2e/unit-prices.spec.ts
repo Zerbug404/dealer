@@ -73,9 +73,13 @@ for (const [label, viewport] of [
       ).toBeVisible();
       await expect(page.getByText(example.price)).toBeVisible();
       await expectSizes(page, example.sizes);
+      const smallest = example.line.match(/^\d+/)![0];
+      const add = guest.getByRole("button", { name: `Add ${smallest} to cart` });
+      await add.click();
+      await expect(
+        guest.getByLabel(`Quantity of ${example.product.name}`).filter({ visible: true }),
+      ).toHaveValue(smallest);
       await expect(page.getByText(example.total, { exact: true })).toBeVisible();
-      await page.getByRole("button", { name: "Add to cart" }).click();
-      await expect(page.getByText(/added to your cart/)).toBeVisible();
     }
     await guest.goto(`/${store}/products`);
     await expect(guest.getByRole("article")).toHaveCount(examples.length);
@@ -128,7 +132,7 @@ test("an order and its bill keep the unit the buyer reviewed", async ({ browser,
   await signIn(buyerContext, await createUser("Unit Buyer"), baseURL!);
   await createBusiness(buyer, "Unit Buyers", uniqueSlug("unitbuyer"));
   await buyer.goto(`/${store}/products`);
-  await buyer.getByRole("button", { name: "Add Soap to cart" }).click();
+  await buyer.getByRole("button", { name: "Add 6 × Soap to cart" }).click();
   await expect(cartLink(buyer, /^Cart, 1/)).toBeVisible();
   await buyer.goto(`/${store}/checkout`);
   await buyer.getByLabel("Full name").fill("Nimal Perera");

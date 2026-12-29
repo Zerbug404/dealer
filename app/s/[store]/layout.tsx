@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { loadStore } from "@/modules/storefront/queries";
 import { Skeleton } from "@/ui/skeleton";
+import { BuyBarProvider } from "./buy-bar";
 import { ContactOnWhatsApp } from "./contact-whatsapp";
 import { PreviewStrip } from "./preview-strip";
 import { StoreBeacon } from "./store-beacon";
@@ -84,32 +85,38 @@ async function StoreFrame({
   if (!store) return <StoreUnavailable />;
   return (
     <StoreCartProvider slug={store.slug} storeId={store.id}>
-      <div data-accent={store.storefront.accent} className="flex flex-1 flex-col bg-bg">
-        {store.preview ? <PreviewStrip store={store} /> : <StoreBeacon slug={store.slug} />}
-        <StoreHeader
-          store={headerStore(store)}
-          account={
-            <Suspense fallback={<Skeleton className="h-touch w-28 rounded-md" />}>
-              <StoreAccount store={store} />
-            </Suspense>
-          }
-          actions={
-            <>
-              <ContactOnWhatsApp store={store} label="WhatsApp" className="grow sm:grow-0" />
-              {store.offersTrade ? (
-                <Suspense fallback={<PricingLink slug={store.slug} />}>
+      <BuyBarProvider>
+        <div data-accent={store.storefront.accent} className="flex flex-1 flex-col bg-bg">
+          {store.preview ? <PreviewStrip store={store} /> : <StoreBeacon slug={store.slug} />}
+          <StoreHeader
+            store={headerStore(store)}
+            account={
+              <Suspense fallback={<Skeleton className="h-touch w-28 rounded-md" />}>
+                <StoreAccount store={store} />
+              </Suspense>
+            }
+            actions={
+              <>
+                <ContactOnWhatsApp store={store} label="WhatsApp" className="grow sm:grow-0" />
+                <Suspense
+                  fallback={
+                    store.offersTrade && store.storefront.askForPricing ? (
+                      <PricingLink slug={store.slug} />
+                    ) : null
+                  }
+                >
                   <StorePricing store={store} />
                 </Suspense>
-              ) : null}
-            </>
-          }
-        />
-        <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 pt-3 pb-8 lg:px-6 lg:pt-5 lg:pb-12">
-          <OwnPhotos on={store.preview}>{children}</OwnPhotos>
-        </main>
-        <StoreFooter />
-        <StoreBottomBar />
-      </div>
+              </>
+            }
+          />
+          <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-6 px-4 pt-3 pb-8 lg:px-6 lg:pt-5 lg:pb-12">
+            <OwnPhotos on={store.preview}>{children}</OwnPhotos>
+          </main>
+          <StoreFooter />
+          <StoreBottomBar />
+        </div>
+      </BuyBarProvider>
     </StoreCartProvider>
   );
 }

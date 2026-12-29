@@ -75,7 +75,7 @@ export function NotificationsForm({
       />
       <EmailSwitch
         label="Email trade requests"
-        description="Owners get an email when a business asks for your trade prices."
+        description="Owners get an email when a business asks for business pricing."
         name="Trade request emails"
         initial={tradeEmail}
         save={(on) => saveTradeEmailAction(slug, on)}
