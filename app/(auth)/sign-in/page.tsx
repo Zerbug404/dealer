@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { safeNextPath } from "@/lib/auth-paths";
+import { publicOrigin } from "@/lib/site";
 import { AuthFrame } from "@/ui/auth-frame";
 import Link from "next/link";
 import { join, site } from "../../(site)/content";
 import { GoogleForm } from "../google-form";
 import { newAccounts, signInError, signInWords } from "../words";
 
-// The address can carry ?next=/invite/{token}, so keep it from other sites and search engines.
+// Search engines may list the plain page. The address can carry ?next=/invite/{token}, so with
+// "next" or "error" it is never listed (next.config.ts), and it is kept from other sites.
 // Not "no-referrer": see GoogleForm.
 export const metadata: Metadata = {
+  metadataBase: new URL(publicOrigin),
   title: "Sign in · Dealer",
+  description: "Sign in to DEALER with Google to manage your store, orders, purchases and bills.",
+  alternates: { canonical: "/sign-in" },
   referrer: "same-origin",
-  robots: { index: false, follow: false },
 };
 
 async function SignInForm({
