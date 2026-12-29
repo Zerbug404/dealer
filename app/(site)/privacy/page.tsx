@@ -46,8 +46,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong className="font-medium">When you register for the beta:</strong> your name,
-            business name, WhatsApp number and city, whether you want to sell or buy, and your
-            business type if you choose one. Registering does not create an account.
+            Google email address, business name, WhatsApp number and city, whether you want to sell
+            or buy, and your business type if you choose one. Registering does not create an
+            account.
           </li>
           <li>
             <strong className="font-medium">When we invite you to sell:</strong> your email address,
@@ -90,8 +91,8 @@ export default function PrivacyPage() {
           </li>
           <li>to show a store how many visits and orders it gets;</li>
           <li>
-            to choose who joins the beta and contact them on WhatsApp about it. We do not use a
-            registration for anything else;
+            to choose who joins the beta, invite them, and contact them on WhatsApp or by email
+            about it. We do not use a registration for anything else;
           </li>
           <li>to keep the service secure and fix problems.</li>
         </LegalList>

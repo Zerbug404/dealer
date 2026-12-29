@@ -9,6 +9,7 @@ import {
 
 const filled = {
   person: " Nimal Perera ",
+  email: " Nimal@Gmail.com ",
   name: "Example Traders",
   whatsapp: "077 123 4567",
   city: "kandy",
@@ -22,6 +23,7 @@ describe("what a registration needs", () => {
   it("tidies the details and takes the known spelling of a town", () => {
     expect(betaRegistrationInput.parse(filled)).toEqual({
       person: "Nimal Perera",
+      email: "nimal@gmail.com",
       name: "Example Traders",
       whatsapp: "+94771234567",
       city: "Kandy",
@@ -37,6 +39,9 @@ describe("what a registration needs", () => {
     expect(problems({ person: " " })).toEqual(["Enter your name."]);
     expect(problems({ person: "a".repeat(81) })).toEqual(["Use 80 characters or fewer."]);
     expect(problems({ person: "Nimal\u202e" })).toHaveLength(1);
+    expect(problems({ email: " " })?.[0]).toBe("Enter your Google email.");
+    for (const email of ["nimal", "nimal@gmail", "a b@gmail.com"])
+      expect(problems({ email })).toEqual(["Enter an email address like name@gmail.com."]);
     expect(problems({ name: "" })).toEqual(["Enter the business name."]);
     expect(problems({ whatsapp: "12" })?.[0]).toMatch(/^Enter a WhatsApp number/);
     expect(problems({ city: "" })).toEqual(["Enter the city."]);

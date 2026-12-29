@@ -37,6 +37,8 @@ export type BetaRegistration = {
   name: string;
   businessName: string;
   whatsapp: string;
+  /** Null for someone who registered before the form asked for it. */
+  email: string | null;
   city: string;
   wants: BetaWants;
   businessType: BusinessType | null;
@@ -51,7 +53,7 @@ type RawRegistration = Omit<BetaRegistration, "createdAt" | "lastSentAt"> & {
   lastSentAt: string | Date;
 };
 
-const columns = sql`id, name, business_name as "businessName", whatsapp, city, wants,
+const columns = sql`id, name, business_name as "businessName", whatsapp, email, city, wants,
   business_type as "businessType", status, created_at as "createdAt",
   times_sent as "timesSent", last_sent_at as "lastSentAt"`;
 const toRegistration = (row: RawRegistration): BetaRegistration => ({
