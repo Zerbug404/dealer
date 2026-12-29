@@ -37,7 +37,9 @@ async function loadPreview(slug: string): Promise<PreviewStore | null> {
     actions: (
       <>
         <ContactOnWhatsApp store={store} label="WhatsApp" className="grow sm:grow-0" />
-        {store.offersTrade ? <PricingLink slug={store.slug} /> : null}
+        {store.offersTrade && store.storefront.askForPricing ? (
+          <PricingLink slug={store.slug} />
+        ) : null}
       </>
     ),
   };

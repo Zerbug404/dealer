@@ -18,8 +18,6 @@ import {
   maxBannerLabelLength,
   maxBannerLinkLength,
   maxStoreBanners,
-  phoneSides,
-  type PhoneSide,
   type StoreBanner,
   type StoreBanners,
 } from "@/modules/accounts/settings";
@@ -34,12 +32,6 @@ const acceptedTypes = ["image/png", "image/jpeg", "image/webp"];
 const maxChosenBytes = 5 * 1024 * 1024;
 const bannerMaxSide = 2400;
 const phoneMaxSide = 1600;
-const sideLabels: Record<PhoneSide, string> = { left: "Left", middle: "Middle", right: "Right" };
-const side: Record<PhoneSide, string> = {
-  left: "object-left",
-  middle: "object-center",
-  right: "object-right",
-};
 const linkButton =
   "min-h-touch text-small font-medium hover:underline disabled:opacity-50 sm:min-h-6";
 
@@ -116,6 +108,8 @@ export function BannersCard({
   const focusLater = (target: () => HTMLElement | null | undefined) =>
     requestAnimationFrame(() => target()?.focus());
   const { slides } = banners;
+  // As on the store: beside a phone picture, a wide one stands whole in the same taller frame.
+  const tall = slides.some((slide) => slide.phonePath);
   const update = (path: string, change: Partial<StoreBanner>) =>
     onChange((current) => ({
       ...current,
@@ -427,7 +421,12 @@ export function BannersCard({
                           </figcaption>
                         </figure>
                         <figure className="col-span-2 flex flex-col gap-1">
-                          <div className="relative aspect-banner-phone overflow-hidden rounded-md border border-border bg-muted">
+                          <div
+                            className={cn(
+                              "relative overflow-hidden rounded-md border border-border bg-muted",
+                              tall ? "aspect-banner-phone" : "aspect-banner",
+                            )}
+                          >
                             {phoneUrl || url ? (
                               <Image
                                 src={(phoneUrl || url)!}
@@ -439,8 +438,7 @@ export function BannersCard({
                                 fill
                                 sizes="(min-width: 640px) 440px, 60vw"
                                 className={cn(
-                                  "object-cover",
-                                  phoneUrl ? null : side[slide.phoneSide],
+                                  tall && !phoneUrl ? "object-contain" : "object-cover",
                                 )}
                               />
                             ) : null}
@@ -451,36 +449,6 @@ export function BannersCard({
                         </figure>
                       </div>
                       <div className="flex min-w-0 flex-col gap-3">
-                        {phoneUrl ? null : (
-                          <fieldset className="flex flex-col gap-1.5">
-                            <legend className="mb-1.5 text-body font-medium text-text">
-                              Phones show
-                            </legend>
-                            <div className="flex gap-2">
-                              {phoneSides.map((option) => (
-                                <label
-                                  key={option}
-                                  className={cn(
-                                    "inline-flex h-touch flex-1 cursor-pointer items-center justify-center rounded-md border px-4 text-body font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 sm:h-10 sm:flex-none",
-                                    option === slide.phoneSide
-                                      ? "border-brand-600 bg-brand-50 text-brand-700"
-                                      : "border-border bg-surface text-text hover:bg-bg",
-                                  )}
-                                >
-                                  <input
-                                    type="radio"
-                                    name={`banner-side-${slide.path}`}
-                                    value={option}
-                                    checked={option === slide.phoneSide}
-                                    onChange={() => update(slide.path, { phoneSide: option })}
-                                    className="sr-only"
-                                  />
-                                  {sideLabels[option]}
-                                </label>
-                              ))}
-                            </div>
-                          </fieldset>
-                        )}
                         <Field
                           id={`banner-alt-${index}`}
                           label="Describe the picture"
@@ -587,7 +555,7 @@ export function BannersCard({
                           <p className="text-small text-text-secondary">
                             {phoneUrl
                               ? "Phones show this picture instead of the wide one. Changing it saves at once."
-                              : "Optional, instead of a part of the wide one. Best at 1600 × 800 px. It saves at once."}
+                              : "Optional. Without one, phones show the whole wide picture, so words in it look small. Best at 1600 × 800 px. It saves at once."}
                           </p>
                           {phoneMessage?.path === slide.path ? (
                             <p

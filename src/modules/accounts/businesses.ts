@@ -242,9 +242,11 @@ export function getStorefrontSettings(businessId: string, userId: string) {
       .select({ storefront: sql<unknown>`${businesses.settings} -> 'storefront'` })
       .from(businesses)
       .where(eq(businesses.id, businessId));
+    const stored = row?.storefront;
     return {
-      settings: readStorefrontSettings(row?.storefront ?? null),
-      saved: row?.storefront !== null && row?.storefront !== undefined,
+      settings: readStorefrontSettings(stored ?? null),
+      // The switch for pricing requests alone says nothing about the design (setAskForPricing).
+      saved: typeof stored === "object" && stored !== null && "accent" in stored,
     };
   });
 }
@@ -260,7 +262,32 @@ export function updateStorefrontSettings(
     announcement: input.announcement,
     sections: input.sections,
     banners: mergeBanners(current.banners, input.banners),
+    askForPricing: current.askForPricing,
   }));
+}
+
+/**
+ * Turns the invitation to ask for business pricing on or off and touches no other setting, so a
+ * store that never saved its design still reads as such. Owners of active businesses only.
+ */
+export function setAskForPricing(businessId: string, userId: string, on: boolean) {
+  return withBusiness(
+    businessId,
+    userId,
+    async ({ tx }) => {
+      const rows = await tx
+        .update(businesses)
+        .set({
+          settings: sql`jsonb_set(${businesses.settings}, '{storefront}',
+            coalesce(${businesses.settings} -> 'storefront', '{}'::jsonb)
+              || jsonb_build_object('askForPricing', ${on}::boolean), true)`,
+        })
+        .where(and(eq(businesses.id, businessId), eq(businesses.status, "active")))
+        .returning({ id: businesses.id });
+      if (rows.length === 0) throw new NotFoundError();
+    },
+    { requireRole: "owner" },
+  );
 }
 
 /** Thrown when a business already has the most banners allowed. */
@@ -322,7 +349,6 @@ export async function addStoreBanner(
           alt: "",
           link: "",
           label: "",
-          phoneSide: "middle",
           waiting: true,
         },
       ],

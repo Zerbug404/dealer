@@ -44,14 +44,7 @@ function settingsKey({ accent, announcement, sections, banners }: StorefrontSett
     sections.map(({ kind, enabled }) => [kind, enabled]),
     banners.enabled,
     // Phone pictures are left out: they save on their own.
-    banners.slides.map(({ path, alt, link, label, phoneSide, waiting }) => [
-      path,
-      alt,
-      link,
-      label,
-      phoneSide,
-      waiting,
-    ]),
+    banners.slides.map(({ path, alt, link, label, waiting }) => [path, alt, link, label, waiting]),
   ];
 }
 
@@ -84,7 +77,14 @@ export function StorefrontForm({ slug, initial, everSaved, preview, children }: 
   const keepChanges = useRef<HTMLButtonElement>(null);
   const [moved, setMoved] = useState("");
   const toast = useToast();
-  const values: StorefrontSettings = { accent, announcement, sections, banners };
+  const values: StorefrontSettings = {
+    accent,
+    announcement,
+    sections,
+    banners,
+    // Set on Customers > Requests; saving this page leaves it as it is.
+    askForPricing: initial.askForPricing,
+  };
   const unsaved = !sameSettings(values, saved);
   const moveButtons = useRef(new Map<string, HTMLButtonElement | null>());
 

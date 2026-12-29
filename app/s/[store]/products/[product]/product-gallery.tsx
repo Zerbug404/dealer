@@ -43,7 +43,7 @@ export function ProductGallery({ name, paths }: Props) {
                   index === current ? "border-accent" : "border-border hover:border-border-strong",
                 )}
               >
-                <ProductPhoto path={path} alt="" fill sizes="64px" className="object-cover" />
+                <ProductPhoto path={path} alt="" fill sizes="64px" className="object-contain p-1" />
               </button>
             </li>
           ))}

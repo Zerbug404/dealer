@@ -17,6 +17,7 @@ const defaults = {
     { kind: "new_arrivals", enabled: true },
   ],
   banners: { enabled: false, slides: [] },
+  askForPricing: true,
 };
 
 describe("readStorefrontSettings", () => {
@@ -64,7 +65,6 @@ const slideAt = (path: string, alt = "", link = "", label = "", phonePath = "") 
   alt,
   link,
   label,
-  phoneSide: "middle" as const,
   waiting: false,
 });
 
@@ -229,7 +229,7 @@ describe("banners", () => {
       readStorefrontSettings({
         banners: {
           enabled: true,
-          slides: [{ path: file(1) }, { path: file(2), waiting: true, phoneSide: "top" }],
+          slides: [{ path: file(1) }, { path: file(2), waiting: true }],
         },
       }).banners.slides,
     ).toEqual([slideAt(file(1)), { ...slideAt(file(2)), waiting: true }]);
@@ -238,12 +238,12 @@ describe("banners", () => {
     const merged = mergeBanners(stored, {
       enabled: true,
       slides: [
-        { path: file(2), alt: "", link: "", label: "", phoneSide: "left" },
-        { path: file(1), alt: "", link: "", label: "", phoneSide: "middle" },
+        { path: file(2), alt: "", link: "", label: "" },
+        { path: file(1), alt: "", link: "", label: "" },
       ],
     });
     expect(merged.slides).toEqual([
-      { ...slideAt(file(2)), phoneSide: "left" },
+      slideAt(file(2)),
       slideAt(file(1)),
       { ...slideAt(file(3)), waiting: true },
     ]);
@@ -267,7 +267,6 @@ describe("banners", () => {
       alt: "",
       link: "https://dealer.lk/acme",
       label: "Shop now",
-      phoneSide: "middle",
     });
     expect(save("", "").success).toBe(true);
     expect(save("https://dealer.lk", "").error?.issues[0]?.message).toBe(
