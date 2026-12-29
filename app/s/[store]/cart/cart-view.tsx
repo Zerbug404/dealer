@@ -354,11 +354,11 @@ function CartLineRow({
     .join(" · ");
   return (
     <article className="flex flex-wrap gap-3 rounded-lg border border-border bg-surface p-3 sm:gap-x-4 sm:p-4">
-      <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted max-xs:size-12 sm:size-20">
+      <div className="relative size-16 shrink-0 overflow-hidden rounded-md border border-border bg-surface max-xs:size-12 sm:size-20">
         {line.image ? (
-          <ProductPhoto path={line.image} alt="" fill sizes="80px" className="object-cover" />
+          <ProductPhoto path={line.image} alt="" fill sizes="80px" className="object-contain p-1" />
         ) : (
-          <div className="flex size-full items-center justify-center text-text-secondary">
+          <div className="flex size-full items-center justify-center bg-muted text-text-secondary">
             <Package aria-hidden className="size-6" strokeWidth={1.5} />
           </div>
         )}

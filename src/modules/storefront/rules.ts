@@ -308,3 +308,8 @@ export function parseStoreBeacon(body: unknown): StoreBeacon | null {
 export function readStoreSession(value: string | undefined): string | null {
   return value && uuid.test(value) ? value.toLowerCase() : null;
 }
+
+/** Keeps a number with the short unit after it, so "1 kg" never breaks over two lines. */
+export function keepMeasures(name: string): string {
+  return name.replace(/(\d) (?=[a-z]{1,3}(?![a-z]))/gi, "$1\u00a0");
+}

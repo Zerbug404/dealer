@@ -29,7 +29,7 @@ import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { CategoryChips, CategoryColumn } from "../category-nav";
-import { eagerCards, ProductCard } from "../product-card";
+import { eagerCards, ProductCard, productGrid } from "../product-card";
 import { FilterButton, FilterPanel, ProductsForm, SubmitOnChangeSelect } from "./product-filters";
 import styles from "./products.module.css";
 
@@ -269,9 +269,14 @@ async function StoreProducts({
         >
           <PricingRow slug={store.slug} offer={offer} />
           {page.rows.length > 0 ? (
-            <ul className="grid gap-3 xs:grid-cols-2 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
+            <ul
+              className={cn(
+                productGrid,
+                "xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4",
+              )}
+            >
               {page.rows.map((product, index) => (
-                <li key={product.id} className="flex">
+                <li key={product.id} className="grid">
                   <ProductCard
                     product={product}
                     href={`${base}/${product.id}`}

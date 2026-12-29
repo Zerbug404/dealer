@@ -7,6 +7,7 @@ import {
   findVariant,
   isFiltered,
   isOptionAvailable,
+  keepMeasures,
   isValueSoldOut,
   pricingOffer,
   optionValues,
@@ -289,5 +290,17 @@ describe("analytics rules", () => {
     expect(readStoreSession(id)).toBe(id);
     expect(readStoreSession("nope")).toBeNull();
     expect(readStoreSession(undefined)).toBeNull();
+  });
+});
+
+describe("keepMeasures", () => {
+  it("joins a number and its short unit", () => {
+    expect(keepMeasures("Red lentils, split 1 kg")).toBe("Red lentils, split 1\u00a0kg");
+    expect(keepMeasures("Power bank 6,700 mAh, 20 W")).toBe("Power bank 6,700\u00a0mAh, 20\u00a0W");
+  });
+
+  it("leaves other words free to break", () => {
+    expect(keepMeasures("Pliers set, 4 pieces")).toBe("Pliers set, 4 pieces");
+    expect(keepMeasures("Galaxy S8 smart watch")).toBe("Galaxy S8 smart watch");
   });
 });
