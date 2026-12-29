@@ -23,6 +23,8 @@ export const demoAccessInput = z.object({
   days: z.coerce.number().refine((days) => accessDays.some((choice) => choice === days), {
     error: "Choose how long.",
   }),
+  /** Whether DEALER emails them the invitation too. */
+  invite: z.boolean().default(false),
 });
 
 export type DemoAccessState = "active" | "expired" | "ended";

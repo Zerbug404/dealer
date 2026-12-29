@@ -1,6 +1,7 @@
 import { Presentation } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { emailConfigured } from "@/lib/email";
 import { storePath } from "@/lib/store-path";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { demosHref, parseDemoQuery } from "@/modules/admin/list-query";
@@ -12,7 +13,7 @@ import { Card, CardBody, CardHeader } from "@/ui/card";
 import { EmptyState } from "@/ui/empty-state";
 import { adminTimeZone, adminTitle, loadAdmin, orNotFound } from "../admin";
 import { ListSkeleton, Pager } from "../list-parts";
-import { ClearDemos, DemoSwitches, GiveAccessForm } from "./demo-controls";
+import { ClearDemos, DemoSwitches, GiveAccessForm, SendInvitation } from "./demo-controls";
 
 // Who may use the demo businesses, and which are on offer (decision 0045).
 
@@ -82,6 +83,9 @@ function Person({ row, canManage, now }: { row: DemoAccessRow; canManage: boolea
       </div>
       {canManage && !row.endedAt ? (
         <div className="-ml-3 flex flex-wrap lg:ml-0">
+          {state === "active" && emailConfigured() ? (
+            <SendInvitation id={row.id} email={row.email} />
+          ) : null}
           {row.copies > 0 ? <ClearDemos id={row.id} email={row.email} end={false} /> : null}
           <ClearDemos id={row.id} email={row.email} end />
         </div>
@@ -111,10 +115,10 @@ async function Demos({ searchParams }: Pick<PageProps<"/admin/demos">, "searchPa
         <Card>
           <CardHeader
             title="Give demo access"
-            description="They see the demos after signing in with this Google account. DEALER does not email them, and this does not let them set up a store."
+            description="They see the demos after signing in with this Google account. This does not let them set up a store."
           />
           <CardBody>
-            <GiveAccessForm />
+            <GiveAccessForm canEmail={emailConfigured()} />
           </CardBody>
         </Card>
       ) : null}

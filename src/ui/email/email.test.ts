@@ -41,6 +41,7 @@ describe("colours", () => {
     ["text-secondary", "surface"],
     ["text-secondary", "bg"],
     ["text-on-brand", "brand-600"],
+    ["text-on-brand", "brand-900"],
     ["brand-700", "surface"],
     ["brand-700", "brand-50"],
     ["warning", "warning-bg"],
@@ -96,7 +97,9 @@ describe("writeEmail", () => {
   it("frames the content with the logo, reason, safety notice and links", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "help@dealer.test");
     const email = writeEmail(content, `${origin}/`);
-    expect(email.html).toContain(`src="${origin}/dealer-mark.png"`);
+    expect(email.html).toContain(`src="${origin}/dealer-wordmark-white.png"`);
+    expect(existsSync("public/dealer-wordmark-white.png")).toBe(true);
+    // Emails already sent still show it.
     expect(existsSync("public/dealer-mark.png")).toBe(true);
     expect(email.html).toContain("mailto:help@dealer.test");
     expect(email.text).toBe(
