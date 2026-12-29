@@ -17,7 +17,7 @@ export function LegalPage({
         <header className="flex flex-col gap-2">
           <h1 className="text-title font-semibold text-text">{title}</h1>
           <p className="text-body text-text-secondary">
-            Interim version for the free beta. Last updated {updated}.
+            Interim version for the invite-only beta. Last updated {updated}.
           </p>
         </header>
         <LegalSection title="Who runs DEALER">

@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(publicOrigin),
   title: `${join.pilot.label} · Dealer`,
   description:
-    "DEALER is in a free, invite-only beta for importers, wholesalers and distributors. See whether registration is open.",
+    "DEALER is in an invite-only beta for importers, wholesalers and distributors. See whether registration is open.",
   alternates: { canonical: join.pilot.href },
 };
 

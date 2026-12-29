@@ -17,6 +17,8 @@ type StatCardProps = {
   tone?: StatTone;
   /** Whole-number percentage change; leave out to hide it. */
   change?: { percent: number; against: ReactNode } | null;
+  /** In four columns, gives the value the full width under the icon: room for long amounts. */
+  stacked?: boolean;
   className?: string;
 };
 
@@ -48,26 +50,44 @@ export function StatCard({
   value,
   tone = "brand",
   change,
+  stacked = false,
   className,
 }: StatCardProps) {
   return (
     <div
       className={cn(
         "flex items-start gap-3 rounded-lg border border-border bg-surface p-4 sm:gap-4 sm:p-5",
+        stacked && "xl:relative",
         className,
       )}
     >
       <div
         className={cn(
           "flex size-10 shrink-0 items-center justify-center rounded-lg sm:size-12",
+          stacked && "xl:absolute",
           iconTones[tone],
         )}
       >
         <Icon aria-hidden className="size-5 sm:size-6" strokeWidth={1.5} />
       </div>
       <div className="flex min-w-0 flex-col">
-        <span className="truncate text-body text-text-secondary">{label}</span>
-        <span className="text-value font-semibold text-text tabular-nums">{value}</span>
+        <span
+          className={cn(
+            "truncate text-body text-text-secondary",
+            stacked && "xl:mb-2 xl:ml-16 xl:leading-12",
+          )}
+        >
+          {label}
+        </span>
+        {/* Ten million rupees with cents is wider than a card at 1,280 px. */}
+        <span
+          className={cn(
+            "font-semibold whitespace-nowrap text-text tabular-nums",
+            value.length > 15 ? "text-title-sm" : "text-value",
+          )}
+        >
+          {value}
+        </span>
         {change ? <Change percent={change.percent} against={change.against} /> : null}
       </div>
     </div>
