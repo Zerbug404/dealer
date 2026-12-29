@@ -69,6 +69,21 @@ export const loadStore = cache(async (slug: string): Promise<StoreSummary | null
   }
 });
 
+/** What the bar on order pages shows of a store, or null when this person can't open it. */
+export async function loadStoreMark(
+  slug: string,
+): Promise<{ logoPath: string | null; accent: StoreProfile["storefront"]["accent"] } | null> {
+  try {
+    return await viewStore(slug, async (context) => {
+      const profile = await getStoreProfile(context);
+      return profile && { logoPath: profile.logoPath, accent: profile.storefront.accent };
+    });
+  } catch (error) {
+    if (error instanceof NotFoundError) return null;
+    throw error;
+  }
+}
+
 /** An approved buyer's price on a product card: the range of their list's prices. */
 export type TradeCardPrice = {
   low: number;
