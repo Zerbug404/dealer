@@ -1,25 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { inviteSellerAction, withdrawInvitationAction } from "@/modules/admin/actions";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { useToast } from "@/ui/toast";
+import { EnterCode } from "../enter-code";
 
 const offline = "Nothing was changed. Check your connection and try again.";
-
-function EnterCode() {
-  return (
-    <Link
-      href="/account/two-step?next=/admin/invitations"
-      className="inline-flex min-h-touch items-center self-start text-body text-accent underline underline-offset-4"
-    >
-      Enter code
-    </Link>
-  );
-}
 
 export function InviteSellerForm() {
   const [error, setError] = useState<string>();
@@ -62,7 +51,7 @@ export function InviteSellerForm() {
       >
         <Input ref={input} name="email" type="email" autoComplete="off" maxLength={254} required />
       </Field>
-      {needsCode ? <EnterCode /> : null}
+      {needsCode ? <EnterCode next="/admin/invitations" /> : null}
       <Button type="submit" disabled={busy} className="sm:self-start">
         {busy ? "Inviting" : "Invite seller"}
       </Button>
@@ -75,7 +64,7 @@ export function WithdrawInvitation({ id, email }: { id: string; email: string })
   const [needsCode, setNeedsCode] = useState(false);
   const [busy, startTransition] = useTransition();
   const toast = useToast();
-  if (needsCode) return <EnterCode />;
+  if (needsCode) return <EnterCode next="/admin/invitations" />;
   return (
     <Button
       variant="ghost"

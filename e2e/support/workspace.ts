@@ -46,16 +46,21 @@ export function cartLink(page: Page, name: RegExp) {
 }
 
 /**
- * A guest sends the order once Cloudflare's check has passed (CI uses its always-pass test
- * keys). A click scrolls and presses in one instant, and Chromium may then still find
- * Cloudflare's frame where it was before the scroll, so the page comes to rest first.
+ * Presses a button under Cloudflare's check. A click scrolls and presses in one instant, and
+ * Chromium may then still find Cloudflare's frame where it was before the scroll, so the page
+ * comes to rest first.
  */
-export async function sendAsGuest(page: Page) {
-  await expect(page.locator('input[name="cf-turnstile-response"]')).not.toHaveValue("");
-  const send = page.getByRole("button", { name: "Send order on WhatsApp" });
-  await send.scrollIntoViewIfNeeded();
+export async function pressAtRest(page: Page, name: string) {
+  const button = page.getByRole("button", { name, exact: true });
+  await button.scrollIntoViewIfNeeded();
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
-  await send.click();
+  await button.click();
+}
+
+/** A guest sends the order once Cloudflare's check has passed (CI uses its always-pass keys). */
+export async function sendAsGuest(page: Page) {
+  await expect(page.locator('input[name="cf-turnstile-response"]')).not.toHaveValue("");
+  await pressAtRest(page, "Send order on WhatsApp");
 }

@@ -17,6 +17,7 @@ const pages = [
   "/admin",
   "/admin/businesses",
   "/admin/invitations",
+  "/admin/registrations",
   "/admin/audit",
   "/admin/access",
   "/admin/businesses/00000000-0000-4000-8000-000000000000",
@@ -69,7 +70,14 @@ for (const width of [360, 1440]) {
     const openMenu = async () => {
       if (width < 1024) await page.getByRole("button", { name: "More" }).click();
     };
-    for (const item of ["Businesses", "Invitations", "Audit log", "Admin access", "Overview"]) {
+    for (const item of [
+      "Businesses",
+      "Beta registrations",
+      "Invitations",
+      "Audit log",
+      "Admin access",
+      "Overview",
+    ]) {
       await openMenu();
       await menu.getByRole("link", { name: item }).click();
       await expect(main.getByRole("heading", { level: 1, name: item })).toBeVisible();
