@@ -86,7 +86,7 @@ async function SignedInGate({
     <>
       <h1>Add your business</h1>
       <p className="mb-8 text-text-secondary">
-        Buy from stores on DEALER as your business and ask them for trade prices. It is free.
+        Buy from stores on DEALER as your business and ask them for business pricing. It is free.
         Selling is by invitation for now.
       </p>
       <BuyingBusinessForm next={back} />
