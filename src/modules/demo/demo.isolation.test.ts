@@ -23,7 +23,8 @@ import {
   expectDatabaseError,
   makeAdmin,
 } from "@/test/tenancy";
-import { loadDemos } from "../../../scripts/demo/load.mjs";
+import { demoStatements, loadDemos } from "../../../scripts/demo/load.mjs";
+import { countSql, demoParts } from "../../../scripts/demo/load-hosted.mjs";
 import { demoAccessUntil, listDemos } from "./queries";
 
 // Demo businesses (migration 0034, decision 0045): the prepared stores never change, each
@@ -146,16 +147,30 @@ const everything = {
   offset: 0,
 };
 
+const loadedAt = Date.now() - 3 * 86_400_000;
 let sunrise: string;
 let kandy: string;
 beforeAll(async () => {
   const owner = postgres(process.env.DATABASE_ADMIN_URL!, { max: 1, onnotice: () => {} });
-  await loadDemos(owner, Date.now() - 3 * 86_400_000);
+  await loadDemos(owner, loadedAt);
   await owner.end();
   sunrise = await masterId("demo-sunrise");
   kandy = await masterId("demo-kandy");
 }, 60_000);
 beforeEach(() => asPerson(null));
+
+describe("loading in parts, as for a hosted project", () => {
+  it("replaces the prepared stores and changes nothing else", async () => {
+    const owner = postgres(process.env.DATABASE_ADMIN_URL!, { max: 1, onnotice: () => {} });
+    const [before] = await owner.unsafe(countSql);
+    const parts = demoParts(demoStatements(loadedAt));
+    expect(Math.max(...parts.map((part) => Buffer.byteLength(part)))).toBeLessThan(750_000);
+    for (const part of parts) await owner.unsafe(part, []);
+    expect((await owner.unsafe(countSql))[0]).toEqual(before);
+    expect(before).toMatchObject({ ready: 1, stores: 6 });
+    await owner.end();
+  });
+});
 
 describe("who gets a demo", () => {
   it("is nobody without access, however they ask", async () => {
