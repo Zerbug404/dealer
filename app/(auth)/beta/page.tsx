@@ -17,7 +17,7 @@ import { BetaForm } from "./beta-form";
 
 export const metadata: Metadata = {
   title: `${join.pilot.label} · Dealer`,
-  description: "Register your business for the free, invite-only DEALER beta.",
+  description: "Register your business for the invite-only DEALER beta.",
   alternates: { canonical: join.pilot.href },
 };
 
