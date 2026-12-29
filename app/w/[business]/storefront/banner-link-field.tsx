@@ -155,7 +155,7 @@ export function BannerLinkField({
         <Field
           id={`banner-label-${index}`}
           label="Button text"
-          hint="Shown on the banner."
+          hint="On the picture on computers, under it on phones."
           error={errors.label}
         >
           <Input

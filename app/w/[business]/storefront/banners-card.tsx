@@ -16,6 +16,7 @@ import {
   isBannerLink,
   maxBannerAltLength,
   maxStoreBanners,
+  type StoreAccent,
   type StoreBanner,
   type StoreBanners,
 } from "@/modules/accounts/settings";
@@ -69,6 +70,8 @@ type Props = {
   /** What each banner was set to open, by path, where the person picked it here. */
   picked: PickedKinds;
   onPicked: (path: string, kind: BannerKind | undefined) => void;
+  /** The store's colour, behind a wide picture in the taller phone frame. */
+  accent: StoreAccent;
   banners: StoreBanners;
   onChange: (change: (current: StoreBanners) => StoreBanners) => void;
   /** What the store has after a picture was added or removed, which saves at once. */
@@ -102,6 +105,7 @@ export function BannersCard({
   pending,
   busy,
   start,
+  accent,
 }: Props) {
   const [message, setMessage] = useState<{ kind: "error" | "status"; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -443,8 +447,9 @@ export function BannersCard({
                         </figure>
                         <figure className="col-span-2 flex flex-col gap-1">
                           <div
+                            data-accent={accent}
                             className={cn(
-                              "relative overflow-hidden rounded-md border border-border bg-muted",
+                              "relative overflow-hidden rounded-md border border-border bg-accent-tint",
                               tall ? "aspect-banner-phone" : "aspect-banner",
                             )}
                           >
@@ -553,8 +558,8 @@ export function BannersCard({
                           </div>
                           <p className="text-small text-text-secondary">
                             {phoneUrl
-                              ? "Phones show this picture instead of the wide one. Changing it saves at once."
-                              : "Optional. Without one, phones show the whole wide picture, so words in it look small. Best at 1600 × 800 px. It saves at once."}
+                              ? "Phones show this picture instead of the wide one. Best at 1600 × 800 px. Changing it saves at once."
+                              : "Optional. Without one, phones show the whole wide picture, so words in it look small. Best size for a phone picture: 1600 × 800 px. Adding one saves at once."}
                           </p>
                           {phoneMessage?.path === slide.path ? (
                             <p

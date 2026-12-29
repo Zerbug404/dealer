@@ -272,6 +272,7 @@ export function StorefrontForm({ slug, initial, everSaved, preview, targets, chi
           picked={picked}
           onPicked={(path, kind) => setPicked((current) => ({ ...current, [path]: kind }))}
           slug={slug}
+          accent={accent}
           banners={banners}
           onChange={setBanners}
           stored={saved.banners}
