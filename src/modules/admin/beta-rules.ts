@@ -9,7 +9,8 @@ import { buyingBusinessInput, hiddenMessage, visible } from "@/modules/accounts/
 /** The words of the page until an admin writes others. */
 export const betaPageDefaults = {
   heading: "Get beta access",
-  intro: "Tell us about your business. The beta is free and by invitation.",
+  intro:
+    "Tell us about your business. The beta is by invitation. Demo access is free. Selling is a paid plan, and we agree the price with you first.",
   thanks: "We will write to you on WhatsApp with the next steps.",
 } as const;
 export type BetaPageText = Record<keyof typeof betaPageDefaults, string>;
