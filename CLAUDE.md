@@ -32,7 +32,7 @@ Next.js (App Router, TypeScript strict) · Supabase (PostgreSQL, Auth with Googl
 
 ```
 app/(site) (auth) w/[business] s/[store] o/[token] admin api
-src/modules/{accounts,catalog,pricing,storefront,orders,billing,analytics,admin}/
+src/modules/{accounts,catalog,pricing,storefront,orders,billing,analytics,admin,demo}/
   schema.ts queries.ts actions.ts rules.ts *.test.ts
 src/ui/  src/lib/  db/migrations/  e2e/  docs/
 ```
@@ -51,6 +51,7 @@ src/ui/  src/lib/  db/migrations/  e2e/  docs/
 | `pnpm test` | Vitest unit and database tests (resets the local `dealer_test` database first) |
 | `node scripts/backup/backup.mjs production` | Back up a hosted project to a private folder on this computer, then prove it with `restore-test.mjs` (`docs/backups.md`). Run by the founder |
 | `node scripts/app-password.mjs '<pooler address>'` | Replace the app's database password without showing it (`docs/app-password.md`). Run by the founder |
+| `node scripts/demo/load.mjs` | Load the demo businesses with `DATABASE_ADMIN_URL` into a local or development database (`docs/demo.md`). It refuses production |
 | `pnpm db:migrate` | Apply `db/migrations/` with `DATABASE_ADMIN_URL`, to a local or development database. It refuses production (decision 0015) |
 
 Database access: the app uses `DATABASE_URL` (role `dealer_app`, no RLS bypass) only through `withBusiness()` in `src/lib/tenancy.ts`. Test helpers are in `src/test/tenancy.ts`. See `docs/decisions/0005-database-roles-and-migrations.md`.

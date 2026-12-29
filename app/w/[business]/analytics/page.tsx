@@ -43,7 +43,7 @@ function Ranked({
   empty: string;
 }) {
   return (
-    <Card>
+    <Card className="min-w-0">
       <CardHeader title={title} />
       <CardBody className="pt-3 sm:pt-3">
         {rows.length === 0 ? (
@@ -160,7 +160,7 @@ async function Analytics({
             </CardBody>
           </Card>
 
-          <div className="grid gap-6 xl:grid-cols-3">
+          <div className="grid min-w-0 gap-6 xl:grid-cols-3">
             <Ranked
               title="Most viewed"
               rows={byEvents(views, "view", "views")}

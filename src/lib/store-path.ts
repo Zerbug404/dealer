@@ -1,6 +1,7 @@
 // Store addresses (docs/decisions/0003-store-addresses.md). The public address is
 // `/{slug}`; the pages live in app/s/[store] and proxy.ts connects the two.
 // Client-safe: no database code here.
+import { demoKind } from "./demo";
 import { isReservedSlug } from "./reserved-slugs";
 
 // Lowercase letters and digits in groups joined by single hyphens.
@@ -42,7 +43,7 @@ export function storeRoute(pathname: string): StoreRoute | null {
   const [, first = "", rest = ""] =
     /^\/([^/]*)(.*)$/.exec(internal ? pathname.slice(2) : pathname) ?? [];
   const slug = first.toLowerCase();
-  if (!isStoreSlug(slug) || isReservedSlug(slug)) return null;
+  if (!isStoreSlug(slug) || (isReservedSlug(slug) && !demoKind(slug))) return null;
   if (internal || first !== slug) return { kind: "redirect", pathname: `/${slug}${rest}` };
   return { kind: "rewrite", pathname: `/s/${slug}${rest}` };
 }
