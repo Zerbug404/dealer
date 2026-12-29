@@ -7,7 +7,7 @@ import { siteOrigin } from "@/lib/site-origin";
 import { storePath } from "@/lib/store-path";
 import { perUnit } from "@/modules/storefront/price-lines";
 import { storeProductSearch, whatsappShareLink } from "@/modules/storefront/rules";
-import { loadStoreBuyer } from "@/modules/storefront/buyer";
+import { loadPricingOffer, loadStoreBuyer } from "@/modules/storefront/buyer";
 import {
   loadStore,
   loadStoreProduct,
@@ -20,7 +20,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { WhatsAppMark } from "@/ui/whatsapp-mark";
 import { ProductGallery } from "./product-gallery";
-import { TradePricesLink } from "../../trade-prices-link";
+import { PricingRow } from "../../pricing-row";
 import { VariantPicker } from "./variant-picker";
 
 type Params = PageProps<"/s/[store]/products/[product]">["params"];
@@ -74,6 +74,7 @@ async function StoreProduct({ params }: { params: Params }) {
   const [product, store] = await Promise.all([loadStoreProduct(slug, id), loadStore(slug)]);
   if (!product || !store) return <ProductNotFound slug={slug} />;
   const buyer = await loadStoreBuyer(store.slug, store.id);
+  const offer = await loadPricingOffer(store);
   const trade = await loadTradeVariantPrices(
     store.slug,
     buyer,
@@ -135,8 +136,8 @@ async function StoreProduct({ params }: { params: Params }) {
             optionNames={product.optionNames}
             variants={product.variants}
             trade={trade}
+            pricing={<PricingRow slug={store.slug} offer={offer} />}
           />
-          {store.offersTrade && !buyer ? <TradePricesLink slug={store.slug} /> : null}
           <a
             href={whatsappShareLink(product.name, link)}
             target="_blank"

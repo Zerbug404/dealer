@@ -73,7 +73,7 @@ async function placeOrder(
   await page.getByLabel("Full name").fill(name);
   await page.getByLabel("WhatsApp number").fill(phone);
   await page.getByRole("button", { name: "Review order" }).click();
-  await expect(page.getByRole("heading", { name: "Review your order" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Check and send" })).toBeFocused();
 }
 
 async function send(page: Page, guest = false) {

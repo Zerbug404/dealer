@@ -133,6 +133,23 @@ export function cartSubtotal(lines: readonly { unitPrice: number; quantity: numb
   return orderTotals(lines, 0).subtotal;
 }
 
+/**
+ * The cart's total in cents from prices already read from the server, or null while any line
+ * has no known price: a total is shown whole or not at all.
+ */
+export function knownTotal(
+  lines: readonly CartLine[],
+  prices: ReadonlyMap<string, number>,
+): number | null {
+  let total = 0;
+  for (const { variantId, quantity } of lines) {
+    const price = prices.get(variantId);
+    if (price === undefined) return null;
+    total += price * quantity;
+  }
+  return Number.isSafeInteger(total) ? total : null;
+}
+
 // Browser storage -----------------------------------------------------------------
 
 const changeEvent = "dealer:cart";

@@ -4,6 +4,7 @@ import {
   addOutcome,
   cartItemCount,
   cartKey,
+  knownTotal,
   maxCartLines,
   parseCart,
   pricesDiffer,
@@ -117,5 +118,25 @@ describe("telling the buyer what happened", () => {
       throw new Error("QuotaExceededError");
     });
     expect(writeStoredCart("s1", [{ variantId: a, quantity: 1 }])).toBe(false);
+  });
+});
+
+describe("knownTotal", () => {
+  const lines = [
+    { variantId: a, quantity: 24 },
+    { variantId: b, quantity: 2 },
+  ];
+  it("adds up every line, or gives nothing while a price is missing", () => {
+    expect(
+      knownTotal(
+        lines,
+        new Map([
+          [a, 39_000],
+          [b, 150_050],
+        ]),
+      ),
+    ).toBe(1_236_100);
+    expect(knownTotal(lines, new Map([[a, 39_000]]))).toBeNull();
+    expect(knownTotal([{ variantId: a, quantity: 100_000 }], new Map([[a, 1e14]]))).toBeNull();
   });
 });

@@ -28,7 +28,7 @@ export function BuyingBusinessForm({ next }: { next?: string | null }) {
       <Field
         id="whatsapp"
         label="WhatsApp number"
-        hint="Stores you ask for trade prices see this number. For example 077 123 4567."
+        hint="Stores you ask for business pricing see this number. For example 077 123 4567."
         error={errors.whatsapp}
       >
         <Input

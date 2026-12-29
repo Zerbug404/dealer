@@ -12,7 +12,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { CategoryColumn } from "./category-nav";
 import { CategoryTiles, CategoryTilesSkeleton } from "./category-tiles";
-import { eagerCards, ProductCard } from "./product-card";
+import { eagerCards, ProductCard, productGrid } from "./product-card";
 import { StoreBanners } from "./store-banners";
 
 function Section({
@@ -51,9 +51,9 @@ function Section({
  * in the five columns of a wide screen without a category column.
  */
 function gridItem(index: number, column: boolean): string {
-  if (index < 6) return "flex";
-  if (index < 8) return column ? "hidden md:flex lg:hidden xl:flex" : "hidden md:flex";
-  return column ? "hidden" : "hidden xl:flex";
+  if (index < 6) return "grid";
+  if (index < 8) return column ? "hidden md:grid lg:hidden xl:grid" : "hidden md:grid";
+  return column ? "hidden" : "hidden xl:grid";
 }
 
 function ProductGrid({
@@ -71,7 +71,8 @@ function ProductGrid({
   return (
     <ul
       className={cn(
-        "grid gap-3 xs:grid-cols-2 sm:grid-cols-3 sm:gap-4 md:grid-cols-4",
+        productGrid,
+        "xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4",
         column ? "lg:grid-cols-3 xl:grid-cols-4" : "xl:grid-cols-5",
       )}
     >

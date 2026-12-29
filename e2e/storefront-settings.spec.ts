@@ -85,6 +85,19 @@ test("an owner adds a banner with a link and can hide it again", async ({
   await page.getByRole("button", { name: "Save storefront" }).click();
   await expect(page.getByText("Storefront saved").first()).toBeVisible();
 
+  // Phones show a wide picture whole, with the button text under it, never on it.
+  const phoneContext = await browser.newContext({ viewport: { width: 360, height: 780 } });
+  const phone = await phoneContext.newPage();
+  const shape = async () => {
+    const link = phone.getByRole("link", { name: /Shop lamps/ });
+    const picture = (await link.locator("picture").boundingBox())!;
+    const text = (await link.getByText("Shop lamps", { exact: true }).boundingBox())!;
+    expect(text.y).toBeGreaterThanOrEqual(picture.y + picture.height);
+    return Math.round((picture.width / picture.height) * 10) / 10;
+  };
+  await phone.goto(`/${slug}`);
+  expect(await shape()).toBe(3);
+
   // An optional separate picture for phones.
   await page.getByLabel("Add phone image for banner 1").setInputFiles({
     name: "sale-phone.png",
@@ -101,6 +114,13 @@ test("an owner adds a banner with a link and can hide it again", async ({
   const link = banners.getByRole("link", { name: /Shop lamps/ });
   await expect(link).toHaveAttribute("href", `/${slug}/products`);
   await expect(banners.locator('source[media="(max-width: 639px)"]')).toHaveCount(1);
+
+  // The phone picture has a frame of its own.
+  await expect(async () => {
+    await phone.reload();
+    expect(await shape()).toBe(2);
+  }).toPass({ timeout: 20_000 });
+  await phoneContext.close();
 
   // Turning banners off keeps the banner but shows nothing on the store.
   await page.getByLabel("Show banners on the store home").uncheck();
