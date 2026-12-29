@@ -99,7 +99,7 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
               key={slide.path}
               className={cn(
                 // Clipped, not hidden: the frame can then grow when large text needs more height.
-                "relative grid shrink-0 snap-start items-center overflow-clip rounded-xl bg-muted sm:aspect-banner sm:items-stretch",
+                "relative grid shrink-0 snap-start items-center overflow-clip rounded-xl bg-accent-tint sm:aspect-banner sm:items-stretch sm:bg-muted",
                 // On phones the next slide peeks in, so it is clear there are more.
                 several ? "w-11/12 sm:w-full" : "w-full",
               )}
@@ -113,7 +113,7 @@ export function StoreBanners({ slides }: { slides: StoreBanner[] }) {
                 >
                   {image}
                   {/* Under the picture on phones, where a button would cover most of it. */}
-                  <span className="relative flex min-h-touch max-w-full min-w-0 flex-1 items-center justify-between gap-2 bg-accent-tint px-4 py-2 text-body-lg font-medium text-accent-strong group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2 sm:flex-none sm:rounded-md sm:border sm:border-border-strong sm:bg-surface sm:text-body sm:text-text sm:shadow-overlay sm:group-hover:bg-muted">
+                  <span className="relative flex min-h-touch max-w-full min-w-0 flex-1 items-center justify-between gap-2 bg-accent-tint px-4 py-2 text-body-lg font-medium text-accent-strong group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2 max-sm:group-focus-visible:ring-offset-0 max-sm:group-focus-visible:ring-inset sm:flex-none sm:rounded-md sm:border sm:border-border-strong sm:bg-surface sm:text-body sm:text-text sm:shadow-overlay sm:group-hover:bg-muted">
                     <span className="min-w-0 wrap-anywhere">{slide.label}</span>
                     <ArrowRight
                       aria-hidden
