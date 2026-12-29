@@ -67,7 +67,8 @@ function BillTable({
       <Table caption="Bills">
         <TableHead>
           <Th>Bill</Th>
-          <Th>Order</Th>
+          {/* The bill itself links to its order, so small screens leave this column out. */}
+          <Th className="hidden xl:table-cell">Order</Th>
           <Th>Customer</Th>
           <Th>Issued</Th>
           <Th numeric>Total</Th>
@@ -81,21 +82,21 @@ function BillTable({
                 <Link
                   href={`${base}/${row.id}`}
                   aria-label={`Open bill ${row.number}`}
-                  className="font-mono font-medium text-accent underline-offset-4 hover:underline"
+                  className="font-mono font-medium whitespace-nowrap text-accent underline-offset-4 hover:underline"
                 >
                   {row.number}
                 </Link>
               </Td>
-              <Td>
+              <Td className="hidden xl:table-cell">
                 <Link
                   href={`${ordersBase}?order=${row.orderId}`}
                   aria-label={`Open order ${row.orderNumber}`}
-                  className="font-mono text-text-secondary underline-offset-4 hover:underline"
+                  className="font-mono whitespace-nowrap text-text-secondary underline-offset-4 hover:underline"
                 >
                   {row.orderNumber}
                 </Link>
               </Td>
-              <Td className="max-w-xs">
+              <Td className="w-full max-w-0 xl:w-auto xl:max-w-xs">
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-text">{row.customerName}</span>
                   {row.shopName ? (
@@ -124,8 +125,10 @@ function BillTable({
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="truncate text-body text-text">{row.customerName}</span>
                 <span className="flex flex-wrap gap-x-1 text-small text-text-secondary">
-                  <span className="font-mono">{row.number}</span>
-                  <span className="whitespace-nowrap">· {formatDate(row.issuedAt, timeZone)}</span>
+                  <span>
+                    <span className="font-mono">{row.number}</span> ·
+                  </span>
+                  <span className="whitespace-nowrap">{formatDate(row.issuedAt, timeZone)}</span>
                 </span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">

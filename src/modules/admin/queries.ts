@@ -324,3 +324,64 @@ export function listInvitations(session: AdminSession, { page = 1 }: { page?: nu
     };
   });
 }
+
+export type DemoTemplate = {
+  id: string;
+  slug: string;
+  name: string;
+  industry: string;
+  available: boolean;
+  isPublic: boolean;
+  /** Copies people have open. */
+  copies: number;
+};
+
+export type DemoAccessRow = {
+  id: string;
+  email: string;
+  createdAt: Date;
+  expiresAt: Date;
+  endedAt: Date | null;
+  /** How often the person opened a demo for the first time or started one again. */
+  opens: number;
+  lastOpenedAt: Date | null;
+  copies: number;
+};
+
+/** The demos on offer and one page of the people who may use them (decision 0045). */
+export function listDemoAccess(session: AdminSession, { page = 1 }: { page?: number } = {}) {
+  return withAdmin(session, async ({ tx, level }) => {
+    const templates = await tx.execute<DemoTemplate>(sql`
+      select id, slug, name, industry, available, is_public as "isPublic", copies::int
+      from app.admin_demo_templates()`);
+    const rows = await tx.execute<{
+      id: string;
+      email: string;
+      createdAt: string | Date;
+      expiresAt: string | Date;
+      endedAt: string | Date | null;
+      opens: number;
+      lastOpenedAt: string | Date | null;
+      copies: number;
+      total: number;
+    }>(sql`
+      select id, email, created_at as "createdAt", expires_at as "expiresAt",
+        ended_at as "endedAt", opens, last_opened_at as "lastOpenedAt", copies::int, total::int
+      from app.admin_demo_access(${adminPageSize}, ${offset(page)})`);
+    return {
+      templates: templates.map((template) => ({ ...template })),
+      people: rows.map((row): DemoAccessRow => ({
+        id: row.id,
+        email: row.email,
+        createdAt: new Date(row.createdAt),
+        expiresAt: new Date(row.expiresAt),
+        endedAt: date(row.endedAt),
+        opens: row.opens,
+        lastOpenedAt: date(row.lastOpenedAt),
+        copies: row.copies,
+      })),
+      total: rows[0]?.total ?? 0,
+      canManage: level === "super",
+    };
+  });
+}

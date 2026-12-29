@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { demoKind, demoNoFiles, isDemoFile } from "@/lib/demo";
 import { toProductWebp, UnreadableImageError } from "@/lib/images";
 import { logFailure } from "@/lib/log-failure";
 import { NotFoundError } from "@/lib/tenancy";
@@ -30,6 +31,7 @@ export async function uploadProductImageAction(
 ): Promise<ImagesResult> {
   const found = await target(slug, productId);
   if (!found) return notFound;
+  if (demoKind(found.business.slug)) return { ok: false, error: demoNoFiles };
   const file = formData.get("image");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose an image." };
   if (file.size > maxImageBytes) return { ok: false, error: "The image must be 2 MB or smaller." };
@@ -56,7 +58,9 @@ export async function removeProductImageAction(
 ): Promise<ImagesResult> {
   const found = await target(slug, productId);
   if (!found || typeof path !== "string") return notFound;
-  if (!isProductImagePath(found.business.id, found.productId, path)) return notFound;
+  if (!isDemoFile(path) && !isProductImagePath(found.business.id, found.productId, path)) {
+    return notFound;
+  }
   try {
     const images = await removeProductImage(
       found.business.id,
@@ -82,7 +86,9 @@ export async function setProductCoverAction(
 ): Promise<ImagesResult> {
   const found = await target(slug, productId);
   if (!found || typeof path !== "string") return notFound;
-  if (!isProductImagePath(found.business.id, found.productId, path)) return notFound;
+  if (!isDemoFile(path) && !isProductImagePath(found.business.id, found.productId, path)) {
+    return notFound;
+  }
   try {
     const images = await setProductCover(found.business.id, found.user.id, found.productId, path);
     revalidatePath(`/w/${found.business.slug}/products`);

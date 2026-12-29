@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="28 Dec 2026">
+    <LegalPage title="Privacy policy" updated="29 Dec 2026">
       <LegalSection title="Summary">
         <p>
           DEALER keeps the personal data it needs to run accounts, stores and orders, and nothing
@@ -43,6 +43,11 @@ export default function PrivacyPage() {
           <li>
             <strong className="font-medium">When you ask a store for trade prices:</strong> which
             business you ask for, your message and the answer.
+          </li>
+          <li>
+            <strong className="font-medium">When you register for the beta:</strong> your name,
+            business name, WhatsApp number and city, whether you want to sell or buy, and your
+            business type if you choose one. Registering does not create an account.
           </li>
           <li>
             <strong className="font-medium">When we invite you to sell:</strong> your email address,
@@ -84,6 +89,10 @@ export default function PrivacyPage() {
             to tell a store&apos;s team about new orders, and its owners about trade price requests;
           </li>
           <li>to show a store how many visits and orders it gets;</li>
+          <li>
+            to choose who joins the beta and contact them on WhatsApp about it. We do not use a
+            registration for anything else;
+          </li>
           <li>to keep the service secure and fix problems.</li>
         </LegalList>
       </LegalSection>
@@ -93,12 +102,13 @@ export default function PrivacyPage() {
           <li>
             <strong className="font-medium">To provide what you asked for:</strong> signing you in,
             running your business&apos;s workspace and store, passing on orders and trade price
-            requests, matching invitations, and sending emails about them.
+            requests, answering a beta registration, matching invitations, and sending emails about
+            them.
           </li>
           <li>
             <strong className="font-medium">Our legitimate interests:</strong> keeping DEALER
-            secure, fixing problems, checking that a guest is a person, and counting store visits
-            without naming anyone.
+            secure, fixing problems, checking that a guest or someone registering is a person, and
+            counting store visits without naming anyone.
           </li>
           <li>
             <strong className="font-medium">A legal duty:</strong> keeping or giving records when
@@ -122,13 +132,15 @@ export default function PrivacyPage() {
           <li>Vercel, for hosting the website;</li>
           <li>Hostinger, for emails you send to our support address;</li>
           <li>
-            Cloudflare, to check at checkout that a guest is a person. It sees your internet address
-            and details of your browser, and also uses them to improve that check;
+            Cloudflare, to check that a guest at checkout, or someone registering for the beta, is a
+            person. It sees your internet address and details of your browser, and also uses them to
+            improve that check;
           </li>
           <li>
             Resend, for emails to a store&apos;s team about new orders, which include the
             customer&apos;s name and the order total, and to its owners about trade price requests,
-            which include the business&apos;s name. It also sends emails about opening a store;
+            which include the business&apos;s name. It also sends emails about opening a store, and
+            invitations to our demo;
           </li>
           <li>
             Sentry, for reports when something breaks. We remove personal details from them before
@@ -177,8 +189,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             A few DEALER staff can see business details, team members and stores, to help, to invite
-            sellers, and to open, close or suspend a store or business. Every change they make is
-            recorded.
+            sellers, and to open, close or suspend a store or business. They can also see beta
+            registrations. Every change they make is recorded.
           </li>
         </LegalList>
       </LegalSection>
@@ -191,6 +203,10 @@ export default function PrivacyPage() {
           &quot;Deleted customer&quot; and the totals stay. Ask the store, or ask us at the contact
           address below. For an order placed for a business, or for your account, ask us at the same
           address. If a store leaves DEALER, your account and your own purchase history stay.
+        </p>
+        <p>
+          We delete a beta registration when you ask us to, and every registration within 30 days
+          after the beta ends.
         </p>
       </LegalSection>
 

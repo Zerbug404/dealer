@@ -335,12 +335,17 @@ async function Overview({
           href: `${base}/price-lists`,
           action: "Add price list",
         },
-        {
-          label: "Invite your team",
-          done: ownerData[0].length > 1,
-          href: `${base}/team`,
-          action: "Invite",
-        },
+        // A demo is one person's alone (decision 0045).
+        ...(business.demo
+          ? []
+          : [
+              {
+                label: "Invite your team",
+                done: ownerData[0].length > 1,
+                href: `${base}/team`,
+                action: "Invite",
+              },
+            ]),
       ]
     : [];
   const stepsLeft = steps.filter((step) => !step.done).length;
@@ -443,6 +448,7 @@ async function Overview({
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
             <li>
               <StatCard
+                stacked
                 className="h-full"
                 icon={Wallet}
                 label="Sales"
@@ -452,6 +458,7 @@ async function Overview({
             </li>
             <li>
               <StatCard
+                stacked
                 className="h-full"
                 icon={ClipboardList}
                 label="Orders"
@@ -461,6 +468,7 @@ async function Overview({
             </li>
             <li>
               <StatCard
+                stacked
                 className="h-full"
                 icon={Package}
                 label="Active products"
@@ -469,6 +477,7 @@ async function Overview({
             </li>
             <li>
               <StatCard
+                stacked
                 className="h-full"
                 icon={Eye}
                 label="Store visits"
@@ -519,8 +528,8 @@ async function Overview({
             {quickActions}
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-2">
-            <Card>
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <Card className="min-w-0">
               <CardHeader
                 title="Recent orders"
                 action={
@@ -563,7 +572,7 @@ async function Overview({
               </CardBody>
             </Card>
 
-            <Card>
+            <Card className="min-w-0">
               <CardHeader
                 title="Top selling products"
                 description={`By confirmed sales, last ${days} days`}
@@ -589,7 +598,7 @@ async function Overview({
                             {plural(row.quantity, "unit", "units")}
                           </span>
                         </span>
-                        <span className="text-body font-medium text-text tabular-nums">
+                        <span className="shrink-0 text-body font-medium text-text tabular-nums">
                           {formatMoney(row.value)}
                         </span>
                       </li>

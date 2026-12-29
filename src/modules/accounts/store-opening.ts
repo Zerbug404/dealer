@@ -1,6 +1,7 @@
 // Opening a store (decision 0032): its owner asks, DEALER decides. The emails here only tell
 // people to look; the workspace and the admin pages stay the record.
 import { eq, sql } from "drizzle-orm";
+import { demoKind } from "@/lib/demo";
 import { emailConfigured, sendEmail, unlinked } from "@/lib/email";
 import { takeEmailAllowance } from "@/lib/email-allowance";
 import { logFailure } from "@/lib/log-failure";
@@ -140,7 +141,7 @@ async function send(
 ) {
   const inbox = contactEmail();
   const addresses = to === "dealer" ? (inbox ? [inbox] : []) : to;
-  if (!emailConfigured() || addresses.length === 0) return false;
+  if (!emailConfigured() || addresses.length === 0 || demoKind(store.slug)) return false;
   try {
     const counter = to === "dealer" ? "dealer-inbox" : store.slug;
     if (!(await takeEmailAllowance(counter, addresses.length))) return false;

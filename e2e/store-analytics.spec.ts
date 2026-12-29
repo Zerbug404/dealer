@@ -30,7 +30,10 @@ test("a guest visit counts once with each product view; bots and the owner do no
   // Next keeps the previous page mounted but hidden after a client navigation,
   // so links are looked up inside the products list.
   const allProducts = guest.getByRole("region", { name: "All products" });
-  await guest.getByRole("link", { name: "Products", exact: true }).click();
+  await guest
+    .getByRole("navigation", { name: "Store", exact: true })
+    .getByRole("link", { name: "Products" })
+    .click();
   await allProducts.getByRole("link", { name: "Desk lamp", exact: true }).click();
   await expect(guest.getByRole("heading", { level: 2, name: "Desk lamp" })).toBeVisible();
   await guest.getByRole("link", { name: "All products" }).click();

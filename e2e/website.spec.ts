@@ -169,12 +169,46 @@ test("search engines and link previews get what they need", async ({ page, reque
   const sitemap = await (await request.get("/sitemap.xml")).text();
   expect(sitemap.match(/<loc>/g)).toHaveLength(3);
 
-  await expect(page).toHaveTitle("Dealer — B2B Commerce Platform");
+  await expect(page).toHaveTitle("Dealer: B2B Commerce Platform for Importers & Wholesalers");
   const manifest = await (await request.get("/manifest.webmanifest")).json();
   for (const { src } of manifest.icons)
     expect((await request.get(src)).headers()["content-type"]).toBe("image/png");
 
   await page.goto("/sign-in");
   await expect(page).toHaveTitle("Sign in · Dealer");
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    /^https?:.*\/sign-in$/,
+  );
+
+  await page.goto("/beta");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /^https?:.*\/beta$/);
+});
+
+test("the browser icon also comes as a large PNG", async ({ page, request }) => {
+  await page.goto("/");
+  const icon = page.locator('link[rel="icon"][type="image/png"]');
+  await expect(icon).toHaveAttribute("sizes", "192x192");
+  const file = await request.get((await icon.getAttribute("href"))!);
+  expect(file.headers()["content-type"]).toBe("image/png");
+});
+
+test("private pages tell search engines not to list them", async ({ request }) => {
+  const robots = async (path: string) =>
+    (await request.get(path, { maxRedirects: 0 })).headers()["x-robots-tag"];
+  for (const path of [
+    "/w",
+    "/w/any-business/orders",
+    "/admin",
+    "/admin/businesses",
+    "/account/purchases",
+    "/invite/any-token",
+    "/o/any-token",
+    "/sign-in?next=%2Finvite%2Fany-token",
+    "/sign-in?error=cancelled",
+  ])
+    expect(await robots(path), path).toBe("noindex, nofollow");
+  for (const path of ["/", "/beta", "/terms", "/privacy", "/sign-in"])
+    expect(await robots(path), path).toBeUndefined();
 });
